@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaForge;
+
 use App\Models\AttendanceModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\AuditLogModel;
@@ -32,7 +34,7 @@ use Illuminate\Support\Facades\Schema;
  * Konfigurasi cron di server (contoh, jalankan jam 18:00 setiap hari):
  *   0 18 * * * curl --silent "https://yourdomain.com/cron/daily?key=YOUR_SECRET"
  */
-class CronControllerController extends BaseController
+class CronJobController extends BaseController
 {
     protected AttendanceModel $attendanceModel;
 

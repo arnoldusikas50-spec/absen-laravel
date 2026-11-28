@@ -1,5 +1,11 @@
 @extends('layouts.mobile_tw')
 
+@php
+    // Nilainya mengikuti definisi .form-label-tw di layouts/mobile_tw
+    // sebelum dimigrasi supaya gaya label tetap sama.
+    $labelForm = 'block mb-1.5 text-[0.78rem] font-semibold text-slate-700';
+@endphp
+
 @section('styles')
 <style>
     .top-app-bar {
@@ -37,12 +43,12 @@
     <form method="get" action="{{ url('presensi/kepsek/teguran') }}"
         class="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
         <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest m-0 mb-2">
-            <i class="bi bi-funnel-fill me-1 text-orange-400"></i> Filter Periode
+            <i class="bi bi-funnel-fill mr-1 text-orange-400"></i> Filter Periode
         </p>
         <div class="grid grid-cols-2 gap-2">
             <!-- Bulan -->
             <div>
-                <label class="form-label-tw">Bulan</label>
+                <label class="{{ $labelForm }}">Bulan</label>
                 <select name="bulan" class="m3-input" onchange="this.form.submit()">
                     <?php
                     $blnIdx = [
@@ -57,7 +63,7 @@
             </div>
             <!-- Tahun -->
             <div>
-                <label class="form-label-tw">Tahun</label>
+                <label class="{{ $labelForm }}">Tahun</label>
                 <select name="tahun" class="m3-input" onchange="this.form.submit()">
                     <?php for ($y = (int)date('Y'); $y >= attendance_tahun_tertua(); $y--): ?>
                         <option value="{{ $y }}" {{ (int)$y === (int)$tahun ? 'selected' : '' }}>{{ $y }}</option>
@@ -103,7 +109,7 @@
     <?php else: ?>
 
     <p class="text-xs text-slate-400 font-medium px-1" id="result-count">
-        <i class="bi bi-envelope-exclamation-fill text-orange-400 me-1"></i>
+        <i class="bi bi-envelope-exclamation-fill text-orange-400 mr-1"></i>
         {{ count($letters) }} surat teguran diterbitkan
     </p>
 
@@ -152,7 +158,7 @@
                     <div class="flex-1 min-w-0">
                         <p class="font-bold text-slate-800 text-sm m-0 leading-snug truncate">{{ $nama }}</p>
                         <p class="text-[11px] text-slate-400 m-0 mt-0.5">
-                            <i class="bi bi-person-badge text-[10px] me-0.5"></i>{{ $nip }}
+                            <i class="bi bi-person-badge text-[10px] mr-0.5"></i>{{ $nip }}
                         </p>
                     </div>
                     <?php if ($isBatal): ?>
@@ -235,7 +241,7 @@ $(document).ready(function () {
             $items.removeClass('hidden');
             $noRes.addClass('hidden');
             if ($count.length) $count.html(
-                '<i class="bi bi-envelope-exclamation-fill text-orange-400 me-1"></i>' +
+                '<i class="bi bi-envelope-exclamation-fill text-orange-400 mr-1"></i>' +
                 total + ' surat teguran diterbitkan'
             );
             return;
@@ -253,7 +259,7 @@ $(document).ready(function () {
 
         $noRes.toggleClass('hidden', visible > 0);
         if ($count.length) $count.html(
-            '<i class="bi bi-search text-slate-400 me-1"></i>' +
+            '<i class="bi bi-search text-slate-400 mr-1"></i>' +
             visible + ' hasil untuk "<strong>' + $('<div>').text(q).html() + '</strong>"'
         );
     });

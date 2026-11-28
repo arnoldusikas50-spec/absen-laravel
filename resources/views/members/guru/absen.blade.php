@@ -1,15 +1,13 @@
 @extends('layouts.main')
 
 @php
-    // Rantai utility bersama tombol dan badge (admin/main shim).
-    // Nilainya mengikuti definisi .btn-tw/.badge-tw di tailwind-admin.css
-    // (dimuat layouts/main) sebelum dimigrasi supaya gaya tetap sama.
-    $btnDasar = 'inline-flex items-center gap-1.5 rounded-[0.625rem] border-[1.5px] border-transparent px-4 py-2 text-[0.8125rem] font-semibold leading-[1.4] tracking-[0.01em] no-underline whitespace-nowrap cursor-pointer transition-all duration-150';
+    // Pengganti utility .btn-tw/.badge-tw dari tailwind-admin.css (dimuat
+    // layouts/main) supaya gaya tombol dan badge tetap sama.
+    $btnDasar = 'inline-flex items-center gap-1.5 rounded-[0.625rem] border-[1.5px] border-transparent px-4 py-2 text-[0.8125rem] font-semibold leading-[1.4] tracking-[0.01em] whitespace-nowrap cursor-pointer transition-all duration-150';
     $btnPrimary = $btnDasar . ' bg-primary-600 text-white border-primary-600 shadow-[0_2px_8px_rgb(var(--primary-600-rgb)/0.25)] hover:bg-primary-700 hover:border-primary-700 hover:shadow-[0_4px_12px_rgb(var(--primary-600-rgb)/0.35)]';
     $btnDanger = $btnDasar . ' bg-red-600 text-white border-red-600 shadow-[0_2px_8px_rgba(220,38,38,0.2)] hover:bg-red-700 hover:border-red-700';
-    $btnLight = $btnDasar . ' bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300';
-    $badgeDasar = 'inline-flex items-center gap-1 rounded-full px-[0.575rem] py-[0.2rem] text-[0.7rem] font-bold leading-[1.4] tracking-[0.015em]';
-    $badgeDanger = $badgeDasar . ' bg-red-100 text-red-700';
+    $btnLight = $btnDasar . ' bg-slate-50 text-gray-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300';
+    $badgeDanger = 'inline-flex items-center gap-1 rounded-full bg-red-100 px-[0.575rem] py-[0.2rem] text-[0.7rem] font-bold leading-[1.4] tracking-[0.015em] text-red-700';
 @endphp
 
 @section('styles')
@@ -250,13 +248,13 @@
             <!-- Camera preview -->
             <div class="mt-1 mb-3" id="cameraContainer" style="display:none;">
                 <video id="videoPreview" playsinline autoplay></video>
-                <button id="btnCapture" class="{{ $btnPrimary }} w-full mt-2 rounded-xl">
+                <button id="btnCapture" class="{{ $btnPrimary }} w-full mt-2">
                     <i class="bi bi-camera-fill mr-1"></i> Ambil Foto Selfie
                 </button>
             </div>
             <canvas id="canvasCapture" class="hidden"></canvas>
             <div id="capturedWrapper" class="hidden mb-3 text-center">
-                <img id="capturedImage" class="inline-block img-fluid rounded-xl" alt="foto absen">
+                <img id="capturedImage" class="inline-block h-auto max-w-full rounded-xl" alt="foto absen">
                 <p class="text-xs text-slate-400 mt-1"><i class="bi bi-check-circle-fill text-emerald-500 mr-1"></i>Foto berhasil diambil</p>
             </div>
 
@@ -367,21 +365,21 @@
                 Swal.fire({
                     html: `
                         <div class="px-2 py-2 text-center">
-                            <div class="mb-3 d-inline-flex align-items-center justify-content-center"
+                            <div class="mb-3 inline-flex items-center justify-center"
                                  style="width:64px;height:64px;background:#fee2e2;color:#dc2626;border-radius:22px;box-shadow:0 8px 24px rgba(220,38,38,.15)">
                                 <i class="bi bi-receipt-cutoff" style="font-size:30px"></i>
                             </div>
-                            <h5 class="font-bold text-dark mb-1">Pemberitahuan Denda</h5>
-                            <p class="text-muted small mb-3">Terdapat akumulasi denda absensi yang perlu diselesaikan.</p>
-                            <div class="p-3 mb-3 text-start" style="background:#fff5f5;border:1.5px dashed #fca5a5;border-radius:18px">
-                                <div class="flex justify-content-between align-items-center mb-1">
-                                    <span class="text-muted" style="font-size:10.5px;font-weight:600;text-transform:uppercase">Sisa Denda Belum Lunas</span>
-                                    <span class="{{ $badgeDanger }} text-white px-2 py-0" style="font-size:9.5px">Belum Lunas</span>
+                            <h5 class="mb-1 text-slate-900">Pemberitahuan Denda</h5>
+                            <p class="mb-3 text-sm text-slate-500">Terdapat akumulasi denda absensi yang perlu diselesaikan.</p>
+                            <div class="mb-3 p-3 text-left" style="background:#fff5f5;border:1.5px dashed #fca5a5;border-radius:18px">
+                                <div class="mb-1 flex items-center justify-between">
+                                    <span class="text-slate-500" style="font-size:10.5px;font-weight:600;text-transform:uppercase">Sisa Denda Belum Lunas</span>
+                                    <span class="{{ $badgeDanger }}" style="font-size:9.5px">Belum Lunas</span>
                                 </div>
-                                <div class="font-bold text-danger my-1" style="font-size:24px">Rp ${sisaDenda}</div>
-                                <div class="flex justify-content-between text-muted pt-2 border-top" style="border-color:#fee2e2 !important;font-size:11px">
+                                <div class="my-1 text-red-600" style="font-size:24px">Rp ${sisaDenda}</div>
+                                <div class="flex justify-between border-t pt-2 text-slate-500" style="border-color:#fee2e2 !important;font-size:11px">
                                     <span>Total: <strong>Rp ${totalDenda}</strong></span>
-                                    <span>Terbayar: <strong class="text-success">Rp ${terbayar}</strong></span>
+                                    <span>Terbayar: <strong class="text-green-600">Rp ${terbayar}</strong></span>
                                 </div>
                             </div>
                         </div>`,
@@ -390,9 +388,9 @@
                     cancelButtonText: 'Nanti Saja',
                     buttonsStyling: false,
                     customClass: {
-                        popup: 'rounded-5 border-0 shadow-lg px-2 py-3',
-                        confirmButton: '{{ $btnDanger }} py-2 px-4 shadow-sm mr-2',
-                        cancelButton: '{{ $btnLight }} py-2 px-4 text-slate-500 font-semibold',
+                        popup: 'rounded-4xl border-0 px-2 py-3 shadow-lg',
+                        confirmButton: '{{ $btnDanger }} mr-2',
+                        cancelButton: '{{ $btnLight }}',
                     },
                 }).then(result => {
                     if (result.isConfirmed) {

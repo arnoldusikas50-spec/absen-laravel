@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Support;
 
 /**
  * statusCode/contentType/header/json/body/download/noCache.

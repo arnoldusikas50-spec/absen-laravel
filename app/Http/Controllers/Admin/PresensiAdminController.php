@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Api\TelegramBotController;
 use App\Http\Controllers\BaseController;
-use App\Http\Controllers\CronControllerController;
-use App\Http\Controllers\SchemaForge;
+use App\Http\Controllers\CronJobController;
+use App\Support\SchemaForge;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\SuratNomor;
@@ -10819,7 +10819,7 @@ class PresensiAdminController extends BaseController
         }
 
         try {
-            $cron = new CronControllerController;
+            $cron = new CronJobController;
             $body = $cron->runSemesterRecap($tahun, $semester);
 
             // runSemesterRecap() mengembalikan string status, bukan melempar

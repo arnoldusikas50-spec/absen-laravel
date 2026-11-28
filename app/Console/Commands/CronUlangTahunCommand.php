@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\CronControllerController;
+use App\Http\Controllers\CronJobController;
 use App\Services\HariSekolahService;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
@@ -46,7 +46,7 @@ class CronUlangTahunCommand extends Command
             return self::SUCCESS;
         }
 
-        $cronController = new CronControllerController;
+        $cronController = new CronJobController;
         $guruList = $cronController->getGuruUlangTahun($tanggal);
 
         if (empty($guruList)) {

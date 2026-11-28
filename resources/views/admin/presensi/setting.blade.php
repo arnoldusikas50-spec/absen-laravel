@@ -360,14 +360,14 @@
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
                                         <label class="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition-colors hover:bg-slate-100">
-                                            <i class="bi bi-upload me-1"></i>Pilih File
+                                            <i class="bi bi-upload mr-1"></i>Pilih File
                                             <input type="file" class="hidden" accept="image/png,image/jpeg,image/webp"
                                                 @change="unggahMedia($event, '{{ $field }}')">
                                         </label>
                                         <button type="button" x-show="media['{{ $field }}']" x-cloak
                                             @click="hapusMedia('{{ $field }}')"
                                             class="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-50">
-                                            <i class="bi bi-trash me-1"></i>Hapus
+                                            <i class="bi bi-trash mr-1"></i>Hapus
                                         </button>
                                         <span x-show="mediaLoading['{{ $field }}']" x-cloak class="text-[11px] text-slate-400">Mengunggah…</span>
                                     </div>

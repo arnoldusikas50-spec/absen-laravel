@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
-use App\Http\Controllers\SchemaForge;
+use App\Support\SchemaForge;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\RememberLogin;

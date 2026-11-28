@@ -53,7 +53,7 @@ class DashboardModel extends Model
     /**
      * Alias getSetting() dengan nama helper BaseController::getSettingRow().
      * langsung pada instance DashboardModel (Api/TelegramBotController,
-     * Api/WhatsappWebhookController, Backend/AuthController,
+     * Api/WhatsappWebhookController,
      * Guru/AttendanceController), jadi alias ini diperlukan agar
      * pemanggilan tersebut tidak gagal (BadMethodCallException).
      */

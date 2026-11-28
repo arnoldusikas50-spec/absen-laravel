@@ -1,5 +1,17 @@
 @extends('layouts.mobile_tw')
 
+@php
+    // Rantai utility bersama tombol dan label form mobile.
+    // Nilainya mengikuti definisi .btn-tw/.form-label-tw di layouts/mobile_tw
+    // sebelum dimigrasi supaya gaya tetap sama.
+    $btnDasar = 'inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] px-[1.1rem] py-[0.55rem] text-[0.8125rem] font-bold tracking-[0.01em] no-underline cursor-pointer select-none transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-60';
+    $btnLight = $btnDasar . ' border-slate-200 bg-slate-50 text-slate-700';
+    $btnSuccessWarna = 'border-green-600 bg-green-600 text-white shadow-[0_4px_6px_-1px_rgba(22,163,74,0.3)]';
+    $btnDangerWarna = 'border-red-600 bg-red-600 text-white shadow-[0_4px_6px_-1px_rgba(220,38,38,0.3)]';
+    $btnSuccess = $btnDasar . ' ' . $btnSuccessWarna;
+    $labelForm = 'block mb-1.5 text-[0.78rem] font-semibold text-slate-700';
+@endphp
+
 @section('styles')
 <style>
     /* ── Top bar ─────────────────────────────────── */
@@ -50,7 +62,7 @@
     <?php else: ?>
     <!-- Sub-header count -->
     <p class="text-xs text-slate-400 font-medium px-1">
-        <i class="bi bi-hourglass-split text-amber-500 me-1"></i>
+        <i class="bi bi-hourglass-split text-amber-500 mr-1"></i>
         {{ $pendingCount }} pengajuan menunggu persetujuan
     </p>
 
@@ -241,7 +253,7 @@
 
             <!-- Catatan -->
             <div class="mb-5">
-                <label class="form-label-tw">
+                <label class="{{ $labelForm }}">
                     Catatan <span class="text-slate-400 font-normal">(opsional)</span>
                 </label>
                 <textarea id="verifNote" rows="3"
@@ -252,12 +264,12 @@
             <!-- Buttons -->
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" data-tw-dismiss="modal"
-                    class="btn-tw btn-light rounded-full py-3 font-bold">
+                    class="{{ $btnLight }}">
                     Batal
                 </button>
                 <button type="button" id="verifSubmit" onclick="submitVerif()"
-                    class="btn-tw btn-success rounded-full py-3 font-bold">
-                    <i class="bi bi-check2-circle me-1"></i> Proses
+                    class="{{ $btnSuccess }}">
+                    <i class="bi bi-check2-circle mr-1"></i> Proses
                 </button>
             </div>
         </div>
@@ -284,13 +296,13 @@
             $('#verifIconWrap').removeClass('bg-red-100').addClass('bg-emerald-100');
             $('#verifIcon').removeClass('bi-x-circle text-red-600').addClass('bi-check2-circle text-emerald-600');
             $('#verifInfoBox')
-                .html('<i class="bi bi-info-circle-fill text-emerald-500 me-1"></i> Izin akan disetujui dan absensi harian akan diperbarui.')
+                .html('<i class="bi bi-info-circle-fill text-emerald-500 mr-1"></i> Izin akan disetujui dan absensi harian akan diperbarui.')
                 .removeClass('hidden border-slate-100').addClass('bg-emerald-50 border-emerald-100 text-emerald-700');
         } else {
             $('#verifIconWrap').removeClass('bg-emerald-100').addClass('bg-red-100');
             $('#verifIcon').removeClass('bi-check2-circle text-emerald-600').addClass('bi-x-circle text-red-600');
             $('#verifInfoBox')
-                .html('<i class="bi bi-exclamation-triangle-fill text-red-500 me-1"></i> Pengajuan akan ditolak dan guru akan mendapat notifikasi.')
+                .html('<i class="bi bi-exclamation-triangle-fill text-red-500 mr-1"></i> Pengajuan akan ditolak dan guru akan mendapat notifikasi.')
                 .removeClass('hidden border-slate-100 bg-emerald-50 border-emerald-100 text-emerald-700')
                 .addClass('bg-red-50 border-red-100 text-red-700');
         }
@@ -298,11 +310,11 @@
         // Submit button color
         const $btn = $('#verifSubmit');
         if (isApprove) {
-            $btn.removeClass('btn-danger').addClass('btn-success')
-                .html('<i class="bi bi-check2-circle me-1"></i> Setujui');
+            $btn.removeClass('{{ $btnDangerWarna }}').addClass('{{ $btnSuccessWarna }}')
+                .html('<i class="bi bi-check2-circle mr-1"></i> Setujui');
         } else {
-            $btn.removeClass('btn-success').addClass('btn-danger')
-                .html('<i class="bi bi-x-circle me-1"></i> Tolak');
+            $btn.removeClass('{{ $btnSuccessWarna }}').addClass('{{ $btnDangerWarna }}')
+                .html('<i class="bi bi-x-circle mr-1"></i> Tolak');
         }
 
         twModalShow('#verifModal');
@@ -336,13 +348,13 @@
                 Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal memproses', 'error');
                 $btn.prop('disabled', false)
                     .html(action === 'approve'
-                        ? '<i class="bi bi-check2-circle me-1"></i> Setujui'
-                        : '<i class="bi bi-x-circle me-1"></i> Tolak');
+                        ? '<i class="bi bi-check2-circle mr-1"></i> Setujui'
+                        : '<i class="bi bi-x-circle mr-1"></i> Tolak');
             }
         }, 'json').fail(function () {
             Swal.fire('Error', 'Gagal terhubung ke server', 'error');
             $btn.prop('disabled', false)
-                .html('<i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi');
+                .html('<i class="bi bi-arrow-clockwise mr-1"></i> Coba Lagi');
         });
     };
 

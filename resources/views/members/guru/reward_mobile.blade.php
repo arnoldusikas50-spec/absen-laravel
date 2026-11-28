@@ -190,7 +190,7 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
         </div>
         <?php if ($sisaDenda <= 0): ?>
         <div class="mt-2 pt-2 border-t border-emerald-50">
-            <span class="text-[10px] font-bold text-emerald-600"><i class="bi bi-check-circle me-1"></i>Bebas denda — pertahankan terus!</span>
+            <span class="text-[10px] font-bold text-emerald-600"><i class="bi bi-check-circle mr-1"></i>Bebas denda — pertahankan terus!</span>
         </div>
         <?php endif; ?>
     </div>
@@ -210,7 +210,7 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
             <p class="text-2xl font-extrabold text-emerald-600 m-0 leading-tight">+{{ number_format($monthlyScore['bonus'] ?? 0) }}</p>
             <p class="text-[10px] text-slate-400 m-0">pts bulan ini</p>
         </div>
-        <i class="bi bi-chevron-right text-brand-400 ms-2"></i>
+        <i class="bi bi-chevron-right text-brand-400 ml-2"></i>
     </a>
 
 </div>
@@ -302,7 +302,7 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
         <!-- Progress bar poin -->
         <div class="px-4 pb-3">
             <div class="flex justify-between text-[10px] text-slate-400 mb-1">
-                <span>{{ $canAfford ? '<span class="text-emerald-600 font-bold"><i class="bi bi-check-circle-fill me-0.5"></i> Poin mencukupi</span>' : 'Kurang <strong class="text-red-500">' . number_format($r->poin_dibutuhkan - $saldo) . '</strong> poin' }}</span>
+                <span>{{ $canAfford ? '<span class="text-emerald-600 font-bold"><i class="bi bi-check-circle-fill mr-0.5"></i> Poin mencukupi</span>' : 'Kurang <strong class="text-red-500">' . number_format($r->poin_dibutuhkan - $saldo) . '</strong> poin' }}</span>
                 <span>{{ $pctNeeded }}%</span>
             </div>
             <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -387,7 +387,7 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
                     {{ $rd->reward_nama ?? 'Reward #' . $rd->reward_id }}
                 </p>
                 <p class="text-[10px] text-slate-400 m-0 mt-0.5">
-                    <i class="bi bi-calendar3 me-1"></i>{{ date('d M Y H:i', strtotime($rd->created_at)) }}
+                    <i class="bi bi-calendar3 mr-1"></i>{{ date('d M Y H:i', strtotime($rd->created_at)) }}
                 </p>
             </div>
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold flex-shrink-0 border {{ $statusCfg['cls'] }}">
@@ -493,7 +493,7 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
             <p class="text-[10px] text-slate-400 m-0">Skor tertinggi bulan ini</p>
         </div>
         <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 text-[10px] font-bold border border-amber-100">
-            <i class="bi bi-calendar3 me-1 text-[9px]"></i>{{ $labelBulanSingkat }}
+            <i class="bi bi-calendar3 mr-1 text-[9px]"></i>{{ $labelBulanSingkat }}
         </span>
     </div>
     <div id="leaderboard-content" class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
@@ -587,7 +587,7 @@ function potongDendaLangsung(rewardId, rewardName, points, nominal) {
         html: `Anda akan menukarkan <strong>${points.toLocaleString('id-ID')} Poin</strong> untuk memotong denda sebesar <strong>Rp ${nominal.toLocaleString('id-ID')}</strong>.<br><br><span style="font-size:12px;color:#059669;font-weight:700">⚡ Denda langsung terpotong seketika</span>`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: '<i class="bi bi-check-circle me-1"></i> Ya, Potong Denda',
+        confirmButtonText: '<i class="bi bi-check-circle mr-1"></i> Ya, Potong Denda',
         cancelButtonText: 'Batal'
     }).then(r => {
         if (!r.isConfirmed) return;
@@ -713,7 +713,7 @@ function loadLeaderboard() {
                     <div class="flex-1 min-w-0">
                         <p class="font-bold text-sm text-slate-800 m-0 truncate">${escHtml(name)}</p>
                         <p class="text-[10px] text-slate-400 m-0">
-                            <i class="bi bi-patch-check-fill text-emerald-500 me-0.5"></i>
+                            <i class="bi bi-patch-check-fill text-emerald-500 mr-0.5"></i>
                             ${ontime} tepat waktu &bull; ${hadir} hadir
                         </p>
                     </div>

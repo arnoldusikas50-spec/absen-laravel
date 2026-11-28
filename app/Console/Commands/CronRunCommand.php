@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\CronControllerController;
+use App\Http\Controllers\CronJobController;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -57,7 +57,7 @@ class CronRunCommand extends Command
         }
 
         try {
-            $response = app(CronControllerController::class)->runInternal($method, $params);
+            $response = app(CronJobController::class)->runInternal($method, $params);
         } catch (\Throwable $e) {
             Log::error('[cron:run] '.$job.' gagal: '.$e->getMessage());
             $this->error('Job '.$job.' gagal: '.$e->getMessage());

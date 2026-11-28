@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\BaseController;
-use App\Http\Controllers\SchemaForge;
+use App\Support\SchemaForge;
 use App\Models\AuditLogModel;
 use App\Models\DashboardModel;
 use App\Models\LemburModel;

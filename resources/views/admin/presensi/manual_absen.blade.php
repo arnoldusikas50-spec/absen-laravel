@@ -255,21 +255,21 @@
                         <div class="grid grid-cols-2 gap-3">
                             <div x-show="jenis !== 'pulang'">
                                 <label for="inputJamMasuk" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                    <i class="bi bi-box-arrow-in-right me-1 text-emerald-600"></i>Jam Datang
+                                    <i class="bi bi-box-arrow-in-right mr-1 text-emerald-600"></i>Jam Datang
                                 </label>
                                 <input type="time" id="inputJamMasuk" x-model="jamMasuk"
                                     class="min-h-[42px] w-full rounded-lg border border-slate-200 px-3 py-2.5 text-center font-mono text-base outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200">
                             </div>
                             <div x-show="jenis !== 'masuk'">
                                 <label for="inputJamPulang" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                    <i class="bi bi-box-arrow-left me-1 text-orange-500"></i>Jam Pulang
+                                    <i class="bi bi-box-arrow-left mr-1 text-orange-500"></i>Jam Pulang
                                 </label>
                                 <input type="time" id="inputJamPulang" x-model="jamPulang"
                                     class="min-h-[42px] w-full rounded-lg border border-slate-200 px-3 py-2.5 text-center font-mono text-base outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-200">
                             </div>
                         </div>
                         <p x-show="jadwalAktif" x-cloak class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                            <i class="bi bi-clock me-1"></i>
+                            <i class="bi bi-clock mr-1"></i>
                             <span x-text="jadwalAktif ? ('Jadwal: ' + jadwalAktif.jam_masuk + ' – ' + jadwalAktif.jam_pulang + ' (' + jadwalAktif.sumber + ')') : ''"></span>
                         </p>
                     </div>
@@ -356,7 +356,7 @@
                 </div>
 
                 <p x-show="jadwalAktif" x-cloak class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                    <i class="bi bi-alarm me-1"></i>
+                    <i class="bi bi-alarm mr-1"></i>
                     <span x-text="jadwalAktif ? ('Jadwal kerja: ' + jadwalAktif.jam_masuk + ' – ' + jadwalAktif.jam_pulang + ' (' + jadwalAktif.sumber + ')') : ''"></span>
                 </p>
             </x-ui.card>

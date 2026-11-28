@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Support;
 
 use Illuminate\Database\Schema\Blueprint;
 

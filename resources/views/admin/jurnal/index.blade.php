@@ -316,7 +316,7 @@
 
             <div class="flex items-end gap-2">
                 <button type="submit" class="flex-1 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700">
-                    <i class="bi bi-search me-1"></i> Tampilkan
+                    <i class="bi bi-search mr-1"></i> Tampilkan
                 </button>
                 <a href="{{ url('admin/jurnal') }}" class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 no-underline transition-colors hover:bg-slate-200" title="Reset filter">
                     <i class="bi bi-arrow-counterclockwise"></i>
@@ -326,7 +326,7 @@
 
         @if ($adaFilter)
             <div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
-                <span class="me-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Filter aktif</span>
+                <span class="mr-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Filter aktif</span>
                 @if ($namaGuruFilter !== '')
                     <span class="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">
                         <i class="bi bi-person-fill"></i> {{ $namaGuruFilter }}
@@ -428,7 +428,7 @@
                 @if ($totalTerjadwalAkan > 0)
                     <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500"
                         title="Sesi yang jamnya belum tiba belum menagih jurnal">
-                        <i class="bi bi-clock-history me-1"></i>{{ $totalTerjadwalAkan }} sesi belum dimulai
+                        <i class="bi bi-clock-history mr-1"></i>{{ $totalTerjadwalAkan }} sesi belum dimulai
                     </span>
                 @endif
                 <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
@@ -662,7 +662,7 @@
                 </x-ui.table>
 
                 <div class="px-5 py-8 text-center text-xs text-slate-400" x-show="counts[tab] === 0" x-cloak>
-                    <i class="bi bi-funnel me-1"></i> Tidak ada sesi pada filter status ini.
+                    <i class="bi bi-funnel mr-1"></i> Tidak ada sesi pada filter status ini.
                 </div>
             @endif
         </x-ui.card>
@@ -824,7 +824,7 @@
                 </x-ui.table>
 
                 <div class="px-5 py-10 text-center text-xs text-slate-400" x-show="empty" x-cloak>
-                    <i class="bi bi-search me-1"></i> Tidak ada jurnal yang cocok dengan pencarian.
+                    <i class="bi bi-search mr-1"></i> Tidak ada jurnal yang cocok dengan pencarian.
                 </div>
             </div>
         @endif

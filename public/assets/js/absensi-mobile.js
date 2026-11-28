@@ -1034,7 +1034,7 @@ const AbsensiApp = (function () {
             buttonsStyling: false,
             customClass: {
                 popup: 'rounded-3xl border-0 shadow-lg px-2 py-3',
-                confirmButton: 'btn-tw btn-light w-full py-2.5 rounded-full font-bold text-slate-700 mt-2',
+                confirmButton: 'inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-slate-200 bg-slate-50 px-[1.1rem] py-[0.55rem] text-[0.8125rem] font-bold tracking-[0.01em] text-slate-700 no-underline cursor-pointer select-none transition-all duration-150 active:scale-[0.97] w-full mt-2',
                 actions: 'flex flex-column w-100 px-3 mt-2'
             }
         });
@@ -2116,7 +2116,7 @@ const AbsensiApp = (function () {
                             <span>Ranking Kedisiplinan</span>
                             <i class="bi bi-info-circle text-slate-400 text-[11px] shrink-0" title="Berdasarkan kedisiplinan & ketepatan waktu"></i>
                         </div>
-                        <span class="badge-tw bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-full px-2.5 py-0.5 text-[10px] font-bold shrink-0 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-[0.6rem] py-[0.2rem] text-[0.68rem] font-bold tracking-[0.015em] text-emerald-700 border border-emerald-200/80 shrink-0">
                             Top Performance
                         </span>
                     </div>
@@ -2346,7 +2346,7 @@ const AbsensiApp = (function () {
                     <div class="grow min-w-0">
                         <div class="flex justify-between items-center gap-2">
                             <div class="font-bold text-base truncate">${escHtml(fmtTglShort(r.tgl))}</div>
-                            <span class="badge-tw ${badge} rounded-full shrink-0" style="font-size:0.7rem">${text}</span>
+                            <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.68rem] font-bold tracking-[0.015em] ${badge} shrink-0" style="font-size:0.7rem">${text}</span>
                         </div>
                         <div class="text-slate-400 text-[13px] mt-1">
                             Masuk: ${fmtJam(r.jam_masuk)}
@@ -2453,7 +2453,7 @@ const AbsensiApp = (function () {
                                     <div class="font-bold truncate" style="font-size: 13px;">${tglParsed}</div>
                                     <div class="text-blue-600 font-bold uppercase" style="font-size: 11px;">${fieldLabel}</div>
                                 </div>
-                                <span class="badge-tw ${badgeClass} rounded-full shrink-0" style="font-size: 10px;">${statusLabel}</span>
+                                <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.68rem] font-bold tracking-[0.015em] ${badgeClass} shrink-0" style="font-size: 10px;">${statusLabel}</span>
                             </div>
                             <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-100 mb-2">
                                 <div class="text-slate-400 text-[13px] line-through">${escHtml(fmtJam(c.old_value))}</div>
@@ -2875,7 +2875,7 @@ const AbsensiApp = (function () {
             buttonsStyling: false,
             customClass: {
                 popup: 'rounded-3xl border-0 shadow-lg px-2 py-3',
-                confirmButton: 'btn-tw btn-brand w-full py-2.5 rounded-full font-bold shadow-sm text-white',
+                confirmButton: 'inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand-600 bg-brand-600 px-[1.1rem] py-[0.55rem] text-[0.8125rem] font-bold tracking-[0.01em] text-white no-underline cursor-pointer select-none transition-all duration-150 active:scale-[0.97] shadow-[0_4px_6px_-1px_rgb(var(--brand-600-rgb)/0.3)] w-full',
                 actions: 'flex flex-column w-100 px-3 mt-3 gap-1'
             },
             didOpen: () => {

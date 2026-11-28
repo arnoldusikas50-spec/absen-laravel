@@ -234,48 +234,6 @@
             box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
         }
 
-        /* ── Buttons ───────────────────────────────────────────── */
-        .btn-tw {
-            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-            font-weight: 700; border-radius: 9999px;
-            transition: all 0.15s; cursor: pointer;
-            text-decoration: none; user-select: none;
-            padding: 0.55rem 1.1rem; font-size: 0.8125rem;
-            border: 1.5px solid transparent; letter-spacing: 0.01em;
-        }
-        .btn-tw:active { transform: scale(0.97); }
-        .btn-tw:disabled { opacity: 0.6; cursor: not-allowed; pointer-events: none; }
-        .btn-tw-sm { padding: 0.35rem 0.8rem; font-size: 0.72rem; }
-        .btn-tw-lg { padding: 0.7rem 1.4rem; font-size: 0.9rem; }
-        .btn-primary   { color: #fff; background: var(--primary-600); border-color: var(--primary-600); box-shadow: 0 4px 6px -1px rgb(var(--primary-600-rgb) / .3); }
-        .btn-success   { color: #fff; background: #16a34a; border-color: #16a34a; box-shadow: 0 4px 6px -1px rgba(22,163,74,.3); }
-        .btn-danger    { color: #fff; background: #dc2626; border-color: #dc2626; box-shadow: 0 4px 6px -1px rgba(220,38,38,.3); }
-        .btn-warning   { color: #fff; background: #d97706; border-color: #d97706; }
-        .btn-info      { color: #fff; background: #0891b2; border-color: #0891b2; }
-        .btn-secondary { color: #fff; background: #475569; border-color: #475569; }
-        .btn-light     { color: #334155; background: #f8fafc; border-color: #e2e8f0; }
-        .btn-brand     { color: #fff; background: var(--brand-600); border-color: var(--brand-600); box-shadow: 0 4px 6px -1px rgb(var(--brand-600-rgb) / .3); }
-        .btn-outline-primary   { color: var(--primary-600); background: transparent; border-color: var(--primary-200); }
-        .btn-outline-success   { color: #16a34a; background: transparent; border-color: #bbf7d0; }
-        .btn-outline-danger    { color: #dc2626; background: transparent; border-color: #fecaca; }
-        .btn-outline-secondary { color: #475569; background: transparent; border-color: #e2e8f0; }
-
-        /* ── Badges ────────────────────────────────────────────── */
-        .badge-tw {
-            display: inline-flex; align-items: center; gap: 4px;
-            font-weight: 700; border-radius: 9999px; white-space: nowrap;
-            padding: 0.2rem 0.6rem; font-size: 0.68rem; letter-spacing: 0.015em;
-        }
-        .badge-success   { background: #dcfce7; color: #15803d; }
-        .badge-danger    { background: #fee2e2; color: #b91c1c; }
-        .badge-warning   { background: #fef3c7; color: #b45309; }
-        .badge-info      { background: #e0f2fe; color: #0369a1; }
-        .badge-primary   { background: var(--primary-100); color: var(--primary-700); }
-        .badge-secondary { background: #f1f5f9; color: #475569; }
-        .badge-purple    { background: #f3e8ff; color: #7e22ce; }
-        /* Varian lembut: warna teks datang dari utility (mis. .text-brand-600). */
-        .badge-primary-subtle { background: rgb(var(--brand-600-rgb) / 0.08); }
-
         /* ── Form ──────────────────────────────────────────────── */
         .m3-input {
             width: 100%; color: #1e293b; background: #fff; outline: none;
@@ -302,10 +260,6 @@
         .m3-check {
             cursor: pointer; flex-shrink: 0;
             width: 1.15rem; height: 1.15rem; accent-color: var(--brand-600);
-        }
-        .form-label-tw {
-            display: block; font-weight: 600; color: #334155;
-            margin-bottom: 6px; font-size: 0.78rem;
         }
 
         /* ── Modal bottom-sheet ────────────────────────────────── */
@@ -674,7 +628,7 @@
             <div style="font-weight:800;font-size:13px;color:var(--brand-800);">Install Aplikasi Presensi</div>
             <div style="font-size:11.5px;color:#78716c;">Akses lebih cepat dari layar utama HP.</div>
         </div>
-        <button id="pwa-install-btn" class="btn-tw btn-brand btn-tw-sm" type="button">Install</button>
+        <button id="pwa-install-btn" class="inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand-600 bg-brand-600 px-[0.8rem] py-[0.35rem] text-[0.72rem] font-bold tracking-[0.01em] text-white no-underline cursor-pointer select-none shadow-[0_4px_6px_-1px_rgb(var(--brand-600-rgb)/0.3)] transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-60" type="button">Install</button>
         <button id="pwa-install-close" type="button" aria-label="Tutup" style="border:none;background:transparent;color:#a8a29e;font-size:18px;line-height:1;padding:4px;">×</button>
     </div>
 

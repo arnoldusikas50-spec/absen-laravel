@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaForge;
+
 use App\Libraries\TelegramLink;
 use App\Libraries\WhatsAppLink;
 use App\Models\DashboardModel;
