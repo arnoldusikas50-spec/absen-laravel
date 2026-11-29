@@ -87,6 +87,8 @@
 
 @section('content')
 
+<div x-data="notifPage">
+
 <!-- ── Top App Bar ──────────────────────────────── -->
 <div class="top-app-bar px-4 flex items-center justify-between">
     <div class="flex items-center gap-2">
@@ -96,8 +98,8 @@
         <h1 class="text-base font-bold text-slate-800 m-0 leading-none">Notifikasi</h1>
     </div>
     <!-- Unread badge -->
-    <span id="notif-badge-top"
-        class="hidden min-w-[22px] h-[22px] px-1.5 flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
+    <span id="notif-badge-top" x-show="unreadCount > 0" x-cloak x-text="unreadCount"
+        class="min-w-[22px] h-[22px] px-1.5 flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
         0
     </span>
 </div>
@@ -208,13 +210,15 @@
     <div>
         <div class="flex items-center justify-between mb-2.5">
             <h2 class="text-xs font-bold text-slate-500 uppercase tracking-widest m-0">Aktivitas Terbaru</h2>
-            <button id="btn-mark-all" class="hidden text-[10px] font-bold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
+            <button type="button" id="btn-mark-all" x-show="unreadCount > 0" x-cloak
+                @click="markAllRead()"
+                class="text-[10px] font-bold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
                 Tandai semua dibaca
             </button>
         </div>
 
         <!-- Skeleton loading -->
-        <div id="notif-loading" class="space-y-2.5">
+        <div id="notif-loading" class="space-y-2.5" x-show="state === 'loading'">
             <?php for ($i = 0; $i < 4; $i++): ?>
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
                 <div class="skel w-11 h-11 rounded-xl flex-shrink-0"></div>
@@ -228,16 +232,81 @@
         </div>
 
         <!-- Loaded content -->
-        <div id="notification-list" class="space-y-2.5 hidden"></div>
+        <div id="notification-list" class="space-y-2.5" x-show="state !== 'loading'" x-cloak>
+
+            <template x-if="state === 'loaded' && notifications.length === 0">
+                <div class="text-center py-14 px-6">
+                    <div class="w-20 h-20 mx-auto rounded-full bg-slate-100 flex items-center justify-center mb-4">
+                        <i class="bi bi-envelope-open text-slate-400 text-3xl"></i>
+                    </div>
+                    <p class="font-bold text-slate-600 text-sm">Tidak ada notifikasi</p>
+                    <p class="text-xs text-slate-400 mt-1">Aktivitas Anda akan muncul di sini.</p>
+                </div>
+            </template>
+
+            <template x-if="state === 'error'">
+                <div class="bg-red-50 border border-red-100 rounded-2xl p-6 text-center">
+                    <i class="bi bi-wifi-off text-red-400 text-3xl"></i>
+                    <p class="text-sm font-semibold text-red-600 mt-2 mb-1">Gagal memuat notifikasi</p>
+                    <button type="button" @click="location.reload()" class="mt-2 px-4 py-1.5 bg-red-100 text-red-600 text-xs font-bold rounded-full">Coba Lagi</button>
+                </div>
+            </template>
+
+            <template x-for="section in sections" :key="section.label">
+                <div class="space-y-2.5">
+                    <div class="flex items-center gap-2 mt-1 mb-2 px-1">
+                        <i class="bi text-sm" :class="section.icon"></i>
+                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider" x-text="section.label"></span>
+                    </div>
+
+                    <template x-for="(notif, index) in section.items" :key="section.label + '-' + index">
+                        <div class="relative bg-white rounded-2xl border shadow-sm overflow-hidden pl-4 pr-3 py-3 flex items-start gap-3"
+                            :class="isUnreadCard(notif, section.alwaysUnread) ? 'notif-card-unread border-rose-200 shadow-rose-50' : 'border-slate-100'">
+                            <!-- Icon -->
+                            <div class="flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-lg border"
+                                :class="cardColors(notif.bgClass)">
+                                <i class="bi" :class="notif.icon"></i>
+                            </div>
+                            <!-- Content -->
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="font-bold text-slate-800 text-sm m-0 leading-snug" x-text="notif.title"></p>
+                                    <template x-if="isUnreadCard(notif, section.alwaysUnread)">
+                                        <span class="flex-shrink-0 w-2 h-2 rounded-full bg-rose-500 mt-1 self-start"></span>
+                                    </template>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5 mb-1.5 leading-relaxed" x-text="notif.text"></p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide"
+                                        :class="statusBadge(notif.status).cls" x-text="statusBadge(notif.status).label"></span>
+                                    <span class="flex items-center gap-1 text-[10px] text-slate-400">
+                                        <i class="bi bi-clock text-[9px]"></i>
+                                        <span x-text="notif.time"></span>
+                                    </span>
+                                </div>
+                                <template x-if="notif.action_url">
+                                    <a :href="notif.action_url" target="_blank"
+                                        class="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold no-underline shadow-sm active:scale-95 transition-transform">
+                                        <i class="bi text-xs" :class="notif.action_icon || 'bi-file-earmark-pdf-fill'"></i>
+                                        <span x-text="notif.action_label || 'Unduh'"></span>
+                                    </a>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
     </div>
+
+</div>
 
 </div>
 @endsection
 
 @section('scripts')
 <script>
-(function () {
-
+document.addEventListener('alpine:init', () => {
     // ── Color map ──────────────────────────────────────────
     const colorMap = {
         'bg-green-soft':  { bg: 'bg-emerald-50',  icon: 'text-emerald-600',  border: 'border-emerald-100' },
@@ -260,151 +329,127 @@
         'DINAS_PENDING':  { label: 'Menunggu',  cls: 'bg-slate-100 text-slate-600'     },
     };
 
-    function getColors(bgClass) {
-        return colorMap[bgClass] || { bg: 'bg-slate-50', icon: 'text-slate-500', border: 'border-slate-100' };
-    }
+    const warningTypes = ['warning', 'warning_severe', 'warning_late', 'warning_month_3', 'warning_month_7', 'warning_month_10'];
 
-    function getStatusBadge(status) {
-        const s = statusMap[status] || { label: status, cls: 'bg-slate-100 text-slate-500' };
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide ${s.cls}">${s.label}</span>`;
-    }
+    const colorsFor = (bgClass) => {
+        const c = colorMap[bgClass] || { bg: 'bg-slate-50', icon: 'text-slate-500', border: 'border-slate-100' };
 
-    // ── Load ───────────────────────────────────────────────
-    function loadNotifications() {
-        $.get('{{ url('presensi/get-notifications') }}', function (res) {
-            $('#notif-loading').hide();
-            const $list = $('#notification-list');
-            $list.removeClass('hidden');
+        return `${c.bg} ${c.icon} ${c.border}`;
+    };
 
-            if (!res.status || !res.data || res.data.length === 0) {
-                $list.html(`
-                    <div class="text-center py-14 px-6">
-                        <div class="w-20 h-20 mx-auto rounded-full bg-slate-100 flex items-center justify-center mb-4">
-                            <i class="bi bi-envelope-open text-slate-400 text-3xl"></i>
-                        </div>
-                        <p class="font-bold text-slate-600 text-sm">Tidak ada notifikasi</p>
-                        <p class="text-xs text-slate-400 mt-1">Aktivitas Anda akan muncul di sini.</p>
-                    </div>`);
-                return;
+    const statusFor = (status) => statusMap[status] || { label: status, cls: 'bg-slate-100 text-slate-500' };
+
+    // Status yang dianggap belum dibaca pada badge & penanda kartu.
+    const isPending = (notif) => notif.status === 'pending' || notif.status === 'DINAS_PENDING';
+    const isUrgent = (notif) => notif.status === 'danger' || notif.status === 'warning';
+
+    // Pending selalu di atas, lalu warning/danger, sisanya tetap urutan server.
+    const statusPriority = (notif) => {
+        if (isPending(notif)) {
+            return 0;
+        }
+
+        return isUrgent(notif) ? 1 : 2;
+    };
+
+    Alpine.data('notifPage', () => ({
+        state: 'loading',
+        notifications: [],
+        readAll: false,
+
+        init() {
+            this.load();
+        },
+
+        get unreadCount() {
+            if (this.readAll) {
+                return 0;
             }
 
-            // ── Helpers untuk menentukan apakah notif adalah "unread/pending" ──
-            const isPending = n =>
-                n.status === 'pending' || n.status === 'DINAS_PENDING';
-            const isUrgent = n =>
-                n.status === 'danger' || n.status === 'warning';
+            return this.notifications.filter((notif) => isPending(notif) || isUrgent(notif)).length;
+        },
 
-            const unread = res.data.filter(n => isPending(n) || isUrgent(n)).length;
+        get warnings() {
+            return this.notifications.filter((notif) => warningTypes.includes(notif.type));
+        },
 
-            if (unread > 0) {
-                $('#notif-badge-top').text(unread).removeClass('hidden').addClass('flex');
-                $('#btn-mark-all').removeClass('hidden');
+        get announcements() {
+            return this.notifications.filter((notif) => notif.type === 'announcement');
+        },
+
+        get others() {
+            return this.notifications
+                .filter((notif) => !warningTypes.includes(notif.type) && notif.type !== 'announcement')
+                .sort((a, b) => statusPriority(a) - statusPriority(b));
+        },
+
+        get sections() {
+            const sections = [];
+
+            if (this.warnings.length > 0) {
+                sections.push({
+                    label: 'Peringatan',
+                    icon: 'bi-exclamation-triangle-fill text-amber-500',
+                    alwaysUnread: true,
+                    items: this.warnings,
+                });
             }
 
-            const warningTypes = ['warning','warning_severe','warning_late','warning_month_3','warning_month_7','warning_month_10'];
-            const warnings     = res.data.filter(n => warningTypes.includes(n.type));
-            const announcements= res.data.filter(n => n.type === 'announcement');
-            const others       = res.data.filter(n => !warningTypes.includes(n.type) && n.type !== 'announcement');
-
-            // ── Dalam grup "Pengajuan & Status": pending selalu di atas ────
-            // Priority: pending=0, warning/danger=1, lainnya=2
-            // Dalam tiap priority, urutan dari server (created_at DESC) dipertahankan
-            const statusPriority = n => {
-                if (isPending(n))  return 0;
-                if (isUrgent(n))   return 1;
-                return 2;
-            };
-            others.sort((a, b) => statusPriority(a) - statusPriority(b));
-
-            let html = '';
-
-            if (warnings.length > 0) {
-                html += sectionHeader('bi-exclamation-triangle-fill text-amber-500', 'Peringatan');
-                warnings.forEach(n => { html += renderCard(n, true); });
-            }
-            if (others.length > 0) {
-                html += sectionHeader('bi-bell-fill text-rose-500', 'Pengajuan & Status');
-                others.forEach(n => { html += renderCard(n, isPending(n)); });
-            }
-            if (announcements.length > 0) {
-                html += sectionHeader('bi-megaphone-fill text-blue-500', 'Pengumuman');
-                announcements.forEach(n => { html += renderCard(n, false); });
+            if (this.others.length > 0) {
+                sections.push({
+                    label: 'Pengajuan & Status',
+                    icon: 'bi-bell-fill text-rose-500',
+                    alwaysUnread: false,
+                    items: this.others,
+                });
             }
 
-            $list.html(html);
-        }).fail(function () {
-            $('#notif-loading').hide();
-            $('#notification-list').removeClass('hidden').html(`
-                <div class="bg-red-50 border border-red-100 rounded-2xl p-6 text-center">
-                    <i class="bi bi-wifi-off text-red-400 text-3xl"></i>
-                    <p class="text-sm font-semibold text-red-600 mt-2 mb-1">Gagal memuat notifikasi</p>
-                    <button onclick="location.reload()" class="mt-2 px-4 py-1.5 bg-red-100 text-red-600 text-xs font-bold rounded-full">Coba Lagi</button>
-                </div>`);
-        });
-    }
+            if (this.announcements.length > 0) {
+                sections.push({
+                    label: 'Pengumuman',
+                    icon: 'bi-megaphone-fill text-blue-500',
+                    alwaysUnread: false,
+                    items: this.announcements,
+                });
+            }
 
-    // ── Section header helper ──────────────────────────────
-    function sectionHeader(iconClass, label) {
-        return `<div class="flex items-center gap-2 mt-1 mb-2 px-1">
-            <i class="bi ${iconClass} text-sm"></i>
-            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">${label}</span>
-        </div>`;
-    }
+            return sections;
+        },
 
-    // ── Render single card ─────────────────────────────────
-    function renderCard(notif, isUnread) {
-        const c = getColors(notif.bgClass);
-        const unreadBar = isUnread ? 'notif-card-unread' : '';
-        const unreadRing = isUnread ? 'border-rose-200 shadow-rose-50' : 'border-slate-100';
-        const unreadDot  = isUnread
-            ? `<span class="flex-shrink-0 w-2 h-2 rounded-full bg-rose-500 mt-1 self-start"></span>`
-            : '';
-        const actionBtn = notif.action_url
-            ? `<a href="${notif.action_url}" target="_blank" class="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold no-underline shadow-sm active:scale-95 transition-transform">
-                   <i class="bi ${notif.action_icon || 'bi-file-earmark-pdf-fill'} text-xs"></i>${notif.action_label || 'Unduh'}
-               </a>`
-            : '';
+        isUnreadCard(notif, alwaysUnread) {
+            return !this.readAll && (alwaysUnread || isPending(notif));
+        },
 
-        return `
-        <div class="relative ${unreadBar} bg-white rounded-2xl border ${unreadRing} shadow-sm overflow-hidden pl-4 pr-3 py-3 flex items-start gap-3">
-            <!-- Icon -->
-            <div class="flex-shrink-0 w-11 h-11 rounded-xl ${c.bg} ${c.icon} flex items-center justify-center text-lg border ${c.border}">
-                <i class="bi ${notif.icon}"></i>
-            </div>
-            <!-- Content -->
-            <div class="flex-1 min-w-0">
-                <div class="flex items-start justify-between gap-2">
-                    <p class="font-bold text-slate-800 text-sm m-0 leading-snug">${notif.title}</p>
-                    ${unreadDot}
-                </div>
-                <p class="text-xs text-slate-500 mt-0.5 mb-1.5 leading-relaxed">${notif.text}</p>
-                <div class="flex items-center gap-2 flex-wrap">
-                    ${getStatusBadge(notif.status)}
-                    <span class="flex items-center gap-1 text-[10px] text-slate-400">
-                        <i class="bi bi-clock text-[9px]"></i>
-                        ${notif.time}
-                    </span>
-                </div>
-                ${actionBtn}
-            </div>
-        </div>`;
-    }
+        cardColors(bgClass) {
+            return colorsFor(bgClass);
+        },
 
-    // ── Mark all read (visual only) ────────────────────────
-    $('#btn-mark-all').on('click', function () {
-        $('#notif-badge-top').addClass('hidden').removeClass('flex');
-        $(this).addClass('hidden');
-        $('.notif-card-unread').each(function () {
-            $(this).removeClass('notif-card-unread border-rose-200 shadow-rose-50')
-                   .addClass('border-slate-100');
-            $(this).find('.w-2.h-2.rounded-full.bg-rose-500').remove();
-        });
-    });
+        statusBadge(status) {
+            return statusFor(status);
+        },
 
-    // ── Init ───────────────────────────────────────────────
-    loadNotifications();
+        // Tandai semua dibaca hanya mengubah tampilan, tidak mengirim ke server.
+        markAllRead() {
+            this.readAll = true;
+        },
 
-})();
+        load() {
+            this.state = 'loading';
+
+            fetch('{{ url('presensi/get-notifications') }}', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            })
+                .then((response) => response.json())
+                .then((json) => {
+                    this.notifications = json && json.status && Array.isArray(json.data) ? json.data : [];
+                    this.state = 'loaded';
+                })
+                .catch(() => {
+                    this.state = 'error';
+                });
+        },
+    }));
+});
 </script>
 
 <script>

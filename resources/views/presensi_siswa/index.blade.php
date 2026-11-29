@@ -17,7 +17,7 @@
         jamMasuk: '{{ $jam_masuk_default ?? '07:15' }}',
         jamPulang: '{{ $jam_pulang_default ?? '14:00' }}',
         jadwal: {{ json_encode($jadwal_kerja_map ?? []) }},
-    })" x-init="init()" class="fade-in-up space-y-6 p-4 md:p-6">
+    })" class="fade-in-up space-y-6 p-4 md:p-6">
 
     {{-- Header --}}
     <div class="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs lg:flex-row lg:items-center print:hidden">

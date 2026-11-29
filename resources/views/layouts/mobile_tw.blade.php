@@ -27,7 +27,7 @@
     <!-- Ikon SVG Lucide (mask, tanpa icon font) -->
     <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
     <!-- Tailwind CSS (build lokal) -->
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/mobile.js'])
     <!-- SweetAlert2 -->
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
 
@@ -366,6 +366,7 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { scrollbar-width: none; }
         .hidden { display: none !important; }
+        [x-cloak] { display: none !important; }
     </style>
     <style>
         :root {

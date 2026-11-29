@@ -3,7 +3,7 @@
 @section('content')
 
 <div x-data="monitoringSiswa('{{ url('presensisiswa/getMonitoringHarian') }}', '{{ $tgl }}', '{{ date('Y-m-d') }}', '{{ csrf_token() }}')"
-    x-init="init()" class="fade-in-up space-y-6 p-4 md:p-6">
+    class="fade-in-up space-y-6 p-4 md:p-6">
 
     {{-- Header --}}
     <div class="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs lg:flex-row lg:items-center print:hidden">

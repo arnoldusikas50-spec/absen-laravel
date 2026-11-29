@@ -89,7 +89,7 @@ $konfigSiswa = [
 ?>
 
 <div x-data="presensiSiswa({{ json_encode($konfigSiswa) }}, '{{ url('siswa/presensi/history') }}', '{{ $bulan }}')"
-    x-init="init()" class="flex min-h-screen flex-col bg-slate-50">
+    class="flex min-h-screen flex-col bg-slate-50">
 
     {{-- ═════════ HERO ═════════ --}}
     <div class="relative overflow-hidden rounded-b-[32px] px-5 pt-[calc(22px+var(--safe-area-inset-top,0px))] pb-[52px] text-white"
