@@ -438,6 +438,22 @@ $guruNonaktif = $totalGuru - $guruAktif;
 
 @section('scripts')
 <script>
+    // POST form-encoded → JSON, tanpa jQuery. Mengembalikan
+    // { ok, status, json } agar pemanggil bisa bedakan error HTTP vs logic.
+    function postFormJson(url, data) {
+        const body = new URLSearchParams();
+        Object.entries(data).forEach(([k, v]) => { if (v !== undefined && v !== null) body.append(k, v); });
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, status: response.status, json: json };
+        }));
+    }
+
     // Pencarian, filter status, urutan kolom, nomor urut, dan paginasi
     // tabel ditangani komponen Alpine `dataTable` (resources/js/app.js).
     // Tombol NFC per baris memakai @click Alpine langsung di markup.
@@ -456,47 +472,39 @@ $guruNonaktif = $totalGuru - $guruAktif;
             reverseButtons: true
         }).then(result => {
             if (result.isConfirmed) {
-                $.ajax({
-                    url: '{{ url('dataguru/delete') }}',
-                    data: {
-                        id_guru: idGuru,
-                        '_token': '{{ csrf_token() }}'
-                    },
-                    type: "POST",
-                    dataType: "json",
-                    success: function (respon) {
-                        if (respon.status) {
-                            Swal.fire({
-                                title: "Berhasil!",
-                                text: "Data guru berhasil dihapus",
-                                icon: "success",
-                                timer: 1500,
-                                showConfirmButton: false
-                            }).then(() => {
-                                window.location.reload();
-                            });
-                        } else {
-                            if (respon.count > 0) {
-                                Swal.fire({
-                                    title: "Tidak Dapat Dihapus",
-                                    text: respon.message || "Guru ini masih memiliki data jabatan, materi, jurnal, atau forum terkait.",
-                                    icon: "warning",
-                                    showCancelButton: true,
-                                    confirmButtonText: "Lihat Detail",
-                                    cancelButtonText: "Batal"
-                                }).then((result) => {
-                                    if (result.isConfirmed) {
-                                        window.location.href = '{{ route('dataguru.detail', ['id' => '__ID__']) }}'.replace('__ID__', idGuru);
-                                    }
-                                });
-                            } else {
-                                Swal.fire("Gagal", respon.message || "Gagal menghapus data", "error");
+                postFormJson('{{ url('dataguru/delete') }}', {
+                    id_guru: idGuru,
+                    '_token': '{{ csrf_token() }}'
+                }).then((out) => {
+                    const respon = out.json;
+                    if (out.ok && respon && respon.status) {
+                        Swal.fire({
+                            title: "Berhasil!",
+                            text: "Data guru berhasil dihapus",
+                            icon: "success",
+                            timer: 1500,
+                            showConfirmButton: false
+                        }).then(() => {
+                            window.location.reload();
+                        });
+                    } else if (respon && respon.count > 0) {
+                        Swal.fire({
+                            title: "Tidak Dapat Dihapus",
+                            text: respon.message || "Guru ini masih memiliki data jabatan, materi, jurnal, atau forum terkait.",
+                            icon: "warning",
+                            showCancelButton: true,
+                            confirmButtonText: "Lihat Detail",
+                            cancelButtonText: "Batal"
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = '{{ route('dataguru.detail', ['id' => '__ID__']) }}'.replace('__ID__', idGuru);
                             }
-                        }
-                    },
-                    error: function () {
-                        Swal.fire("Error", "Terjadi kesalahan pada server", "error");
+                        });
+                    } else {
+                        Swal.fire("Gagal", (respon && respon.message) || "Gagal menghapus data", "error");
                     }
+                }).catch(() => {
+                    Swal.fire("Error", "Terjadi kesalahan pada server", "error");
                 });
             }
         });
@@ -734,13 +742,10 @@ $guruJsonList = json_encode(collect($gurus ?? [])->map(function ($g) {
             text.innerHTML = '<span class="text-blue-700 font-semibold inline-flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span> Menyimpan kartu ' + (uid ? escHtml(uid) : '') + ' ke database...</span>';
         }
 
-        $.ajax({
-            url: ASSIGN_URL,
-            type: 'POST',
-            dataType: 'json',
-            data: { id_guru: idGuru, nomor_rfid: uid, _token: CSRF },
-            success: function (res) {
-                if (res.status) {
+        postFormJson(ASSIGN_URL, { id_guru: idGuru, nomor_rfid: uid, _token: CSRF })
+            .then((out) => {
+                const res = out.json || {};
+                if (out.ok && res.status) {
                     nfcSessionCount++;
                     const countEl = document.getElementById('nfc-guru-session-count');
                     if (countEl) countEl.textContent = nfcSessionCount + ' tersimpan';
@@ -800,12 +805,11 @@ $guruJsonList = json_encode(collect($gurus ?? [])->map(function ($g) {
                         showConfirmButton: false
                     });
                 }
-            },
-            error: function () {
+            })
+            .catch(() => {
                 if (text) text.innerHTML = '<span class="text-rose-600">Gagal menghubungi server.</span>';
                 Swal.fire('Error', 'Gagal menghubungi server.', 'error');
-            }
-        });
+            });
     }
 
     function updateTableRowRfid(idGuru, uid) {

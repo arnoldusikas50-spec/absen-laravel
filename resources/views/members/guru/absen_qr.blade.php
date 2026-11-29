@@ -104,9 +104,9 @@
         <?php endif; ?>
     </div>
 
-    <script src="{{ asset('assets/plugins/jquery/jquery.min.js') }}"></script>
     <script>
-    $(document).ready(function () {
+    (function () {
+        const $ = (sel) => document.querySelector(sel);
         const TOKEN = {!! json_encode($token, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT)!!};
         const MODE = {!! json_encode($mode, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT)!!};
         const CHECKIN_URL = '{{ url('presensi/qr-checkin') }}';
@@ -131,7 +131,7 @@
             return 'Absen Sekarang';
         }
         function resultBox(ok, msg) {
-            $('#resultArea').html(
+            $('#resultArea').innerHTML =
                 '<div class="flex items-start gap-2 px-4 py-3 rounded-2xl text-xs font-bold ' +
                 (ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200') + '">' +
                 '<i class="bi ' + (ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill') + ' mt-0.5"></i>' +
@@ -139,9 +139,8 @@
             );
         }
         function setBusy(busy, label) {
-            const $btn = $('#btnAbsen');
-            $btn.prop('disabled', busy);
-            $('#btnText').html(busy ? '<span class="spin"></span> Memproses...' : escHtml(label || defaultLabel()));
+            $('#btnAbsen').disabled = busy;
+            $('#btnText').innerHTML = busy ? '<span class="spin"></span> Memproses...' : escHtml(label || defaultLabel());
         }
 
         // ── Gerbang jurnal ──
@@ -233,7 +232,7 @@
                 isi.push(labelGrup('Menunggu validasi', menunggu.length, isi.length === 0) + menunggu.map(rowValidasi).join(''));
             }
 
-            $('#resultArea').html(
+            $('#resultArea').innerHTML =
                 '<div class="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200">' +
                 '<div class="flex items-start gap-2">' +
                 '<i class="bi bi-journal-text mt-0.5" style="font-size:16px;color:#b45309;"></i>' +
@@ -251,24 +250,41 @@
         // ── GPS: kunci sekali + refresh tiap 30 dtk ──
         function refreshGps() {
             if (!('geolocation' in navigator)) {
-                $('#gps-dot').attr('class', 'step-dot bg-red-500');
-                $('#gps-text').text('Perangkat tak mendukung GPS');
+                $('#gps-dot').className = 'step-dot bg-red-500';
+                $('#gps-text').textContent = 'Perangkat tak mendukung GPS';
                 return;
             }
             navigator.geolocation.getCurrentPosition(function (pos) {
                 gpsFix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-                $('#gps-dot').attr('class', 'step-dot bg-emerald-500');
-                $('#gps-text').text('GPS terkunci (±' + Math.round(pos.coords.accuracy) + 'm)');
+                $('#gps-dot').className = 'step-dot bg-emerald-500';
+                $('#gps-text').textContent = 'GPS terkunci (±' + Math.round(pos.coords.accuracy) + 'm)';
             }, function () {
-                $('#gps-dot').attr('class', 'step-dot bg-red-500');
-                $('#gps-text').text('GPS belum aktif — izinkan akses lokasi');
+                $('#gps-dot').className = 'step-dot bg-red-500';
+                $('#gps-text').textContent = 'GPS belum aktif — izinkan akses lokasi';
             }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
         }
         refreshGps();
         setInterval(refreshGps, 30000);
 
         // ── Absen masuk / pulang ──
-        $('#btnAbsen').on('click', function () {
+        function postForm(url, data) {
+            const body = new URLSearchParams();
+            Object.entries(data).forEach(([k, v]) => { if (v !== undefined) body.append(k, v); });
+            return fetch(url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: body,
+            }).then((response) => {
+                const status = response.status;
+                return response.text().then((text) => {
+                    let json = null, parsererror = false;
+                    try { json = JSON.parse(text); } catch (e) { parsererror = true; }
+                    return { ok: response.ok && json !== null, status: status, json: json, parsererror: parsererror };
+                });
+            });
+        }
+
+        $('#btnAbsen').addEventListener('click', function () {
             if (MODE === 'done') {
                 resultBox(false, 'Absen masuk dan pulang hari ini sudah tercatat.');
                 return;
@@ -288,59 +304,71 @@
             payload[CSRF_NAME] = CSRF_HASH;
 
             const endpoint = MODE === 'checkout' ? CHECKOUT_URL : CHECKIN_URL;
-            var kirim = function (cobaUlang) {
-                $.post(endpoint, payload, function (res) {
+            const handleFail = function (code, textStatus, resErr) {
+                if (code === 403) {
                     setBusy(false);
+                    resultBox(false, 'Token keamanan kedaluwarsa (HTTP 403). Muat ulang halaman lalu coba lagi.');
+                    return;
+                }
+                if (code === 429) {
+                    setBusy(false);
+                    resultBox(false, 'Terlalu banyak percobaan. Tunggu 1 menit lalu coba lagi.');
+                    return;
+                }
+                let detail = '';
+                if (resErr && resErr.message) detail = ': ' + resErr.message;
+                resultBox(false, 'Gagal terhubung ke server (HTTP ' + (code || '0') + ')' + detail);
+            };
+            const kirim = function (cobaUlang) {
+                postForm(endpoint, payload).then((out) => {
+                    const res = out.json;
+                    const code = out.status;
+                    // Token basi (halaman lama terbuka): segarkan sekali lalu ulangi.
+                    if (!out.ok && code === 403 && !cobaUlang) {
+                        fetch(CSRF_REFRESH_URL, { headers: { 'Accept': 'application/json' } })
+                            .then((r) => r.ok ? r.json() : null)
+                            .then((segar) => {
+                                if (segar && segar.status && segar.csrfHash) {
+                                    CSRF_HASH = segar.csrfHash;
+                                    payload[CSRF_NAME] = CSRF_HASH;
+                                    kirim(true);
+                                } else {
+                                    setBusy(false);
+                                    resultBox(false, 'Sesi berakhir. Muat ulang halaman lalu coba lagi.');
+                                }
+                            })
+                            .catch(() => {
+                                setBusy(false);
+                                resultBox(false, 'Sesi berakhir. Muat ulang halaman lalu coba lagi.');
+                            });
+                        return;
+                    }
+                    setBusy(false);
+                    if (out.parsererror || code === 401 || code === 419) {
+                        resultBox(false, 'Sesi Anda berakhir atau respons server tidak valid. Muat ulang halaman lalu coba lagi.');
+                        return;
+                    }
+                    if (!out.ok) {
+                        handleFail(code, out.parsererror ? 'parsererror' : 'error', res);
+                        return;
+                    }
                     if (res && res.status) {
                         resultBox(true, res.message || 'Absen berhasil.');
-                        $('#btnText').text(MODE === 'checkout' ? '✔ Absen Pulang Berhasil' : '✔ Absen Berhasil');
-                        $('#btnAbsen').prop('disabled', true);
+                        $('#btnText').textContent = MODE === 'checkout' ? '✔ Absen Pulang Berhasil' : '✔ Absen Berhasil';
+                        $('#btnAbsen').disabled = true;
                     } else {
                         if (!gerbangJurnal(res)) {
                             resultBox(false, (res && res.message) || 'Gagal memproses absen.');
                         }
                     }
-                }, 'json').fail(function (jqXHR, textStatus) {
-                    const code = jqXHR ? jqXHR.status : 0;
-                    // Token basi (halaman lama terbuka): segarkan sekali lalu ulangi.
-                    if (code === 403 && !cobaUlang) {
-                        $.getJSON(CSRF_REFRESH_URL, function (segar) {
-                            if (segar && segar.status && segar.csrfHash) {
-                                CSRF_HASH = segar.csrfHash;
-                                payload[CSRF_NAME] = CSRF_HASH;
-                                kirim(true);
-                            } else {
-                                setBusy(false);
-                                resultBox(false, 'Sesi berakhir. Muat ulang halaman lalu coba lagi.');
-                            }
-                        }).fail(function () {
-                            setBusy(false);
-                            resultBox(false, 'Sesi berakhir. Muat ulang halaman lalu coba lagi.');
-                        });
-                        return;
-                    }
+                }).catch(() => {
                     setBusy(false);
-                    if (textStatus === 'parsererror' || code === 401 || code === 419) {
-                        resultBox(false, 'Sesi Anda berakhir atau respons server tidak valid. Muat ulang halaman lalu coba lagi.');
-                        return;
-                    }
-                    if (code === 403) {
-                        resultBox(false, 'Token keamanan kedaluwarsa (HTTP 403). Muat ulang halaman lalu coba lagi.');
-                        return;
-                    }
-                    if (code === 429) {
-                        resultBox(false, 'Terlalu banyak percobaan. Tunggu 1 menit lalu coba lagi.');
-                        return;
-                    }
-                    let detail = '';
-                    const resErr = jqXHR && jqXHR.responseJSON;
-                    if (resErr && resErr.message) detail = ': ' + resErr.message;
-                    resultBox(false, 'Gagal terhubung ke server (HTTP ' + (code || '0') + ')' + detail);
+                    resultBox(false, 'Gagal terhubung ke server (HTTP 0)');
                 });
             };
             kirim(false);
         });
-    });
+    })();
     </script>
 </body>
 </html>

@@ -626,6 +626,22 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
 @section('scripts')
 <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function postForm(url, formOrData) {
+        const body = formOrData instanceof FormData ? formOrData : new URLSearchParams(formOrData);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, json: json };
+        }));
+    }
+
     let regStream = null;
     let regInterval = null;
     let regModelsLoaded = false;
@@ -645,187 +661,220 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
 
             Swal.fire({ title: 'Mengunggah...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
-            $.ajax({
-                url: '{{ url('presensi/upload-foto') }}',
-                type: 'POST', data: formData, processData: false, contentType: false,
-                success: function (res) {
-                    if (res.status) {
+            postForm('{{ url('presensi/upload-foto') }}', formData)
+                .then((out) => {
+                    const res = out.json;
+                    if (out.ok && res && res.status) {
                         Swal.fire('Sukses', 'Foto profil diperbarui', 'success').then(() => location.reload());
                     } else {
-                        Swal.fire('Gagal', res.message, 'error');
+                        Swal.fire('Gagal', (res && res.message) || 'Upload gagal', 'error');
                     }
-                }
-            });
+                })
+                .catch(() => Swal.fire('Gagal', 'Tidak bisa menghubungi server', 'error'));
         }
     }
 
     // ── Form Edit Profil ───────────────────────────────────
-    $('#formEditProfile').on('submit', function (e) {
+    const formEditProfile = $('#formEditProfile');
+    formEditProfile.addEventListener('submit', function (e) {
         e.preventDefault();
         // Validasi ringan ID Telegram sebelum ke server (server tetap memvalidasi).
-        const tgInput = $('#formEditProfile input[name="telegram_id"]');
-        if (tgInput.length) {
-            const raw = (tgInput.val() || '').replace(/[\s@]/g, '').trim();
+        const tgInput = this.querySelector('input[name="telegram_id"]');
+        if (tgInput) {
+            const raw = (tgInput.value || '').replace(/[\s@]/g, '').trim();
             if (raw !== '' && !/^-?\d{1,20}$/.test(raw)) {
                 Swal.fire('ID Telegram tidak valid', 'Isi hanya angka, boleh diawali tanda minus. Contoh: 123456789', 'warning');
                 return;
             }
         }
         // Nomor WA: hanya digit setelah tanda baca dibuang.
-        const waInput = $('#formEditProfile input[name="wa_number"]');
-        if (waInput.length) {
-            const digits = (waInput.val() || '').replace(/\D/g, '');
+        const waInput = this.querySelector('input[name="wa_number"]');
+        if (waInput) {
+            const digits = (waInput.value || '').replace(/\D/g, '');
             if (digits !== '' && digits.length < 7) {
                 Swal.fire('Nomor WhatsApp tidak valid', 'Nomor terlalu pendek. Contoh: 081234567890', 'warning');
                 return;
             }
         }
-        const data = $(this).serialize() + '&_token={{ csrf_token() }}';
-        $.post('{{ url('presensi/update-profile') }}', data, function (res) {
-            if (res.status) Swal.fire('Tersimpan', res.message, 'success').then(() => location.reload());
-            else Swal.fire('Gagal', res.message, 'error');
-        });
+        const data = new FormData(this);
+        data.append('_token', '{{ csrf_token() }}');
+        postForm('{{ url('presensi/update-profile') }}', data)
+            .then((out) => {
+                const res = out.json;
+                if (out.ok && res && res.status) Swal.fire('Tersimpan', res.message, 'success').then(() => location.reload());
+                else Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan', 'error');
+            })
+            .catch(() => Swal.fire('Gagal', 'Tidak bisa menghubungi server', 'error'));
     });
 
     // ── Cek Kirim Pesan Telegram ───────────────────────────
     // Memastikan chat id benar-benar bisa dikirimi pesan, bukan sekadar
     // tersimpan di database. Simpan profil dulu bila ID baru diisi.
-    $('#btn-tg-test').on('click', function () {
-        const btn = $(this);
+    const tgTestBtn = $('#btn-tg-test');
+    if (tgTestBtn) tgTestBtn.addEventListener('click', function () {
+        const btn = this;
         const st = $('#tg-test-status');
-        const raw = ($('#formEditProfile input[name="telegram_id"]').val() || '').replace(/[\s@]/g, '').trim();
+        const tgField = $('#formEditProfile').querySelector('input[name="telegram_id"]');
+        const raw = ((tgField ? tgField.value : '') || '').replace(/[\s@]/g, '').trim();
         const saved = {!! json_script((string) ($guru->telegram_id ?? '')) !!};
 
         if (raw !== '' && raw !== saved) {
             st.textContent = 'Simpan profil dulu';
-            st.removeClass('text-emerald-600 text-rose-600').addClass('text-amber-600');
+            st.classList.remove('text-emerald-600', 'text-rose-600');
+            st.classList.add('text-amber-600');
             return;
         }
         if (raw === '' && saved === '') {
             st.textContent = 'ID Telegram masih kosong';
-            st.removeClass('text-emerald-600 text-rose-600 text-amber-600').addClass('text-amber-600');
+            st.classList.remove('text-emerald-600', 'text-rose-600', 'text-amber-600');
+            st.classList.add('text-amber-600');
             return;
         }
 
-        btn.prop('disabled', true).html('<span class="btn-spinner"></span> Mengirim...');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="btn-spinner"></span> Mengirim...';
         st.textContent = '';
 
-        $.post('{{ url('presensi/telegram-test') }}', {
-            '_token': '{{ csrf_token() }}'
-        }, function (res) {
-            btn.prop('disabled', false).html('<i class="bi bi-send"></i> Cek Kirim Pesan');
-            if (res && res.status) {
-                st.textContent = 'Terkirim ✓';
-                st.removeClass('text-rose-600 text-amber-600').addClass('text-emerald-600');
-                Swal.fire('Pesan terkirim', res.message || 'Cek chat Telegram Anda.', 'success');
-            } else {
+        postForm('{{ url('presensi/telegram-test') }}', { '_token': '{{ csrf_token() }}' })
+            .then((out) => {
+                const res = out.json;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-send"></i> Cek Kirim Pesan';
+                if (out.ok && res && res.status) {
+                    st.textContent = 'Terkirim ✓';
+                    st.classList.remove('text-rose-600', 'text-amber-600');
+                    st.classList.add('text-emerald-600');
+                    Swal.fire('Pesan terkirim', res.message || 'Cek chat Telegram Anda.', 'success');
+                } else {
+                    st.textContent = 'Gagal';
+                    st.classList.remove('text-emerald-600', 'text-amber-600');
+                    st.classList.add('text-rose-600');
+                    Swal.fire('Gagal mengirim', (res && res.message) || 'Telegram menolak pengiriman.', 'error');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-send"></i> Cek Kirim Pesan';
                 st.textContent = 'Gagal';
-                st.removeClass('text-emerald-600 text-amber-600').addClass('text-rose-600');
-                Swal.fire('Gagal mengirim', (res && res.message) || 'Telegram menolak pengiriman.', 'error');
-            }
-        }).fail(function () {
-            btn.prop('disabled', false).html('<i class="bi bi-send"></i> Cek Kirim Pesan');
-            st.textContent = 'Gagal';
-            st.removeClass('text-emerald-600 text-amber-600').addClass('text-rose-600');
-            Swal.fire('Gagal', 'Tidak bisa menghubungi server.', 'error');
-        });
+                st.classList.remove('text-emerald-600', 'text-amber-600');
+                st.classList.add('text-rose-600');
+                Swal.fire('Gagal', 'Tidak bisa menghubungi server.', 'error');
+            });
     });
 
     // ── Cek Kirim Pesan WhatsApp ───────────────────────────
     // Memastikan nomor tujuan benar-benar bisa dikirimi pesan. Nomor WA
     // punya jeda: guru mengisi kolom, menekan Simpan, lalu baru bisa cek.
-    $('#btn-wa-test').on('click', function () {
-        const btn = $(this);
+    const waTestBtn = $('#btn-wa-test');
+    if (waTestBtn) waTestBtn.addEventListener('click', function () {
+        const btn = this;
         const st = $('#wa-test-status');
-        const raw = ($('#formEditProfile input[name="wa_number"]').val() || '').replace(/\D/g, '');
+        const waField = $('#formEditProfile').querySelector('input[name="wa_number"]');
+        const raw = ((waField ? waField.value : '') || '').replace(/\D/g, '');
         const saved = {!! json_script((string) ($waNotifNumber ?? '')) !!};
 
         if (raw !== saved) {
             st.textContent = 'Simpan profil dulu';
-            st.removeClass('text-emerald-600 text-rose-600').addClass('text-amber-600');
+            st.classList.remove('text-emerald-600', 'text-rose-600');
+            st.classList.add('text-amber-600');
             return;
         }
         if (raw === '') {
             st.textContent = 'Nomor masih kosong';
-            st.removeClass('text-emerald-600 text-rose-600 text-amber-600').addClass('text-amber-600');
+            st.classList.remove('text-emerald-600', 'text-rose-600', 'text-amber-600');
+            st.classList.add('text-amber-600');
             return;
         }
 
-        btn.prop('disabled', true).html('<span class="btn-spinner"></span> Mengirim...');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="btn-spinner"></span> Mengirim...';
         st.textContent = '';
 
-        $.post('{{ url('presensi/wa-test') }}', {
-            '_token': '{{ csrf_token() }}'
-        }, function (res) {
-            btn.prop('disabled', false).html('<i class="bi bi-send"></i> Cek Kirim Pesan');
-            if (res && res.status) {
-                st.textContent = 'Terkirim ✓';
-                st.removeClass('text-rose-600 text-amber-600').addClass('text-emerald-600');
-                Swal.fire('Pesan terkirim', res.message || 'Cek WhatsApp Anda.', 'success');
-            } else {
+        postForm('{{ url('presensi/wa-test') }}', { '_token': '{{ csrf_token() }}' })
+            .then((out) => {
+                const res = out.json;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-send"></i> Cek Kirim Pesan';
+                if (out.ok && res && res.status) {
+                    st.textContent = 'Terkirim ✓';
+                    st.classList.remove('text-rose-600', 'text-amber-600');
+                    st.classList.add('text-emerald-600');
+                    Swal.fire('Pesan terkirim', res.message || 'Cek WhatsApp Anda.', 'success');
+                } else {
+                    st.textContent = 'Gagal';
+                    st.classList.remove('text-emerald-600', 'text-amber-600');
+                    st.classList.add('text-rose-600');
+                    Swal.fire('Gagal mengirim', (res && res.message) || 'Gateway menolak pengiriman.', 'error');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-send"></i> Cek Kirim Pesan';
                 st.textContent = 'Gagal';
-                st.removeClass('text-emerald-600 text-amber-600').addClass('text-rose-600');
-                Swal.fire('Gagal mengirim', (res && res.message) || 'Gateway menolak pengiriman.', 'error');
-            }
-        }).fail(function () {
-            btn.prop('disabled', false).html('<i class="bi bi-send"></i> Cek Kirim Pesan');
-            st.textContent = 'Gagal';
-            st.removeClass('text-emerald-600 text-amber-600').addClass('text-rose-600');
-            Swal.fire('Gagal', 'Tidak bisa menghubungi server.', 'error');
-        });
+                st.classList.remove('text-emerald-600', 'text-amber-600');
+                st.classList.add('text-rose-600');
+                Swal.fire('Gagal', 'Tidak bisa menghubungi server.', 'error');
+            });
     });
 
     // ── Form Edit Login ────────────────────────────────────
-    $('#formEditLogin').on('submit', function (e) {
+    const formEditLogin = $('#formEditLogin');
+    formEditLogin.addEventListener('submit', function (e) {
         e.preventDefault();
         const formData = new FormData(this);
         formData.append('_token', '{{ csrf_token() }}');
-        $.ajax({
-            url: '{{ url('presensi/update-login') }}',
-            type: 'POST', data: formData, processData: false, contentType: false,
-            success: function (res) {
-                if (res.status) Swal.fire('Berhasil', 'Login diperbarui', 'success').then(() => location.reload());
-                else Swal.fire('Gagal', res.message, 'error');
-            }
-        });
+        postForm('{{ url('presensi/update-login') }}', formData)
+            .then((out) => {
+                const res = out.json;
+                if (out.ok && res && res.status) Swal.fire('Berhasil', 'Login diperbarui', 'success').then(() => location.reload());
+                else Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan', 'error');
+            })
+            .catch(() => Swal.fire('Gagal', 'Tidak bisa menghubungi server', 'error'));
     });
 
     // ── Init ───────────────────────────────────────────────
-    $(function () {
-        preloadFaceModels();
-        checkFaceStatus();
-    });
+    // Script berada di akhir body — DOM sudah siap.
+    preloadFaceModels();
+    checkFaceStatus();
 
     // Status wajah milik sendiri (diisi checkFaceStatus)
     let faceState = { hasFace: false, pending: false };
 
     async function checkFaceStatus() {
         try {
-            const res = await $.get('{{ url('presensi/face-status') }}');
+            const response = await fetch('{{ url('presensi/face-status') }}', {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok) return;
+            const res = await response.json();
             if (res.status && res.data) {
                 const data = res.data;
                 faceState.hasFace = !!data.has_face;
                 faceState.pending = data.pending_request === 'pending';
                 if (data.has_face) {
-                    $('#faceLabel').text('Perbarui Wajah');
-                    $('#faceSubLabel').text('Wajah sudah terdaftar');
-                    $('#faceIconBox')
-                        .removeClass('bg-emerald-50')
-                        .addClass('bg-orange-50')
-                        .html('<i class="bi bi-shield-check text-orange-600 text-lg"></i>');
+                    const faceLabel = $('#faceLabel');
+                    const faceSubLabel = $('#faceSubLabel');
+                    const faceIconBox = $('#faceIconBox');
+                    faceLabel.textContent = 'Perbarui Wajah';
+                    faceSubLabel.textContent = 'Wajah sudah terdaftar';
+                    faceIconBox.classList.remove('bg-emerald-50');
+                    faceIconBox.classList.add('bg-orange-50');
+                    faceIconBox.innerHTML = '<i class="bi bi-shield-check text-orange-600 text-lg"></i>';
 
                     if (data.pending_request === 'pending') {
-                        $('#faceLabel').text('Pengajuan Ulang Ditunda');
-                        $('#faceSubLabel').text('Menunggu persetujuan admin');
-                        $('#faceIconBox')
-                            .removeClass('bg-orange-50')
-                            .addClass('bg-amber-50')
-                            .html('<i class="bi bi-hourglass-split text-amber-600 text-lg"></i>');
-                        $('#faceChevron').hide();
-                        $('#faceStatusAlert')
-                            .removeClass('hidden')
-                            .find('span')
-                            .text('Pengajuan ulang wajah Anda sedang menunggu persetujuan admin.');
+                        faceLabel.textContent = 'Pengajuan Ulang Ditunda';
+                        faceSubLabel.textContent = 'Menunggu persetujuan admin';
+                        faceIconBox.classList.remove('bg-orange-50');
+                        faceIconBox.classList.add('bg-amber-50');
+                        faceIconBox.innerHTML = '<i class="bi bi-hourglass-split text-amber-600 text-lg"></i>';
+                        const chevron = $('#faceChevron');
+                        if (chevron) chevron.style.display = 'none';
+                        const alert = $('#faceStatusAlert');
+                        if (alert) {
+                            alert.classList.remove('hidden');
+                            const span = alert.querySelector('span');
+                            if (span) span.textContent = 'Pengajuan ulang wajah Anda sedang menunggu persetujuan admin.';
+                        }
                     }
                 }
             }
@@ -853,12 +902,14 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
         const video = document.getElementById('regVideo');
         const canvas = document.getElementById('regCanvas');
 
-        $('#regSuccess').removeClass('show');
-        $('#regFail').removeClass('show');
-        $('#regFlash').removeClass('fire');
-        $('#regFaceStatus').html('<i class="bi bi-arrow-repeat mr-1"></i> Mengakses kamera...');
-        $('#regLoadingBar').hide();
-        $('#regOval').removeClass('face-ok');
+        const regSuccess = $('#regSuccess');
+        const regFail = $('#regFail');
+        regSuccess.classList.remove('show');
+        regFail.classList.remove('show');
+        $('#regFlash').classList.remove('fire');
+        $('#regFaceStatus').innerHTML = '<i class="bi bi-arrow-repeat mr-1"></i> Mengakses kamera...';
+        $('#regLoadingBar').style.display = 'none';
+        $('#regOval').classList.remove('face-ok');
         updateRegDots(0);
         regCaptureStarted = false;
 
@@ -882,17 +933,17 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
             };
 
             if (!regModelsLoaded) {
-                $('#regFaceStatus').html('<i class="bi bi-arrow-repeat mr-1"></i> Memuat model AI...');
-                $('#regLoadingBar').show();
+                $('#regFaceStatus').innerHTML = '<i class="bi bi-arrow-repeat mr-1"></i> Memuat model AI...';
+                $('#regLoadingBar').style.display = '';
                 await preloadFaceModels();
-                $('#regLoadingBar').hide();
+                $('#regLoadingBar').style.display = 'none';
                 if (!regModelsLoaded) {
                     showRegFail('Gagal memuat model AI. Periksa koneksi internet.');
                     return;
                 }
             }
 
-            $('#regFaceStatus').html('<i class="bi bi-phone mr-1"></i> Arahkan wajah ke dalam bingkai');
+            $('#regFaceStatus').innerHTML = '<i class="bi bi-phone mr-1"></i> Arahkan wajah ke dalam bingkai';
             startRegDetection(video, canvas, displaySize);
 
         } catch (e) {
@@ -932,12 +983,12 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
                     const resized = faceapi.resizeResults(detections, displaySize);
                     faceapi.draw.drawDetections(canvas, resized);
 
-                    $('#regOval').addClass('face-ok');
+                    $('#regOval').classList.add('face-ok');
                     stableFrames++;
                     detectedCount++;
 
                     if (detectedCount === 1) {
-                        $('#regFaceStatus').html('<i class="bi bi-person-check mr-1"></i> Wajah terdeteksi');
+                        $('#regFaceStatus').innerHTML = '<i class="bi bi-person-check mr-1"></i> Wajah terdeteksi';
                     }
 
                     const dots = Math.min(Math.floor(stableFrames / 2) + 1, 5);
@@ -945,14 +996,14 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
 
                     if (stableFrames >= REQUIRED_STABLE && !regCaptureStarted) {
                         regCaptureStarted = true;
-                        $('#regFaceStatus').html('<i class="bi bi-check2-circle mr-1"></i> Mengambil data wajah...');
+                        $('#regFaceStatus').innerHTML = '<i class="bi bi-check2-circle mr-1"></i> Mengambil data wajah...';
                         captureRegFace(video);
                     }
                 } else {
                     stableFrames = 0;
-                    $('#regOval').removeClass('face-ok');
+                    $('#regOval').classList.remove('face-ok');
                     if (detectedCount > 0) {
-                        $('#regFaceStatus').html('<i class="bi bi-phone mr-1"></i> Wajah tidak terlihat, arahkan ke bingkai');
+                        $('#regFaceStatus').innerHTML = '<i class="bi bi-phone mr-1"></i> Wajah tidak terlihat, arahkan ke bingkai';
                         updateRegDots(0);
                         detectedCount = 0;
                     }
@@ -991,31 +1042,27 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
             const csrf = '_token';
             const hash = '{{ csrf_token() }}';
 
-            $('#regFaceStatus').html('<i class="bi bi-cloud-arrow-up mr-1"></i> Menyimpan data...');
+            $('#regFaceStatus').innerHTML = '<i class="bi bi-cloud-arrow-up mr-1"></i> Menyimpan data...';
 
-            $.post('{{ url('presensi/register-face') }}',
-                { face_descriptor: descriptor, [csrf]: hash },
-                function (res) {
-                    if (res.status) {
-                        $('#regSuccess .check-icon').html('<i class="bi bi-check-lg"></i>');
-                        $('#regSuccess h5').text('Wajah Berhasil Disimpan!');
-                        $('#regSuccess p').text('Data biometrik langsung aktif untuk verifikasi absensi.');
-                        $('#regSuccess').addClass('show');
+            postForm('{{ url('presensi/register-face') }}', { face_descriptor: descriptor, [csrf]: hash })
+                .then((out) => {
+                    const res = out.json;
+                    if (out.ok && res && res.status) {
+                        $('#regSuccess .check-icon').innerHTML = '<i class="bi bi-check-lg"></i>';
+                        $('#regSuccess h5').textContent = 'Wajah Berhasil Disimpan!';
+                        $('#regSuccess p').textContent = 'Data biometrik langsung aktif untuk verifikasi absensi.';
+                        $('#regSuccess').classList.add('show');
                         closeRegStream();
                         setTimeout(() => {
                             document.getElementById('faceRegisterModal').classList.remove('show');
-                            $('#regSuccess').removeClass('show');
+                            $('#regSuccess').classList.remove('show');
                             location.reload();
                         }, 2500);
                     } else {
-                        showRegFail(res.message || 'Gagal mendaftarkan wajah');
+                        showRegFail((res && res.message) || 'Gagal mendaftarkan wajah');
                     }
-                }, 'json'
-            ).fail(function (xhr) {
-                let msg = 'Gagal terhubung ke server';
-                try { const r = JSON.parse(xhr.responseText); msg = r.message || msg; } catch (e) {}
-                showRegFail(msg);
-            });
+                })
+                .catch(() => showRegFail('Gagal terhubung ke server'));
 
         } catch (err) {
             showRegFail('Gagal memproses wajah: ' + err.message);
@@ -1035,10 +1082,10 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
     }
 
     function showRegFail(msg) {
-        $('#regFailMsg').text(msg);
-        $('#regFail').addClass('show');
-        $('#regFaceStatus').html('<i class="bi bi-exclamation-circle mr-1"></i> ' + msg);
-        $('#regOval').removeClass('face-ok');
+        $('#regFailMsg').textContent = msg;
+        $('#regFail').classList.add('show');
+        $('#regFaceStatus').innerHTML = '<i class="bi bi-exclamation-circle mr-1"></i> ' + msg;
+        $('#regOval').classList.remove('face-ok');
     }
 
     function closeRegStream() {
@@ -1053,15 +1100,15 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
     function closeRegCamera() {
         closeRegStream();
         document.getElementById('faceRegisterModal').classList.remove('show');
-        $('#regSuccess').removeClass('show');
-        $('#regFail').removeClass('show');
+        $('#regSuccess').classList.remove('show');
+        $('#regFail').classList.remove('show');
         regCaptureStarted = false;
     }
 
     function retryRegisterFace() {
-        $('#regFail').removeClass('show');
-        $('#regOval').removeClass('face-ok');
-        $('#regFaceStatus').html('<i class="bi bi-phone mr-1"></i> Arahkan wajah ke dalam bingkai');
+        $('#regFail').classList.remove('show');
+        $('#regOval').classList.remove('face-ok');
+        $('#regFaceStatus').innerHTML = '<i class="bi bi-phone mr-1"></i> Arahkan wajah ke dalam bingkai';
         updateRegDots(0);
         regCaptureStarted = false;
         startRegDetection(

@@ -351,124 +351,139 @@ $smtVal  = e($smt_active->smt ?? '-');
 
 @section('scripts')
 <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function postForm(url, formOrData) {
+        const body = formOrData instanceof FormData ? formOrData : new URLSearchParams(formOrData);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, status: response.status, json: json };
+        }));
+    }
+
     const jenjang = '{{ $setting->jenjang ?? '3' }}';
     let lvl, jml, char, awal, formatAngka;
     let tempArrKelas = [];
 
-    $(document).ready(function () {
-        // Pencarian, filter tingkat/wali, chip tingkat, nomor urut, dan
-        // paginasi tabel ditangani komponen Alpine `dataTable`
-        // (resources/js/app.js) — tidak ada lagi DataTables di halaman ini.
+    // Script berada di akhir body — DOM sudah siap.
+    // Pencarian, filter tingkat/wali, chip tingkat, nomor urut, dan
+    // paginasi tabel ditangani komponen Alpine `dataTable`
+    // (resources/js/app.js) — tidak ada lagi DataTables di halaman ini.
 
-        // Delete handler
-        $(document).on('click', '.hapuskelas', function () {
-            const kelasId = $(this).data('id');
-            const namaKelas = $(this).data('nama') || '';
-            Swal.fire({
-                title: "Hapus Kelas " + namaKelas + "?",
-                html: '<div class="text-sm text-slate-500">Kelas beserta pemetaan siswa di semester ini akan dihapus.<br><b class="text-rose-600">Tindakan tidak dapat dibatalkan.</b></div>',
-                icon: "warning",
-                showCancelButton: true,
-                confirmButtonColor: "#e11d48",
-                cancelButtonColor: "#64748b",
-                confirmButtonText: '<i class="bi bi-trash mr-1"></i> Ya, Hapus!',
-                cancelButtonText: "Batal",
-                reverseButtons: true,
-                customClass: { popup: 'rounded-2xl' }
-            }).then(result => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: appUrl + 'datakelas/hapus/' + kelasId,
-                        method: "POST",
-                        dataType: "json",
-                        beforeSend: () => Swal.showLoading(),
-                        success: function (respon) {
-                            if (respon.kelas) {
-                                Swal.fire({ icon: "success", title: "Terhapus", text: "Kelas " + namaKelas + " berhasil dihapus", timer: 1500, showConfirmButton: false }).then(() => location.reload());
-                            } else {
-                                Swal.fire("Gagal", respon.message || "Tidak bisa menghapus kelas", "error");
-                            }
-                        },
-                        error: function () { Swal.fire("Error", "Gagal menghubungi server", "error"); }
-                    });
-                }
-            });
-        });
-
-        // ── Bulk modal logic ──────────────────────
-        $('#formatAngka').change(function () {
-            formatAngka = $(this).val();
-            const opsiLevel = $('#level');
-            opsiLevel.empty().append('<option value="" selected disabled>Pilih Level Kelas</option>');
-            let arrLvl = [];
-            if (jenjang === '1') arrLvl = ['1','2','3','4','5','6'];
-            else if (jenjang === '2') arrLvl = ['7','8','9'];
-            else arrLvl = ['10','11','12'];
-            const fmt = (v) => formatAngka === 'romawi' ? toRoman(v) : v;
-            arrLvl.forEach(lv => opsiLevel.append(`<option value="${lv}">${fmt(lv)}</option>`));
-            triggerGenerate();
-        });
-        $('#char').change(function () {
-            char = $(this).val();
-            const opsiAwal = $('#awal');
-            opsiAwal.empty().append('<option disabled selected value="">Pilih awal</option>');
-            if (char === 'angka') {
-                for (let i=1;i<=20;i++) opsiAwal.append(`<option value="${i}">${i}</option>`);
-            } else if (char === 'huruf') {
-                "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(s => opsiAwal.append(`<option value="${s}">${s}</option>`));
+    // Delete handler
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.hapuskelas');
+        if (!btn) return;
+        const kelasId = btn.dataset.id;
+        const namaKelas = btn.dataset.nama || '';
+        Swal.fire({
+            title: "Hapus Kelas " + namaKelas + "?",
+            html: '<div class="text-sm text-slate-500">Kelas beserta pemetaan siswa di semester ini akan dihapus.<br><b class="text-rose-600">Tindakan tidak dapat dibatalkan.</b></div>',
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#e11d48",
+            cancelButtonColor: "#64748b",
+            confirmButtonText: '<i class="bi bi-trash mr-1"></i> Ya, Hapus!',
+            cancelButtonText: "Batal",
+            reverseButtons: true,
+            customClass: { popup: 'rounded-2xl' }
+        }).then(result => {
+            if (result.isConfirmed) {
+                Swal.showLoading();
+                postForm(appUrl + 'datakelas/hapus/' + kelasId, {})
+                    .then((out) => {
+                        const respon = out.json;
+                        if (out.ok && respon && respon.kelas) {
+                            Swal.fire({ icon: "success", title: "Terhapus", text: "Kelas " + namaKelas + " berhasil dihapus", timer: 1500, showConfirmButton: false }).then(() => location.reload());
+                        } else {
+                            Swal.fire("Gagal", (respon && respon.message) || "Tidak bisa menghapus kelas", "error");
+                        }
+                    })
+                    .catch(() => Swal.fire("Error", "Gagal menghubungi server", "error"));
             }
-            triggerGenerate();
         });
-        $('#level, #jumlah, #char, #awal, #formatAngka').on('change input', triggerGenerate);
-        $('#awal, #level, #jumlah').on('change input', triggerGenerate);
+    });
 
-        function triggerGenerate(){
-            lvl = $('#level').val();
-            jml = $('#jumlah').val();
-            char = $('#char').val();
-            awal = $('#awal').val();
-            formatAngka = $('#formatAngka').val();
-            if (lvl && jml && char && awal && formatAngka) generateNamaKelas();
-            else {
-                $('#hasil-kelas').html('<span class="text-xs text-slate-400 italic">Lengkapi semua pilihan untuk melihat preview…</span>');
-                $('#previewCount').text('0');
-                tempArrKelas = [];
-            }
+    // ── Bulk modal logic ──────────────────────
+    const formatAngkaSelect = $('#formatAngka');
+    formatAngkaSelect.addEventListener('change', function () {
+        formatAngka = this.value;
+        const opsiLevel = $('#level');
+        opsiLevel.innerHTML = '<option value="" selected disabled>Pilih Level Kelas</option>';
+        let arrLvl = [];
+        if (jenjang === '1') arrLvl = ['1','2','3','4','5','6'];
+        else if (jenjang === '2') arrLvl = ['7','8','9'];
+        else arrLvl = ['10','11','12'];
+        const fmt = (v) => formatAngka === 'romawi' ? toRoman(v) : v;
+        arrLvl.forEach(lv => opsiLevel.add(new Option(`${fmt(lv)}`, lv)));
+        triggerGenerate();
+    });
+    $('#char').addEventListener('change', function () {
+        char = this.value;
+        const opsiAwal = $('#awal');
+        opsiAwal.innerHTML = '<option disabled selected value="">Pilih awal</option>';
+        if (char === 'angka') {
+            for (let i=1;i<=20;i++) opsiAwal.add(new Option(`${i}`, `${i}`));
+        } else if (char === 'huruf') {
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(s => opsiAwal.add(new Option(s, s)));
         }
+        triggerGenerate();
+    });
+    ['#level', '#jumlah', '#char', '#awal', '#formatAngka'].forEach((sel) => {
+        const node = $(sel);
+        if (!node) return;
+        node.addEventListener('change', triggerGenerate);
+        node.addEventListener('input', triggerGenerate);
+    });
 
-        $('#bulk-create').submit(function (e) {
-            e.preventDefault();
-            if (tempArrKelas.length === 0) {
-                Swal.fire("Perhatian", "Tidak ada kelas yang akan dibuat. Lengkapi form terlebih dahulu.", "warning");
-                return;
-            }
-            const modalEl = document.getElementById('bulkModal');
-            let formData = new FormData(this);
-            formData.append('kelas', JSON.stringify(tempArrKelas));
-            $.ajax({
-                url: appUrl + 'datakelas/bulk_create',
-                method: "POST",
-                data: formData,
-                processData: false,
-                contentType: false,
-                dataType: "json",
-                beforeSend: function () { Swal.fire({ title: 'Memproses...', allowOutsideClick: false, didOpen: () => Swal.showLoading() }); },
-                success: function (respon) {
-                    AdminUI.modal.close(modalEl);
-                    if (respon.success) {
-                        Swal.fire({ icon: "success", title: "Berhasil", text: respon.message || (respon.insert + " kelas berhasil ditambahkan"), timer: 2000, showConfirmButton: false }).then(() => location.reload());
-                    } else { Swal.fire("Gagal", respon.message || "Gagal menyimpan data", "error"); }
-                },
-                error: function () { AdminUI.modal.close(modalEl); Swal.fire("Error", "Terjadi kesalahan pada server — hubungi administrator", "error"); }
-            });
-        });
+    function triggerGenerate(){
+        lvl = $('#level').value;
+        jml = $('#jumlah').value;
+        char = $('#char').value;
+        awal = $('#awal').value;
+        formatAngka = $('#formatAngka').value;
+        if (lvl && jml && char && awal && formatAngka) generateNamaKelas();
+        else {
+            $('#hasil-kelas').innerHTML = '<span class="text-xs text-slate-400 italic">Lengkapi semua pilihan untuk melihat preview…</span>';
+            $('#previewCount').textContent = '0';
+            tempArrKelas = [];
+        }
+    }
+
+    $('#bulk-create').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (tempArrKelas.length === 0) {
+            Swal.fire("Perhatian", "Tidak ada kelas yang akan dibuat. Lengkapi form terlebih dahulu.", "warning");
+            return;
+        }
+        const modalEl = document.getElementById('bulkModal');
+        const formData = new FormData(this);
+        formData.append('kelas', JSON.stringify(tempArrKelas));
+        Swal.fire({ title: 'Memproses...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        postForm(appUrl + 'datakelas/bulk_create', formData)
+            .then((out) => {
+                AdminUI.modal.close(modalEl);
+                const respon = out.json;
+                if (out.ok && respon && respon.success) {
+                    Swal.fire({ icon: "success", title: "Berhasil", text: respon.message || (respon.insert + " kelas berhasil ditambahkan"), timer: 2000, showConfirmButton: false }).then(() => location.reload());
+                } else {
+                    Swal.fire("Gagal", (respon && respon.message) || "Gagal menyimpan data", "error");
+                }
+            })
+            .catch(() => { AdminUI.modal.close(modalEl); Swal.fire("Error", "Terjadi kesalahan pada server — hubungi administrator", "error"); });
     });
 
     function generateNamaKelas() {
         tempArrKelas = [];
         const jumlah = parseInt(jml);
         if (isNaN(jumlah) || jumlah < 1 || jumlah > 20) {
-            $('#hasil-kelas').html('<span class="text-xs text-rose-500">Jumlah harus 1–20</span>');
+            $('#hasil-kelas').innerHTML = '<span class="text-xs text-rose-500">Jumlah harus 1–20</span>';
             return;
         }
         const hasil = [];
@@ -491,8 +506,8 @@ $smtVal  = e($smt_active->smt ?? '-');
                 hasil.push(name);
             }
         }
-        $('#previewCount').text(hasil.length);
-        $('#hasil-kelas').html(hasil.map(n => `<span class="bulk-chip inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-blue-200 text-blue-700 shadow-sm">${n}</span>`).join(' '));
+        $('#previewCount').textContent = hasil.length;
+        $('#hasil-kelas').innerHTML = hasil.map(n => `<span class="bulk-chip inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-blue-200 text-blue-700 shadow-sm">${n}</span>`).join(' ');
     }
     function toRoman(num) {
         const roman=[['M',1000],['CM',900],['D',500],['CD',400],['C',100],['XC',90],['L',50],['XL',40],['X',10],['IX',9],['V',5],['IV',4],['I',1]];

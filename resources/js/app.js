@@ -4,7 +4,7 @@ import Alpine from 'alpinejs';
  * Interaksi backend dikelola state Alpine.js: sidebar (drawer mobile +
  * collapse desktop), menu pengguna, modal, tab, dropdown, dan collapse.
  *
- * API lama tetap tersedia — AdminUI.*, bootstrap.Modal, jQuery.modal(),
+ * API lama tetap tersedia — AdminUI.*, bootstrap.Modal,
  * toggleSidebar(), closeSidebar(), toggleUserMenu() — karena puluhan
  * halaman Blade masih memanggilnya. Semua jalur itu kini menuju state
  * Alpine yang sama, jadi tidak ada dua sumber kebenaran.
@@ -73,10 +73,6 @@ const resolveElement = (target) => {
         return target;
     }
 
-    if (target.jquery) {
-        return target.get(0);
-    }
-
     if (typeof target === 'string') {
         const selector = target.trim();
 
@@ -127,7 +123,6 @@ const showModal = (target) => {
     modal.setAttribute('aria-modal', 'true');
     syncBodyScroll();
     modal.dispatchEvent(new CustomEvent('app:modal-shown', { bubbles: true }));
-    window.jQuery?.(modal).trigger('shown');
 };
 
 const hideModal = (target) => {
@@ -144,7 +139,6 @@ const hideModal = (target) => {
     openModals.delete(modal);
     syncBodyScroll();
     modal.dispatchEvent(new CustomEvent('app:modal-hidden', { bubbles: true }));
-    window.jQuery?.(modal).trigger('hidden');
 
     const previous = modalFocus.get(modal);
     modalFocus.delete(modal);
@@ -651,25 +645,6 @@ window.bootstrap.Modal.getInstance = function (element) {
 window.bootstrap.Modal.getOrCreateInstance = function (element) {
     return new window.bootstrap.Modal(element);
 };
-
-if (window.jQuery) {
-    window.jQuery.fn.modal = function (action) {
-        // function() biasa (bukan arrow) agar `this` = elemen DOM di each().
-        return this.each(function () {
-            if (action === 'show') {
-                showModal(this);
-            } else if (action === 'toggle') {
-                toggleModal(this);
-            } else {
-                hideModal(this);
-            }
-        });
-    };
-
-    if (!window.jQuery.fn.appModal) {
-        window.jQuery.fn.appModal = window.jQuery.fn.modal;
-    }
-}
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.modal').forEach((modal) => {

@@ -522,6 +522,23 @@
 
 @section('scripts')
 <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const el = (id) => document.getElementById(id);
+
+    function postForm(url, formOrData) {
+        const body = formOrData instanceof FormData ? formOrData : new URLSearchParams(formOrData);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, json: json };
+        }));
+    }
+
     let currentDaySelected = '{{ $today }}';
     const dayLabels = { '1': 'Senin', '2': 'Selasa', '3': 'Rabu', '4': 'Kamis', '5': 'Jumat', '6': 'Sabtu' };
 
@@ -560,31 +577,32 @@
     }
 
     function updateActiveDayUI() {
-        $('#activeDayLabel').text(dayLabels[scheduleState.day] || '-');
-        $('.day-chip-btn').each(function() {
-            const isActive = String($(this).data('day')) === String(scheduleState.day);
-            $(this).toggleClass('active', isActive);
-            $(this).attr('aria-selected', isActive ? 'true' : 'false');
+        el('activeDayLabel').textContent = dayLabels[scheduleState.day] || '-';
+        $$('.day-chip-btn').forEach(function (btn) {
+            const isActive = String(btn.dataset.day) === String(scheduleState.day);
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
         });
     }
 
     function rebuildFilterOptions() {
-        const $kelas = $('#filterKelas');
-        const $mapel = $('#filterMapel');
+        const kelasSelect = el('filterKelas');
+        const mapelSelect = el('filterMapel');
+        if (!kelasSelect || !mapelSelect) return;
 
         const selectedKelas = scheduleState.filterKelas;
         const selectedMapel = scheduleState.filterMapel;
 
         // Populate Kelas options if empty
-        if ($kelas.find('option').length <= 1) {
-            $kelas.find('option:not(:first)').remove();
+        if (kelasSelect.options.length <= 1) {
+            while (kelasSelect.options.length > 1) kelasSelect.remove(1);
             Object.entries(allKelas || {})
                 .sort((a, b) => {
                     const byName = kelasCollator.compare(String(a[1] ?? ''), String(b[1] ?? ''));
                     return byName !== 0 ? byName : (Number(a[0]) - Number(b[0]));
                 })
                 .forEach(([id, name]) => {
-                    $kelas.append(new Option(`Kelas ${name}`, id));
+                    kelasSelect.add(new Option(`Kelas ${name}`, id));
                 });
         }
 
@@ -600,31 +618,33 @@
             });
         }
 
-        $mapel.find('option:not(:first)').remove();
+        while (mapelSelect.options.length > 1) mapelSelect.remove(1);
         Object.entries(allowedMapels)
             .sort((a, b) => String(a[1]).localeCompare(String(b[1])))
             .forEach(([id, name]) => {
-                $mapel.append(new Option(name, id));
+                mapelSelect.add(new Option(name, id));
             });
 
         if (selectedMapel && allowedMapels[selectedMapel]) {
-            $mapel.val(selectedMapel);
+            mapelSelect.value = selectedMapel;
         } else {
             scheduleState.filterMapel = '';
-            $mapel.val('');
+            mapelSelect.value = '';
         }
     }
 
     function loadJadwal(day) {
-        $('#skeleton-container').show();
-        $('#schedule-container').find('.schedule-card, .fade-in-item').remove();
-        $('#resultCount').html('<span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span><span>Memuat jadwal...</span>');
+        el('skeleton-container').style.display = '';
+        $$('#schedule-container .schedule-card, #schedule-container .fade-in-item').forEach((n) => n.remove());
+        el('resultCount').innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span><span>Memuat jadwal...</span>';
 
-        $.ajax({
-            url: `{{ url('guru/jadwal/get_jadwal') }}/${day}`,
-            method: 'GET',
-            success: function(res) {
-                $('#skeleton-container').hide();
+        fetch(`{{ url('guru/jadwal/get_jadwal') }}/${day}`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        }).then((response) => {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+        }).then((res) => {
+                el('skeleton-container').style.display = 'none';
                 scheduleState.day = String(day);
                 updateActiveDayUI();
                 if (res && res.status) {
@@ -633,10 +653,9 @@
                     scheduleState.raw = [];
                     applyFiltersAndRender();
                 }
-            },
-            error: function() {
-                $('#skeleton-container').hide();
-                $('#resultCount').text('Gagal memuat');
+            }).catch(() => {
+                el('skeleton-container').style.display = 'none';
+                el('resultCount').textContent = 'Gagal memuat';
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         title: 'Kesalahan',
@@ -644,8 +663,7 @@
                         icon: 'error'
                     });
                 }
-            }
-        });
+            });
     }
 
     function ingestJadwal(data) {
@@ -701,8 +719,8 @@
     }
 
     function applyFiltersAndRender() {
-        const container = $('#schedule-container');
-        container.find('.schedule-card, .fade-in-item').remove();
+        const container = el('schedule-container');
+        $$('#schedule-container .schedule-card, #schedule-container .fade-in-item').forEach((n) => n.remove());
 
         const q = (scheduleState.query || '').trim().toLowerCase();
         const kelasFilter = scheduleState.filterKelas;
@@ -716,8 +734,8 @@
             return hay.includes(q);
         });
 
-        $('#clearSearchBtn').toggleClass('hidden', !q);
-        $('#resultCount').html(`<span>${filtered.length} jadwal ditemukan</span>`);
+        el('clearSearchBtn').classList.toggle('hidden', !q);
+        el('resultCount').innerHTML = `<span>${filtered.length} jadwal ditemukan</span>`;
 
         if (scheduleState.raw.length === 0) {
             const template = document.getElementById('empty-state-template').content.cloneNode(true);
@@ -731,33 +749,37 @@
             return;
         }
 
-        filtered.forEach((item, index) => {
+        filtered.forEach((item) => {
             if (item.id_mapel < 0) {
                 // Break item
                 const template = document.getElementById('break-item-template').content.cloneNode(true);
-                const $item = $(template.firstElementChild);
-                $item.find('.time-label').text(`${item.dari} - ${item.sampai}`);
-                container.append($item);
+                const itemEl = template.firstElementChild;
+                itemEl.querySelector('.time-label').textContent = `${item.dari} - ${item.sampai}`;
+                container.append(itemEl);
             } else {
                 // Regular KBM or personal schedule item
                 const template = document.getElementById('schedule-item-template').content.cloneNode(true);
-                const $item = $(template.firstElementChild);
+                const itemEl = template.firstElementChild;
 
-                $item.find('.time-label').text(`${item.dari} - ${item.sampai}`);
-                $item.find('.subject-name').text(item.mapelName);
-                $item.find('.jam-ke-badge').text(item.jam_ke ? `Jam ${item.jam_ke}` : 'KBM');
-                $item.find('.class-name span').text(`Kelas ${item.kelasName}`);
+                itemEl.querySelector('.time-label').textContent = `${item.dari} - ${item.sampai}`;
+                itemEl.querySelector('.subject-name').textContent = item.mapelName;
+                itemEl.querySelector('.jam-ke-badge').textContent = item.jam_ke ? `Jam ${item.jam_ke}` : 'KBM';
+                itemEl.querySelector('.class-name span').textContent = `Kelas ${item.kelasName}`;
 
-                if (item.ruangan) {
-                    $item.find('.room-info').show().find('.room-name').text(item.ruangan);
-                } else {
-                    $item.find('.room-info').remove();
+                const roomInfo = itemEl.querySelector('.room-info');
+                if (roomInfo) {
+                    roomInfo.style.display = '';
+                    roomInfo.querySelector('.room-name').textContent = item.ruangan;
                 }
 
                 // Personal badge
                 if (item.is_pribadi == 1) {
-                    $item.find('.schedule-tag-wrap').html('<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px] border border-indigo-100"><i class="bi bi-person-fill"></i> Mandiri</span>');
-                    $item.find('.status-hint').text('Jadwal Mandiri');
+                    const tagWrap = itemEl.querySelector('.schedule-tag-wrap');
+                    if (tagWrap) {
+                        tagWrap.innerHTML = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px] border border-indigo-100"><i class="bi bi-person-fill"></i> Mandiri</span>';
+                    }
+                    const statusHint = itemEl.querySelector('.status-hint');
+                    if (statusHint) statusHint.textContent = 'Jadwal Mandiri';
                 }
 
                 // Link shortcut to Isi Jurnal (form langsung terisi)
@@ -766,129 +788,163 @@
                 if (item.id_mapel) jurnalParams.set('mapel', item.id_mapel);
                 const jadwalId = item.id_jadwal || item.id;
                 if (item.is_pribadi != 1 && jadwalId) jurnalParams.set('id_jadwal', jadwalId);
-                $item.find('.btn-jurnal-link').attr('href', `{{ url('guru/jurnal/create') }}?${jurnalParams.toString()}`);
+                const jurnalLink = itemEl.querySelector('.btn-jurnal-link');
+                if (jurnalLink) jurnalLink.href = `{{ url('guru/jurnal/create') }}?${jurnalParams.toString()}`;
 
-                container.append($item);
+                container.append(itemEl);
             }
         });
     }
 
-    $(document).ready(function() {
-        updateActiveDayUI();
-        rebuildFilterOptions();
-        loadJadwal(currentDaySelected);
+    // Script berada di akhir body — DOM sudah siap.
+    updateActiveDayUI();
+    rebuildFilterOptions();
+    loadJadwal(currentDaySelected);
 
-        // Segmented Tab Switcher
-        $('#tabBtnKbm').on('click', function() {
-            $(this).addClass('bg-white text-blue-700 shadow-sm font-bold').removeClass('text-slate-500 font-semibold');
-            $('#tabBtnMandiri').removeClass('bg-white text-blue-700 shadow-sm font-bold').addClass('text-slate-500 font-semibold');
-            $('#sectionKbm').removeClass('hidden');
-            $('#sectionMandiri').addClass('hidden');
-            if (typeof haptic === 'function') haptic();
-        });
+    const tabBtnKbm = el('tabBtnKbm');
+    const tabBtnMandiri = el('tabBtnMandiri');
+    const btnHeaderTambah = el('btnHeaderTambah');
+    const sectionKbm = el('sectionKbm');
+    const sectionMandiri = el('sectionMandiri');
 
-        $('#tabBtnMandiri, #btnHeaderTambah').on('click', function(e) {
-            if (e.target.id === 'btnHeaderTambah' && $('#sectionMandiri').is(':visible')) {
+    function showTab(which) {
+        const kbmActive = 'bg-white text-blue-700 shadow-sm font-bold';
+        const kbmInactive = 'text-slate-500 font-semibold';
+        if (which === 'kbm') {
+            tabBtnKbm.classList.add(...kbmActive.split(' '));
+            tabBtnKbm.classList.remove(...kbmInactive.split(' '));
+            tabBtnMandiri.classList.remove(...kbmActive.split(' '));
+            tabBtnMandiri.classList.add(...kbmInactive.split(' '));
+            sectionKbm.classList.remove('hidden');
+            sectionMandiri.classList.add('hidden');
+        } else {
+            tabBtnMandiri.classList.add(...kbmActive.split(' '));
+            tabBtnMandiri.classList.remove(...kbmInactive.split(' '));
+            tabBtnKbm.classList.remove(...kbmActive.split(' '));
+            tabBtnKbm.classList.add(...kbmInactive.split(' '));
+            sectionMandiri.classList.remove('hidden');
+            sectionKbm.classList.add('hidden');
+        }
+        if (typeof haptic === 'function') haptic();
+    }
+
+    // Segmented Tab Switcher
+    if (tabBtnKbm) tabBtnKbm.addEventListener('click', () => showTab('kbm'));
+
+    if (tabBtnMandiri) {
+        tabBtnMandiri.addEventListener('click', () => showTab('mandiri'));
+    }
+    if (btnHeaderTambah) {
+        btnHeaderTambah.addEventListener('click', function (e) {
+            if (sectionMandiri && !sectionMandiri.classList.contains('hidden')) {
                 // If already on mandiri tab, open modal directly
                 resetPribadiForm();
                 twModalShow('#modalJadwalPribadi');
                 return;
             }
-            $('#tabBtnMandiri').addClass('bg-white text-blue-700 shadow-sm font-bold').removeClass('text-slate-500 font-semibold');
-            $('#tabBtnKbm').removeClass('bg-white text-blue-700 shadow-sm font-bold').addClass('text-slate-500 font-semibold');
-            $('#sectionMandiri').removeClass('hidden');
-            $('#sectionKbm').addClass('hidden');
-            if (typeof haptic === 'function') haptic();
+            showTab('mandiri');
         });
+    }
 
-        // Day Selector Button
-        $('.day-chip-btn').on('click', function() {
-            $('.day-chip-btn').removeClass('active');
-            $(this).addClass('active');
-            currentDaySelected = $(this).data('day');
+    // Day Selector Button
+    $$('.day-chip-btn').forEach((btn) => {
+        btn.addEventListener('click', function () {
+            $$('.day-chip-btn').forEach((b) => b.classList.remove('active'));
+            this.classList.add('active');
+            currentDaySelected = this.dataset.day;
 
             scheduleState.query = '';
             scheduleState.filterKelas = '';
             scheduleState.filterMapel = '';
-            $('#searchInput').val('');
-            $('#filterKelas').val('');
-            $('#filterMapel').val('');
+            el('searchInput').value = '';
+            el('filterKelas').value = '';
+            el('filterMapel').value = '';
 
             loadJadwal(currentDaySelected);
             if (typeof haptic === 'function') haptic();
         });
+    });
 
-        // Search Input
-        $('#searchInput').on('input', debounce(function() {
-            scheduleState.query = String($(this).val() || '');
-            applyFiltersAndRender();
-        }, 120));
+    // Search Input
+    const searchInput = el('searchInput');
+    searchInput.addEventListener('input', debounce(function () {
+        scheduleState.query = String(this.value || '');
+        applyFiltersAndRender();
+    }, 120));
 
-        $('#clearSearchBtn').on('click', function() {
-            $('#searchInput').val('');
-            scheduleState.query = '';
-            applyFiltersAndRender();
-            $('#searchInput').trigger('focus');
-        });
+    el('clearSearchBtn').addEventListener('click', function () {
+        searchInput.value = '';
+        scheduleState.query = '';
+        applyFiltersAndRender();
+        searchInput.focus();
+    });
 
-        // Filters
-        $('#filterKelas').on('change', function() {
-            scheduleState.filterKelas = String($(this).val() || '');
-            rebuildFilterOptions();
-            applyFiltersAndRender();
-        });
+    // Filters
+    el('filterKelas').addEventListener('change', function () {
+        scheduleState.filterKelas = String(this.value || '');
+        rebuildFilterOptions();
+        applyFiltersAndRender();
+    });
 
-        $('#filterMapel').on('change', function() {
-            scheduleState.filterMapel = String($(this).val() || '');
-            applyFiltersAndRender();
-        });
+    el('filterMapel').addEventListener('change', function () {
+        scheduleState.filterMapel = String(this.value || '');
+        applyFiltersAndRender();
+    });
 
-        $(document).on('click', '#btnResetFilter', function() {
-            $('#searchInput').val('');
-            $('#filterKelas').val('');
-            $('#filterMapel').val('');
-            scheduleState.query = '';
-            scheduleState.filterKelas = '';
-            scheduleState.filterMapel = '';
-            rebuildFilterOptions();
-            applyFiltersAndRender();
-        });
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('#btnResetFilter');
+        if (!btn) return;
+        searchInput.value = '';
+        el('filterKelas').value = '';
+        el('filterMapel').value = '';
+        scheduleState.query = '';
+        scheduleState.filterKelas = '';
+        scheduleState.filterMapel = '';
+        rebuildFilterOptions();
+        applyFiltersAndRender();
+    });
 
-        // Personal Schedule Modal Form
-        function resetPribadiForm() {
-            $('#jp_id').val('');
-            $('#modalTitle').text('Tambah Jadwal Mandiri');
-            $('#jp_hari').val(currentDaySelected || '1');
-            $('#jp_jam_mulai').val('');
-            $('#jp_jam_selesai').val('');
-            $('#jp_id_mapel').val('');
-            $('#jp_id_kelas').val('');
-            $('#jp_ruangan').val('');
+    // Personal Schedule Modal Form
+    function resetPribadiForm() {
+        el('jp_id').value = '';
+        el('modalTitle').textContent = 'Tambah Jadwal Mandiri';
+        el('jp_hari').value = currentDaySelected || '1';
+        el('jp_jam_mulai').value = '';
+        el('jp_jam_selesai').value = '';
+        el('jp_id_mapel').value = '';
+        el('jp_id_kelas').value = '';
+        el('jp_ruangan').value = '';
+    }
+
+    el('btnTambahJadwalPribadi').addEventListener('click', function () {
+        resetPribadiForm();
+        twModalShow('#modalJadwalPribadi');
+    });
+
+    // Edit Personal Schedule
+    const myScheduleList = el('myScheduleList');
+    myScheduleList.addEventListener('click', function (e) {
+        const editBtn = e.target.closest('.btn-edit-pribadi');
+        if (editBtn) {
+            const item = editBtn.closest('.my-schedule-item');
+            const d = item ? item.dataset : {};
+            el('jp_id').value = String(d.id || '');
+            el('modalTitle').textContent = 'Edit Jadwal Mandiri';
+            el('jp_hari').value = String(d.hari || '1');
+            el('jp_jam_mulai').value = String(d.jamMulai || d['jam-mulai'] || '');
+            el('jp_jam_selesai').value = String(d.jamSelesai || d['jam-selesai'] || '');
+            el('jp_id_mapel').value = String(d.idMapel || d['id-mapel'] || '');
+            el('jp_id_kelas').value = String(d.idKelas || d['id-kelas'] || '');
+            el('jp_ruangan').value = String(d.ruangan || '');
+            twModalShow('#modalJadwalPribadi');
+            return;
         }
 
-        $('#btnTambahJadwalPribadi').on('click', function() {
-            resetPribadiForm();
-            twModalShow('#modalJadwalPribadi');
-        });
-
-        // Edit Personal Schedule
-        $('#myScheduleList').on('click', '.btn-edit-pribadi', function() {
-            const $item = $(this).closest('.my-schedule-item');
-            $('#jp_id').val(String($item.data('id') || ''));
-            $('#modalTitle').text('Edit Jadwal Mandiri');
-            $('#jp_hari').val(String($item.data('hari') || '1'));
-            $('#jp_jam_mulai').val(String($item.data('jam-mulai') || ''));
-            $('#jp_jam_selesai').val(String($item.data('jam-selesai') || ''));
-            $('#jp_id_mapel').val(String($item.data('id-mapel') || ''));
-            $('#jp_id_kelas').val(String($item.data('id-kelas') || ''));
-            $('#jp_ruangan').val(String($item.data('ruangan') || ''));
-            twModalShow('#modalJadwalPribadi');
-        });
-
-        // Delete Personal Schedule
-        $('#myScheduleList').on('click', '.btn-delete-pribadi', function() {
-            const $item = $(this).closest('.my-schedule-item');
-            const id = String($item.data('id') || '');
+        const delBtn = e.target.closest('.btn-delete-pribadi');
+        if (delBtn) {
+            const item = delBtn.closest('.my-schedule-item');
+            const d = item ? item.dataset : {};
+            const id = String(d.id || '');
             if (!id) return;
 
             Swal.fire({
@@ -907,31 +963,34 @@
             }).then((result) => {
                 if (!result.isConfirmed) return;
                 Swal.fire({ title: 'Menghapus...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
-                $.post('{{ url('guru/jadwal/pribadi/delete') }}', {
-                    id: id,
-                    '_token': '{{ csrf_token() }}'
-                }, function(res) {
-                    if (res && res.status) {
-                        Swal.fire({
-                            title: 'Berhasil',
-                            text: res.message || 'Jadwal berhasil dihapus',
-                            icon: 'success',
-                            timer: 1200,
-                            showConfirmButton: false
-                        }).then(() => location.reload());
-                    } else {
-                        Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menghapus jadwal', 'error');
-                    }
-                }).fail(() => Swal.fire('Error', 'Gagal terhubung ke server', 'error'));
+                postForm('{{ url('guru/jadwal/pribadi/delete') }}', { id: id, '_token': '{{ csrf_token() }}' })
+                    .then((out) => {
+                        const res = out.json;
+                        if (out.ok && res && res.status) {
+                            Swal.fire({
+                                title: 'Berhasil',
+                                text: res.message || 'Jadwal berhasil dihapus',
+                                icon: 'success',
+                                timer: 1200,
+                                showConfirmButton: false
+                            }).then(() => location.reload());
+                        } else {
+                            Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menghapus jadwal', 'error');
+                        }
+                    })
+                    .catch(() => Swal.fire('Error', 'Gagal terhubung ke server', 'error'));
             });
-        });
+        }
+    });
 
-        // Submit Personal Schedule Form
-        $('#formJadwalPribadi').on('submit', function(e) {
-            e.preventDefault();
-            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
-            $.post('{{ url('guru/jadwal/pribadi/save') }}', $(this).serialize(), function(res) {
-                if (res && res.status) {
+    // Submit Personal Schedule Form
+    el('formJadwalPribadi').addEventListener('submit', function (e) {
+        e.preventDefault();
+        Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+        postForm('{{ url('guru/jadwal/pribadi/save') }}', new FormData(this))
+            .then((out) => {
+                const res = out.json;
+                if (out.ok && res && res.status) {
                     Swal.fire({
                         title: 'Berhasil',
                         text: res.message || 'Jadwal berhasil disimpan',
@@ -942,8 +1001,8 @@
                 } else {
                     Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menyimpan jadwal', 'error');
                 }
-            }).fail(() => Swal.fire('Error', 'Gagal terhubung ke server', 'error'));
-        });
+            })
+            .catch(() => Swal.fire('Error', 'Gagal terhubung ke server', 'error'));
     });
 </script>
 @endsection

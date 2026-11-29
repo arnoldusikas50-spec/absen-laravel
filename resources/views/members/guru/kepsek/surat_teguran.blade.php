@@ -226,43 +226,46 @@
 
 @section('scripts')
 <script>
-$(document).ready(function () {
-    const $input   = $('#searchInput');
-    const $items   = $('.letter-item');
-    const $noRes   = $('#no-results');
-    const $count   = $('#result-count');
-    const total    = $items.length;
+(function () {
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
-    $input.on('input', function () {
-        const q = $.trim($(this).val()).toLowerCase();
+    const input   = $('#searchInput');
+    const items   = $$('.letter-item');
+    const noRes   = $('#no-results');
+    const count   = $('#result-count');
+    const total   = items.length;
+
+    const escHtml = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    input.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
         let visible = 0;
 
         if (!q) {
-            $items.removeClass('hidden');
-            $noRes.addClass('hidden');
-            if ($count.length) $count.html(
+            items.forEach((el) => el.classList.remove('hidden'));
+            noRes.classList.add('hidden');
+            if (count) count.innerHTML =
                 '<i class="bi bi-envelope-exclamation-fill text-orange-400 mr-1"></i>' +
-                total + ' surat teguran diterbitkan'
-            );
+                total + ' surat teguran diterbitkan';
             return;
         }
 
-        $items.each(function () {
-            const name = ($(this).data('name') || '').toString();
-            if (name.includes(q)) {
-                $(this).removeClass('hidden');
+        items.forEach(function (el) {
+            const name = String(el.dataset.name || '');
+            if (name.toLowerCase().includes(q)) {
+                el.classList.remove('hidden');
                 visible++;
             } else {
-                $(this).addClass('hidden');
+                el.classList.add('hidden');
             }
         });
 
-        $noRes.toggleClass('hidden', visible > 0);
-        if ($count.length) $count.html(
+        noRes.classList.toggle('hidden', visible > 0);
+        if (count) count.innerHTML =
             '<i class="bi bi-search text-slate-400 mr-1"></i>' +
-            visible + ' hasil untuk "<strong>' + $('<div>').text(q).html() + '</strong>"'
-        );
+            visible + ' hasil untuk "<strong>' + escHtml(q) + '</strong>"';
     });
-});
+})();
 </script>
 @endsection

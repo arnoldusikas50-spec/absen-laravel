@@ -145,6 +145,8 @@
 @section('scripts')
 <script>
 (function () {
+    const $ = (sel) => document.querySelector(sel);
+
     // ── State ──────────────────────────────────────────────
     const today   = new Date();
     let curYear   = today.getFullYear();
@@ -159,17 +161,19 @@
     function padZero(n) { return String(n).padStart(2, '0'); }
     function toMonthParam() { return `${curYear}-${padZero(curMonth + 1)}`; }
     function updateMonthLabel() {
-        $('#month-label').text(`${monthNames[curMonth]} ${curYear}`);
+        $('#month-label').textContent = `${monthNames[curMonth]} ${curYear}`;
         // Disable "next" if we're on current or future month
         const isCurrentMonth = curYear === today.getFullYear() && curMonth === today.getMonth();
-        $('#btn-next-month').prop('disabled', isCurrentMonth)
-            .toggleClass('opacity-40 cursor-not-allowed', isCurrentMonth);
+        const nextBtn = $('#btn-next-month');
+        nextBtn.disabled = isCurrentMonth;
+        nextBtn.classList.toggle('opacity-40', isCurrentMonth);
+        nextBtn.classList.toggle('cursor-not-allowed', isCurrentMonth);
         // Update PDF link
-        $('#btn-pdf').attr('href', `{{ url('presensi/log/pdf') }}?month=${toMonthParam()}`);
+        $('#btn-pdf').href = `{{ url('presensi/log/pdf') }}?month=${toMonthParam()}`;
     }
 
     // ── Month Navigation ───────────────────────────────────
-    $('#btn-prev-month').on('click', function (e) {
+    $('#btn-prev-month').addEventListener('click', function (e) {
         e.stopPropagation();
         curMonth--;
         if (curMonth < 0) { curMonth = 11; curYear--; }
@@ -177,7 +181,7 @@
         loadHistory();
     });
 
-    $('#btn-next-month').on('click', function (e) {
+    $('#btn-next-month').addEventListener('click', function (e) {
         e.stopPropagation();
         const isCurrentMonth = curYear === today.getFullYear() && curMonth === today.getMonth();
         if (isCurrentMonth) return;
@@ -190,7 +194,7 @@
     // ── Load History ───────────────────────────────────────
     function loadHistory() {
         // Show skeleton
-        $('#history-list').html(`
+        $('#history-list').innerHTML = `
             <div class="space-y-2.5" id="skeleton-loader">
                 ${[...Array(4)].map(() => `
                 <div class="bg-white rounded-2xl border border-slate-100 p-4 flex items-center gap-3 shadow-sm">
@@ -202,17 +206,22 @@
                     <div class="skel w-14 h-6 rounded-full flex-shrink-0"></div>
                 </div>`).join('')}
             </div>`);
-        $('#monthly-summary').addClass('hidden');
+        $('#monthly-summary').classList.add('hidden');
 
-        $.get('{{ url('presensi/history') }}', { month: toMonthParam() }, function (res) {
+        fetch(`{{ url('presensi/history') }}?month=${toMonthParam()}`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        }).then((r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then((res) => {
             if (res.status && res.data) {
                 renderSummary(res.data.stats);
                 renderList(res.data.month);
             } else {
                 renderEmpty();
             }
-        }).fail(function () {
-            $('#history-list').html(`
+        }).catch(() => {
+            $('#history-list').innerHTML = `
                 <div class="bg-red-50 border border-red-100 rounded-2xl p-6 text-center">
                     <i class="bi bi-wifi-off text-red-400 text-3xl"></i>
                     <p class="text-sm font-semibold text-red-600 mt-2 mb-0">Gagal memuat data</p>
@@ -224,13 +233,13 @@
 
     // ── Render Summary ─────────────────────────────────────
     function renderSummary(stats) {
-        $('#stat-hadir').text(stats.hadir ?? 0);
-        $('#stat-telat').text(stats.telat_kali ?? 0);
+        $('#stat-hadir').textContent = stats.hadir ?? 0;
+        $('#stat-telat').textContent = stats.telat_kali ?? 0;
         const pct = stats.percentage ?? 0;
-        $('#stat-persen').text(pct + '%');
-        $('#progress-label').text(pct + '%');
-        $('#progress-bar').css('width', Math.min(pct, 100) + '%');
-        $('#monthly-summary').removeClass('hidden');
+        $('#stat-persen').textContent = pct + '%';
+        $('#progress-label').textContent = pct + '%';
+        $('#progress-bar').style.width = Math.min(pct, 100) + '%';
+        $('#monthly-summary').classList.remove('hidden');
     }
 
     // ── Render List ────────────────────────────────────────
@@ -359,7 +368,7 @@
                 detailHtml += `
                         <div class="flex items-start gap-1 mt-1 text-[11px] text-slate-500">
                             <i class="bi bi-card-text mt-px flex-shrink-0"></i>
-                            <span class="clamp-2 italic">${$('<div>').text(ket).html()}</span>
+                            <span class="clamp-2 italic">${escHtml(ket)}</span>
                         </div>`;
             }
             // CTA khusus hari ini yang belum pulang → arahkan absen pulang
@@ -393,12 +402,18 @@
             </div>`;
         });
 
-        $('#history-list').html(html);
+        $('#history-list').innerHTML = html;
+    }
+
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
     }
 
     // ── Empty State ────────────────────────────────────────
     function renderEmpty() {
-        $('#history-list').html(`
+        $('#history-list').innerHTML = `
             <div class="text-center py-12 px-6">
                 <div class="w-20 h-20 mx-auto rounded-full bg-slate-100 flex items-center justify-center mb-4">
                     <i class="bi bi-calendar-x text-slate-400 text-3xl"></i>

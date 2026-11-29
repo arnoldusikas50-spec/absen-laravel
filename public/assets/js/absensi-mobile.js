@@ -1,6 +1,6 @@
 /**
  * Attendance Mobile JavaScript
- * Dependencies: jQuery, SweetAlert2
+ * Dependencies: SweetAlert2, face-api.js
  */
 
 const AbsensiApp = (function () {
@@ -58,6 +58,95 @@ const AbsensiApp = (function () {
         return base ? (base + '/' + cleanPath) : ('/' + cleanPath);
     }
 
+    // ── Helper DOM ringan (pengganti jQuery) ─────────────────────────
+    const $id = (id) => document.getElementById(id);
+
+    function setHtml(id, html) {
+        const el = $id(id);
+        if (el) el.innerHTML = html;
+    }
+
+    function setText(id, text) {
+        const el = $id(id);
+        if (el) el.textContent = text;
+    }
+
+    // #cameraModal disembunyikan lewat kelas .hidden dan ditampilkan dengan .show.
+    function showCameraModal() {
+        const m = $id('cameraModal');
+        if (m) { m.classList.remove('hidden'); m.classList.add('show'); }
+    }
+    function hideCameraModal() {
+        const m = $id('cameraModal');
+        if (m) { m.classList.remove('show'); m.classList.add('hidden'); }
+    }
+
+    function setChecked(id, checked) {
+        const el = $id(id);
+        if (el) el.checked = !!checked;
+    }
+    // set .checked lalu picu event 'change' (change tidak selalu bubble andal
+    // di semua browser, jadi dipaksa bubbles:true agar delegasi document menangkapnya).
+    function setCheckedAndNotify(id, checked) {
+        setChecked(id, checked);
+        const el = $id(id);
+        if (el) el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // ── HTTP helpers (fetch, menggantikan jQuery.get/post/ajax) ──
+    // getJson: resolve JSON pada respons OK, reject {status,responseJSON}.
+    function getJson(url) {
+        return fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((response) => response.text().then((text) => {
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) {}
+                if (response.ok && json !== null) return json;
+                const err = new Error('HTTP ' + response.status);
+                err.status = response.status;
+                err.statusText = response.statusText;
+                err.responseJSON = json;
+                err.responseText = text;
+                throw err;
+            }));
+    }
+
+    // postForm: POST urlencoded → JSON. Serialisasi gaya jQuery: array → key[],
+    // null/undefined → string kosong. Promise punya .done/.fail/.always dan
+    // error membawa status/responseJSON.
+    function postForm(url, data) {
+        const body = new URLSearchParams();
+        Object.entries(data || {}).forEach(([k, v]) => {
+            if (v === undefined || v === null) { body.append(k, ''); return; }
+            if (Array.isArray(v)) { v.forEach((item) => body.append(k + '[]', item)); return; }
+            body.append(k, v);
+        });
+        const real = fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            if (response.ok && json !== null) return json;
+            const err = new Error('HTTP ' + response.status);
+            err.status = response.status;
+            err.statusText = response.statusText;
+            err.responseJSON = json;
+            err.responseText = text;
+            throw err;
+        })).catch((err) => {
+            if (err && err.status !== undefined) throw err;
+            const net = new Error('Network Error');
+            net.status = 0;
+            net.statusText = 'error';
+            throw net;
+        });
+        real.done = (fn) => { real.then((v) => fn(v), () => {}); return real; };
+        real.fail = (fn) => { real.then(() => {}, (e) => fn(e)); return real; };
+        real.always = (fn) => { real.then(() => fn(), () => fn()); return real; };
+        return real;
+    }
+
     // Initialize
     function init(options) {
         Object.assign(config, options);
@@ -113,33 +202,32 @@ const AbsensiApp = (function () {
 
     async function fetchWfhQuota() {
         try {
-            const res = await $.getJSON(apiUrl('/presensi/wfh-quota'));
+            const res = await getJson(apiUrl('/presensi/wfh-quota'));
             if (res.status && res.data) {
                 state.wfhQuota = res.data;
-                const $container = $('#wfhCheckContainer');
-                const $quotaText = $('#wfhQuotaText');
-                const $checkbox = $('#wfhCheck');
-                if ($container.length) {
-                    const canCheckin = res.data.wfh_enabled && res.data.wfh_remaining > 0 && !res.data.already_checked_in_non_wfh;
+                const container = $id('wfhCheckContainer');
+                const quotaText = $id('wfhQuotaText');
+                const checkbox = $id('wfhCheck');
+                if (container) {
                     if (res.data.wfh_enabled && res.data.wfh_remaining > 0 && !res.data.already_checked_in) {
-                        $container.show();
-                        $checkbox.prop('disabled', false);
-                        $quotaText.text('Sisa kuota: ' + res.data.wfh_remaining + '/' + res.data.wfh_max + ' bulan ini');
+                        container.style.display = '';
+                        if (checkbox) checkbox.disabled = false;
+                        if (quotaText) quotaText.textContent = 'Sisa kuota: ' + res.data.wfh_remaining + '/' + res.data.wfh_max + ' bulan ini';
                     } else if (!res.data.wfh_enabled) {
-                        $container.hide();
+                        container.style.display = 'none';
                     } else if (res.data.already_checked_in) {
-                        $container.show();
-                        $checkbox.prop('disabled', true);
-                        if (res.data.today_is_wfh) {
-                            $quotaText.text('Sudah absen WFH hari ini');
-                            $checkbox.prop('checked', true);
-                        } else {
-                            $quotaText.text('Sudah absen hari ini (non-WFH)');
+                        container.style.display = '';
+                        if (checkbox) checkbox.disabled = true;
+                        if (quotaText) {
+                            quotaText.textContent = res.data.today_is_wfh
+                                ? 'Sudah absen WFH hari ini'
+                                : 'Sudah absen hari ini (non-WFH)';
                         }
+                        if (res.data.today_is_wfh && checkbox) checkbox.checked = true;
                     } else {
-                        $container.show();
-                        $checkbox.prop('disabled', true);
-                        $quotaText.text('Kuota WFH habis bulan ini');
+                        container.style.display = '';
+                        if (checkbox) checkbox.disabled = true;
+                        if (quotaText) quotaText.textContent = 'Kuota WFH habis bulan ini';
                     }
                 }
             }
@@ -166,7 +254,7 @@ const AbsensiApp = (function () {
             console.log("FaceAPI Models Loaded (Local)");
             state.isModelLoaded = true;
             document.getElementById('btnManualCapture')?.classList.remove('loading');
-            $('#facedetect-status').html('<small class="text-emerald-500 fs-blink"><i class="bi bi-camera"></i> Arahkan wajah ke lingkaran</small>');
+            setHtml('facedetect-status', '<small class="text-emerald-500 fs-blink"><i class="bi bi-camera"></i> Arahkan wajah ke lingkaran</small>');
         } catch (e) {
             console.warn("Local FaceAPI Load Failed, trying CDN...", e);
             try {
@@ -178,61 +266,71 @@ const AbsensiApp = (function () {
                 console.log("FaceAPI Models Loaded (CDN)");
                 state.isModelLoaded = true;
                 document.getElementById('btnManualCapture')?.classList.remove('loading');
-                $('#facedetect-status').html('<small class="text-emerald-500 fs-blink"><i class="bi bi-camera"></i> Arahkan wajah ke lingkaran</small>');
+                setHtml('facedetect-status', '<small class="text-emerald-500 fs-blink"><i class="bi bi-camera"></i> Arahkan wajah ke lingkaran</small>');
             } catch (ex) {
                 console.error("All FaceAPI Sources Failed", ex);
                 document.getElementById('btnManualCapture')?.classList.remove('loading');
-                $('#facedetect-status').html('<small class="text-amber-500">Gagal memuat AI Wajah. Gunakan tombol ambil foto.</small>');
+                setHtml('facedetect-status', '<small class="text-amber-500">Gagal memuat AI Wajah. Gunakan tombol ambil foto.</small>');
             }
         }
+    }
+
+    // Delegasi event: cari elemen yang cocok dari target event ke atas.
+    function onDelegated(eventName, selector, handler) {
+        document.addEventListener(eventName, function (e) {
+            const el = e.target instanceof Element ? e.target.closest(selector) : null;
+            if (el) handler.call(el, e);
+        });
     }
 
     // Bind Events
     function bindEvents() {
         // Tab navigation
-        $(document).on('click', '[data-tab]', function () {
-            bukaTab($(this).data('tab'));
+        onDelegated('click', '[data-tab]', function () {
+            bukaTab(this.dataset.tab);
         });
 
         // Attendance Button (Main & Nav)
-        $(document).on('click', '#btn-absen', function() {
+        onDelegated('click', '#btn-absen', function () {
             handleScanClick();
         });
-        $(document).on('click', '#nav-btn-absen', function(e) {
+        onDelegated('click', '#nav-btn-absen', function (e) {
             e.preventDefault();
             handleScanClick();
         });
 
         // Mutual exclusivity: WFH and Dinas cannot both be checked
-        $(document).on('change', '#dinasCheck', function() {
-            if ($(this).is(':checked')) {
-                $('#wfhCheck').prop('checked', false);
+        onDelegated('change', '#dinasCheck', function () {
+            if (this.checked) {
+                const wfh = $id('wfhCheck');
+                if (wfh) wfh.checked = false;
             }
         });
-        $(document).on('change', '#wfhCheck', function() {
-            if ($(this).is(':checked')) {
-                $('#dinasCheck').prop('checked', false);
+        onDelegated('change', '#wfhCheck', function () {
+            if (this.checked) {
+                const dinas = $id('dinasCheck');
+                if (dinas) dinas.checked = false;
             }
         });
 
         // "Sampai Tanggal" ikut mengunci "Mulai Tanggal" agar rentang mundur
         // tidak bisa dipilih, tanpa melonggarkan batas bawah dari server.
-        $(document).on('change', '#izinTglMulai', function() {
-            const $selesai = $('#izinTglSelesai');
-            if (!$selesai.length) return;
-            const batasServer = $(this).attr('min') || '';
+        onDelegated('change', '#izinTglMulai', function () {
+            const selesai = $id('izinTglSelesai');
+            if (!selesai) return;
+            const batasServer = this.getAttribute('min') || '';
             const mulai = this.value || '';
             const batas = mulai && mulai > batasServer ? mulai : batasServer;
-            $selesai.attr('min', batas);
-            if ($selesai.val() && $selesai.val() < batas) $selesai.val('');
+            selesai.setAttribute('min', batas);
+            if (selesai.value && selesai.value < batas) selesai.value = '';
         });
 
         // "Coba lagi" pada state gagal-muat (riwayat & koreksi).
-        $(document).on('click', '[data-muat-history]', function (e) {
+        onDelegated('click', '[data-muat-history]', function (e) {
             e.preventDefault();
             loadHistory();
         });
-        $(document).on('click', '[data-muat-koreksi]', function (e) {
+        onDelegated('click', '[data-muat-koreksi]', function (e) {
             e.preventDefault();
             loadKoreksiData();
         });
@@ -275,14 +373,15 @@ const AbsensiApp = (function () {
     }
 
     function setLocActionsVisible(visible) {
-        const $actions = $('#locActions');
-        if ($actions.length) {
-            $actions.toggleClass('show', !!visible);
-            $actions.css('display', visible ? 'flex' : 'none');
+        const actions = $id('locActions');
+        if (actions) {
+            actions.classList.toggle('show', !!visible);
+            actions.style.display = visible ? 'flex' : 'none';
         }
-        const $retry = $('#locRetryBtn');
-        if ($retry.length) {
-            $retry.find('i').removeClass('bi-spin');
+        const retry = $id('locRetryBtn');
+        if (retry) {
+            const icon = retry.querySelector('i');
+            if (icon) icon.classList.remove('bi-spin');
         }
     }
 
@@ -331,19 +430,34 @@ const AbsensiApp = (function () {
     }
 
     function detectLocation() {
-        const $locText = $('#locText');
-        const $locDot = $('#locDot, .fs-loc-dot');
-        $locText.html('<i class="bi bi-geo-alt"></i> Mendeteksi lokasi...');
-        $locText.removeClass('loc-error text-emerald-500 text-red-500').addClass('text-white');
-        $locDot.removeClass('dot-error dot-ok');
+        const locText = $id('locText');
+        if (locText) {
+            locText.innerHTML = '<i class="bi bi-geo-alt"></i> Mendeteksi lokasi...';
+            locText.classList.remove('loc-error', 'text-emerald-500', 'text-red-500');
+            locText.classList.add('text-white');
+        }
+        document.querySelectorAll('#locDot, .fs-loc-dot').forEach((el) => {
+            el.classList.remove('dot-error', 'dot-ok');
+        });
         setLocActionsVisible(false);
-        const $retryIcon = $('#locRetryBtn i');
-        if ($retryIcon.length) $retryIcon.addClass('bi-spin');
+        const retryIcon = $id('locRetryBtn')?.querySelector('i');
+        if (retryIcon) retryIcon.classList.add('bi-spin');
+
+        const locDots = document.querySelectorAll('#locDot, .fs-loc-dot');
+        const setLocDots = (add, remove) => locDots.forEach((el) => {
+            el.classList.remove(...remove);
+            el.classList.add(...add);
+        });
+        const outsideAlert = $id('outsideAreaAlert');
+        const camOptionsCards = document.querySelectorAll('.camera-options-card');
+        const setCamOptionsWarning = (on) => camOptionsCards.forEach((el) => {
+            el.classList.toggle('border-warning', on);
+        });
 
         getLocationPromise().then(pos => {
             setLocActionsVisible(false);
-            $locDot.removeClass('dot-error dot-ok');
-            $locText.removeClass('loc-error');
+            setLocDots([], ['dot-error', 'dot-ok']);
+            if (locText) locText.classList.remove('loc-error');
             state.latVal = pos.lat;
             state.lngVal = pos.lng;
             state.accuracyVal = pos.accuracy;
@@ -378,30 +492,33 @@ const AbsensiApp = (function () {
                 state.closestLocation = closest;
                 if (closest.inRange) {
                     // Inside Radius
-                    $('#locText').html(`<i class="bi bi-geo-alt-fill text-emerald-500"></i> ${closest.name} (${Math.round(closest.dist)}m)`);
-                    $('#locDot, .fs-loc-dot').removeClass('dot-error').addClass('dot-ok');
-                    $('#outsideAreaAlert').addClass('hidden');
-                    $('.camera-options-card').removeClass('border-warning');
+                    if (locText) locText.innerHTML = `<i class="bi bi-geo-alt-fill text-emerald-500"></i> ${closest.name} (${Math.round(closest.dist)}m)`;
+                    setLocDots(['dot-ok'], ['dot-error']);
+                    if (outsideAlert) outsideAlert.classList.add('hidden');
+                    setCamOptionsWarning(false);
                 } else {
                     // Outside Radius
-                    $('#locText').html(`<i class="bi bi-geo-alt-fill text-red-500"></i> Luar Area: ${closest.name} (${Math.round(closest.dist)}m)`);
-                    $('#locDot, .fs-loc-dot').removeClass('dot-ok').addClass('dot-error');
-                    $('#outsideAreaAlert').removeClass('hidden');
-                    $('.camera-options-card').addClass('border-warning');
+                    if (locText) locText.innerHTML = `<i class="bi bi-geo-alt-fill text-red-500"></i> Luar Area: ${closest.name} (${Math.round(closest.dist)}m)`;
+                    setLocDots(['dot-error'], ['dot-ok']);
+                    if (outsideAlert) outsideAlert.classList.remove('hidden');
+                    setCamOptionsWarning(true);
                 }
             } else {
                 state.inRange = false;
                 state.closestLocation = null;
                 if (!config.locations || config.locations.length === 0) {
                     // No locations configured at all -> Show Warning
-                    $('#locText').html(`<i class="bi bi-exclamation-triangle-fill text-amber-500"></i> Lokasi Belum Disetting Admin`);
-                    $('#locDot, .fs-loc-dot').removeClass('dot-ok dot-error');
-                    $('#outsideAreaAlert').removeClass('hidden').html('<i class="bi bi-exclamation-triangle-fill me-1"></i> Titik lokasi belum disetting admin. Hubungi admin sekolah.');
+                    if (locText) locText.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-amber-500"></i> Lokasi Belum Disetting Admin`;
+                    setLocDots([], ['dot-ok', 'dot-error']);
+                    if (outsideAlert) {
+                        outsideAlert.classList.remove('hidden');
+                        outsideAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Titik lokasi belum disetting admin. Hubungi admin sekolah.';
+                    }
                 } else {
                     // Should not happen if logic is correct (closest will always be set if locations > 0)
                     let accText = state.accuracyVal < 50 ? '✓' : `±${Math.round(state.accuracyVal)}m`;
-                    $('#locText').text(`${state.latVal.toFixed(5)}, ${state.lngVal.toFixed(5)} ${accText}`);
-                    $('#locDot, .fs-loc-dot').removeClass('dot-ok dot-error');
+                    if (locText) locText.textContent = `${state.latVal.toFixed(5)}, ${state.lngVal.toFixed(5)} ${accText}`;
+                    setLocDots([], ['dot-ok', 'dot-error']);
                 }
             }
 
@@ -422,9 +539,11 @@ const AbsensiApp = (function () {
             } else if (err && err.message && /didukung/i.test(err.message)) {
                 msg = 'Browser tidak mendukung GPS. Gunakan Chrome terbaru.';
             }
-            $('#locText').html(`<i class="bi bi-exclamation-triangle-fill text-red-500"></i> ${msg}`);
-            $('#locText').addClass('loc-error');
-            $('#locDot, .fs-loc-dot').addClass('dot-error');
+            if (locText) {
+                locText.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-red-500"></i> ${msg}`;
+                locText.classList.add('loc-error');
+            }
+            setLocDots(['dot-error'], []);
             setLocActionsVisible(true);
             console.error('detectLocation failed:', err);
         });
@@ -447,22 +566,24 @@ const AbsensiApp = (function () {
             return;
         }
 
-        $('#cameraModal').removeClass('hidden').addClass('show');
+        showCameraModal();
 
         // Start GPS early, in parallel with camera request
         detectLocation();
 
-        $('#cameraTitle').text(config.currentMode === 'checkin' ? 'Absen Masuk' : 'Absen Pulang');
+        setText('cameraTitle', config.currentMode === 'checkin' ? 'Absen Masuk' : 'Absen Pulang');
 
         state.faceDetected = false;
         state.lastFaceDescriptor = null;   // vektor lama tidak boleh dipakai sesi baru
         state.isAutoCapturing = false;
         state.stableFrames = 0;
-        $('#faceGuide').removeClass('is-ok is-warn');
-        $('#auto-progress').hide();
-        $('#auto-progress-bar').css('width', '0%');
-        $('#fsCamOff').removeClass('is-hidden');
-        $('#facedetect-status').html('Memuat deteksi wajah...');
+        $id('faceGuide')?.classList.remove('is-ok', 'is-warn');
+        const autoProgress = $id('auto-progress');
+        if (autoProgress) autoProgress.style.display = 'none';
+        const autoProgressBar = $id('auto-progress-bar');
+        if (autoProgressBar) autoProgressBar.style.width = '0%';
+        $id('fsCamOff')?.classList.remove('is-hidden');
+        setHtml('facedetect-status', 'Memuat deteksi wajah...');
 
         // Tandai shutter sebagai "loading" sampai model selesai dimuat
         if (config.fotoWajib === 1 && !state.isModelLoaded) {
@@ -489,7 +610,7 @@ const AbsensiApp = (function () {
                 videoEl.srcObject = stream;
 
                 // Sembunyikan placeholder "kamera mati" begitu video benar-benar berjalan
-                const hideCamPlaceholder = () => $('#fsCamOff').addClass('is-hidden');
+                const hideCamPlaceholder = () => $id('fsCamOff')?.classList.add('is-hidden');
                 videoEl.addEventListener('playing', hideCamPlaceholder, { once: true });
                 videoEl.addEventListener('loadeddata', hideCamPlaceholder, { once: true });
                 setTimeout(hideCamPlaceholder, 3500);
@@ -602,7 +723,7 @@ const AbsensiApp = (function () {
 
     async function startFaceDetection(video) {
         if (!state.isModelLoaded) {
-            $('#facedetect-status').html('<small class="text-amber-500">Memuat AI Wajah...</small>');
+            setHtml('facedetect-status', '<small class="text-amber-500">Memuat AI Wajah...</small>');
             try {
                 await loadFaceModels();
             } catch (e) {}
@@ -649,17 +770,17 @@ const AbsensiApp = (function () {
         let faceTick = 0;
         let lastTickTs = 0;
 
-        // ── Cache elemen DOM — jQuery lookup satu kali, bukan tiap tick ──
-        const $statusEl    = $('#facedetect-status');
-        const $guideEl     = $('#faceGuide');
-        const $progressEl  = $('#auto-progress');
-        const $progressBar = $('#auto-progress-bar');
-        const $progressLbl = $('#auto-progress-label');
-        const $dinasCheck  = $('#dinasCheck');
-        const $wfhCheck    = $('#wfhCheck');
+        // ── Cache elemen DOM — lookup satu kali, bukan tiap tick ──
+        const statusEl    = $id('facedetect-status');
+        const guideEl     = $id('faceGuide');
+        const progressEl  = $id('auto-progress');
+        const progressBar = $id('auto-progress-bar');
+        const progressLbl = $id('auto-progress-label');
+        const dinasCheckEl = $id('dinasCheck');
+        const wfhCheckEl   = $id('wfhCheck');
 
         // ── Dirty-check: hanya tulis DOM kalau nilai benar-benar berubah ──
-        // jQuery .html()/.text()/.css() memicu reflow/repaint walaupun nilai
+        // innerHTML/textContent/style memicu reflow/repaint walaupun nilai
         // sama — pada loop 180ms ini terjadi ~5× per detik tanpa perlu.
         let _lastStatusHtml  = null;
         let _lastGuideClass  = null;   // 'ok' | 'warn' | ''
@@ -670,9 +791,9 @@ const AbsensiApp = (function () {
         function setStatus(html) {
             if (html === _lastStatusHtml) return;
             _lastStatusHtml = html;
-            $statusEl.html(html);
+            if (statusEl) statusEl.innerHTML = html;
             // Update visual class berdasarkan konten status
-            const el = $statusEl[0];
+            const el = statusEl;
             if (!el) return;
             if (html.includes('text-emerald-500') || html.includes('bi-person-check')) {
                 el.classList.remove('status-warn','status-err');
@@ -688,37 +809,41 @@ const AbsensiApp = (function () {
         function setGuide(cls) {  // cls: 'ok' | 'warn' | 'counting' | ''
             if (cls === _lastGuideClass) return;
             _lastGuideClass = cls;
+            if (!guideEl) return;
             if (cls === 'ok') {
-                $guideEl.removeClass('is-warn is-counting').addClass('is-ok');
+                guideEl.classList.remove('is-warn', 'is-counting');
+                guideEl.classList.add('is-ok');
             } else if (cls === 'warn') {
-                $guideEl.removeClass('is-ok is-counting').addClass('is-warn');
+                guideEl.classList.remove('is-ok', 'is-counting');
+                guideEl.classList.add('is-warn');
             } else if (cls === 'counting') {
-                $guideEl.removeClass('is-warn').addClass('is-ok is-counting');
+                guideEl.classList.remove('is-warn');
+                guideEl.classList.add('is-ok', 'is-counting');
             } else {
-                $guideEl.removeClass('is-ok is-warn is-counting');
+                guideEl.classList.remove('is-ok', 'is-warn', 'is-counting');
             }
         }
 
         function setProgress(visible, pct, label) {
             if (visible !== _lastProgressVis) {
                 _lastProgressVis = visible;
-                if (visible) $progressEl.show(); else $progressEl.hide();
+                if (progressEl) progressEl.style.display = visible ? '' : 'none';
             }
             if (pct !== null && pct !== _lastProgressPct) {
                 _lastProgressPct = pct;
-                // style.width langsung ke DOM node — 3-5× lebih cepat dari jQuery .css()
-                if ($progressBar[0]) $progressBar[0].style.width = pct + '%';
+                // style.width langsung ke DOM node — 3-5× lebih cepat dari setter CSS generik
+                if (progressBar) progressBar.style.width = pct + '%';
             }
             if (label !== null && label !== _lastProgressLbl) {
                 _lastProgressLbl = label;
-                $progressLbl.text(label);
+                if (progressLbl) progressLbl.textContent = label;
             }
         }
 
         function resetProgress() {
             setProgress(false, 0, null);
             _lastProgressPct = 0;
-            if ($guideEl[0]) $guideEl[0].style.setProperty('--fg-pct', '0%');
+            if (guideEl) guideEl.style.setProperty('--fg-pct', '0%');
         }
 
         // Pass mahal (landmark 68 titik + descriptor 128-D) hanya sesekali
@@ -826,8 +951,8 @@ const AbsensiApp = (function () {
                         // Auto-capture ketika wajah stabil (tunggu GPS)
                         if (guide.inFrame && state.autoCaptureEnabled && !state.isAutoCapturing && state.latVal !== null) {
                             // Baca checkbox sekali per tick via cached element
-                            const dinasChecked = $dinasCheck.length > 0 && $dinasCheck[0].checked;
-                            const wfhChecked   = $wfhCheck.length > 0  && $wfhCheck[0].checked;
+                            const dinasChecked = !!(dinasCheckEl && dinasCheckEl.checked);
+                            const wfhChecked   = !!(wfhCheckEl && wfhCheckEl.checked);
 
                             if (state.inRange === false && !dinasChecked && !wfhChecked) {
                                 state.stableFrames = 0;
@@ -849,7 +974,7 @@ const AbsensiApp = (function () {
                             const lbl = pct < 40 ? 'Deteksi...' : pct < 90 ? 'Tahan, jangan bergerak...' : 'Mengambil foto...';
                             setProgress(true, pct, lbl);
                             // Countdown ring: update CSS custom property di face guide
-                            if ($guideEl[0]) $guideEl[0].style.setProperty('--fg-pct', pct + '%');
+                            if (guideEl) guideEl.style.setProperty('--fg-pct', pct + '%');
                             setGuide('counting');
 
                             if (state.stableFrames >= STABLE_FRAMES) {
@@ -937,12 +1062,13 @@ const AbsensiApp = (function () {
 
         state.isAutoCapturing = false;
         state.stableFrames = 0;
-        $('#faceGuide').removeClass('is-ok is-warn');
-        $('#auto-progress').hide();
-        $('#auto-progress-bar').css('width', '0%');
-        $('#fsCamOff').addClass('is-hidden');
-
-        $('#cameraModal').removeClass('show').addClass('hidden');
+        $id('faceGuide')?.classList.remove('is-ok', 'is-warn');
+        const autoProgress = $id('auto-progress');
+        if (autoProgress) autoProgress.style.display = 'none';
+        const autoProgressBar = $id('auto-progress-bar');
+        if (autoProgressBar) autoProgressBar.style.width = '0%';
+        $id('fsCamOff')?.classList.add('is-hidden');
+        hideCameraModal();
     }
 
     let dinasReason = '';
@@ -1076,8 +1202,8 @@ const AbsensiApp = (function () {
         }).then((result) => {
             if (result.isConfirmed) {
                 // Mode Dinas selected
-                $('#dinasCheck').prop('checked', true).trigger('change');
-                $('#wfhCheck').prop('checked', false);
+                setCheckedAndNotify('dinasCheck', true);
+                setChecked('wfhCheck', false);
                 state.dinasMode = 1;
                 state.wfhMode = 0;
 
@@ -1090,7 +1216,7 @@ const AbsensiApp = (function () {
                         processAttendance(null, 1);
                     }
                 } else {
-                    $('#cameraModal').removeClass('show').addClass('hidden');
+                    hideCameraModal();
                     Swal.fire({
                         title: 'Alasan Tugas Dinas',
                         input: 'textarea',
@@ -1111,7 +1237,7 @@ const AbsensiApp = (function () {
                             if (fotoBase64) {
                                 processAttendance(fotoBase64, 1);
                             } else if (state.stream) {
-                                $('#cameraModal').removeClass('hidden').addClass('show');
+                                showCameraModal();
                                 takeSnapshot();
                             } else {
                                 processAttendance(null, 1);
@@ -1119,10 +1245,10 @@ const AbsensiApp = (function () {
                         } else {
                             state.isAutoCapturing = false;
                             state.stableFrames = 0;
-                            $('#dinasCheck').prop('checked', false);
+                            setChecked('dinasCheck', false);
                             state.dinasMode = 0;
                             if (state.stream) {
-                                $('#cameraModal').removeClass('hidden').addClass('show');
+                                showCameraModal();
                             }
                             // Loop mati sejak auto-capture — restart
                             restartDetectionLoop();
@@ -1131,8 +1257,8 @@ const AbsensiApp = (function () {
                 }
             } else if (result.isDenied) {
                 // Mode WFH selected
-                $('#wfhCheck').prop('checked', true).trigger('change');
-                $('#dinasCheck').prop('checked', false);
+                setCheckedAndNotify('wfhCheck', true);
+                setChecked('dinasCheck', false);
                 state.wfhMode = 1;
                 state.dinasMode = 0;
                 if (fotoBase64) {
@@ -1157,10 +1283,10 @@ const AbsensiApp = (function () {
             return;
         }
 
-        const dinasCheck = $('#dinasCheck');
-        const wfhCheck = $('#wfhCheck');
-        const isDinas = dinasCheck.length > 0 ? dinasCheck.is(':checked') : false;
-        const isWfh = wfhCheck.length > 0 ? wfhCheck.is(':checked') : false;
+        const dinasCheck = $id('dinasCheck');
+        const wfhCheck = $id('wfhCheck');
+        const isDinas = dinasCheck ? dinasCheck.checked : false;
+        const isWfh = wfhCheck ? wfhCheck.checked : false;
 
         // If outside designated area and neither Dinas nor WFH is selected, show modal
         if (state.inRange === false && !isDinas && !isWfh) {
@@ -1176,8 +1302,9 @@ const AbsensiApp = (function () {
                 state.dinasMode = 1;
                 setTimeout(() => takeSnapshot(), 100);
             } else {
-                $('#auto-progress').hide();
-                $('#cameraModal').removeClass('show').addClass('hidden');
+                const autoProgress = $id('auto-progress');
+                if (autoProgress) autoProgress.style.display = 'none';
+                hideCameraModal();
                 Swal.fire({
                     title: 'Alasan Tugas Dinas',
                     input: 'textarea',
@@ -1199,12 +1326,12 @@ const AbsensiApp = (function () {
                         dinasReason = result.value.trim();
                         state.dinasMode = 1;
                         state.isAutoCapturing = true;
-                        $('#cameraModal').removeClass('hidden').addClass('show');
+                        showCameraModal();
                         takeSnapshot();
                     } else {
                         state.isAutoCapturing = false;
                         state.stableFrames = 0;
-                        $('#cameraModal').removeClass('hidden').addClass('show');
+                        showCameraModal();
                         // Loop mati sejak auto-capture — restart setelah modal kembali
                         restartDetectionLoop();
                     }
@@ -1247,17 +1374,19 @@ const AbsensiApp = (function () {
         }
 
         // Enforce Face Detection if not Dinas or WFH
-        const dinasCheck = $('#dinasCheck');
-        const wfhCheck = $('#wfhCheck');
-        const isDinas = dinasCheck.length > 0 ? dinasCheck.is(':checked') : false;
-        const isWfh = wfhCheck.length > 0 ? wfhCheck.is(':checked') : false;
+        const dinasCheck = $id('dinasCheck');
+        const wfhCheck = $id('wfhCheck');
+        const isDinas = dinasCheck ? dinasCheck.checked : false;
+        const isWfh = wfhCheck ? wfhCheck.checked : false;
 
         // Skip face detection for WFH if wfh_wajib_wajah is 0 (handled server-side, but relax client too)
         if (config.fotoWajib === 1 && !isDinas && !isWfh && state.isModelLoaded && !state.faceDetected) {
             state.isAutoCapturing = false;
             state.stableFrames = 0;
-            $('#auto-progress').hide();
-            $('#auto-progress-bar').css('width', '0%');
+            const autoProgress = $id('auto-progress');
+            if (autoProgress) autoProgress.style.display = 'none';
+            const autoProgressBar = $id('auto-progress-bar');
+            if (autoProgressBar) autoProgressBar.style.width = '0%';
             const Toast = Swal.mixin({
                 toast: true,
                 position: 'center',
@@ -1356,7 +1485,7 @@ const AbsensiApp = (function () {
     // bila endpoint gagal, absen tetap lanjut agar tidak macet.
     function fetchPendingTeguran() {
         var baseUrl = (config.baseUrl || '').replace(/\/+$/, '');
-        return $.get(baseUrl + '/presensi/surat-saya').then(function (res) {
+        return getJson(baseUrl + '/presensi/surat-saya').then(function (res) {
             return (res && res.status && Array.isArray(res.data)) ? res.data : [];
         }).catch(function () { return []; });
     }
@@ -1432,7 +1561,7 @@ const AbsensiApp = (function () {
                 }
                 var data = { ids: ids, konfirmasi: val };
                 data[config.csrfName] = config.csrfToken;
-                return $.post(baseUrl + '/presensi/surat-ack', data).then(function (res) {
+                return postForm(baseUrl + '/presensi/surat-ack', data).then(function (res) {
                     if (res && res.status) return true;
                     Swal.showValidationMessage((res && res.message) || 'Gagal menyimpan konfirmasi.');
                     return false;
@@ -1862,7 +1991,7 @@ const AbsensiApp = (function () {
                     }
                     data[config.csrfName] = config.csrfToken;
                     data.__csrfRetried = 1;
-                    $.post(url, data, onSuccess, 'json').fail(onFail);
+                    postForm(url, data).done(onSuccess).fail(onFail);
                 });
                 return;
             }
@@ -1884,7 +2013,7 @@ const AbsensiApp = (function () {
             }
         };
 
-        $.post(url, data, onSuccess, 'json').fail(onFail);
+        postForm(url, data).done(onSuccess).fail(onFail);
     }
 
     // Haversine Formula for Offline Validation
@@ -1965,14 +2094,14 @@ const AbsensiApp = (function () {
         // Let's filter by user to be precise
         let myQueue = queue.filter(item => item.userId && String(item.userId) === String(config.userId));
 
-        const alertBox = $('#offline-alert');
-        const countSpan = $('#offline-count');
+        const alertBox = $id('offline-alert');
+        const countSpan = $id('offline-count');
 
         if (myQueue.length > 0) {
-            countSpan.text(myQueue.length);
-            alertBox.removeClass('hidden');
-        } else {
-            alertBox.addClass('hidden');
+            if (countSpan) countSpan.textContent = myQueue.length;
+            if (alertBox) alertBox.classList.remove('hidden');
+        } else if (alertBox) {
+            alertBox.classList.add('hidden');
         }
     }
 
@@ -2008,7 +2137,7 @@ const AbsensiApp = (function () {
         // Process ONLY the first item of THIS user
         const item = currentUserItems[0];
 
-        $.post(item.url, item.data, function (res) {
+        postForm(item.url, item.data).done(function (res) {
             if (res.status) {
                 console.log('Queue item synced:', res.message);
 
@@ -2033,7 +2162,7 @@ const AbsensiApp = (function () {
                 showToast('error', 'Gagal Sync: ' + res.message);
                 setTimeout(processQueue, 1000);
             }
-        }, 'json').fail(function () {
+        }).fail(function () {
             // Network fail - Do nothing. Item remains in storage.
             console.log('Sync failed (Network), retrying later...');
         });
@@ -2043,11 +2172,15 @@ const AbsensiApp = (function () {
     window.addEventListener('online', processQueue);
 
     // Also check on init
-    $(document).ready(function () {
-        if (navigator.onLine) {
-            setTimeout(processQueue, 3000); // Wait a bit after load
-        }
-    });
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            if (navigator.onLine) {
+                setTimeout(processQueue, 3000); // Wait a bit after load
+            }
+        });
+    } else if (navigator.onLine) {
+        setTimeout(processQueue, 3000); // Wait a bit after load
+    }
 
     // History Functions
 
@@ -2057,27 +2190,27 @@ const AbsensiApp = (function () {
      * sukses tidak pernah terpanggil.
      */
     function riwayatGagalMuat() {
-        $('#history-loading').addClass('hidden');
-        $('#history-list').html('<div class="text-center py-5 text-slate-400">'
+        $id('history-loading')?.classList.add('hidden');
+        setHtml('history-list', '<div class="text-center py-5 text-slate-400">'
             + '<i class="bi bi-cloud-slash text-3xl mb-2 block"></i>'
             + '<div class="text-[13px]">Gagal memuat riwayat absensi.</div>'
             + '<button type="button" class="mt-1.5 text-[13px] font-bold text-blue-600 underline" data-muat-history>Coba lagi</button>'
             + '</div>');
-        $('#history-data').removeClass('hidden');
+        $id('history-data')?.classList.remove('hidden');
     }
 
     function loadHistory() {
-        $('#history-loading').removeClass('hidden');
-        $('#history-data').addClass('hidden');
+        $id('history-loading')?.classList.remove('hidden');
+        $id('history-data')?.classList.add('hidden');
 
-        $.get(apiUrl(config.endpoints.history), function (res) {
-            $('#history-loading').addClass('hidden');
+        getJson(apiUrl(config.endpoints.history)).then((res) => {
+            $id('history-loading')?.classList.add('hidden');
             if (!res || !res.status) {
                 riwayatGagalMuat();
                 return;
             }
 
-            $('#history-data').removeClass('hidden');
+            $id('history-data')?.classList.remove('hidden');
             const stats = res.data.stats;
             const records = res.data.week;
             const disciplineRank = res.data.discipline_rank;
@@ -2092,7 +2225,7 @@ const AbsensiApp = (function () {
 
             // Render List
             renderHistoryList(records);
-        });
+        }).catch(riwayatGagalMuat);
     }
 
     function renderStats(stats, disciplineRank) {
@@ -2238,7 +2371,7 @@ const AbsensiApp = (function () {
             
             ${disciplineHtml}
         </div>`;
-        $('#history-stats').html(statsHtml);
+        setHtml('history-stats', statsHtml);
     }
 
     function renderCalendar(calendarData) {
@@ -2284,7 +2417,7 @@ const AbsensiApp = (function () {
             });
         }
 
-        $('#history-calendar').html(html);
+        setHtml('history-calendar', html);
     }
 
     // Jam bisa datang sebagai "HH:MM:SS" atau "YYYY-MM-DD HH:MM:SS"; tanggal nol dianggap kosong
@@ -2308,7 +2441,7 @@ const AbsensiApp = (function () {
 
     function renderHistoryList(records) {
         if (!records || records.length === 0) {
-            $('#history-list').html('<div class="text-center py-4 text-slate-400 text-[13px]">Belum ada riwayat minggu ini.</div>');
+            setHtml('history-list', '<div class="text-center py-4 text-slate-400 text-[13px]">Belum ada riwayat minggu ini.</div>');
             return;
         }
 
@@ -2356,7 +2489,7 @@ const AbsensiApp = (function () {
                 </div>`;
         });
         listHtml += '</div>';
-        $('#history-list').html(listHtml);
+        setHtml('history-list', listHtml);
     }
 
     // Koreksi Functions
@@ -2367,29 +2500,33 @@ const AbsensiApp = (function () {
      * punya jalan keluar sama sekali.
      */
     function koreksiPesanMuat(teks, kosong) {
-        const $pesan = $('#koreksiMuatPesan');
-        if (!$pesan.length) return;
+        const pesan = $id('koreksiMuatPesan');
+        if (!pesan) return;
         if (!teks) {
-            $pesan.addClass('hidden').html('');
+            pesan.classList.add('hidden');
+            pesan.innerHTML = '';
             return;
         }
-        $pesan.removeClass('hidden').html(
+        pesan.classList.remove('hidden');
+        pesan.innerHTML =
             '<i class="bi bi-' + (kosong ? 'inbox' : 'cloud-slash') + ' me-1 opacity-60"></i>' + escHtml(teks) +
-            (kosong ? '' : ' <button type="button" class="font-bold text-blue-600 underline" data-muat-koreksi>Coba lagi</button>')
-        );
+            (kosong ? '' : ' <button type="button" class="font-bold text-blue-600 underline" data-muat-koreksi>Coba lagi</button>');
     }
 
     function muatTanggalKoreksi() {
-        const $sel = $('#koreksiAttendanceId');
-        $sel.prop('disabled', true).html('<option value="">Memuat data...</option>');
+        const sel = $id('koreksiAttendanceId');
+        if (!sel) return;
+        sel.disabled = true;
+        sel.innerHTML = '<option value="">Memuat data...</option>';
         koreksiPesanMuat('', true);
 
         const gagal = function () {
-            $sel.prop('disabled', true).html('<option value="">—</option>');
+            sel.disabled = true;
+            sel.innerHTML = '<option value="">—</option>';
             koreksiPesanMuat('Gagal memuat daftar absensi yang bisa dikoreksi.');
         };
 
-        $.get(apiUrl(config.endpoints.myAttendance), function (res) {
+        getJson(apiUrl(config.endpoints.myAttendance)).then((res) => {
             if (!res || !res.status || !Array.isArray(res.data)) {
                 gagal();
                 return;
@@ -2414,17 +2551,18 @@ const AbsensiApp = (function () {
 
                 options += `<option value="${r.id}" ${disabled}>${label}</option>`;
             });
-            $sel.prop('disabled', false).html(options);
+            sel.disabled = false;
+            sel.innerHTML = options;
 
             if (!res.data.length) {
                 koreksiPesanMuat('Belum ada absensi yang bisa dikoreksi.', true);
             }
-        }).fail(gagal);
+        }).catch(gagal);
     }
 
     function muatRiwayatKoreksi() {
         // Load corrections history
-        $.get(apiUrl(config.endpoints.myCorrections), function (res) {
+        getJson(apiUrl(config.endpoints.myCorrections)).then((res) => {
             if (res.status && res.data && res.data.length > 0) {
                 let html = '';
                 res.data.forEach(c => {
@@ -2466,9 +2604,9 @@ const AbsensiApp = (function () {
                         </div>
                     </div>`;
                 });
-                $('#my-corrections-list').html(html);
+                setHtml('my-corrections-list', html);
             } else if (res && res.status && Array.isArray(res.data)) {
-                $('#my-corrections-list').html(`
+                setHtml('my-corrections-list', `
                     <div class="text-center py-5 opacity-50">
                         <i class="bi bi-clipboard-x text-4xl mb-3 block"></i>
                         <div class="text-[13px]">Belum ada riwayat pengajuan koreksi</div>
@@ -2477,7 +2615,7 @@ const AbsensiApp = (function () {
             } else {
                 koreksiListGagal();
             }
-        }).fail(koreksiListGagal);
+        }).catch(koreksiListGagal);
     }
 
     /**
@@ -2485,7 +2623,7 @@ const AbsensiApp = (function () {
      * sekali: tab membuka ruang kosong tanpa penjelasan maupun percobaan lagi.
      */
     function koreksiListGagal() {
-        $('#my-corrections-list').html(`
+        setHtml('my-corrections-list', `
             <div class="text-center py-5 opacity-70">
                 <i class="bi bi-cloud-slash text-3xl mb-2 block"></i>
                 <div class="text-[13px]">Gagal memuat riwayat pengajuan koreksi.</div>
@@ -2500,11 +2638,12 @@ const AbsensiApp = (function () {
     }
 
     function submitKoreksi() {
-        const form = $('#formKoreksi');
-        const attendanceId = $('#koreksiAttendanceId').val();
-        const fieldName = form.find('[name="field_name"]').val();
-        const newValue = form.find('[name="new_value"]').val();
-        const reason = form.find('[name="reason"]').val();
+        const form = $id('formKoreksi');
+        if (!form) return;
+        const attendanceId = $id('koreksiAttendanceId')?.value;
+        const fieldName = form.querySelector('[name="field_name"]')?.value;
+        const newValue = form.querySelector('[name="new_value"]')?.value;
+        const reason = form.querySelector('[name="reason"]')?.value;
 
         if (!attendanceId || !fieldName || !newValue || !reason) {
             showAlert('error', 'Error', 'Semua field harus diisi');
@@ -2521,15 +2660,15 @@ const AbsensiApp = (function () {
         };
         data[config.csrfName] = config.csrfToken;
 
-        $.post(apiUrl(config.endpoints.koreksi), data, function (res) {
+        postForm(apiUrl(config.endpoints.koreksi), data).done(function (res) {
             if (res.status) {
                 showAlert('success', 'Berhasil', res.message);
-                form[0].reset();
+                form.reset();
                 loadKoreksiData();
             } else {
                 showAlert('error', 'Gagal', res.message);
             }
-        }, 'json');
+        });
     }
 
     // Izin Functions
@@ -2586,10 +2725,11 @@ const AbsensiApp = (function () {
             // Kategori wajib dipilih bila pegawai punya hak kategori
             // (dropdown ditampilkan). Pegawai tanpa hak kategori boleh
             // mengirim generik (kategori NULL di server).
-            const $wrapKat = $('#wrapKategoriCuti');
-            const kategoriCutiVal = ($('#kategoriCuti').val() || '').trim();
-            if ($wrapKat.length && !$wrapKat.hasClass('hidden')
-                && $wrapKat.find('option').length > 1 && !kategoriCutiVal) {
+            const wrapKat = $id('wrapKategoriCuti');
+            const kategoriCutiEl = $id('kategoriCuti');
+            const kategoriCutiVal = (kategoriCutiEl ? kategoriCutiEl.value : '') || '';
+            if (wrapKat && !wrapKat.classList.contains('hidden')
+                && wrapKat.querySelectorAll('option').length > 1 && !kategoriCutiVal) {
                 showAlert('warning', 'Jenis Cuti Belum Dipilih', 'Silakan pilih jenis cuti (Tahunan, Besar, Melahirkan, atau Karena Alasan Penting).');
                 return;
             }
@@ -2618,31 +2758,30 @@ const AbsensiApp = (function () {
 
         showLoading('Mengirim...');
 
-        $.ajax({
-            url: apiUrl('/presensi/izin'),
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            dataType: 'json',
-            success: function (res) {
-                if (res.status) {
-                    showAlert('success', 'Berhasil', res.message);
-                    form.reset();
-                    updateLampiranLabel(); // Reset label
-                    updateKategoriCuti();  // Reset dropdown kategori cuti
-                    updateBatasTanggalIzin(); // Reset batas tanggal ke "hari ini"
-                    // Sisa kuota berubah setelah pengajuan masuk, jadi
-                    // angka yang tampil harus di-refresh juga.
-                    fetchIzinKuota();
-                    bukaTab('home');
-                } else {
-                    showAlert('error', 'Gagal', res.message);
-                }
-            },
-            error: function () {
+        fetch(apiUrl('/presensi/izin'), {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: formData
+        }).then((response) => response.json().then((res) => {
+            if (!response.ok) {
                 showAlert('error', 'Error', 'Terjadi kesalahan jaringan');
+                return;
             }
+            if (res.status) {
+                showAlert('success', 'Berhasil', res.message);
+                form.reset();
+                updateLampiranLabel(); // Reset label
+                updateKategoriCuti();  // Reset dropdown kategori cuti
+                updateBatasTanggalIzin(); // Reset batas tanggal ke "hari ini"
+                // Sisa kuota berubah setelah pengajuan masuk, jadi
+                // angka yang tampil harus di-refresh juga.
+                fetchIzinKuota();
+                bukaTab('home');
+            } else {
+                showAlert('error', 'Gagal', res.message);
+            }
+        })).catch(() => {
+            showAlert('error', 'Error', 'Terjadi kesalahan jaringan');
         });
     }
 
@@ -2910,14 +3049,15 @@ const AbsensiApp = (function () {
     }
 
     function updateLampiranLabel() {
-        const jenis = $('#jenisIzin').val();
+        const jenisEl = $id('jenisIzin');
+        const jenis = jenisEl ? jenisEl.value : '';
         let label = 'Lampirkan Bukti (Foto/PDF)';
 
         if (jenis === 'cuti') label = 'Unggah Surat Cuti (PDF/Gambar)';
         if (jenis === 'sakit') label = 'Unggah Surat Keterangan Dokter';
         if (jenis === 'ijin') label = 'Unggah Bukti Izin (Screenshot WA)';
 
-        $('#lampiranLabel').text(label);
+        setText('lampiranLabel', label);
     }
 
     /**
@@ -2926,36 +3066,44 @@ const AbsensiApp = (function () {
      * (PNS/PPPK) dan jenis kelamin pegawai (CutiKategoriService).
      */
     function updateKategoriCuti() {
-        const $wrap = $('#wrapKategoriCuti');
-        if (!$wrap.length) return;
+        const wrap = $id('wrapKategoriCuti');
+        if (!wrap) return;
 
-        const jenis = $('#jenisIzin').val();
+        const jenisEl = $id('jenisIzin');
+        const jenis = jenisEl ? jenisEl.value : '';
         // Guru tanpa hak kategori cukup bila opsi kosong: dropdown tetap
         // disembunyikan dan cuti dikirim generik (kategori NULL).
-        const adaOpsi = $wrap.find('option').length > 1;
+        const adaOpsi = wrap.querySelectorAll('option').length > 1;
 
         if (jenis === 'cuti' && adaOpsi) {
-            $wrap.removeClass('hidden');
+            wrap.classList.remove('hidden');
             updateKetentuanCuti();
         } else {
-            $wrap.addClass('hidden');
-            $('#kategoriCuti').val('');
-            $('#ketentuanCuti').addClass('hidden').text('');
+            wrap.classList.add('hidden');
+            const katEl = $id('kategoriCuti');
+            if (katEl) katEl.value = '';
+            const ketEl = $id('ketentuanCuti');
+            if (ketEl) {
+                ketEl.classList.add('hidden');
+                ketEl.textContent = '';
+            }
         }
         renderSisaKuota();
     }
 
     /** Tampilkan ketentuan singkat kategori cuti yang terpilih. */
     function updateKetentuanCuti() {
-        const $opt = $('#kategoriCuti option:selected');
-        const $box = $('#ketentuanCuti');
-        if (!$box.length) return;
+        const opt = document.querySelector('#kategoriCuti option:selected');
+        const box = $id('ketentuanCuti');
+        if (!box) return;
 
-        const ketentuan = ($opt.data('ketentuan') || '').toString();
+        const ketentuan = (opt && opt.dataset.ketentuan) || '';
         if (ketentuan) {
-            $box.text(ketentuan).removeClass('hidden');
+            box.textContent = ketentuan;
+            box.classList.remove('hidden');
         } else {
-            $box.addClass('hidden').text('');
+            box.classList.add('hidden');
+            box.textContent = '';
         }
     }
 
@@ -3008,8 +3156,10 @@ const AbsensiApp = (function () {
         const selesai = document.getElementById('izinTglSelesai');
         if (!mulai || !selesai) return;
 
-        const jenis = $('#jenisIzin').val() || '';
-        const kategori = $('#kategoriCuti').val() || '';
+        const jenisEl = $id('jenisIzin');
+        const katEl = $id('kategoriCuti');
+        const jenis = (jenisEl ? jenisEl.value : '') || '';
+        const kategori = (katEl ? katEl.value : '') || '';
         const perluMaju = jenis === 'cuti' && butuhMajuCuti(kategori);
         const batas = batasIzin(jenis, kategori);
         mulai.min = batas;
@@ -3025,7 +3175,8 @@ const AbsensiApp = (function () {
                 hint.textContent = 'Cuti harus diajukan minimal ' + hariMajuCuti() + ' hari sebelum: mulai '
                     + fmtTglID(batas) + ' dan seterusnya.';
             } else if (jenis === 'cuti') {
-                const lbl = ($('#kategoriCuti option:selected').text() || '').trim();
+                const opt = document.querySelector('#kategoriCuti option:selected');
+                const lbl = ((opt && opt.textContent) || '').trim();
                 hint.textContent = (lbl ? lbl + ' ' : 'Cuti ini ')
                     + 'boleh dimulai hari ini (' + fmtTglID(batas) + '), tanpa menunggu '
                     + hariMajuCuti() + ' hari.';
@@ -3035,7 +3186,7 @@ const AbsensiApp = (function () {
         }
 
         // "Sampai Tanggal" tetap mengikuti "Mulai Tanggal" yang sudah terisi.
-        $(mulai).trigger('change');
+        mulai.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     // Batas durasi kalender per kategori — sisi server (CutiKategoriService)
@@ -3051,48 +3202,49 @@ const AbsensiApp = (function () {
      * sebelum kecewa.
      */
     function renderSisaKuota() {
-        const $box = $('#sisaKuota');
-        if (!$box.length) return;
+        const box = $id('sisaKuota');
+        if (!box) return;
 
-        const jenis = $('#jenisIzin').val();
+        const jenisEl = $id('jenisIzin');
+        const jenis = jenisEl ? jenisEl.value : '';
         if (!jenis) {
-            $box.removeClass('text-rose-600 text-amber-600 text-slate-500')
-                .addClass('text-slate-500')
-                .text('Pilih kategori untuk melihat sisa kuota tahun ini.');
+            box.classList.remove('text-rose-600', 'text-amber-600', 'text-slate-500');
+            box.classList.add('text-slate-500');
+            box.textContent = 'Pilih kategori untuk melihat sisa kuota tahun ini.';
             return;
         }
 
         // Kategori cuti besar/melahirkan/CAP bukan bagian dari kuota cuti
         // tahunan — tampilkan batas durasi haknya, bukan saldo kuota.
-        const kategoriCuti = $('#kategoriCuti').val() || '';
+        const katEl = $id('kategoriCuti');
+        const kategoriCuti = (katEl ? katEl.value : '') || '';
         if (jenis === 'cuti' && kategoriCuti && kategoriCuti !== 'tahunan') {
+            box.classList.remove('text-rose-600', 'text-amber-600', 'text-slate-500');
             if (kategoriCuti === 'besar') {
-                $box.removeClass('text-rose-600 text-amber-600 text-slate-500')
-                    .addClass('text-rose-600')
-                    .text('Cuti Besar hanguskan Cuti Tahunan tahun berjalan. Durasi pengajuan maksimal 90 hari (3 bulan).');
+                box.classList.add('text-rose-600');
+                box.textContent = 'Cuti Besar hanguskan Cuti Tahunan tahun berjalan. Durasi pengajuan maksimal 90 hari (3 bulan).';
             } else if (KATEGORI_CUTI_MAKS[kategoriCuti]) {
-                $box.removeClass('text-rose-600 text-amber-600 text-slate-500')
-                    .addClass('text-slate-500')
-                    .text('Hak mandiri — bukan bagian kuota Cuti Tahunan. Durasi pengajuan maksimal ' + KATEGORI_CUTI_MAKS[kategoriCuti] + ' hari.');
+                box.classList.add('text-slate-500');
+                box.textContent = 'Hak mandiri — bukan bagian kuota Cuti Tahunan. Durasi pengajuan maksimal ' + KATEGORI_CUTI_MAKS[kategoriCuti] + ' hari.';
             }
             return;
         }
 
         const q = state.izinKuota && state.izinKuota[jenis];
         if (!q) {
-            $box.removeClass('text-rose-600 text-amber-600 text-slate-500')
-                .addClass('text-slate-500')
-                .text('Sisa kuota tidak tersedia.');
+            box.classList.remove('text-rose-600', 'text-amber-600', 'text-slate-500');
+            box.classList.add('text-slate-500');
+            box.textContent = 'Sisa kuota tidak tersedia.';
             return;
         }
 
-        $box.removeClass('text-rose-600 text-amber-600 text-slate-500');
+        box.classList.remove('text-rose-600', 'text-amber-600', 'text-slate-500');
 
         // Kuota tahunan habis = tidak ada jalan lagi sama sekali.
         if (q.batas > 0 && q.sisa <= 0) {
-            $box.addClass('text-rose-600').text(
-                'Kuota ' + q.label + ' tahun ini sudah habis (' + q.terpakai + '/' + q.batas + ' hari kerja).'
-            );
+            box.classList.add('text-rose-600');
+            box.textContent =
+                'Kuota ' + q.label + ' tahun ini sudah habis (' + q.terpakai + '/' + q.batas + ' hari kerja).';
             return;
         }
 
@@ -3107,21 +3259,21 @@ const AbsensiApp = (function () {
         if (q.batasPengajuan > 0) {
             teks += ' · max ' + q.batasPengajuan + ' hari per pengajuan';
             if (q.sisa > 0 && q.sisa < q.batasPengajuan) {
-                $box.addClass('text-amber-600');
+                box.classList.add('text-amber-600');
                 teks += ' — sisa tidak cukup untuk batas per pengajuan';
             } else {
-                $box.addClass('text-slate-500');
+                box.classList.add('text-slate-500');
             }
         } else {
-            $box.addClass('text-slate-500');
+            box.classList.add('text-slate-500');
         }
 
-        $box.text(teks);
+        box.textContent = teks;
     }
 
     async function fetchIzinKuota() {
         try {
-            const res = await $.getJSON(apiUrl('/presensi/izin-kuota'));
+            const res = await getJson(apiUrl('/presensi/izin-kuota'));
             if (res.status && res.data && res.data.kuota) {
                 state.izinKuota = res.data.kuota;
             }

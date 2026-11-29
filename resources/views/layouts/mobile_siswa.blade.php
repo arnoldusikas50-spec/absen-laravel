@@ -441,7 +441,6 @@
     </div>
 
     <!-- Scripts -->
-    <script src="{{ asset('assets/plugins/jquery/jquery.min.js') }}"></script>
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.all.min.js') }}"></script>
 
     <script>
@@ -509,21 +508,21 @@
     </script>
 
     <script>
-        // Common JS for Mobile Siswa
-        $(window).scroll(function() {
-            if ($(this).scrollTop() > 10) {
-                $('.top-app-bar').addClass('scrolled');
-            } else {
-                $('.top-app-bar').removeClass('scrolled');
-            }
-        });
+        // Common JS for Mobile Siswa (tanpa jQuery)
+        var topAppBar = document.querySelector('.top-app-bar');
+        window.addEventListener('scroll', function() {
+            if (!topAppBar) return;
+            topAppBar.classList.toggle('scrolled', window.scrollY > 10);
+        }, { passive: true });
 
         function haptic() {
             if (window.navigator.vibrate) {
                 window.navigator.vibrate(10);
             }
         }
-        $(document).on('click', 'button, a', haptic);
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('button, a')) haptic();
+        });
 
         // Pengganti bootstrap.Modal untuk bottom-sheet .tw-modal
         function twModalShow(sel) {
@@ -531,7 +530,7 @@
             if (m) { m.classList.add('open'); document.body.style.overflow = 'hidden'; }
         }
         function twModalHide(sel) {
-            var m = typeof sel === 'string' ? document.querySelector(sel) : (sel instanceof jQuery ? sel.get(0) : sel);
+            var m = typeof sel === 'string' ? document.querySelector(sel) : sel;
             if (m) {
                 m.classList.remove('open');
                 if (!document.querySelector('.tw-modal.open')) document.body.style.overflow = '';

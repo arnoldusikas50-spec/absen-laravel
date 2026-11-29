@@ -36,23 +36,8 @@
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
     <!-- Toastr -->
     <link rel="stylesheet" href="{{ asset('assets/plugins/toastr/toastr.min.css') }}">
-    <!-- Select2 -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/select2/css/select2.min.css') }}">
-    <!-- Tempusdominus -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/tempus-dominus/tempus-dominus.min.css') }}">
-    <!-- Summernote -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/summernote/summernote-lite.min.css') }}">
-    <!-- Dropify -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/dropify/css/dropify.min.css') }}">
-    <!-- Datetime picker -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/jquery-datetimepicker/jquery.datetimepicker.min.css') }}">
-    <!-- Pignose calendar -->
-    <link rel="stylesheet" type="text/css" href="{{ asset('assets/plugins/pignose/css/pignose.calendar.css') }}">
     <!-- Toastr show -->
     <link rel="stylesheet" href="{{ asset('assets/app/css/show.toast.css') }}">
-    <!-- jQuery -->
-    <script src="{{ asset('assets/plugins/jquery/jquery.min.js') }}"></script>
-    <script src="{{ asset('assets/plugins/jquery-ui/jquery-ui.min.js') }}"></script>
 
     <!-- App Custom CSS + Tailwind overrides -->
     <link rel="stylesheet" type="text/css" href="{{ asset('assets/app/css/tailwind-admin.css') }}">
@@ -76,12 +61,6 @@
             var el = document.getElementById('live-clock');
             if (el) el.innerHTML = '<span class="font-bold">' + h + ':' + m + '</span><span class="opacity-70">:' + s + '</span>';
             setTimeout(startTime, 1000);
-        }
-
-        function ajaxcsrf() {
-            var csrf = {};
-            csrf['{{ '_token' }}'] = '{{ csrf_token() }}';
-            $.ajaxSetup({ "data": csrf });
         }
 
         function logout() {
@@ -160,20 +139,8 @@
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
     <!-- Toastr -->
     <script src="{{ asset('assets/plugins/toastr/toastr.min.js') }}"></script>
-    <!-- Select2 -->
-    <script src="{{ asset('assets/plugins/select2/js/select2.full.min.js') }}"></script>
-    <!-- Moment (moment-with-locales sudah memuat moment core) -->
-    <script src="{{ asset('assets/plugins/moment/moment-with-locales.min.js') }}"></script>
-    <!-- Tempusdominus -->
-    <script src="{{ asset('assets/plugins/tempus-dominus/tempus-dominus.min.js') }}"></script>
-    <!-- Summernote -->
-    <script src="{{ asset('assets/plugins/summernote/summernote-lite.min.js') }}"></script>
     <!-- Chart.js -->
     <script src="{{ asset('assets/plugins/chart.js/Chart.min.js') }}"></script>
-    <!-- Datetime picker -->
-    <script src="{{ asset('assets/plugins/jquery-datetimepicker/jquery.datetimepicker.full.js') }}"></script>
-    <!-- TimeAgo -->
-    <script src="{{ asset('assets/plugins/jquery-timeago/jquery.timeago.js') }}"></script>
     <!-- Toastr show -->
     <script src="{{ asset('assets/app/js/show.toast.js') }}"></script>
 

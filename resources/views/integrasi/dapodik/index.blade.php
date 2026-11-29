@@ -339,7 +339,7 @@ $cronUrl   = url('cron/dapodik_sync?key=' . (env('CRON_SECRET_KEY') ?? ''));
 
 @section('scripts')
 <script>
-$(document).ready(function() {
+(function () {
     const TEST_URL  = '{{ $testUrl }}';
     const SYNC_URL  = '{{ $syncUrl }}';
     const CLEAR_URL = '{{ $clearUrl }}';
@@ -359,62 +359,91 @@ $(document).ready(function() {
         return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     }
 
+    function postJson(url, payload) {
+        const body = new URLSearchParams(payload);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((res) => {
+            if (!res.ok) {
+                const err = new Error('HTTP ' + res.status);
+                err.http = res.status;
+                throw err;
+            }
+            return res.json();
+        });
+    }
+
+    function setBusy(btn, busy, busyHtml) {
+        btn.disabled = busy;
+        if (busy) {
+            btn.dataset.origHtml = btn.innerHTML;
+            btn.innerHTML = busyHtml;
+        } else if (btn.dataset.origHtml) {
+            btn.innerHTML = btn.dataset.origHtml;
+            delete btn.dataset.origHtml;
+        }
+    }
+
+    const SPINNER = '<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span>';
+
     // Tab switching (Tailwind, tanpa Bootstrap JS)
-    $('.dapodik-tab-btn').on('click', function() {
-        const tab = $(this).data('tab');
-        $('.dapodik-tab-btn').removeClass('active');
-        $(this).addClass('active');
-        $('.dapodik-pane').removeClass('active');
-        $('#pane-' + tab).addClass('active');
+    document.querySelectorAll('.dapodik-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.dapodik-tab-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.dapodik-pane').forEach((p) => p.classList.remove('active'));
+            document.getElementById('pane-' + tab).classList.add('active');
+        });
     });
 
-    $('#btnCopyCronUrl').on('click', function() {
-        const url = $('#cronUrlInput').val();
+    document.getElementById('btnCopyCronUrl').addEventListener('click', () => {
+        const input = document.getElementById('cronUrlInput');
         const done = () => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'URL Web-Cron disalin!', showConfirmButton: false, timer: 2000 });
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(done).catch(() => { $('#cronUrlInput').select(); document.execCommand('copy'); done(); });
+            navigator.clipboard.writeText(input.value).then(done).catch(() => { input.select(); document.execCommand('copy'); done(); });
         } else {
-            $('#cronUrlInput').select(); document.execCommand('copy'); done();
+            input.select(); document.execCommand('copy'); done();
         }
     });
 
-    $('#btnToggleToken').on('click', function() {
-        const $input = $('#inputSecretToken');
-        const $icon = $('#iconToggleToken');
-        if ($input.attr('type') === 'password') {
-            $input.attr('type', 'text');
-            $icon.removeClass('bi-eye').addClass('bi-eye-slash');
-        } else {
-            $input.attr('type', 'password');
-            $icon.removeClass('bi-eye-slash').addClass('bi-eye');
-        }
+    document.getElementById('btnToggleToken').addEventListener('click', () => {
+        const input = document.getElementById('inputSecretToken');
+        const icon = document.getElementById('iconToggleToken');
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        icon.classList.toggle('bi-eye', !show);
+        icon.classList.toggle('bi-eye-slash', show);
     });
 
     function setBadge(state, html) {
         const base = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold ';
-        const $b = $('#connectionStatusBadge');
-        $b.removeClass().addClass(base + (
+        const badge = document.getElementById('connectionStatusBadge');
+        badge.className = base + (
             state === 'ok' ? 'bg-emerald-100 text-emerald-700' :
             state === 'fail' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500'
-        )).html(html);
+        );
+        badge.innerHTML = html;
     }
 
     // Tes koneksi: kirim nilai form saat ini (bukan hanya CSRF)
-    $('#btnTestConnection').on('click', function() {
-        const $btn = $(this);
-        const orig = $btn.html();
-        $btn.prop('disabled', true).html('<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full"></span> Menguji...');
+    document.getElementById('btnTestConnection').addEventListener('click', async () => {
+        const btn = document.getElementById('btnTestConnection');
+        setBusy(btn, true, SPINNER + ' Menguji...');
         setBadge('loading', '<i class="bi bi-hourglass-split"></i>Menguji...');
 
         const payload = {};
         payload[CSRF_NAME] = CSRF_HASH;
-        payload['server_url'] = $('#inputServerUrl').val();
-        payload['npsn'] = $('#inputNpsn').val();
-        payload['secret_token'] = $('#inputSecretToken').val();
+        payload['server_url'] = document.getElementById('inputServerUrl').value;
+        payload['npsn'] = document.getElementById('inputNpsn').value;
+        payload['secret_token'] = document.getElementById('inputSecretToken').value;
 
-        $.post(TEST_URL, payload, function(res) {
+        try {
+            const res = await postJson(TEST_URL, payload);
             segarkanCsrf(res);
-            $btn.prop('disabled', false).html(orig);
+            setBusy(btn, false);
             if (res && res.status) {
                 setBadge('ok', '<i class="bi bi-check-circle-fill"></i>Terhubung (200 OK)');
                 Swal.fire({ title: 'Koneksi Berhasil', text: res.message || 'Terhubung ke Dapodik.', icon: 'success', confirmButtonColor: '{{ \App\Libraries\Theme::metaColor('primary') }}' });
@@ -422,17 +451,18 @@ $(document).ready(function() {
                 setBadge('fail', '<i class="bi bi-x-circle-fill"></i>Koneksi Gagal');
                 Swal.fire({ title: 'Koneksi Gagal', text: (res && res.message) || 'Gagal menghubungi Dapodik.', icon: 'error', confirmButtonColor: '#ef4444' });
             }
-        }).fail(function(xhr) {
-            $btn.prop('disabled', false).html(orig);
-            setBadge('fail', xhr.status === 403 ? '<i class="bi bi-shield-lock"></i>Ditolak' : '<i class="bi bi-exclamation-triangle"></i>Error Server');
+        } catch (err) {
+            setBusy(btn, false);
+            const status = err && err.http ? err.http : 0;
+            setBadge('fail', status === 403 ? '<i class="bi bi-shield-lock"></i>Ditolak' : '<i class="bi bi-exclamation-triangle"></i>Error Server');
             Swal.fire({
                 title: 'Tidak dapat menguji koneksi',
-                text: xhr.status === 403
+                text: status === 403
                     ? 'Hanya admin yang boleh menguji koneksi Dapodik. Muat ulang halaman bila Anda memang admin.'
-                    : 'Gagal menghubungi server aplikasi (HTTP ' + (xhr.status || 0) + ').',
+                    : 'Gagal menghubungi server aplikasi (HTTP ' + status + ').',
                 icon: 'error', confirmButtonColor: '#ef4444'
             });
-        });
+        }
     });
 
     // Ringkas hasil sync dari payload server (entitas tunggal maupun sync all)
@@ -451,31 +481,32 @@ $(document).ready(function() {
     }
 
     // Sync entitas
-    $('.btn-sync').on('click', function() {
-        const $btn = $(this);
-        const entitas = $btn.data('entitas');
-        const titleText = entitas === 'all' ? 'Sinkronkan SELURUH Data Dapodik?' : 'Sinkronkan Data ' + String(entitas).toUpperCase() + '?';
+    document.querySelectorAll('.btn-sync').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const entitas = btn.dataset.entitas;
+            const titleText = entitas === 'all' ? 'Sinkronkan SELURUH Data Dapodik?' : 'Sinkronkan Data ' + String(entitas).toUpperCase() + '?';
 
-        Swal.fire({
-            title: titleText,
-            text: 'Data terbaru akan ditarik dari Web Service Dapodik lokal.',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '{{ \App\Libraries\Theme::metaColor('primary') }}',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Jalankan Sync',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
+            const result = await Swal.fire({
+                title: titleText,
+                text: 'Data terbaru akan ditarik dari Web Service Dapodik lokal.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '{{ \App\Libraries\Theme::metaColor('primary') }}',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Jalankan Sync',
+                cancelButtonText: 'Batal'
+            });
             if (!result.isConfirmed) return;
-            const orig = $btn.html();
-            $btn.prop('disabled', true).html('<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> Memproses...');
+
+            setBusy(btn, true, SPINNER + ' Memproses...');
             Swal.fire({ title: 'Memproses Sinkronisasi...', text: 'Mohon tunggu, sistem berkomunikasi dengan Dapodik.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
             const payload = { entitas: entitas };
             payload[CSRF_NAME] = CSRF_HASH;
-            $.post(SYNC_URL, payload, function(res) {
+            try {
+                const res = await postJson(SYNC_URL, payload);
                 segarkanCsrf(res);
-                $btn.prop('disabled', false).html(orig);
+                setBusy(btn, false);
                 const info = ringkasSync(res || {});
                 const pesan = (res && res.message) ? res.message : 'Tidak ada keterangan dari server.';
                 if (res && res.status) {
@@ -491,54 +522,57 @@ $(document).ready(function() {
                 } else {
                     Swal.fire({ title: 'Gagal Sinkronisasi', text: pesan, icon: 'error', confirmButtonColor: '#ef4444' });
                 }
-            }).fail(function(xhr) {
-                $btn.prop('disabled', false).html(orig);
+            } catch (err) {
+                setBusy(btn, false);
+                const status = err && err.http ? err.http : 0;
                 Swal.fire({
                     title: 'Sinkronisasi tidak dijalankan',
-                    text: xhr.status === 403
+                    text: status === 403
                         ? 'Hanya admin yang boleh menjalankan sinkronisasi Dapodik.'
-                        : 'Kesalahan server saat sinkronisasi (HTTP ' + (xhr.status || 0) + ').',
+                        : 'Kesalahan server saat sinkronisasi (HTTP ' + status + ').',
                     icon: 'error', confirmButtonColor: '#ef4444'
                 });
-            });
+            }
         });
     });
 
     // Bersihkan riwayat log — POST + CSRF, bukan link GET
-    $('#btnClearLogs').on('click', function() {
-        const $btn = $(this);
-        Swal.fire({
-            title: 'Bersihkan seluruh riwayat log?',
-            text: 'Jejak aktivitas sinkronisasi akan dihapus permanen dan tidak dapat dikembalikan.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Bersihkan',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
+    const btnClearLogs = document.getElementById('btnClearLogs');
+    if (btnClearLogs) {
+        btnClearLogs.addEventListener('click', async () => {
+            const result = await Swal.fire({
+                title: 'Bersihkan seluruh riwayat log?',
+                text: 'Jejak aktivitas sinkronisasi akan dihapus permanen dan tidak dapat dikembalikan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Bersihkan',
+                cancelButtonText: 'Batal'
+            });
             if (!result.isConfirmed) return;
-            const orig = $btn.html();
-            $btn.prop('disabled', true).html('<span class="animate-spin inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full"></span> Membersihkan...');
+            setBusy(btnClearLogs, true, '<span class="animate-spin inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full"></span> Membersihkan...');
 
             const payload = {};
             payload[CSRF_NAME] = CSRF_HASH;
-            $.post(CLEAR_URL, payload, function(res) {
+            try {
+                const res = await postJson(CLEAR_URL, payload);
                 segarkanCsrf(res);
-                $btn.prop('disabled', false).html(orig);
+                setBusy(btnClearLogs, false);
                 const pesan = (res && res.message) ? res.message : 'Tidak ada keterangan dari server.';
                 Swal.fire({ title: res && res.status ? 'Log dibersihkan' : 'Log tidak dibersihkan', text: pesan, icon: res && res.status ? 'success' : 'error', confirmButtonColor: res && res.status ? '{{ \App\Libraries\Theme::metaColor('primary') }}' : '#ef4444' })
                     .then(() => { if (res && res.status) location.reload(); });
-            }).fail(function(xhr) {
-                $btn.prop('disabled', false).html(orig);
+            } catch (err) {
+                setBusy(btnClearLogs, false);
+                const status = err && err.http ? err.http : 0;
                 Swal.fire({
                     title: 'Log tidak dibersihkan',
-                    text: xhr.status === 403 ? 'Hanya admin yang boleh membersihkan riwayat Dapodik.' : 'Kesalahan server (HTTP ' + (xhr.status || 0) + ').',
+                    text: status === 403 ? 'Hanya admin yang boleh membersihkan riwayat Dapodik.' : 'Kesalahan server (HTTP ' + status + ').',
                     icon: 'error', confirmButtonColor: '#ef4444'
                 });
-            });
+            }
         });
-    });
-});
+    }
+})();
 </script>
 @endsection

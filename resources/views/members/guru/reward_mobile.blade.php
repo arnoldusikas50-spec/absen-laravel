@@ -517,21 +517,29 @@ $labelBulanSingkat = ($namaBulanSingkatId[(int) date('n')] ?? date('M')) . ' ' .
 // menggantung selamanya dan guru mendapat pesan yang jelas.
 function postCsrf(url, data, callback) {
     data['{{ $csrfName }}'] = '{{ $csrfHash }}';
-    return $.ajax({ url: url, type: 'POST', data: data, dataType: 'json' })
-        .done(function (res) {
-            if (!res || typeof res !== 'object') {
-                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Respons server tidak dikenali. Muat ulang halaman lalu coba lagi.' });
-                return;
-            }
-            callback(res);
-        })
-        .fail(function (xhr) {
+    const body = new URLSearchParams();
+    Object.entries(data).forEach(([k, v]) => { if (v !== undefined && v !== null) body.append(k, v); });
+    return fetch(url, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        body: body,
+    }).then((response) => response.text().then((text) => {
+        let res = null;
+        try { res = JSON.parse(text); } catch (e) {}
+        return { ok: response.ok, status: response.status, res: res };
+    })).then((out) => {
+        if (!out.ok || !out.res || typeof out.res !== 'object') {
             let msg = 'Koneksi gagal. Periksa jaringan lalu coba lagi.';
-            if (xhr.status === 401) msg = 'Sesi Anda berakhir. Silakan masuk kembali.';
-            else if (xhr.status === 403) msg = 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.';
-            else if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+            if (out.status === 401) msg = 'Sesi Anda berakhir. Silakan masuk kembali.';
+            else if (out.status === 403) msg = 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.';
+            else if (out.res && out.res.message) msg = out.res.message;
             Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
-        });
+            return;
+        }
+        callback(out.res);
+    }).catch(() => {
+        Swal.fire({ icon: 'error', title: 'Gagal', text: 'Koneksi gagal. Periksa jaringan lalu coba lagi.' });
+    });
 }
 
 // ── Tab switching ──────────────────────────────────

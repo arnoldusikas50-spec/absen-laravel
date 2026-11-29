@@ -965,6 +965,9 @@ $csrfHash  = csrf_token();
 (function () {
     'use strict';
 
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
     // Jam perangkat ≠ WITA. Semua keputusan jendela scan dan label "WITA"
     // dibaca dari jam server, bukan new Date() lokal. Sekali saja — stamp
     // dibekukan saat render, jadi witaInit() ulang dengan stamp identik
@@ -1042,17 +1045,33 @@ $csrfHash  = csrf_token();
     function refreshCsrf(hash) { if (hash) csrfHash = hash; }
 
     const PAGE_QR_HASH = '{{ $hash ?? '' }}';
+    // Shim promise bergaya jQuery (.done/.fail/.always) agar pemanggil
+    // tidak perlu ditulis ulang — fetch mengembalikan response JSON.
     function postJson(url, data) {
         data[CSRF_NAME] = csrfHash;
-        return $.ajax({
-            url: url,
-            type: 'POST',
-            dataType: 'json',
-            headers: PAGE_QR_HASH ? { 'X-QR-Hash': PAGE_QR_HASH } : {},
-            data: data
-        }).then(res => {
-            if (res && res[CSRF_NAME]) refreshCsrf(res[CSRF_NAME]);
-            return res;
+        const headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
+        if (PAGE_QR_HASH) headers['X-QR-Hash'] = PAGE_QR_HASH;
+        return fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: new URLSearchParams(data),
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            if (json && json[CSRF_NAME]) refreshCsrf(json[CSRF_NAME]);
+            const out = { ok: response.ok, status: response.status, json: json, _res: json };
+            if (response.ok && json !== null) {
+                out._done = [json];
+            } else {
+                out._fail = [{ status: response.status, responseJSON: json, responseText: text }, json === null ? 'parsererror' : 'error'];
+            }
+            return out;
+        })).then((out) => {
+            const p = Promise.resolve(out);
+            p.done = (fn) => { if (out._done) fn.apply(null, out._done); return p; };
+            p.fail = (fn) => { if (out._fail) fn.apply(null, out._fail); return p; };
+            p.always = (fn) => { fn(); return p; };
+            return p;
         });
     }
 
@@ -1255,8 +1274,8 @@ $csrfHash  = csrf_token();
 
     // ── Audio Settings & Toggles ───────────────────────
     window.openAudioSettings = function () {
-        $('#setting-sound-enabled').prop('checked', soundEnabled);
-        $('#setting-voice-enabled').prop('checked', voiceEnabled);
+        $('#setting-sound-enabled').checked = soundEnabled;
+        $('#setting-voice-enabled').checked = voiceEnabled;
         twModalShow('#modal-audio-settings');
     };
 
@@ -1436,8 +1455,8 @@ $csrfHash  = csrf_token();
 
     // ── Camera Initialization & Switching ─────────────
     window.initCamera = function () {
-        $('#camera-loading').css('display', 'flex');
-        $('#camera-error').addClass('hidden');
+        $('#camera-loading').style.display = 'flex';
+        $('#camera-error').classList.add('hidden');
 
         if (scanner) {
             scanner.clear().catch(() => {}).finally(() => {
@@ -1467,11 +1486,7 @@ $csrfHash  = csrf_token();
                 if (preferredIndex < 0) preferredIndex = cameras.length - 1;
                 currentCamIndex = preferredIndex;
 
-                if (availableCameras.length > 1) {
-                    $('#btn-switch-cam').show();
-                } else {
-                    $('#btn-switch-cam').show();
-                }
+                $('#btn-switch-cam').style.display = '';
 
                 startStream(availableCameras[currentCamIndex].id);
             })
@@ -1493,7 +1508,7 @@ $csrfHash  = csrf_token();
                         onScanSuccess,
                         () => {}
                     ).then(() => {
-                        $('#camera-loading').hide();
+                        $('#camera-loading').style.display = 'none';
                         isScanning = true;
                         checkTorchSupport();
                     }).catch(() => showCameraError());
@@ -1519,7 +1534,7 @@ $csrfHash  = csrf_token();
             () => {}
         )
         .then(() => {
-            $('#camera-loading').hide();
+            $('#camera-loading').style.display = 'none';
             isScanning = true;
             checkTorchSupport();
         })
@@ -1537,8 +1552,8 @@ $csrfHash  = csrf_token();
             return;
         }
 
-        $('#camera-loading').css('display', 'flex');
-        $('#camera-error').addClass('hidden');
+        $('#camera-loading').style.display = 'flex';
+        $('#camera-error').classList.add('hidden');
 
         if (availableCameras.length > 1) {
             currentCamIndex = (currentCamIndex + 1) % availableCameras.length;
@@ -1564,7 +1579,7 @@ $csrfHash  = csrf_token();
                         onScanSuccess,
                         () => {}
                     ).then(() => {
-                        $('#camera-loading').hide();
+                        $('#camera-loading').style.display = 'none';
                         isScanning = true;
                         checkTorchSupport();
                     }).catch(err => {
@@ -1602,7 +1617,7 @@ $csrfHash  = csrf_token();
                 const track = videoEl.srcObject.getVideoTracks()[0];
                 const capabilities = track.getCapabilities ? track.getCapabilities() : {};
                 if (capabilities.torch) {
-                    $('#btn-toggle-torch').show();
+                    $('#btn-toggle-torch').style.display = '';
                     return true;
                 }
             }
@@ -1657,8 +1672,9 @@ $csrfHash  = csrf_token();
     };
 
     function showCameraError() {
-        $('#camera-loading').hide();
-        $('#camera-error').removeClass('hidden').css('display', 'flex');
+        $('#camera-loading').style.display = 'none';
+        $('#camera-error').classList.remove('hidden');
+        $('#camera-error').style.display = 'flex';
     }
 
     // ── On QR Decoded ──────────────────────────────────
@@ -1691,7 +1707,7 @@ $csrfHash  = csrf_token();
             renderScanResult(gateRes);
             return;
         }
-        $('#scan-hint-text').text('Memproses presensi...');
+        $('#scan-hint-text').textContent = 'Memproses presensi...';
 
         postJson(SCAN_URL, {
             qr_value: qrValue,
@@ -1748,7 +1764,7 @@ $csrfHash  = csrf_token();
             renderScanResult({ status: false, message: msg });
         })
         .always(() => {
-            $('#scan-hint-text').text('Arahkan QR Card Siswa ke kamera');
+            $('#scan-hint-text').textContent = 'Arahkan QR Card Siswa ke kamera';
         });
     }
 
@@ -1876,34 +1892,38 @@ $csrfHash  = csrf_token();
 
         // Header & Icon
         const $header = $('#popup-header-banner');
-        $header.attr('class', `p-4 text-white text-center relative overflow-hidden transition-colors duration-300 ${cfg.headerBg}`);
-        $('#popup-icon').attr('class', `bi ${cfg.icon}`);
-        $('#popup-badge-title').attr('class', `inline-block px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1 ${cfg.badgeBg}`).text(cfg.badgeTitle);
-        $('#popup-main-message').text(res.message || 'Presensi berhasil dicatat');
+        $header.className = `p-4 text-white text-center relative overflow-hidden transition-colors duration-300 ${cfg.headerBg}`;
+        $('#popup-icon').className = `bi ${cfg.icon}`;
+        $('#popup-badge-title').className = `inline-block px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1 ${cfg.badgeBg}`;
+        $('#popup-badge-title').textContent = cfg.badgeTitle;
+        $('#popup-main-message').textContent = res.message || 'Presensi berhasil dicatat';
 
         // Student Data
         const $avatar = $('#popup-siswa-foto');
-        $avatar.removeClass('popup-ring-masuk popup-ring-keluar popup-ring-warning popup-ring-error').addClass(cfg.ringClass);
-        $('#popup-siswa-status-badge').attr('class', `absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase text-white shadow-sm border border-white ${cfg.statusBadgeBg}`);
+        $avatar.classList.remove('popup-ring-masuk', 'popup-ring-keluar', 'popup-ring-warning', 'popup-ring-error');
+        $avatar.classList.add(cfg.ringClass);
+        $('#popup-siswa-status-badge').className = `absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase text-white shadow-sm border border-white ${cfg.statusBadgeBg}`;
 
         if (s) {
-            $avatar.attr('src', s.foto || FOTO_CADANGAN);
-            $('#popup-siswa-nama').text(s.nama);
-            $('#popup-siswa-kelas').text(s.nama_kelas || 'Kelas Siswa').show();
-            $('#popup-siswa-nis').text(s.nis ? `NIS: ${s.nis}` : (s.nisn ? `NISN: ${s.nisn}` : '-')).show();
-            $('#popup-siswa-status-badge').text(s.status || (scanMode === 'masuk' ? 'HADIR' : 'PULANG'));
+            $avatar.src = s.foto || FOTO_CADANGAN;
+            $('#popup-siswa-nama').textContent = s.nama;
+            $('#popup-siswa-kelas').textContent = s.nama_kelas || 'Kelas Siswa';
+            $('#popup-siswa-kelas').style.display = '';
+            $('#popup-siswa-nis').textContent = s.nis ? `NIS: ${s.nis}` : (s.nisn ? `NISN: ${s.nisn}` : '-');
+            $('#popup-siswa-nis').style.display = '';
+            $('#popup-siswa-status-badge').textContent = s.status || (scanMode === 'masuk' ? 'HADIR' : 'PULANG');
 
             const recordedTime = (scanMode === 'keluar' ? s.jam_keluar : s.jam_masuk) || nowTimeStr;
-            $('#popup-time-text').text(recordedTime);
-            $('#popup-status-text').text(cfg.statusText);
+            $('#popup-time-text').textContent = recordedTime;
+            $('#popup-status-text').textContent = cfg.statusText;
         } else {
-            $avatar.attr('src', FOTO_CADANGAN);
-            $('#popup-siswa-nama').text('Informasi Presensi');
-            $('#popup-siswa-kelas').hide();
-            $('#popup-siswa-nis').hide();
-            $('#popup-siswa-status-badge').text('PERHATIAN');
-            $('#popup-time-text').text(nowTimeStr);
-            $('#popup-status-text').text(cfg.statusText);
+            $avatar.src = FOTO_CADANGAN;
+            $('#popup-siswa-nama').textContent = 'Informasi Presensi';
+            $('#popup-siswa-kelas').style.display = 'none';
+            $('#popup-siswa-nis').style.display = 'none';
+            $('#popup-siswa-status-badge').textContent = 'PERHATIAN';
+            $('#popup-time-text').textContent = nowTimeStr;
+            $('#popup-status-text').textContent = cfg.statusText;
         }
 
         // Auto-dismiss Countdown Progress Bar
@@ -1995,7 +2015,7 @@ $csrfHash  = csrf_token();
             </div>`;
         }
 
-        $container.html(`
+        $container.innerHTML = `
         <div class="result-animated rounded-2xl border p-4 shadow-md ${theme.bg}">
             <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -2005,16 +2025,17 @@ $csrfHash  = csrf_token();
                         <p class="font-bold text-sm m-0 leading-tight">${escHtml(res.message || '')}</p>
                     </div>
                 </div>
-                <button type="button" onclick="$('#scan-result-container').addClass('hidden')"
+                <button type="button" onclick="document.getElementById('scan-result-container').classList.add('hidden')"
                     class="text-slate-400 hover:text-slate-600 border-none bg-transparent cursor-pointer p-1">
                     <i class="bi bi-x-lg text-xs"></i>
                 </button>
             </div>
             ${siswaHtml}
-        </div>`).removeClass('hidden');
+        </div>`;
+        $container.classList.remove('hidden');
 
-        clearTimeout($container.data('hideTimer'));
-        $container.data('hideTimer', setTimeout(() => $container.addClass('hidden'), 5000));
+        clearTimeout($container._hideTimer);
+        $container._hideTimer = setTimeout(() => $container.classList.add('hidden'), 5000);
     }
 
     // ── Load History ───────────────────────────────────
@@ -2029,16 +2050,20 @@ $csrfHash  = csrf_token();
 
     function refreshLoadMoreUI() {
         const wrap = $('#history-load-more-wrap');
+        const btnMore = $('#btn-history-more');
         if (historyHasMore && allHistoryRows.length) {
-            $('#history-shown-info').text('Menampilkan ' + allHistoryRows.length + ' — masih ada lagi');
-            $('#btn-history-more').show().prop('disabled', false).html('<i class="bi bi-chevron-down mr-1"></i> Muat Lebih Banyak');
-            wrap.removeClass('hidden');
+            $('#history-shown-info').textContent = 'Menampilkan ' + allHistoryRows.length + ' — masih ada lagi';
+            btnMore.style.display = '';
+            btnMore.disabled = false;
+            btnMore.innerHTML = '<i class="bi bi-chevron-down mr-1"></i> Muat Lebih Banyak';
+            wrap.classList.remove('hidden');
         } else if (allHistoryRows.length > HISTORY_PAGE) {
-            $('#history-shown-info').text('Menampilkan ' + allHistoryRows.length + ' — semua sudah tampil');
-            $('#btn-history-more').prop('disabled', true).hide();
-            wrap.removeClass('hidden');
+            $('#history-shown-info').textContent = 'Menampilkan ' + allHistoryRows.length + ' — semua sudah tampil';
+            btnMore.disabled = true;
+            btnMore.style.display = 'none';
+            wrap.classList.remove('hidden');
         } else {
-            wrap.addClass('hidden');
+            wrap.classList.add('hidden');
         }
     }
 
@@ -2049,7 +2074,7 @@ $csrfHash  = csrf_token();
 
     window.loadHistory = function (showSkeleton = false, append = false) {
         if (showSkeleton && !append) {
-            $('#history-list').html(`
+            $('#history-list').innerHTML = `
                 <div class="activity-card"><div class="skel-item w-11 h-11 flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="skel-item h-3.5 w-3/4"></div><div class="skel-item h-2.5 w-1/2"></div></div></div>
                 <div class="activity-card"><div class="skel-item w-11 h-11 flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="skel-item h-3.5 w-3/4"></div><div class="skel-item h-2.5 w-1/2"></div></div></div>
             `);
@@ -2058,7 +2083,9 @@ $csrfHash  = csrf_token();
         const offset = append ? allHistoryRows.length : 0;
         if (append) {
             historyLoadingMore = true;
-            $('#btn-history-more').prop('disabled', true).html('<i class="bi bi-arrow-clockwise mr-1"></i> Memuat...');
+            const btnMore = $('#btn-history-more');
+            btnMore.disabled = true;
+            btnMore.innerHTML = '<i class="bi bi-arrow-clockwise mr-1"></i> Memuat...';
         }
 
         const params = new URLSearchParams({
@@ -2069,13 +2096,15 @@ $csrfHash  = csrf_token();
             h: '{{ $hash ?? '' }}',
         });
 
-        $.ajax({
-                url: HISTORY_URL + '?' + params.toString(),
-                type: 'GET',
-                dataType: 'json',
-                headers: PAGE_QR_HASH ? { 'X-QR-Hash': PAGE_QR_HASH } : {}
+        const historyHeaders = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        if (PAGE_QR_HASH) historyHeaders['X-QR-Hash'] = PAGE_QR_HASH;
+
+        fetch(HISTORY_URL + '?' + params.toString(), { headers: historyHeaders })
+            .then((response) => {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
             })
-            .done(res => {
+            .then((res) => {
                 if (!res || !res.status) return;
                 const incoming = res.data || [];
                 if (append) {
@@ -2093,20 +2122,20 @@ $csrfHash  = csrf_token();
                 refreshLoadMoreUI();
                 updateStats(res.stats || {});
                 // Terapkan kembali pencarian yang sedang aktif
-                const q = $('#input-search-history').val() || '';
+                const q = $('#input-search-history').value || '';
                 if (q.trim() !== '') filterHistoryList(q);
             })
-            .fail(() => {
+            .catch(() => {
                 if (showSkeleton && !append) {
-                    $('#history-list').html(`
+                    $('#history-list').innerHTML = `
                         <div class="text-center py-6 text-slate-400 text-xs">
                             <i class="bi bi-exclamation-circle text-xl block mb-1"></i>
                             Gagal memuat riwayat presensi.
                         </div>
-                    `);
+                    `;
                 }
             })
-            .always(() => { historyLoadingMore = false; });
+            .finally(() => { historyLoadingMore = false; });
     };
 
     // ── Prepend Item Directly to History ──────────────
@@ -2145,8 +2174,8 @@ $csrfHash  = csrf_token();
     function updateHistoryTabCounts(rows) {
         const all = (rows || []).length;
         const belum = (rows || []).filter(isBelumPulang).length;
-        $('#tab-count-all').text(all);
-        $('#tab-count-belum').text(belum);
+        $('#tab-count-all').textContent = all;
+        $('#tab-count-belum').textContent = belum;
     }
 
     window.setHistoryTab = function (tab, btn) {
@@ -2171,7 +2200,7 @@ $csrfHash  = csrf_token();
         }
         renderHistory(allHistoryRows);
         // Terapkan kembali kata kunci pencarian yang sedang aktif
-        const q = $('#input-search-history').val() || '';
+        const q = $('#input-search-history').value || '';
         if (q.trim() !== '') filterHistoryList(q);
     };
 
@@ -2179,13 +2208,13 @@ $csrfHash  = csrf_token();
     function renderHistory(rows) {
         const $list = $('#history-list');
         const source = rows || [];
-        $('#history-badge-count').text(source.length);
+        $('#history-badge-count').textContent = source.length;
         updateHistoryTabCounts(source);
 
         const visible = (historyTab === 'belum_pulang') ? source.filter(isBelumPulang) : source;
 
         if (!source.length) {
-            $list.html(`
+            $list.innerHTML = `
             <div class="bg-white rounded-2xl border border-slate-100 p-8 text-center text-slate-400 shadow-sm">
                 <i class="bi bi-person-check text-4xl text-slate-300 block mb-2"></i>
                 <p class="font-bold text-sm text-slate-600 m-0">Belum Ada Presensi Hari Ini</p>
@@ -2195,7 +2224,7 @@ $csrfHash  = csrf_token();
         }
 
         if (!visible.length) {
-            $list.html(`
+            $list.innerHTML = `
             <div class="bg-white rounded-2xl border border-emerald-100 p-8 text-center text-slate-400 shadow-sm">
                 <i class="bi bi-check-circle-fill text-4xl text-emerald-400 block mb-2"></i>
                 <p class="font-bold text-sm text-slate-600 m-0">Semua Sudah Absen Pulang</p>
@@ -2244,25 +2273,22 @@ $csrfHash  = csrf_token();
             </div>`;
         });
 
-        $list.html(html);
+        $list.innerHTML = html;
         if (typeof refreshLoadMoreUI === 'function') refreshLoadMoreUI();
     }
 
     // ── Filter History on Search Input ─────────────────
     window.filterHistoryList = function (query) {
         const q = (query || '').toLowerCase().trim();
+        const cards = $$('#history-list .activity-card');
         if (!q) {
-            $('#history-list .activity-card').show();
+            cards.forEach((card) => { card.style.display = ''; });
             return;
         }
-        $('#history-list .activity-card').each(function () {
-            const nama = $(this).data('nama') || '';
-            const nis  = $(this).data('nis') || '';
-            if (nama.includes(q) || String(nis).includes(q)) {
-                $(this).show();
-            } else {
-                $(this).hide();
-            }
+        cards.forEach((card) => {
+            const nama = card.dataset.nama || '';
+            const nis  = card.dataset.nis || '';
+            card.style.display = (nama.includes(q) || String(nis).includes(q)) ? '' : 'none';
         });
     };
 
@@ -2271,18 +2297,19 @@ $csrfHash  = csrf_token();
 
     // ── Manual Input Modal ─────────────────────────────
     window.openManualModal = function () {
-        $('#manual-nis-input').val('');
+        $('#manual-nis-input').value = '';
         twModalShow('#modal-manual-input');
         setTimeout(() => $('#manual-nis-input').focus(), 250);
     };
 
     window.handleManualSubmit = function (e) {
         e.preventDefault();
-        const nis = $('#manual-nis-input').val().trim();
+        const nis = $('#manual-nis-input').value.trim();
         if (!nis) return;
 
         refreshModeTabs();
-        const selectedMode = $('input[name="manual_mode"]:checked').val() || mode;
+        const modeRadio = document.querySelector('input[name="manual_mode"]:checked');
+        const selectedMode = (modeRadio && modeRadio.value) || mode;
         const msg = blockedMsg(selectedMode);
         if (msg) {
             showScanPopup({ status: false, message: msg }, selectedMode);
@@ -2312,7 +2339,7 @@ $csrfHash  = csrf_token();
             renderScanResult(gateRes);
             return;
         }
-        $('#scan-hint-text').text('Memproses kartu RFID...');
+        $('#scan-hint-text').textContent = 'Memproses kartu RFID...';
 
         postJson(SCAN_URL, {
             rfid_value: rfidValue,
@@ -2353,7 +2380,7 @@ $csrfHash  = csrf_token();
             renderScanResult({ status: false, message: msg });
         })
         .always(() => {
-            $('#scan-hint-text').text('Arahkan QR Card Siswa ke kamera');
+            $('#scan-hint-text').textContent = 'Arahkan QR Card Siswa ke kamera';
         });
     }
 
@@ -2390,27 +2417,29 @@ $csrfHash  = csrf_token();
     // ── RFID / FP MODE UI (Mobile Manual) ──────────────
     let fpMode = localStorage.getItem('presensi_qr_fp') === '1';
     function updateRfidModeMobileUI() {
-        const $btnRfid = $('#btn-toggle-rfid-mobile');
-        const $btnFp = $('#btn-toggle-fp-mobile');
-        if (rfidMode) {
-            $btnRfid.addClass('bg-emerald-500 text-white border-emerald-400').removeClass('bg-slate-100 text-slate-600 border-slate-300');
-        } else {
-            $btnRfid.removeClass('bg-emerald-500 text-white border-emerald-400').addClass('bg-slate-100 text-slate-600 border-slate-300');
-        }
-        if (fpMode) {
-            $btnFp.addClass('bg-purple-500 text-white border-purple-400').removeClass('bg-slate-100 text-slate-600 border-slate-300');
-        } else {
-            $btnFp.removeClass('bg-purple-500 text-white border-purple-400').addClass('bg-slate-100 text-slate-600 border-slate-300');
-        }
+        const btnRfid = $('#btn-toggle-rfid-mobile');
+        const btnFp = $('#btn-toggle-fp-mobile');
+        btnRfid.classList.toggle('bg-emerald-500', rfidMode);
+        btnRfid.classList.toggle('text-white', rfidMode);
+        btnRfid.classList.toggle('border-emerald-400', rfidMode);
+        btnRfid.classList.toggle('bg-slate-100', !rfidMode);
+        btnRfid.classList.toggle('text-slate-600', !rfidMode);
+        btnRfid.classList.toggle('border-slate-300', !rfidMode);
+        btnFp.classList.toggle('bg-purple-500', fpMode);
+        btnFp.classList.toggle('text-white', fpMode);
+        btnFp.classList.toggle('border-purple-400', fpMode);
+        btnFp.classList.toggle('bg-slate-100', !fpMode);
+        btnFp.classList.toggle('text-slate-600', !fpMode);
+        btnFp.classList.toggle('border-slate-300', !fpMode);
     }
-    $('#btn-toggle-rfid-mobile').on('click', function () {
+    $('#btn-toggle-rfid-mobile').addEventListener('click', function () {
         rfidMode = !rfidMode;
         fpMode = false; // saling eksklusif
         localStorage.setItem('presensi_qr_rfid', rfidMode ? '1' : '0');
         localStorage.setItem('presensi_qr_fp', fpMode ? '1' : '0');
         updateRfidModeMobileUI();
     });
-    $('#btn-toggle-fp-mobile').on('click', function () {
+    $('#btn-toggle-fp-mobile').addEventListener('click', function () {
         fpMode = !fpMode;
         rfidMode = false; // saling eksklusif
         localStorage.setItem('presensi_qr_rfid', rfidMode ? '1' : '0');
@@ -2429,7 +2458,7 @@ $csrfHash  = csrf_token();
             renderScanResult(gateRes);
             return;
         }
-        $('#scan-hint-text').text('Memproses fingerprint...');
+        $('#scan-hint-text').textContent = 'Memproses fingerprint...';
 
         postJson(SCAN_URL, {
             fingerprint_uid: fpUid,
@@ -2470,7 +2499,7 @@ $csrfHash  = csrf_token();
             renderScanResult({ status: false, message: msg });
         })
         .always(() => {
-            $('#scan-hint-text').text('Arahkan QR Card Siswa ke kamera');
+            $('#scan-hint-text').textContent = 'Arahkan QR Card Siswa ke kamera';
         });
     }
 
@@ -2522,18 +2551,20 @@ $csrfHash  = csrf_token();
                 }
 
                 const cleanUid = rawUid.replace(/[: -]/g, '').toUpperCase();
-                $('#nfc-active-indicator span').text('Membaca kartu: ' + cleanUid);
+                const nfcIndicatorText = $('#nfc-active-indicator span');
+                nfcIndicatorText.textContent = 'Membaca kartu: ' + cleanUid;
 
                 setTimeout(() => {
                     if (nfcActive) {
-                        $('#nfc-active-indicator span').text('NFC Siap: Tempelkan kartu di belakang HP');
+                        nfcIndicatorText.textContent = 'NFC Siap: Tempelkan kartu di belakang HP';
                     }
                 }, 1500);
 
                 // selectedMode hanya lokal di handleManualSubmit; di sini
                 // ambil ulang dari radio (fallback ke state global `mode`).
                 refreshModeTabs();
-                const scanMode = $('input[name="manual_mode"]:checked').val() || mode;
+                const modeRadio = document.querySelector('input[name="manual_mode"]:checked');
+                const scanMode = (modeRadio && modeRadio.value) || mode;
                 processRfidScan(rawUid, scanMode);
             };
 
@@ -2541,10 +2572,10 @@ $csrfHash  = csrf_token();
                 if (navigator.vibrate) {
                     navigator.vibrate(200);
                 }
-                $('#nfc-active-indicator span').text('Gagal membaca kartu. Tempelkan kembali.');
+                $('#nfc-active-indicator span').textContent = 'Gagal membaca kartu. Tempelkan kembali.';
                 setTimeout(() => {
                     if (nfcActive) {
-                        $('#nfc-active-indicator span').text('NFC Siap: Tempelkan kartu di belakang HP');
+                        $('#nfc-active-indicator span').textContent = 'NFC Siap: Tempelkan kartu di belakang HP';
                     }
                 }, 1500);
             };
@@ -2589,27 +2620,34 @@ $csrfHash  = csrf_token();
     }
 
     function updateNfcUI(active) {
-        const $btn = $('#btn-toggle-nfc');
-        const $indicator = $('#nfc-active-indicator');
+        const btn = $('#btn-toggle-nfc');
+        const indicator = $('#nfc-active-indicator');
         if (active) {
-            $btn.addClass('nfc-active');
-            $indicator.removeClass('hidden').addClass('inline-flex');
-            $('#scan-hint-text').text('Scan QR Kamera atau Tap Kartu NFC');
+            btn.classList.add('nfc-active');
+            indicator.classList.remove('hidden');
+            indicator.classList.add('inline-flex');
+            $('#scan-hint-text').textContent = 'Scan QR Kamera atau Tap Kartu NFC';
         } else {
-            $btn.removeClass('nfc-active');
-            $indicator.addClass('hidden').removeClass('inline-flex');
-            $('#scan-hint-text').text('Arahkan QR Card Siswa ke kamera');
+            btn.classList.remove('nfc-active');
+            indicator.classList.add('hidden');
+            indicator.classList.remove('inline-flex');
+            $('#scan-hint-text').textContent = 'Arahkan QR Card Siswa ke kamera';
         }
     }
 
     // ── Initialization ─────────────────────────────────
-    $(function () {
+    const initScannerApp = function () {
         initCamera();
         loadHistory(false);
         if ('NDEFReader' in window) {
-            $('#btn-toggle-nfc').addClass('border-emerald-400');
+            $('#btn-toggle-nfc').classList.add('border-emerald-400');
         }
-    });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initScannerApp);
+    } else {
+        initScannerApp();
+    }
 
 })();
 </script>

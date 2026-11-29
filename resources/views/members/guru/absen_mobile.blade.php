@@ -3297,12 +3297,13 @@
         }
     };
 
-    if (window.jQuery) {
-        jQuery(document).on('click', '#btn-teacher-qr', function(e) {
+    document.addEventListener('click', function(e) {
+        const trigger = e.target.closest('#btn-teacher-qr');
+        if (trigger) {
             e.preventDefault();
             window.openTeacherQrModal();
-        });
-    }
+        }
+    });
 
     document.addEventListener('DOMContentLoaded', function() {
         const modal = document.getElementById('teacher-qr-modal');
@@ -3342,10 +3343,12 @@
     });
 
     // Muat event QR hari ini → tampilkan kartu "Absen via QR" (sembunyi bila kosong)
-    $(document).ready(function() {
+    (function () {
         const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/+$/, '');
         const escQr = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        $.get(baseUrl + '/presensi/qr-events', function(res) {
+        fetch(baseUrl + '/presensi/qr-events', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
             const list = (res && res.status && Array.isArray(res.data)) ? res.data : [];
             if (!list.length) return;
             const html = list.map(function(ev) {
@@ -3357,16 +3360,19 @@
                     + '<span class="block text-[11px] text-slate-400">' + jam + lok + ' · Masuk / Pulang</span></span>'
                     + '<i class="bi bi-chevron-right text-slate-300"></i></a>';
             }).join('');
-            $('#qr-event-list').html(html);
-            $('#qr-event-card').removeClass('hidden');
-        });
-    });
+            $('#qr-event-list').innerHTML = html;
+            $('#qr-event-card').classList.remove('hidden');
+            })
+            .catch(() => {});
+    })();
 
     // Cek denda yang belum dibayar saat dashboard absen mobile dimuat
-    $(document).ready(function() {
+    (function () {
         const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/+$/, '');
-        $.get(baseUrl + '/presensi/denda-ytd', function(res) {
-            if (res.status && res.data && res.data.sisa_denda > 0) {
+        fetch(baseUrl + '/presensi/denda-ytd', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
+            if (res && res.status && res.data && res.data.sisa_denda > 0) {
                 // Prevent alert fatigue if dismissed within the same browsing session
                 if (sessionStorage.getItem('denda_alert_dismissed_' + res.data.sisa_denda)) {
                     return;
@@ -3430,50 +3436,62 @@
                     }
                 });
             }
-        }).fail(function() {
-            console.error('Gagal memuat status denda YTD untuk notifikasi');
-        });
-    });
+            })
+            .catch(function() {
+                console.error('Gagal memuat status denda YTD untuk notifikasi');
+            });
+    })();
 
     // Clock Logic
     function updateClock() {
         const now = witaNow();
         const timeStr = now.toLocaleTimeString('id-ID', { hour12: false });
         const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        $('#digitalClock').text(timeStr);
-        $('#digitalDate').text(dateStr);
+        $('#digitalClock').textContent = timeStr;
+        $('#digitalDate').textContent = dateStr;
     }
     setInterval(updateClock, 1000);
     updateClock();
 
     // Toggle Extra Menu
     function toggleExtraMenu() {
-        const container = $('#extraMenuContainer');
-        const btn = $('#btnToggleMenu');
-        const text = $('#toggleMenuText');
+        const container = document.getElementById('extraMenuContainer');
+        const btn = document.getElementById('btnToggleMenu');
+        const text = document.getElementById('toggleMenuText');
+        if (!container) return;
 
-        if (!container.is(':visible')) {
-            container.addClass('is-open');
-        }
-        container.slideToggle(220, function() {
-            const isVisible = container.is(':visible');
-            btn.attr('aria-expanded', isVisible ? 'true' : 'false');
-            if (isVisible) {
-                container.addClass('is-open');
-                btn.addClass('active');
-                text.text('Tutup Menu');
-            } else {
-                container.removeClass('is-open');
-                btn.removeClass('active');
-                text.text('Menu Lainnya');
+        const isVisible = container.style.display !== 'none' && container.style.display !== '';
+        if (isVisible) {
+            container.classList.remove('is-open');
+            container.style.display = 'none';
+            if (btn) {
+                btn.setAttribute('aria-expanded', 'false');
+                btn.classList.remove('active');
             }
-        });
+            if (text) text.textContent = 'Menu Lainnya';
+        } else {
+            container.style.display = '';
+            // Reflow paksa agar animasi tile tetap jalan tiap buka.
+            void container.offsetWidth;
+            container.classList.add('is-open');
+            if (btn) {
+                btn.setAttribute('aria-expanded', 'true');
+                btn.classList.add('active');
+            }
+            if (text) text.textContent = 'Tutup Menu';
+        }
     }
 
     // Listener delegasi dipasang dari script ini, bukan onclick inline pada
     // tombol, agar klik sebelum script bawah selesai dimuat tidak melempar
     // "toggleExtraMenu is not defined" di HP lambat.
-    $(document).on('click', '#btnToggleMenu', toggleExtraMenu);
+    document.addEventListener('click', function (e) {
+        const trigger = e.target.closest('#btnToggleMenu');
+        if (trigger) {
+            e.preventDefault();
+            toggleExtraMenu();
+        }
+    });
 
     // Pull to Refresh logic (Minimal implementation)
     let startY = 0;
@@ -3544,35 +3562,37 @@
         }
 
         // Update Nav UI
-        $('.nav-item').removeClass('active');
+        document.querySelectorAll('.nav-item').forEach(function(el) { el.classList.remove('active'); });
         if (tab === 'home' || tab === 'timeline') {
-            $('.bottom-nav .nav-item').first().addClass('active');
+            const firstNav = document.querySelector('.bottom-nav .nav-item');
+            if (firstNav) firstNav.classList.add('active');
         } else {
-            const $navMatch = $(`.bottom-nav .nav-item[data-tab="${tab}"]`);
-            if ($navMatch.length) {
-                $navMatch.addClass('active');
+            const navMatch = document.querySelector(`.bottom-nav .nav-item[data-tab="${tab}"]`);
+            if (navMatch) {
+                navMatch.classList.add('active');
             } else {
                 // Tab izin/koreksi/statistik masih bagian dari menu Absen
-                $('#nav-btn-absen').addClass('active');
+                const navAbsen = document.getElementById('nav-btn-absen');
+                if (navAbsen) navAbsen.classList.add('active');
             }
         }
 
         // Update Action Grid active state
-        $('.action-item').removeClass('active');
-        $(`.action-item[data-tab="${tab}"]`).addClass('active');
+        document.querySelectorAll('.action-item').forEach(function(el) { el.classList.remove('active'); });
+        const actionMatch = document.querySelector(`.action-item[data-tab="${tab}"]`);
+        if (actionMatch) actionMatch.classList.add('active');
     };
 
     // Tombol grid ber-data-tab (Izin/Sakit, Koreksi, Statistik) membuka tab terkait
-    if (window.jQuery) {
-        jQuery(document).off('click', '.action-item[data-tab]');
-        jQuery(document).on('click', '.action-item[data-tab]', function (e) {
-            e.preventDefault();
-            const menu = document.getElementById('extraMenuContainer');
-            if (menu && menu.style.display !== 'none') toggleExtraMenu();
-            const tab = jQuery(this).attr('data-tab');
-            if (tab && typeof window.showTab === 'function') window.showTab(tab);
-        });
-    }
+    document.addEventListener('click', function (e) {
+        const item = e.target.closest('.action-item[data-tab]');
+        if (!item) return;
+        e.preventDefault();
+        const menu = document.getElementById('extraMenuContainer');
+        if (menu && menu.style.display !== 'none') toggleExtraMenu();
+        const tab = item.getAttribute('data-tab');
+        if (tab && typeof window.showTab === 'function') window.showTab(tab);
+    });
 
     // Ranking full logic
     let rankingDataGlobal = [];
@@ -3587,31 +3607,36 @@
 
     /** Tanpa ini, permintaan yang gagal membuat daftar membeku pada spinner. */
     function renderRankingGagal() {
-        $('#ranking-list-full').html('<div class="text-center py-6 text-slate-400">'
+        $('#ranking-list-full').innerHTML = '<div class="text-center py-6 text-slate-400">'
             + '<i class="bi bi-cloud-slash text-3xl mb-2 block"></i>'
             + '<div class="text-[13px]">Gagal memuat leaderboard kedisiplinan.</div>'
             + '<button type="button" class="mt-1.5 text-[13px] font-bold text-blue-600 underline" data-muat-ranking>Coba lagi</button>'
-            + '</div>');
+            + '</div>';
     }
 
     function loadRankingData() {
-        $('#ranking-list-full').html('<div class="text-center py-5"><div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600"></div></div>');
+        $('#ranking-list-full').innerHTML = '<div class="text-center py-5"><div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600"></div></div>';
         const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/$/, '');
-        $.get(baseUrl + '/presensi/ranking', function(res) {
-            if (!res || !res.status || !Array.isArray(res.data)) {
-                renderRankingGagal();
-                return;
-            }
-            rankingDataGlobal = res.data;
-            if (!res.data.length) {
-                $('#ranking-list-full').html('<div class="text-center py-6 text-[13px] text-slate-400">Belum ada data kedisiplinan bulan ini.</div>');
-                return;
-            }
-            renderRankingList(res.data);
-        }).fail(renderRankingGagal);
+        fetch(baseUrl + '/presensi/ranking', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
+                if (!res || !res.status || !Array.isArray(res.data)) {
+                    renderRankingGagal();
+                    return;
+                }
+                rankingDataGlobal = res.data;
+                if (!res.data.length) {
+                    $('#ranking-list-full').innerHTML = '<div class="text-center py-6 text-[13px] text-slate-400">Belum ada data kedisiplinan bulan ini.</div>';
+                    return;
+                }
+                renderRankingList(res.data);
+            })
+            .catch(renderRankingGagal);
     }
 
-    jQuery(document).on('click', '[data-muat-ranking]', function (e) {
+    document.addEventListener('click', function (e) {
+        const trigger = e.target.closest('[data-muat-ranking]');
+        if (!trigger) return;
         e.preventDefault();
         loadRankingData();
     });
@@ -3652,7 +3677,7 @@
                 <i class="bi bi-chevron-right ml-2 opacity-25"></i>
             </div>`;
         });
-        $('#ranking-list-full').html(html);
+        $('#ranking-list-full').innerHTML = html;
     }
 
     window.showRankingDetail = function(idx) {
@@ -3662,23 +3687,23 @@
         const name = r.nama;
         const avatar = r.avatar;
 
-        $('#rd-name').text(name);
-        $('#rd-username').text('@' + r.username);
-        $('#rd-score').text(parseFloat(r.score).toFixed(1));
-        $('#rd-hadir').text(r.total_hadir || 0);
-        
+        $('#rd-name').textContent = name;
+        $('#rd-username').textContent = '@' + r.username;
+        $('#rd-score').textContent = parseFloat(r.score).toFixed(1);
+        $('#rd-hadir').textContent = r.total_hadir || 0;
+
         const totalHadir = parseInt(r.total_hadir || 0);
         const hadirDinas = parseInt(r.hadir_dinas || 0);
         const hadirReguler = (r.hadir_reguler !== undefined) ? parseInt(r.hadir_reguler || 0) : Math.max(0, totalHadir - hadirDinas);
-        $('#rd-hadir-reguler').text(hadirReguler);
-        $('#rd-hadir-dinas').text(hadirDinas);
+        $('#rd-hadir-reguler').textContent = hadirReguler;
+        $('#rd-hadir-dinas').textContent = hadirDinas;
 
-        $('#rd-ontime').text(r.ontime);
-        $('#rd-late').text(r.late);
-        $('#rd-menit').text(r.total_telat_menit);
-        $('#rd-awal').text(r.total_datang_awal);
-        $('#rd-akhir').text(r.total_pulang_akhir);
-        $('#rd-denda-bulan-ini').text(parseInt(r.total_denda || 0).toLocaleString('id-ID'));
+        $('#rd-ontime').textContent = r.ontime;
+        $('#rd-late').textContent = r.late;
+        $('#rd-menit').textContent = r.total_telat_menit;
+        $('#rd-awal').textContent = r.total_datang_awal;
+        $('#rd-akhir').textContent = r.total_pulang_akhir;
+        $('#rd-denda-bulan-ini').textContent = parseInt(r.total_denda || 0).toLocaleString('id-ID');
         
         // Instant populate from ranking payload
         const initTotalYtd = parseInt(r.total_denda_ytd !== undefined ? r.total_denda_ytd : 0);
@@ -3688,44 +3713,43 @@
         const initSaldo = parseInt(r.dibayar_saldo_ytd !== undefined ? r.dibayar_saldo_ytd : 0);
         const initSisa = parseInt(r.sisa_denda_ytd !== undefined ? r.sisa_denda_ytd : Math.max(0, initTotalYtd - initDibayar));
 
-        $('#rd-denda-total').text(initTotalYtd.toLocaleString('id-ID'));
-        $('#rd-denda-dibayar').text(initDibayar.toLocaleString('id-ID'));
-        $('#rd-denda-cash').text(initCash.toLocaleString('id-ID'));
-        $('#rd-denda-poin').text(initPoin.toLocaleString('id-ID'));
-        $('#rd-denda-saldo').text(initSaldo.toLocaleString('id-ID'));
-        if (initSaldo > 0) {
-            $('#box-rd-denda-saldo').show();
-        } else {
-            $('#box-rd-denda-saldo').hide();
-        }
-        $('#rd-denda').text(initSisa.toLocaleString('id-ID'));
-        
-        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/$/, '');
-        $.get(baseUrl + '/presensi/denda-ytd?user_id=' + r.user_id, function(res) {
-            if (res.status && res.data) {
-                if (res.data.denda_bulan_ini !== undefined) {
-                    $('#rd-denda-bulan-ini').text(parseInt(res.data.denda_bulan_ini || 0).toLocaleString('id-ID'));
-                }
-                $('#rd-denda-total').text(parseInt(res.data.total_denda_ytd || 0).toLocaleString('id-ID'));
-                $('#rd-denda-dibayar').text(parseInt(res.data.total_dibayar || 0).toLocaleString('id-ID'));
-                $('#rd-denda-cash').text(parseInt(res.data.dibayar_cash || 0).toLocaleString('id-ID'));
-                $('#rd-denda-poin').text(parseInt(res.data.dibayar_poin || 0).toLocaleString('id-ID'));
-                const sld = parseInt(res.data.dibayar_saldo || 0);
-                $('#rd-denda-saldo').text(sld.toLocaleString('id-ID'));
-                if (sld > 0) {
-                    $('#box-rd-denda-saldo').show();
-                } else {
-                    $('#box-rd-denda-saldo').hide();
-                }
-                $('#rd-denda').text(parseInt(res.data.sisa_denda || 0).toLocaleString('id-ID'));
-            }
-        });
+        $('#rd-denda-total').textContent = initTotalYtd.toLocaleString('id-ID');
+        $('#rd-denda-dibayar').textContent = initDibayar.toLocaleString('id-ID');
+        $('#rd-denda-cash').textContent = initCash.toLocaleString('id-ID');
+        $('#rd-denda-poin').textContent = initPoin.toLocaleString('id-ID');
+        $('#rd-denda-saldo').textContent = initSaldo.toLocaleString('id-ID');
+        const boxSaldo = $('#box-rd-denda-saldo');
+        if (boxSaldo) boxSaldo.style.display = initSaldo > 0 ? '' : 'none';
+        $('#rd-denda').textContent = initSisa.toLocaleString('id-ID');
 
-        $('#rd-denda-btn').off('click').on('click', function(e) {
-            e.preventDefault();
-            window.showDendaDetail(parseInt(r.user_id || 0), '{{ date('Y-m') }}');
-        });
-        $('#rd-avatar-container').html(`<img src="${avatar}" alt="${teks(name)}" class="foto-orang foto-orang-lg shadow-sm" onerror="this.onerror=null;this.src='${fotoCadangan}'">`);
+        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/$/, '');
+        fetch(baseUrl + '/presensi/denda-ytd?user_id=' + encodeURIComponent(r.user_id), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((resp) => (resp.ok ? resp.json() : null))
+            .then((res) => {
+            if (res && res.status && res.data) {
+                if (res.data.denda_bulan_ini !== undefined) {
+                    $('#rd-denda-bulan-ini').textContent = parseInt(res.data.denda_bulan_ini || 0).toLocaleString('id-ID');
+                }
+                $('#rd-denda-total').textContent = parseInt(res.data.total_denda_ytd || 0).toLocaleString('id-ID');
+                $('#rd-denda-dibayar').textContent = parseInt(res.data.total_dibayar || 0).toLocaleString('id-ID');
+                $('#rd-denda-cash').textContent = parseInt(res.data.dibayar_cash || 0).toLocaleString('id-ID');
+                $('#rd-denda-poin').textContent = parseInt(res.data.dibayar_poin || 0).toLocaleString('id-ID');
+                const sld = parseInt(res.data.dibayar_saldo || 0);
+                $('#rd-denda-saldo').textContent = sld.toLocaleString('id-ID');
+                if (boxSaldo) boxSaldo.style.display = sld > 0 ? '' : 'none';
+                $('#rd-denda').textContent = parseInt(res.data.sisa_denda || 0).toLocaleString('id-ID');
+            }
+            })
+            .catch(() => {});
+
+        const dendaBtn = $('#rd-denda-btn');
+        if (dendaBtn) {
+            dendaBtn.onclick = function(e) {
+                e.preventDefault();
+                window.showDendaDetail(parseInt(r.user_id || 0), '{{ date('Y-m') }}');
+            };
+        }
+        $('#rd-avatar-container').innerHTML = `<img src="${avatar}" alt="${teks(name)}" class="foto-orang foto-orang-lg shadow-sm" onerror="this.onerror=null;this.src='${fotoCadangan}'">`;
 
         twModalShow('#rankingDetailModal');
     };
@@ -3749,9 +3773,11 @@
             didOpen: () => { Swal.showLoading(); }
         });
 
-        $.getJSON('{{ url('presensi/denda-detail') }}', { user_id: userId, month: month })
-            .done(function(res) {
-                if (!res.status || !res.data) {
+        const detailParams = new URLSearchParams({ user_id: userId, month: month });
+        fetch('{{ url('presensi/denda-detail') }}?' + detailParams.toString(), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+            .then((res) => {
+                if (!res || !res.status || !res.data) {
                     Swal.fire({
                         icon: 'info',
                         title: 'Detail Denda',
@@ -3813,16 +3839,11 @@
                     }
                 });
             })
-            .fail(function(xhr) {
-                let msg = 'Gagal memuat detail denda.';
-                try {
-                    const err = JSON.parse(xhr.responseText);
-                    if (err.message) msg = err.message;
-                } catch(e) {}
+            .catch(function() {
                 Swal.fire({
                     icon: 'error',
                     title: 'Gagal',
-                    text: msg,
+                    text: 'Gagal memuat detail denda.',
                     confirmButtonColor: '#e11d48'
                 });
             });
@@ -3909,6 +3930,51 @@
         };
 
         const $ = (id) => document.getElementById(id);
+
+        // ── HTTP helpers (fetch, menggantikan jQuery.get/post) ──
+        // getJson: resolve JSON pada 2xx, reject {status,responseJSON} selainnya.
+        function getJson(url) {
+            return fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((response) => response.text().then((text) => {
+                    let json = null;
+                    try { json = JSON.parse(text); } catch (e) {}
+                    if (response.ok && json !== null) return json;
+                    const err = new Error('HTTP ' + response.status);
+                    err.status = response.status;
+                    err.responseJSON = json;
+                    err.responseText = text;
+                    throw err;
+                }));
+        }
+        // postForm: POST urlencoded → JSON. Promise punya .done/.fail/.always
+        // (gaya jQuery) dan juga bisa di-await; error membawa status/responseJSON.
+        function postForm(url, data) {
+            const body = new URLSearchParams();
+            Object.entries(data || {}).forEach(([k, v]) => { if (v !== undefined && v !== null) body.append(k, v); });
+            const real = fetch(url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: body,
+            }).then((response) => response.text().then((text) => {
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) {}
+                if (response.ok && json !== null) return json;
+                const err = new Error('HTTP ' + response.status);
+                err.status = response.status;
+                err.responseJSON = json;
+                err.responseText = text;
+                throw err;
+            })).catch((err) => {
+                if (err && err.status !== undefined) throw err;
+                const net = new Error('Network Error');
+                net.status = 0;
+                throw net;
+            });
+            real.done = (fn) => { real.then((v) => fn(v), () => {}); return real; };
+            real.fail = (fn) => { real.then(() => {}, (e) => fn(e)); return real; };
+            real.always = (fn) => { real.then(() => fn(), () => fn()); return real; };
+            return real;
+        }
 
         // ── Suara notifikasi ─────────────────────────────────────────────
         // beep() lama membuat AudioContext BARU tiap panggilan dan memainkan
@@ -4548,7 +4614,7 @@
         async function teguranGate() {
             let list = [];
             try {
-                const res = await jQuery.get(BASE + '/presensi/surat-saya');
+                const res = await getJson(BASE + '/presensi/surat-saya');
                 list = (res && res.status && Array.isArray(res.data)) ? res.data : [];
             } catch (e) { list = []; }
             if (!list.length) return true;
@@ -4597,7 +4663,7 @@
                     }
                     const data = { ids: ids, konfirmasi: val };
                     data[CSRF_NAME] = CSRF_HASH;
-                    return jQuery.post(BASE + '/presensi/surat-ack', data).then((res) => {
+                    return postForm(BASE + '/presensi/surat-ack', data).then((res) => {
                         if (res && res.status) return true;
                         Swal.showValidationMessage((res && res.message) || 'Gagal menyimpan konfirmasi.');
                         return false;
@@ -4818,7 +4884,7 @@
                 },
                 flush: async function () {
                     let arr = prune(load());
-                    if (!arr.length || typeof jQuery === 'undefined') { save(arr); return; }
+                    if (!arr.length) { save(arr); return; }
                     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                     // Token item antrean bisa basi (disimpan sebelum refresh):
                     // segarkan sekali lalu tulis ulang token semua item. Tanpa
@@ -4870,7 +4936,7 @@
                         });
                     }
                     arr.forEach(function (it) {
-                        jQuery.post(it.url, it.data)
+                        postForm(it.url, it.data)
                             .done(function (res) {
                                 if (res && res.status) return settle();
                                 ditolakServer.push({ msg: (res && res.message) || 'Presensi ditolak server.' });
@@ -4970,7 +5036,7 @@
             };
             const kirim = async function () {
                 data[CSRF_NAME] = CSRF_HASH;
-                const r = await jQuery.post(url, data);
+                const r = await postForm(url, data);
                 serapCsrf(r);
                 return r;
             };
@@ -5284,12 +5350,12 @@
         }
 
         // Alihkan tombol Absen (aplikasi & navbar) ke modal FaceScan
-        if (window.jQuery) {
-            jQuery(document).off('click', '#btn-absen');
-            jQuery(document).off('click', '#nav-btn-absen');
-            jQuery(document).on('click', '#btn-absen', (e) => { e.preventDefault(); open(); });
-            jQuery(document).on('click', '#nav-btn-absen', (e) => { e.preventDefault(); open(); });
-        }
+        document.addEventListener('click', function (e) {
+            const trigger = e.target.closest('#btn-absen, #nav-btn-absen');
+            if (!trigger) return;
+            e.preventDefault();
+            open();
+        });
 
         // Coba kirim antrean offline saat halaman dibuka
         try { Outbox.flush(); } catch (e) {}

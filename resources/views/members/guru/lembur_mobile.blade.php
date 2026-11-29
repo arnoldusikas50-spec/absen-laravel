@@ -198,7 +198,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                     Anda belum pernah mengajukan lembur. Catat waktu lembur Anda untuk mendapatkan persetujuan.
                 </p>
                 <div class="pt-2">
-                    <button type="button" onclick="$('#btnOpenModalTambah').trigger('click')" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer inline-flex items-center gap-1.5">
+                    <button type="button" onclick="document.getElementById('btnOpenModalTambah').click()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer inline-flex items-center gap-1.5">
                         <i class="bi bi-plus-lg"></i>
                         <span>Ajukan Lembur Sekarang</span>
                     </button>
@@ -326,7 +326,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 </div>
 
 <!-- ── Floating Action Button (FAB) ─────────────────────── -->
-<button type="button" onclick="$('#btnOpenModalTambah').trigger('click')" class="fab-lembur w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white flex items-center justify-center cursor-pointer active:scale-95" title="Ajukan Lembur Baru">
+<button type="button" onclick="document.getElementById('btnOpenModalTambah').click()" class="fab-lembur w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white flex items-center justify-center cursor-pointer active:scale-95" title="Ajukan Lembur Baru">
     <i class="bi bi-plus-lg text-2xl font-bold"></i>
 </button>
 
@@ -441,9 +441,25 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 
 @section('scripts')
 <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function postJson(url, body) {
+        const fd = body instanceof FormData ? body : new URLSearchParams(body);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: fd,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, json: json };
+        }));
+    }
+
     function calculateDuration() {
-        const start = $('#jamMulaiInput').val();
-        const end = $('#jamSelesaiInput').val();
+        const start = $('#jamMulaiInput').value;
+        const end = $('#jamSelesaiInput').value;
         if (!start || !end) return;
 
         const [sH, sM] = start.split(':').map(Number);
@@ -467,94 +483,112 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
             label = `${hours} Jam ${mins} Menit (${totalHourDec} Jam)`;
         }
 
-        const $labelEl = $('#durationLabel');
-        $labelEl.text(label);
+        const labelEl = $('#durationLabel');
+        labelEl.textContent = label;
 
         if (totalHourDec < 1) {
-            $labelEl.removeClass('bg-amber-100 text-amber-900 bg-emerald-100 text-emerald-900').addClass('bg-rose-100 text-rose-800');
-            $labelEl.text(`${label} (Kurang dari 1 jam)`);
+            labelEl.classList.remove('bg-amber-100', 'text-amber-900', 'bg-emerald-100', 'text-emerald-900');
+            labelEl.classList.add('bg-rose-100', 'text-rose-800');
+            labelEl.textContent = `${label} (Kurang dari 1 jam)`;
         } else if (totalHourDec > 16) {
-            $labelEl.removeClass('bg-amber-100 text-amber-900 bg-emerald-100 text-emerald-900').addClass('bg-rose-100 text-rose-800');
-            $labelEl.text(`${label} (Maks 16 jam)`);
+            labelEl.classList.remove('bg-amber-100', 'text-amber-900', 'bg-emerald-100', 'text-emerald-900');
+            labelEl.classList.add('bg-rose-100', 'text-rose-800');
+            labelEl.textContent = `${label} (Maks 16 jam)`;
         } else {
-            $labelEl.removeClass('bg-rose-100 text-rose-800').addClass('bg-amber-100 text-amber-900');
+            labelEl.classList.remove('bg-rose-100', 'text-rose-800');
+            labelEl.classList.add('bg-amber-100', 'text-amber-900');
         }
     }
 
-    $(document).ready(function() {
-        // Open Modal
-        $('#btnOpenModalTambah').on('click', function() {
-            $('#formLemburModal')[0].reset();
-            $('#tglInput').val('{{ date('Y-m-d') }}');
-            $('#jamMulaiInput').val('{{ $jamMulaiLembur }}');
-            $('#jamSelesaiInput').val('{{ $jamSelesaiLembur }}');
-            $('#charCounter').text('0 / 1000');
+    // Script berada di akhir body — DOM sudah siap.
+
+    // Open Modal
+    const btnOpenModal = $('#btnOpenModalTambah');
+    if (btnOpenModal) {
+        btnOpenModal.addEventListener('click', function () {
+            $('#formLemburModal').reset();
+            $('#tglInput').value = '{{ date('Y-m-d') }}';
+            $('#jamMulaiInput').value = '{{ $jamMulaiLembur }}';
+            $('#jamSelesaiInput').value = '{{ $jamSelesaiLembur }}';
+            $('#charCounter').textContent = '0 / 1000';
             calculateDuration();
             twModalShow('#modalAjukanLembur');
             if (typeof haptic === 'function') haptic();
         });
+    }
 
-        // Live Duration Calculation
-        $('#jamMulaiInput, #jamSelesaiInput').on('change input', calculateDuration);
+    // Live Duration Calculation
+    ['#jamMulaiInput', '#jamSelesaiInput'].forEach((sel) => {
+        const node = $(sel);
+        if (!node) return;
+        node.addEventListener('change', calculateDuration);
+        node.addEventListener('input', calculateDuration);
+    });
 
-        // Character counter
-        $('#keteranganInput').on('input', function() {
-            const len = $(this).val().length;
-            $('#charCounter').text(`${len} / 1000`);
+    // Character counter
+    const ketInput = $('#keteranganInput');
+    if (ketInput) {
+        ketInput.addEventListener('input', function () {
+            $('#charCounter').textContent = `${this.value.length} / 1000`;
         });
+    }
 
-        // Filter status tabs
-        $('.filter-chip-btn').on('click', function() {
-            $('.filter-chip-btn').removeClass('active');
-            $(this).addClass('active');
+    // Filter status tabs
+    $$('.filter-chip-btn').forEach((btn) => {
+        btn.addEventListener('click', function () {
+            $$('.filter-chip-btn').forEach((b) => b.classList.remove('active'));
+            this.classList.add('active');
 
-            const targetStatus = $(this).data('status');
+            const targetStatus = this.dataset.status;
             let visibleCount = 0;
 
-            $('.lembur-item-card').each(function() {
-                const itemStatus = $(this).data('status');
+            $$('.lembur-item-card').forEach((card) => {
+                const itemStatus = card.dataset.status;
                 if (targetStatus === 'ALL' || itemStatus === targetStatus) {
-                    $(this).removeClass('hidden');
+                    card.classList.remove('hidden');
                     visibleCount++;
                 } else {
-                    $(this).addClass('hidden');
+                    card.classList.add('hidden');
                 }
             });
 
-            if (visibleCount === 0 && $('.lembur-item-card').length > 0) {
-                $('#filterEmptyState').removeClass('hidden');
-            } else {
-                $('#filterEmptyState').addClass('hidden');
+            const emptyState = $('#filterEmptyState');
+            if (emptyState) {
+                const hasItems = $$('.lembur-item-card').length > 0;
+                emptyState.classList.toggle('hidden', !(visibleCount === 0 && hasItems));
             }
 
             if (typeof haptic === 'function') haptic();
         });
+    });
 
-        // Cancel/Delete Pending Overtime
-        $(document).on('click', '.btn-cancel-lembur', function() {
-            const id = $(this).data('id');
-            if (!id) return;
+    // Cancel/Delete Pending Overtime
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.btn-cancel-lembur');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        if (!id) return;
 
-            Swal.fire({
-                title: 'Batalkan Lembur?',
-                text: 'Pengajuan lembur ini akan dihapus dari sistem.',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#ef4444',
-                cancelButtonColor: '#94a3b8',
-                confirmButtonText: 'Ya, Batalkan',
-                cancelButtonText: 'Kembali',
-                customClass: {
-                    confirmButton: 'rounded-xl px-4 py-2 text-xs font-bold',
-                    cancelButton: 'rounded-xl px-4 py-2 text-xs font-bold'
-                }
-            }).then((res) => {
-                if (!res.isConfirmed) return;
-                Swal.fire({ title: 'Membatalkan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
-                $.post(`{{ url('guru/lembur/delete') }}/${id}`, {
-                    '_token': '{{ csrf_token() }}'
-                }, function(response) {
-                    if (response && response.status) {
+        Swal.fire({
+            title: 'Batalkan Lembur?',
+            text: 'Pengajuan lembur ini akan dihapus dari sistem.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#94a3b8',
+            confirmButtonText: 'Ya, Batalkan',
+            cancelButtonText: 'Kembali',
+            customClass: {
+                confirmButton: 'rounded-xl px-4 py-2 text-xs font-bold',
+                cancelButton: 'rounded-xl px-4 py-2 text-xs font-bold'
+            }
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            Swal.fire({ title: 'Membatalkan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+            postJson(`{{ url('guru/lembur/delete') }}/${id}`, { '_token': '{{ csrf_token() }}' })
+                .then((out) => {
+                    const response = out.json;
+                    if (out.ok && response && response.status) {
                         Swal.fire({
                             title: 'Berhasil',
                             text: response.message || 'Pengajuan lembur berhasil dibatalkan',
@@ -565,19 +599,26 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                     } else {
                         Swal.fire('Gagal', (response && response.message) ? response.message : 'Gagal membatalkan pengajuan', 'error');
                     }
-                }).fail(() => Swal.fire('Error', 'Gagal menghubungi server', 'error'));
-            });
+                })
+                .catch(() => Swal.fire('Error', 'Gagal menghubungi server', 'error'));
         });
+    });
 
-        // Submit Overtime Form
-        $('#formLemburModal').on('submit', function(e) {
+    // Submit Overtime Form
+    const formModal = $('#formLemburModal');
+    if (formModal) {
+        formModal.addEventListener('submit', function (e) {
             e.preventDefault();
-            const $btn = $('#btnSubmitModal');
-            $btn.prop('disabled', true).html('<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim...</span>');
+            const btn = $('#btnSubmitModal');
+            const resetBtn = '<i class="bi bi-send-fill text-xs"></i><span>Kirim Pengajuan</span>';
+            btn.disabled = true;
+            btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim...</span>';
 
-            $.post('{{ url('guru/lembur/save') }}', $(this).serialize(), function(res) {
-                $btn.prop('disabled', false).html('<i class="bi bi-send-fill text-xs"></i><span>Kirim Pengajuan</span>');
-                if (res && res.status) {
+            postJson('{{ url('guru/lembur/save') }}', new FormData(this)).then((out) => {
+                const res = out.json;
+                btn.disabled = false;
+                btn.innerHTML = resetBtn;
+                if (out.ok && res && res.status) {
                     Swal.fire({
                         title: 'Berhasil!',
                         text: res.message || 'Pengajuan lembur berhasil dikirim',
@@ -592,15 +633,12 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                         icon: 'error'
                     });
                 }
-            }).fail(function(xhr) {
-                $btn.prop('disabled', false).html('<i class="bi bi-send-fill text-xs"></i><span>Kirim Pengajuan</span>');
-                let errMsg = 'Gagal menghubungi server';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    errMsg = xhr.responseJSON.message;
-                }
-                Swal.fire('Error', errMsg, 'error');
+            }).catch(() => {
+                btn.disabled = false;
+                btn.innerHTML = resetBtn;
+                Swal.fire('Error', 'Gagal menghubungi server', 'error');
             });
         });
-    });
+    }
 </script>
 @endsection

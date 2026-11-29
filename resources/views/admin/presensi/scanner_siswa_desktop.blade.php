@@ -24,7 +24,6 @@
     @vite(['resources/css/app.css'])
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
 
-    <script src="{{ asset('assets/plugins/jquery/jquery.min.js') }}"></script>
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
     <script src="{{ url('assets/js/wita-clock.js?v=' . (@filemtime(public_path() . '/' . 'assets/js/wita-clock.js') ?: time())) }}"></script>
 
@@ -717,6 +716,10 @@
     (function () {
         'use strict';
 
+        const $ = (sel) => document.querySelector(sel);
+        const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+        const el = (id) => document.getElementById(id);
+
         const SCAN_URL = '{{ $scan_url }}';
         const HISTORY_URL = '{{ $history_url }}';
         const CSRF_TOKEN = '{{ csrf_token() }}';
@@ -772,8 +775,8 @@
             const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
             const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-            $('#liveDate').text(`${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`);
-            $('#liveTime').text(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`);
+            el('liveDate').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+            el('liveTime').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
         }
         setInterval(updateClock, 1000);
         updateClock();
@@ -786,7 +789,9 @@
             }
             if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
         }
-        $(document).one('click keydown touchstart', unlockAudio);
+        ['click', 'keydown', 'touchstart'].forEach((evt) => {
+            document.addEventListener(evt, unlockAudio, { once: true });
+        });
 
         function playChime(type) {
             if (!soundEnabled) return;
@@ -898,17 +903,17 @@
                     ? 'fa-solid fa-volume-high text-emerald-400 text-xs sm:text-sm'
                     : 'fa-solid fa-volume-xmark text-slate-500 text-xs sm:text-sm';
             }
-            $('#setting-sound-chime').prop('checked', soundEnabled);
-            $('#setting-voice-tts').prop('checked', voiceEnabled);
+            el('setting-sound-chime').checked = soundEnabled;
+            el('setting-voice-tts').checked = voiceEnabled;
         }
 
         function openAudioSettings() {
             syncAudioUi();
-            $('#modal-audio').addClass('active');
+            el('modal-audio').classList.add('active');
         }
 
         function closeAudioSettings() {
-            $('#modal-audio').removeClass('active');
+            el('modal-audio').classList.remove('active');
             focusBarcodeInput();
         }
 
@@ -958,28 +963,35 @@
             const isPulang = mode === 'pulang';
             const prefix = activeMode === 'auto' ? 'Mode otomatis' : 'Mode manual';
 
-            $('#scan-hint-text').text(`${prefix} · ${isPulang ? 'Pulang' : 'Masuk'} — arahkan QR code ke kamera`);
+            el('scan-hint-text').textContent = `${prefix} · ${isPulang ? 'Pulang' : 'Masuk'} — arahkan QR code ke kamera`;
 
-            $('#scanner-laser').css({
-                'background': isPulang
-                    ? 'linear-gradient(90deg, transparent, #fbbf24, #f59e0b, #fbbf24, transparent)'
-                    : 'linear-gradient(90deg, transparent, #34d399, #10b981, #34d399, transparent)',
-                'box-shadow': isPulang
-                    ? '0 0 16px #f59e0b, 0 0 24px rgba(245, 158, 11, 0.6)'
-                    : '0 0 16px #10b981, 0 0 24px rgba(16, 185, 129, 0.6)'
-            });
-            $('.scanner-corner').css('border-color', isPulang ? '#f59e0b' : '#10b981');
+            const laser = el('scanner-laser');
+            laser.style.background = isPulang
+                ? 'linear-gradient(90deg, transparent, #fbbf24, #f59e0b, #fbbf24, transparent)'
+                : 'linear-gradient(90deg, transparent, #34d399, #10b981, #34d399, transparent)';
+            laser.style.boxShadow = isPulang
+                ? '0 0 16px #f59e0b, 0 0 24px rgba(245, 158, 11, 0.6)'
+                : '0 0 16px #10b981, 0 0 24px rgba(16, 185, 129, 0.6)';
+            $$('.scanner-corner').forEach((c) => { c.style.borderColor = isPulang ? '#f59e0b' : '#10b981'; });
 
             const notes = [];
             if (!modeState.masukOpen) notes.push(modeState.masukMsg || 'Absen masuk sedang ditutup.');
             if (!modeState.pulangOpen) notes.push(modeState.pulangMsg || 'Absen pulang sedang ditutup.');
-            $('#mode-status-note').text(notes.join(' ')).toggleClass('hidden', notes.length === 0);
+            el('mode-status-note').textContent = notes.join(' ');
+            el('mode-status-note').classList.toggle('hidden', notes.length === 0);
         }
 
         function setMode(mode) {
             activeMode = mode;
-            $('#mode-group button').removeClass('active text-white').addClass('text-slate-400').attr('aria-pressed', 'false');
-            $(`#mode-group button[data-mode="${mode}"]`).addClass('active text-white').removeClass('text-slate-400').attr('aria-pressed', 'true');
+            $$('#mode-group button').forEach((btn) => {
+                btn.classList.remove('active', 'text-white');
+                btn.classList.add('text-slate-400');
+                btn.setAttribute('aria-pressed', 'false');
+            });
+            const active = $(`#mode-group button[data-mode="${mode}"]`);
+            active.classList.add('active', 'text-white');
+            active.classList.remove('text-slate-400');
+            active.setAttribute('aria-pressed', 'true');
             updateModeIndicator();
             focusBarcodeInput();
         }
@@ -1015,17 +1027,17 @@
         // ── 4. GPS ──────────────────────────────────────
         function updateGpsPill() {
             if (kioskLoc.lat === null) {
-                $('#gps-lock-icon').attr('class', 'fa-solid fa-location-dot text-[10px] text-slate-400');
-                $('#gps-lock-text').text('GPS…');
+                el('gps-lock-icon').className = 'fa-solid fa-location-dot text-[10px] text-slate-400';
+                el('gps-lock-text').textContent = 'GPS…';
             } else {
-                $('#gps-lock-icon').attr('class', 'fa-solid fa-location-dot text-[10px] text-emerald-400');
-                $('#gps-lock-text').text('GPS ±' + Math.round(kioskLoc.accuracy || 0) + 'm');
+                el('gps-lock-icon').className = 'fa-solid fa-location-dot text-[10px] text-emerald-400';
+                el('gps-lock-text').textContent = 'GPS ±' + Math.round(kioskLoc.accuracy || 0) + 'm';
             }
         }
 
         function startGpsWatch() {
             if (!('geolocation' in navigator)) {
-                $('#gps-lock-text').text('Tanpa GPS');
+                el('gps-lock-text').textContent = 'Tanpa GPS';
                 return;
             }
             try {
@@ -1045,12 +1057,12 @@
         function setCameraOverlay(state) {
             clearTimeout(cameraOverlayGuard);
 
-            $('#camera-loading-overlay')
-                .toggleClass('hidden', state !== 'loading')
-                .toggleClass('flex', state === 'loading');
-            $('#camera-error-overlay')
-                .toggleClass('hidden', state !== 'error')
-                .toggleClass('flex', state === 'error');
+            const loading = el('camera-loading-overlay');
+            const error = el('camera-error-overlay');
+            loading.classList.toggle('hidden', state !== 'loading');
+            loading.classList.toggle('flex', state === 'loading');
+            error.classList.toggle('hidden', state !== 'error');
+            error.classList.toggle('flex', state === 'error');
 
             // Izin kamera bisa menggantung tanpa resolve/reject.
             if (state === 'loading') {
@@ -1061,7 +1073,7 @@
         }
 
         function setReaderStatus(text) {
-            $('#reader-status').text(text);
+            el('reader-status').textContent = text;
         }
 
         function initCamera() {
@@ -1080,13 +1092,16 @@
 
             Html5Qrcode.getCameras().then(function (devices) {
                 cameraDevices = devices || [];
-                const $select = $('#select-video-device');
-                $select.empty();
+                const select = el('select-video-device');
+                select.innerHTML = '';
 
                 if (cameraDevices.length > 0) {
                     cameraDevices.forEach(function (dev, idx) {
                         const label = dev.label || ('Kamera ' + (idx + 1));
-                        $select.append(`<option value="${dev.id}">${label}</option>`);
+                        const opt = document.createElement('option');
+                        opt.value = dev.id;
+                        opt.textContent = label;
+                        select.appendChild(opt);
                     });
                     currentCameraId = cameraDevices[0].id;
                     startCameraWithConfig({ deviceId: { exact: currentCameraId } });
@@ -1115,8 +1130,8 @@
                     setReaderStatus('Kamera aktif');
                     isScanning = true;
                     isCameraPaused = false;
-                    $('#label-pause-cam').text('Jeda');
-                    $('#icon-pause-cam').attr('class', 'fa-solid fa-pause text-xs');
+                    el('label-pause-cam').textContent = 'Jeda';
+                    el('icon-pause-cam').className = 'fa-solid fa-pause text-xs';
                     checkTorchSupport();
                     focusBarcodeInput();
                 })
@@ -1152,14 +1167,14 @@
             if (!isCameraPaused) {
                 html5QrCode.pause();
                 isCameraPaused = true;
-                $('#label-pause-cam').text('Lanjut');
-                $('#icon-pause-cam').attr('class', 'fa-solid fa-play text-xs');
+                el('label-pause-cam').textContent = 'Lanjut';
+                el('icon-pause-cam').className = 'fa-solid fa-play text-xs';
                 setReaderStatus('Dijeda');
             } else {
                 html5QrCode.resume();
                 isCameraPaused = false;
-                $('#label-pause-cam').text('Jeda');
-                $('#icon-pause-cam').attr('class', 'fa-solid fa-pause text-xs');
+                el('label-pause-cam').textContent = 'Jeda';
+                el('icon-pause-cam').className = 'fa-solid fa-pause text-xs';
                 setReaderStatus('Kamera aktif');
             }
         }
@@ -1170,7 +1185,7 @@
                 if (video && video.srcObject) {
                     const track = video.srcObject.getVideoTracks()[0];
                     const caps = track.getCapabilities ? track.getCapabilities() : {};
-                    $('#btn-desktop-torch').toggleClass('hidden', !caps.torch);
+                    el('btn-desktop-torch').classList.toggle('hidden', !caps.torch);
                 }
             } catch (e) {}
         }
@@ -1182,7 +1197,7 @@
                 const track = video.srcObject.getVideoTracks()[0];
                 isTorchOn = !isTorchOn;
                 track.applyConstraints({ advanced: [{ torch: isTorchOn }] })
-                    .then(function () { $('#btn-desktop-torch').toggleClass('active', isTorchOn); })
+                    .then(function () { el('btn-desktop-torch').classList.toggle('active', isTorchOn); })
                     .catch(function () {});
             } catch (e) {}
         }
@@ -1212,55 +1227,69 @@
             clearTimeout(countdownTimer);
             clearInterval(countdownInterval);
 
-            const filterVal = $('#select-kelas-filter').val();
+            const filterVal = el('select-kelas-filter').value;
             const idKelas = (filterVal === 'guru') ? 0 : (filterVal || 0);
             const kioskToken = (function () { try { return localStorage.getItem('qr_kiosk_token') || ''; } catch (e) { return ''; } })();
 
-            $.ajax({
-                url: SCAN_URL,
-                type: 'POST',
-                dataType: 'json',
-                headers: kioskToken ? { 'X-Kiosk-Token': kioskToken } : {},
-                data: {
-                    _token: CSRF_TOKEN,
-                    qr_value: raw,
-                    mode: mode === 'pulang' ? 'keluar' : 'masuk',
-                    id_kelas: idKelas,
-                    lat: kioskLoc.lat,
-                    lng: kioskLoc.lng,
-                    accuracy: kioskLoc.accuracy,
-                    k: kioskToken || undefined
-                }
-            }).done(function (res) {
-                renderResult(res, mode);
-                loadFeed();
-            }).fail(function (xhr) {
-                let msg = 'Gagal memproses presensi.';
-                try {
-                    const parsed = JSON.parse(xhr.responseText);
+            const headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
+            if (kioskToken) headers['X-Kiosk-Token'] = kioskToken;
+
+            const body = new URLSearchParams();
+            body.append('_token', CSRF_TOKEN);
+            body.append('qr_value', raw);
+            body.append('mode', mode === 'pulang' ? 'keluar' : 'masuk');
+            body.append('id_kelas', idKelas);
+            body.append('lat', kioskLoc.lat);
+            body.append('lng', kioskLoc.lng);
+            body.append('accuracy', kioskLoc.accuracy);
+            if (kioskToken) body.append('k', kioskToken);
+
+            fetch(SCAN_URL, { method: 'POST', headers: headers, body: body })
+                .then((response) => {
+                    if (!response.ok) {
+                        return response.text().then((text) => {
+                            let parsed = null;
+                            try { parsed = JSON.parse(text); } catch (e) {}
+                            const err = new Error('HTTP ' + response.status);
+                            err.status = response.status;
+                            err.body = parsed;
+                            throw err;
+                        });
+                    }
+                    return response.json();
+                })
+                .then((res) => {
+                    renderResult(res, mode);
+                    loadFeed();
+                })
+                .catch((err) => {
+                    let msg = 'Gagal memproses presensi.';
+                    const parsed = err && err.body;
                     if (parsed && parsed.message) msg = parsed.message;
-                } catch (e) {}
-                renderError(msg);
-            }).always(function () {
-                setReaderStatus(isScanning ? 'Kamera aktif' : 'Kamera offline');
-                setTimeout(function () {
-                    isProcessing = false;
-                    focusBarcodeInput();
-                }, 1200);
-            });
+                    renderError(msg);
+                })
+                .finally(() => {
+                    setReaderStatus(isScanning ? 'Kamera aktif' : 'Kamera offline');
+                    setTimeout(function () {
+                        isProcessing = false;
+                        focusBarcodeInput();
+                    }, 1200);
+                });
         }
 
         // ── 7. TAMPILAN HASIL ───────────────────────────
         function showView(name) {
-            $('#cameraView').toggleClass('hidden', name !== 'camera').toggleClass('flex', name === 'camera');
-            $('#resultView').toggleClass('hidden', name !== 'result').toggleClass('flex', name === 'result');
-            $('#errorView').toggleClass('hidden', name !== 'error').toggleClass('flex', name === 'error');
+            ['camera', 'result', 'error'].forEach((view) => {
+                const node = el(view + 'View');
+                node.classList.toggle('hidden', name !== view);
+                node.classList.toggle('flex', name === view);
+            });
         }
 
         function setContainerState(tone) {
-            const $c = $('#scannerContainer');
-            $c.removeClass('state-success state-warning state-info state-error');
-            if (tone) $c.addClass('state-' + tone);
+            const container = el('scannerContainer');
+            container.classList.remove('state-success', 'state-warning', 'state-info', 'state-error');
+            if (tone) container.classList.add('state-' + tone);
         }
 
         function renderResult(res, mode) {
@@ -1295,46 +1324,47 @@
             }
 
             const timeStr = witaHMS();
-            const $banner = $('#statusBanner');
 
-            $('#statusBanner').attr('class', 'w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between gap-2 font-bold text-sm sm:text-base transition-colors shadow-lg ' + ({
+            el('statusBanner').className = 'w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between gap-2 font-bold text-sm sm:text-base transition-colors shadow-lg ' + ({
                 success: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
                 info: 'bg-blue-500/20 text-blue-300 border border-blue-500/30',
                 warning: 'bg-amber-500/20 text-amber-300 border border-amber-500/30',
                 error: 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-            }[cfg.tone] || 'bg-slate-800 text-slate-300 border border-slate-700'));
+            }[cfg.tone] || 'bg-slate-800 text-slate-300 border border-slate-700');
 
             const iconColor = { success: 'text-emerald-400', info: 'text-blue-400', warning: 'text-amber-400', error: 'text-rose-400' }[cfg.tone];
-            $('#statusIcon').attr('class', 'fa-solid ' + cfg.icon + ' text-xl ' + iconColor);
-            $('#statusText').text(res.message ? String(res.message).toUpperCase() : cfg.label);
-            $('#scanTimestamp').text(timeStr + ' WITA');
+            el('statusIcon').className = 'fa-solid ' + cfg.icon + ' text-xl ' + iconColor;
+            el('statusText').textContent = res.message ? String(res.message).toUpperCase() : cfg.label;
+            el('scanTimestamp').textContent = timeStr + ' WITA';
 
             const photoBadgeBg = { success: 'bg-emerald-500', info: 'bg-blue-500', warning: 'bg-amber-500', error: 'bg-rose-500' }[cfg.tone];
-            $('#photoBadge').attr('class', 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl ' + photoBadgeBg + ' text-white flex items-center justify-center shadow-lg border-2 border-slate-900');
-            $('#photoBadgeIcon').attr('class', 'fa-solid ' + cfg.icon + ' text-sm');
-            $('#personNote').attr('class', 'font-semibold ' + iconColor + ' text-xs sm:text-sm m-0 truncate').text(cfg.note);
+            el('photoBadge').className = 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl ' + photoBadgeBg + ' text-white flex items-center justify-center shadow-lg border-2 border-slate-900';
+            el('photoBadgeIcon').className = 'fa-solid ' + cfg.icon + ' text-sm';
+            el('personNote').className = 'font-semibold ' + iconColor + ' text-xs sm:text-sm m-0 truncate';
+            el('personNote').textContent = cfg.note;
 
-            $('#personPhoto').attr('src', (person && person.foto) ? person.foto : DEFAULT_PHOTO)
-                .off('error').on('error', function () { this.src = DEFAULT_PHOTO; });
+            const photo = el('personPhoto');
+            photo.src = (person && person.foto) ? person.foto : DEFAULT_PHOTO;
+            photo.onerror = function () { this.src = DEFAULT_PHOTO; };
 
             if (person) {
-                $('#roleBadge')
-                    .text(isGuru ? 'GURU & GTK' : 'SISWA')
-                    .attr('class', 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ' + (isGuru
-                        ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'));
-                $('#idNumberLabel').text(isGuru ? 'NIP / NUPTK' : 'NIS / NISN');
-                $('#departmentLabel').text(isGuru ? 'Jabatan / Mapel' : 'Kelas');
+                const roleBadge = el('roleBadge');
+                roleBadge.textContent = isGuru ? 'GURU & GTK' : 'SISWA';
+                roleBadge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ' + (isGuru
+                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30');
+                el('idNumberLabel').textContent = isGuru ? 'NIP / NUPTK' : 'NIS / NISN';
+                el('departmentLabel').textContent = isGuru ? 'Jabatan / Mapel' : 'Kelas';
 
-                $('#personName').text(person.nama || '-');
-                $('#personIdNumber').text(isGuru ? (person.nip || person.nuptk || person.kode_guru || '-') : (person.nis || person.nisn || '-'));
-                $('#personDepartment').text(isGuru ? (person.jabatan || 'Guru / GTK') : (person.nama_kelas || person.kelas || '-'));
-                $('#personMethod').text(lastScanMethod);
+                el('personName').textContent = person.nama || '-';
+                el('personIdNumber').textContent = isGuru ? (person.nip || person.nuptk || person.kode_guru || '-') : (person.nis || person.nisn || '-');
+                el('personDepartment').textContent = isGuru ? (person.jabatan || 'Guru / GTK') : (person.nama_kelas || person.kelas || '-');
+                el('personMethod').textContent = lastScanMethod;
             } else {
-                $('#personName').text('Perhatian');
-                $('#personIdNumber').text('-');
-                $('#personDepartment').text('-');
-                $('#personMethod').text(lastScanMethod);
+                el('personName').textContent = 'Perhatian';
+                el('personIdNumber').textContent = '-';
+                el('personDepartment').textContent = '-';
+                el('personMethod').textContent = lastScanMethod;
             }
 
             setContainerState(cfg.tone);
@@ -1355,7 +1385,7 @@
             clearTimeout(countdownTimer);
             clearInterval(countdownInterval);
 
-            $('#errorMessage').text(message || 'Terjadi kesalahan.');
+            el('errorMessage').textContent = message || 'Terjadi kesalahan.';
             setContainerState('error');
             showView('error');
             playChime('error');
@@ -1363,18 +1393,18 @@
         }
 
         function startCountdown(durationMs) {
-            const $bar = $('#resetProgressBar');
-            const $text = $('#countdownText');
+            const bar = el('resetProgressBar');
+            const text = el('countdownText');
             const start = Date.now();
 
-            $bar.css('width', '100%');
-            $text.text(Math.ceil(durationMs / 1000) + ' dtk');
+            bar.style.width = '100%';
+            text.textContent = Math.ceil(durationMs / 1000) + ' dtk';
 
             clearInterval(countdownInterval);
             countdownInterval = setInterval(function () {
                 const remaining = Math.max(0, durationMs - (Date.now() - start));
-                $bar.css('width', ((remaining / durationMs) * 100) + '%');
-                $text.text(Math.ceil(remaining / 1000) + ' dtk');
+                bar.style.width = ((remaining / durationMs) * 100) + '%';
+                text.textContent = Math.ceil(remaining / 1000) + ' dtk';
                 if (remaining <= 0) {
                     clearInterval(countdownInterval);
                     backToCamera();
@@ -1386,7 +1416,7 @@
             clearInterval(countdownInterval);
             clearTimeout(countdownTimer);
 
-            $('#resetProgressBar').css('width', '100%');
+            el('resetProgressBar').style.width = '100%';
             setContainerState(null);
             showView('camera');
             updateModeIndicator();
@@ -1400,10 +1430,10 @@
             const terlambat = parseInt(stats.terlambat || 0, 10) || 0;
             const pulang = parseInt(stats.keluar || 0, 10) || 0;
 
-            $('#statTotalHadir').text(hadir);
-            $('#statTerlambat').text(terlambat);
-            $('#statTepatWaktu').text(Math.max(0, hadir - terlambat));
-            $('#statSudahPulang').text(pulang);
+            el('statTotalHadir').textContent = hadir;
+            el('statTerlambat').textContent = terlambat;
+            el('statTepatWaktu').textContent = Math.max(0, hadir - terlambat);
+            el('statSudahPulang').textContent = pulang;
         }
 
         function getInitials(name) {
@@ -1414,19 +1444,21 @@
         }
 
         function renderFeed(rows) {
-            const $container = $('#attendanceLogList');
+            const container = el('attendanceLogList');
 
             if (!rows || rows.length === 0) {
-                $container.html(`
+                container.innerHTML = `
                     <div id="empty-feed-placeholder" class="py-12 text-center text-xs text-slate-500">
                         <i class="fa-solid fa-inbox text-2xl mb-1.5 block text-slate-600"></i>
                         Belum ada aktivitas presensi hari ini
                     </div>
-                `);
+                `;
                 return;
             }
 
-            $container.html(rows.map(function (log, index) {
+            const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+            container.innerHTML = rows.map(function (log, index) {
                 let badge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Masuk</span>`;
                 if (log.status === 'PULANG') {
                     badge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">Pulang</span>`;
@@ -1442,8 +1474,8 @@
                         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                             <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr ${gradient} flex items-center justify-center font-bold text-white text-xs sm:text-sm shadow-md shrink-0">${getInitials(log.name)}</div>
                             <div class="min-w-0">
-                                <h4 class="text-xs sm:text-sm font-bold text-white truncate m-0">${log.name}</h4>
-                                <p class="text-[11px] text-slate-400 truncate m-0">${log.department}</p>
+                                <h4 class="text-xs sm:text-sm font-bold text-white truncate m-0">${esc(log.name)}</h4>
+                                <p class="text-[11px] text-slate-400 truncate m-0">${esc(log.department)}</p>
                             </div>
                         </div>
                         <div class="text-right shrink-0 ml-2 flex flex-col items-end gap-1">
@@ -1456,23 +1488,27 @@
         }
 
         function loadFeed() {
-            const filterVal = $('#select-kelas-filter').val();
+            const filterVal = el('select-kelas-filter').value;
             const idKelas = (filterVal === 'guru') ? 0 : (filterVal || 0);
             const filterRole = (filterVal === 'guru') ? 'guru' : '';
             const kioskToken = (function () { try { return localStorage.getItem('qr_kiosk_token') || ''; } catch (e) { return ''; } })();
 
-            $.ajax({
-                url: HISTORY_URL,
-                type: 'GET',
-                dataType: 'json',
-                headers: kioskToken ? { 'X-Kiosk-Token': kioskToken } : {},
-                data: {
-                    id_kelas: idKelas,
-                    filter_role: filterRole,
-                    limit: 12,
-                    k: kioskToken || undefined
-                }
-            }).done(function (res) {
+            const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+            if (kioskToken) headers['X-Kiosk-Token'] = kioskToken;
+
+            const qs = new URLSearchParams({ id_kelas: idKelas, filter_role: filterRole, limit: 12 });
+            if (kioskToken) qs.append('k', kioskToken);
+
+            fetch(HISTORY_URL + '?' + qs.toString(), { method: 'GET', headers: headers })
+                .then((response) => {
+                    if (!response.ok) {
+                        const err = new Error('HTTP ' + response.status);
+                        err.status = response.status;
+                        throw err;
+                    }
+                    return response.json();
+                })
+                .then((res) => {
                 if (res && res.status && Array.isArray(res.data)) {
                     renderFeed(res.data.map(function (r) {
                         const isGuru = (r.role === 'guru') || (r.nama_kelas === 'GURU / GTK') || !!r.nip;
@@ -1489,18 +1525,19 @@
                     }));
                 }
                 if (res && res.stats) updateStats(res.stats);
-            }).fail(function (xhr) {
+            }).catch((err) => {
                 // Token kiosk kosong/invalid: hentikan polling agar log server
                 // tidak dibanjiri peringatan tiap 25 detik, lalu beri tahu operator.
-                if (xhr.status === 403 || xhr.status === 503) {
+                const status = err && err.status ? err.status : 0;
+                if (status === 403 || status === 503) {
                     if (feedTimer) { clearInterval(feedTimer); feedTimer = null; }
-                    $('#attendanceLogList').html(`
+                    el('attendanceLogList').innerHTML = `
                         <div class="py-12 px-4 text-center text-xs text-slate-400">
                             <i class="fa-solid fa-lock text-2xl mb-2 block text-rose-400"></i>
                             <p class="font-bold text-white m-0 mb-1">Feed terkunci</p>
                             <p class="m-0">Token Kiosk belum diisi admin. Muat ulang halaman setelah token diatur di Pengaturan &rarr; Presensi.</p>
                         </div>
-                    `);
+                    `;
                 }
             });
         }
@@ -1508,15 +1545,16 @@
         // ── 9. UTILITAS INPUT & FULLSCREEN ──────────────
         function focusBarcodeInput() {
             setTimeout(function () {
-                if ($('#modal-audio').hasClass('active')) return;
-                $('#input-barcode-scanner').trigger('focus');
+                if (el('modal-audio').classList.contains('active')) return;
+                el('input-barcode-scanner').focus();
             }, 80);
         }
 
         function submitBarcodeInput() {
-            const val = ($('#input-barcode-scanner').val() || '').trim();
+            const input = el('input-barcode-scanner');
+            const val = (input.value || '').trim();
             if (!val) return;
-            $('#input-barcode-scanner').val('');
+            input.value = '';
             lastScanMethod = 'Input Manual';
             processScan(val);
         }
@@ -1544,46 +1582,52 @@
         }
 
         // ── 10. EVENT BINDING ───────────────────────────
-        $('#mode-group button').on('click', function () { setMode($(this).data('mode')); });
+        const on = (id, evt, fn) => { const node = el(id); if (node) node.addEventListener(evt, fn); };
 
-        $('#btn-open-audio').on('click', openAudioSettings);
-        $('#btn-close-audio').on('click', closeAudioSettings);
-        $('#modal-audio').on('click', function (e) { if (e.target === this) closeAudioSettings(); });
+        $$('#mode-group button').forEach((btn) => {
+            btn.addEventListener('click', () => setMode(btn.dataset.mode));
+        });
 
-        $('#setting-sound-chime').on('change', function () {
+        on('btn-open-audio', 'click', openAudioSettings);
+        on('btn-close-audio', 'click', closeAudioSettings);
+        on('modal-audio', 'click', function (e) { if (e.target === this) closeAudioSettings(); });
+
+        on('setting-sound-chime', 'change', function () {
             soundEnabled = !!this.checked;
             localStorage.setItem('presensi_qr_sound', soundEnabled ? '1' : '0');
             syncAudioUi();
             if (soundEnabled) playChime('success_in');
         });
 
-        $('#setting-voice-tts').on('change', function () {
+        on('setting-voice-tts', 'change', function () {
             voiceEnabled = !!this.checked;
             localStorage.setItem('presensi_qr_voice', voiceEnabled ? '1' : '0');
             syncAudioUi();
             if (voiceEnabled) speakText('Suara aktif');
         });
 
-        $('[data-soundtest]').on('click', function () { testSound($(this).data('soundtest')); });
+        $$('[data-soundtest]').forEach((btn) => {
+            btn.addEventListener('click', () => testSound(btn.dataset.soundtest));
+        });
 
-        $('#btn-fullscreen').on('click', toggleFullscreen);
-        $('#btn-flip-cam').on('click', cycleFacingMode);
-        $('#btn-desktop-torch').on('click', toggleTorch);
-        $('#btn-desktop-pause').on('click', toggleCameraPause);
-        $('#btn-retry-cam').on('click', initCamera);
-        $('#btn-barcode-proses').on('click', submitBarcodeInput);
-        $('#select-video-device').on('change', function () { switchCameraDevice(this.value); });
-        $('#select-kelas-filter').on('change', function () { loadFeed(); focusBarcodeInput(); });
+        on('btn-fullscreen', 'click', toggleFullscreen);
+        on('btn-flip-cam', 'click', cycleFacingMode);
+        on('btn-desktop-torch', 'click', toggleTorch);
+        on('btn-desktop-pause', 'click', toggleCameraPause);
+        on('btn-retry-cam', 'click', initCamera);
+        on('btn-barcode-proses', 'click', submitBarcodeInput);
+        on('select-video-device', 'change', function () { switchCameraDevice(this.value); });
+        on('select-kelas-filter', 'change', function () { loadFeed(); focusBarcodeInput(); });
 
-        $('#input-barcode-scanner').on('keydown', function (e) {
+        on('input-barcode-scanner', 'keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
                 submitBarcodeInput();
             }
         });
 
-        $(window).on('keydown', function (e) {
-            if ($('#modal-audio').hasClass('active')) {
+        window.addEventListener('keydown', function (e) {
+            if (el('modal-audio').classList.contains('active')) {
                 if (e.key === 'Escape') closeAudioSettings();
                 return;
             }
@@ -1600,24 +1644,24 @@
             }
         });
 
-        $(document).on('click', function (e) {
-            if ($(e.target).closest('button, a, input, select, label, .modal-backdrop').length) return;
+        document.addEventListener('click', function (e) {
+            if (!(e.target instanceof Element)) return;
+            if (e.target.closest('button, a, input, select, label, .modal-backdrop')) return;
             focusBarcodeInput();
         });
 
         // ── 11. INISIALISASI ────────────────────────────
-        $(document).ready(function () {
-            syncAudioUi();
-            refreshModes();
-            startGpsWatch();
-            initCamera();
-            loadFeed();
-            focusBarcodeInput();
+        // Script berada di akhir <body>, DOM sudah siap.
+        syncAudioUi();
+        refreshModes();
+        startGpsWatch();
+        initCamera();
+        loadFeed();
+        focusBarcodeInput();
 
-            feedTimer = setInterval(loadFeed, 25000);
-            setInterval(refreshModes, 15000);
-            setInterval(updateModeIndicator, 60000);
-        });
+        feedTimer = setInterval(loadFeed, 25000);
+        setInterval(refreshModes, 15000);
+        setInterval(updateModeIndicator, 60000);
     })();
     </script>
 </body>

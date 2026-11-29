@@ -467,7 +467,6 @@
     </div>
 
     <!-- Scripts -->
-    <script src="{{ asset('assets/plugins/jquery/jquery.min.js') }}"></script>
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.all.min.js') }}"></script>
 
     <script>
@@ -539,21 +538,21 @@
     </script>
 
     <script>
-        // Common JS for Mobile App (tanpa Bootstrap)
-        $(window).scroll(function() {
-            if ($(this).scrollTop() > 10) {
-                $('.top-app-bar').addClass('scrolled');
-            } else {
-                $('.top-app-bar').removeClass('scrolled');
-            }
-        });
+        // Common JS for Mobile App (tanpa Bootstrap/jQuery)
+        var topAppBar = document.querySelector('.top-app-bar');
+        window.addEventListener('scroll', function() {
+            if (!topAppBar) return;
+            topAppBar.classList.toggle('scrolled', window.scrollY > 10);
+        }, { passive: true });
 
         function haptic() {
             if (window.navigator.vibrate) {
                 window.navigator.vibrate(10);
             }
         }
-        $(document).on('click', 'button, a', haptic);
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('button, a')) haptic();
+        });
 
         // Pengganti bootstrap.Modal untuk bottom-sheet .tw-modal
         function twModalShow(sel) {
@@ -561,7 +560,7 @@
             if (m) { m.classList.add('open'); document.body.style.overflow = 'hidden'; }
         }
         function twModalHide(sel) {
-            var m = typeof sel === 'string' ? document.querySelector(sel) : (sel instanceof jQuery ? sel.get(0) : sel);
+            var m = typeof sel === 'string' ? document.querySelector(sel) : sel;
             if (m) {
                 m.classList.remove('open');
                 if (!document.querySelector('.tw-modal.open')) document.body.style.overflow = '';
@@ -595,9 +594,11 @@
         (function () {
             function refreshNotifBadge() {
                 var el = document.getElementById('notif-badge-nav');
-                if (!el || typeof $ === 'undefined') return;
-                $.get('{{ url('presensi/get-notifications') }}')
-                    .done(function (res) {
+                if (!el) return;
+                fetch('{{ url('presensi/get-notifications') }}', {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                }).then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (res) {
                         var list = (res && res.status && Array.isArray(res.data)) ? res.data : [];
                         var n = list.filter(function (x) {
                             return x.status === 'pending' || x.status === 'DINAS_PENDING' ||
@@ -610,7 +611,7 @@
                             el.style.display = 'none';
                         }
                     })
-                    .fail(function () { /* abaikan: badge tetap sembunyi */ });
+                    .catch(function () { /* abaikan: badge tetap sembunyi */ });
             }
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', refreshNotifBadge);
@@ -637,11 +638,13 @@
     <script>
         // ── PWA: Service Worker + Auto Purge Cache Lama (Max 1 Hari) ──
         (function () {
-            // Bersihkan langsung cache versi lama di browser client
+            // Bersihkan cache asing/non-app di browser client. Versi cache
+            // usang dipangkas otoritatif oleh activate() di sw.js, jadi di
+            // sini cukup jaga semua cache berawalan 'presensi-'.
             if ('caches' in window) {
                 caches.keys().then(function (names) {
                     names.forEach(function (name) {
-                        if (name.indexOf('presensi-v4') === -1) {
+                        if (name.indexOf('presensi-') !== 0) {
                             caches.delete(name);
                         }
                     });

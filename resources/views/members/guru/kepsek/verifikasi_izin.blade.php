@@ -280,41 +280,55 @@
 
 @section('scripts')
 <script>
-(function () {
+    const $ = (sel) => document.querySelector(sel);
+
+    function setEl(id, prop, value) {
+        const node = document.getElementById(id);
+        if (node) node[prop] = value;
+    }
 
     window.openVerifModal = function (id, action) {
-        $('#verifId').val(id);
-        $('#verifAction').val(action);
-        $('#verifNote').val('');
+        setEl('verifId', 'value', id);
+        setEl('verifAction', 'value', action);
+        setEl('verifNote', 'value', '');
 
         const isApprove = action === 'approve';
 
         // Title & icon
-        $('#verifTitle').text(isApprove ? 'Setujui Pengajuan' : 'Tolak Pengajuan');
+        setEl('verifTitle', 'textContent', isApprove ? 'Setujui Pengajuan' : 'Tolak Pengajuan');
+
+        const iconWrap = document.getElementById('verifIconWrap');
+        const icon = document.getElementById('verifIcon');
+        const infoBox = document.getElementById('verifInfoBox');
 
         if (isApprove) {
-            $('#verifIconWrap').removeClass('bg-red-100').addClass('bg-emerald-100');
-            $('#verifIcon').removeClass('bi-x-circle text-red-600').addClass('bi-check2-circle text-emerald-600');
-            $('#verifInfoBox')
-                .html('<i class="bi bi-info-circle-fill text-emerald-500 mr-1"></i> Izin akan disetujui dan absensi harian akan diperbarui.')
-                .removeClass('hidden border-slate-100').addClass('bg-emerald-50 border-emerald-100 text-emerald-700');
+            iconWrap.classList.remove('bg-red-100');
+            iconWrap.classList.add('bg-emerald-100');
+            icon.classList.remove('bi-x-circle', 'text-red-600');
+            icon.classList.add('bi-check2-circle', 'text-emerald-600');
+            infoBox.innerHTML = '<i class="bi bi-info-circle-fill text-emerald-500 mr-1"></i> Izin akan disetujui dan absensi harian akan diperbarui.';
+            infoBox.classList.remove('hidden', 'border-slate-100', 'bg-red-50', 'border-red-100', 'text-red-700');
+            infoBox.classList.add('bg-emerald-50', 'border-emerald-100', 'text-emerald-700');
         } else {
-            $('#verifIconWrap').removeClass('bg-emerald-100').addClass('bg-red-100');
-            $('#verifIcon').removeClass('bi-check2-circle text-emerald-600').addClass('bi-x-circle text-red-600');
-            $('#verifInfoBox')
-                .html('<i class="bi bi-exclamation-triangle-fill text-red-500 mr-1"></i> Pengajuan akan ditolak dan guru akan mendapat notifikasi.')
-                .removeClass('hidden border-slate-100 bg-emerald-50 border-emerald-100 text-emerald-700')
-                .addClass('bg-red-50 border-red-100 text-red-700');
+            iconWrap.classList.remove('bg-emerald-100');
+            iconWrap.classList.add('bg-red-100');
+            icon.classList.remove('bi-check2-circle', 'text-emerald-600');
+            icon.classList.add('bi-x-circle', 'text-red-600');
+            infoBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-red-500 mr-1"></i> Pengajuan akan ditolak dan guru akan mendapat notifikasi.';
+            infoBox.classList.remove('hidden', 'border-slate-100', 'bg-emerald-50', 'border-emerald-100', 'text-emerald-700');
+            infoBox.classList.add('bg-red-50', 'border-red-100', 'text-red-700');
         }
 
         // Submit button color
-        const $btn = $('#verifSubmit');
+        const btn = document.getElementById('verifSubmit');
         if (isApprove) {
-            $btn.removeClass('{{ $btnDangerWarna }}').addClass('{{ $btnSuccessWarna }}')
-                .html('<i class="bi bi-check2-circle mr-1"></i> Setujui');
+            btn.classList.remove('{{ $btnDangerWarna }}');
+            btn.classList.add('{{ $btnSuccessWarna }}');
+            btn.innerHTML = '<i class="bi bi-check2-circle mr-1"></i> Setujui';
         } else {
-            $btn.removeClass('{{ $btnSuccessWarna }}').addClass('{{ $btnDangerWarna }}')
-                .html('<i class="bi bi-x-circle mr-1"></i> Tolak');
+            btn.classList.remove('{{ $btnSuccessWarna }}');
+            btn.classList.add('{{ $btnDangerWarna }}');
+            btn.innerHTML = '<i class="bi bi-x-circle mr-1"></i> Tolak';
         }
 
         twModalShow('#verifModal');
@@ -322,19 +336,29 @@
     };
 
     window.submitVerif = function () {
-        const id      = $('#verifId').val();
-        const action  = $('#verifAction').val();
-        const catatan = $('#verifNote').val();
+        const id      = document.getElementById('verifId').value;
+        const action  = document.getElementById('verifAction').value;
+        const catatan = document.getElementById('verifNote').value;
         const url = action === 'approve'
             ? '{{ url('presensi/kepsek/izin/approve') }}/' + id
             : '{{ url('presensi/kepsek/izin/reject') }}/' + id;
 
-        const $btn = $('#verifSubmit');
-        $btn.prop('disabled', true)
-            .html('<div class="inline-flex items-center gap-1.5"><div class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></div> Memproses...</div>');
+        const btn = document.getElementById('verifSubmit');
+        btn.disabled = true;
+        btn.innerHTML = '<div class="inline-flex items-center gap-1.5"><div class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></div> Memproses...</div>';
 
-        $.post(url, { catatan, '_token': '{{ csrf_token() }}' }, function (res) {
-            if (res && res.status) {
+        const body = new URLSearchParams({ catatan: catatan, '_token': '{{ csrf_token() }}' });
+        fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => response.text().then((text) => {
+            let json = null;
+            try { json = JSON.parse(text); } catch (e) {}
+            return { ok: response.ok, json: json };
+        })).then((out) => {
+            const res = out.json;
+            if (out.ok && res && res.status) {
                 twModalHide('#verifModal');
                 Swal.fire({
                     icon: 'success',
@@ -346,15 +370,15 @@
                 }).then(() => location.reload());
             } else {
                 Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal memproses', 'error');
-                $btn.prop('disabled', false)
-                    .html(action === 'approve'
-                        ? '<i class="bi bi-check2-circle mr-1"></i> Setujui'
-                        : '<i class="bi bi-x-circle mr-1"></i> Tolak');
+                btn.disabled = false;
+                btn.innerHTML = action === 'approve'
+                    ? '<i class="bi bi-check2-circle mr-1"></i> Setujui'
+                    : '<i class="bi bi-x-circle mr-1"></i> Tolak';
             }
-        }, 'json').fail(function () {
+        }).catch(() => {
             Swal.fire('Error', 'Gagal terhubung ke server', 'error');
-            $btn.prop('disabled', false)
-                .html('<i class="bi bi-arrow-clockwise mr-1"></i> Coba Lagi');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-clockwise mr-1"></i> Coba Lagi';
         });
     };
 

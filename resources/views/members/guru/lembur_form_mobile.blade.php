@@ -145,9 +145,11 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 
 @section('scripts')
 <script>
+    const $ = (sel) => document.querySelector(sel);
+
     function calculateDuration() {
-        const start = $('#jamMulaiInput').val();
-        const end = $('#jamSelesaiInput').val();
+        const start = $('#jamMulaiInput').value;
+        const end = $('#jamSelesaiInput').value;
         if (!start || !end) return;
 
         const [sH, sM] = start.split(':').map(Number);
@@ -171,62 +173,77 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
             label = `${hours} Jam ${mins} Menit (${totalHourDec} Jam)`;
         }
 
-        const $labelEl = $('#durationLabel');
-        $labelEl.text(label);
+        const labelEl = $('#durationLabel');
+        labelEl.textContent = label;
 
         if (totalHourDec < 1) {
-            $labelEl.removeClass('bg-amber-100 text-amber-950 bg-emerald-100 text-emerald-900').addClass('bg-rose-100 text-rose-800');
-            $labelEl.text(`${label} (Kurang dari 1 jam)`);
+            labelEl.classList.remove('bg-amber-100', 'text-amber-950', 'bg-emerald-100', 'text-emerald-900');
+            labelEl.classList.add('bg-rose-100', 'text-rose-800');
+            labelEl.textContent = `${label} (Kurang dari 1 jam)`;
         } else if (totalHourDec > 16) {
-            $labelEl.removeClass('bg-amber-100 text-amber-950 bg-emerald-100 text-emerald-900').addClass('bg-rose-100 text-rose-800');
-            $labelEl.text(`${label} (Maks 16 jam)`);
+            labelEl.classList.remove('bg-amber-100', 'text-amber-950', 'bg-emerald-100', 'text-emerald-900');
+            labelEl.classList.add('bg-rose-100', 'text-rose-800');
+            labelEl.textContent = `${label} (Maks 16 jam)`;
         } else {
-            $labelEl.removeClass('bg-rose-100 text-rose-800').addClass('bg-amber-100 text-amber-950');
+            labelEl.classList.remove('bg-rose-100', 'text-rose-800');
+            labelEl.classList.add('bg-amber-100', 'text-amber-950');
         }
     }
 
-    $(document).ready(function() {
-        calculateDuration();
+    // Script berada di akhir body — DOM sudah siap.
+    calculateDuration();
 
-        $('#jamMulaiInput, #jamSelesaiInput').on('change input', calculateDuration);
+    ['#jamMulaiInput', '#jamSelesaiInput'].forEach((sel) => {
+        $(sel).addEventListener('change', calculateDuration);
+        $(sel).addEventListener('input', calculateDuration);
+    });
 
-        $('#keteranganInput').on('input', function() {
-            const len = $(this).val().length;
-            $('#charCounter').text(`${len} / 1000`);
-        });
+    $('#keteranganInput').addEventListener('input', function () {
+        $('#charCounter').textContent = `${this.value.length} / 1000`;
+    });
 
-        $('#formLembur').on('submit', function(e) {
-            e.preventDefault();
-            const $btn = $('#btnSubmitForm');
-            $btn.prop('disabled', true).html('<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim...</span>');
+    $('#formLembur').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const btn = $('#btnSubmitForm');
+        const resetBtn = '<i class="bi bi-send-fill"></i><span>Kirim Pengajuan Lembur</span>';
+        btn.disabled = true;
+        btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim...</span>';
 
-            $.post('{{ url('guru/lembur/save') }}', $(this).serialize(), function(res) {
-                $btn.prop('disabled', false).html('<i class="bi bi-send-fill"></i><span>Kirim Pengajuan Lembur</span>');
-                if (res && res.status) {
-                    Swal.fire({
-                        title: 'Berhasil!',
-                        text: res.message || 'Pengajuan lembur berhasil dikirim',
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false
-                    }).then(() => {
-                        window.location.href = '{{ url('guru/lembur') }}';
-                    });
-                } else {
-                    Swal.fire({
-                        title: 'Gagal',
-                        text: (res && res.message) ? res.message : 'Gagal mengirim pengajuan lembur',
-                        icon: 'error'
-                    });
-                }
-            }).fail(function(xhr) {
-                $btn.prop('disabled', false).html('<i class="bi bi-send-fill"></i><span>Kirim Pengajuan Lembur</span>');
-                let errMsg = 'Gagal menghubungi server';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    errMsg = xhr.responseJSON.message;
-                }
-                Swal.fire('Error', errMsg, 'error');
+        fetch('{{ url('guru/lembur/save') }}', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: new FormData(this),
+        }).then((response) => {
+            return response.text().then((text) => {
+                let json = null;
+                try { json = JSON.parse(text); } catch (err) {}
+                return { ok: response.ok, status: response.status, json: json };
             });
+        }).then((out) => {
+            btn.disabled = false;
+            btn.innerHTML = resetBtn;
+            const res = out.json;
+            if (out.ok && res && res.status) {
+                Swal.fire({
+                    title: 'Berhasil!',
+                    text: res.message || 'Pengajuan lembur berhasil dikirim',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.href = '{{ url('guru/lembur') }}';
+                });
+            } else {
+                Swal.fire({
+                    title: 'Gagal',
+                    text: (res && res.message) ? res.message : 'Gagal mengirim pengajuan lembur',
+                    icon: 'error'
+                });
+            }
+        }).catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = resetBtn;
+            Swal.fire('Error', 'Gagal menghubungi server', 'error');
         });
     });
 </script>

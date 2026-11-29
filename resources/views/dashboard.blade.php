@@ -785,30 +785,38 @@ if ($isHariSekolah) {
 
 @section('scripts')
 <script>
-$(document).ready(function() {
-    function dashboardCsrf() { const d = {}; d[CSRF_NAME] = CSRF_HASH; return d; }
+(function () {
+    function dashboardCsrf() {
+        const d = new URLSearchParams();
+        d.append(CSRF_NAME, CSRF_HASH);
+        return d;
+    }
 
-    // ── Hapus satu log ──────────────────────────────────
-    $(document).on('click', '.btn-delete-dashboard-log', function () {
-        const id = $(this).data('id');
-        const $row = $('#dashboard-log-' + id);
-        $.post('{{ url('dashboard/hapuslog') }}/' + encodeURIComponent(id), dashboardCsrf(), function (res) {
-            if (res && res.status) {
-                $row.fadeOut(250, function () {
-                    $(this).remove();
-                    if ($('#dashboardLogsBody > div[id^="dashboard-log-"]').length === 0) location.reload();
-                });
-            } else {
-                Swal.fire('Gagal', (res && res.message) || 'Terjadi kesalahan', 'error');
-            }
-        }, 'json').fail(function () {
-            Swal.fire('Error', 'Terjadi kesalahan sistem', 'error');
+    async function postDashboardLog(url) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            body: dashboardCsrf(),
         });
-    });
+        return res.json();
+    }
 
-    // ── Hapus seluruh log ───────────────────────────────
-    function clearDashboardLogs() {
-        Swal.fire({
+    function removeLogRow(row) {
+        row.style.transition = 'opacity 0.25s ease';
+        row.style.opacity = '0';
+        setTimeout(() => row.remove(), 250);
+        setTimeout(() => {
+            if (!document.querySelector('#dashboardLogsBody > div[id^="dashboard-log-"]')) {
+                location.reload();
+            }
+        }, 300);
+    }
+
+    async function clearDashboardLogs() {
+        const r = await Swal.fire({
             title: 'Hapus Seluruh Log?',
             text: 'Semua riwayat aktivitas pengguna akan dihapus permanen.',
             icon: 'warning',
@@ -817,21 +825,43 @@ $(document).ready(function() {
             cancelButtonColor: '#94a3b8',
             confirmButtonText: 'Ya, Hapus Semua',
             cancelButtonText: 'Batal'
-        }).then((r) => {
-            if (!r.isConfirmed) return;
-            $.post('{{ url('dashboard/hapuslog') }}', dashboardCsrf(), function (res) {
+        });
+        if (!r.isConfirmed) return;
+        try {
+            const res = await postDashboardLog('{{ url('dashboard/hapuslog') }}');
+            if (res && res.status) {
+                Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1600, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire('Gagal', (res && res.message) || 'Terjadi kesalahan', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Error', 'Terjadi kesalahan sistem', 'error');
+        }
+    }
+
+    document.addEventListener('click', async (event) => {
+        const delBtn = event.target.closest('.btn-delete-dashboard-log');
+        if (delBtn) {
+            const id = delBtn.dataset.id;
+            const row = document.getElementById('dashboard-log-' + id);
+            try {
+                const res = await postDashboardLog('{{ url('dashboard/hapuslog') }}/' + encodeURIComponent(id));
                 if (res && res.status) {
-                    Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1600, showConfirmButton: false })
-                        .then(() => location.reload());
+                    removeLogRow(row);
                 } else {
                     Swal.fire('Gagal', (res && res.message) || 'Terjadi kesalahan', 'error');
                 }
-            }, 'json').fail(function () {
+            } catch (e) {
                 Swal.fire('Error', 'Terjadi kesalahan sistem', 'error');
-            });
-        });
-    }
-    $(document).on('click', '#btnClearDashboardLogs, #btnClearDashboardLogsFooter', clearDashboardLogs);
-});
+            }
+            return;
+        }
+
+        if (event.target.closest('#btnClearDashboardLogs, #btnClearDashboardLogsFooter')) {
+            clearDashboardLogs();
+        }
+    });
+})();
 </script>
 @endsection

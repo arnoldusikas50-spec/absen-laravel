@@ -344,6 +344,7 @@
 
 @section('scripts')
 <script>
+    const $ = (sel) => document.querySelector(sel);
     const settingFotoWajib = {{ isset($setting) && $setting->foto_wajib ? 'true' : 'false' }};
     const radiusMeter = {{ $setting->radius_meter ?? 100 }};
     const csrfTokenName = '{{ '_token' }}';
@@ -352,10 +353,12 @@
     let currentAction = null;
     let fotoBase64 = '';
 
-    $(document).ready(function () {
+    // Script berada di akhir body — DOM sudah siap.
 
-        // Cek denda yang belum dibayar
-        $.get('{{ url('presensi/denda-ytd') }}', function (res) {
+    // Cek denda yang belum dibayar
+    fetch('{{ url('presensi/denda-ytd') }}', { headers: { 'Accept': 'application/json' } })
+        .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+        .then((res) => {
             if (res.status && res.data && res.data.sisa_denda > 0) {
                 if (sessionStorage.getItem('denda_alert_dismissed_' + res.data.sisa_denda)) return;
                 const sisaDenda  = parseInt(res.data.sisa_denda).toLocaleString('id-ID');
@@ -400,11 +403,15 @@
                     }
                 });
             }
-        }).fail(() => console.error('Gagal mengambil data denda'));
+        }).catch(() => console.error('Gagal mengambil data denda'));
 
-        // Button handlers
-        $(document).on('click', '#btnCheckIn',  () => { currentAction = 'checkin';  startProcess(); });
-        $(document).on('click', '#btnCheckOut', () => { currentAction = 'checkout'; startProcess(); });
+        // Button handlers (delegasi — elemen bisa tidak ada di halaman)
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('#btnCheckIn, #btnCheckOut');
+            if (!btn) return;
+            currentAction = btn.id === 'btnCheckIn' ? 'checkin' : 'checkout';
+            startProcess();
+        });
     });
 
     function startProcess() {
@@ -417,7 +424,7 @@
 
     // ── Camera ─────────────────────────────────────────────────────────────────
     function initCamera() {
-        $('#cameraContainer').show();
+        $('#cameraContainer').style.display = '';
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
             .then(stream => {
                 const video = document.getElementById('videoPreview');
@@ -427,19 +434,22 @@
             .catch(err => Swal.fire('Gagal Akses Kamera', err.message, 'error'));
     }
 
-    $('#btnCapture').on('click', function () {
-        const video  = document.getElementById('videoPreview');
-        const canvas = document.getElementById('canvasCapture');
-        canvas.width  = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-        fotoBase64 = canvas.toDataURL('image/jpeg', 0.8);
-        $('#capturedImage').attr('src', fotoBase64);
-        $('#capturedWrapper').removeClass('hidden');
-        if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
-        $('#cameraContainer').hide();
-        requestGeolocation();
-    });
+    const btnCapture = $('#btnCapture');
+    if (btnCapture) {
+        btnCapture.addEventListener('click', function () {
+            const video  = document.getElementById('videoPreview');
+            const canvas = document.getElementById('canvasCapture');
+            canvas.width  = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            fotoBase64 = canvas.toDataURL('image/jpeg', 0.8);
+            $('#capturedImage').src = fotoBase64;
+            $('#capturedWrapper').classList.remove('hidden');
+            if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+            $('#cameraContainer').style.display = 'none';
+            requestGeolocation();
+        });
+    }
 
     // ── Geolocation ────────────────────────────────────────────────────────────
     function setLocationCard(state, title, desc) {
@@ -490,17 +500,28 @@
         }
 
         Swal.showLoading();
-        $.ajax({
-            url: `{{ url('absensi/') }}${currentAction}`,
+        const body = new URLSearchParams({ lat, lng, foto: fotoBase64, confirm, [csrfTokenName]: csrfTokenValue });
+        fetch(`{{ url('absensi/') }}${currentAction}`, {
             method: 'POST',
-            data: { lat, lng, foto: fotoBase64, confirm, [csrfTokenName]: csrfTokenValue },
-            dataType: 'json',
-            success: res => {
-                Swal.close();
-                if (res.data && res.data[csrfTokenName]) csrfTokenValue = res.data[csrfTokenName];
-                else if (res[csrfTokenName]) csrfTokenValue = res[csrfTokenName];
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: body,
+        }).then((response) => {
+            return response.text().then((text) => {
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) {}
+                return { ok: response.ok, status: response.status, statusText: response.statusText, json: json };
+            });
+        }).then((out) => {
+            const res = out.json;
+            Swal.close();
+            if (!res) {
+                Swal.fire('Error', out.statusText || 'Terjadi kesalahan sistem', 'error');
+                return;
+            }
+            if (res.data && res.data[csrfTokenName]) csrfTokenValue = res.data[csrfTokenName];
+            else if (res[csrfTokenName]) csrfTokenValue = res[csrfTokenName];
 
-                if (res.status) {
+            if (res.status) {
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil!',
@@ -530,12 +551,9 @@
                         Swal.fire('Gagal', res.message, 'error');
                     }
                 }
-            },
-            error: (xhr) => {
-                Swal.close();
-                const msg = xhr.responseJSON?.message || xhr.statusText || 'Terjadi kesalahan sistem';
-                Swal.fire('Error', msg, 'error');
-            },
+        }).catch((err) => {
+            Swal.close();
+            Swal.fire('Error', (err && err.message) || 'Terjadi kesalahan sistem', 'error');
         });
     }
 </script>
