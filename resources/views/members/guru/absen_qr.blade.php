@@ -135,8 +135,7 @@
                 '<div class="flex items-start gap-2 px-4 py-3 rounded-2xl text-xs font-bold ' +
                 (ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200') + '">' +
                 '<i class="bi ' + (ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill') + ' mt-0.5"></i>' +
-                '<span>' + escHtml(msg) + '</span></div>'
-            );
+                '<span>' + escHtml(msg) + '</span></div>';
         }
         function setBusy(busy, label) {
             $('#btnAbsen').disabled = busy;
@@ -242,8 +241,7 @@
                 '</div></div>' +
                 '<div class="mt-2">' + isi.join('') + '</div>' +
                 '<div style="font-size:11px;font-weight:600;color:#92400e;">' + catatan + '</div>' +
-                '</div>'
-            );
+                '</div>';
             return true;
         }
 
@@ -262,6 +260,10 @@
                 $('#gps-dot').className = 'step-dot bg-red-500';
                 $('#gps-text').textContent = 'GPS belum aktif — izinkan akses lokasi';
             }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+        }
+        // Halaman QR tidak valid tidak merender kontrol GPS/absen.
+        if (!$('#btnAbsen')) {
+            return;
         }
         refreshGps();
         setInterval(refreshGps, 30000);

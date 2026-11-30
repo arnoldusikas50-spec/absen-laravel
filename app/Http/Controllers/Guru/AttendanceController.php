@@ -524,37 +524,6 @@ class AttendanceController extends BaseController
         }
     }
 
-    /**
-     * Show attendance page (mobile)
-     */
-    public function index()
-    {
-        if (! $this->inGroup('guru')) {
-            return redirect()->to('auth');
-        }
-
-        $setting = $this->settingModel->first();
-        if (! $setting) {
-            $setting = $this->getDefaultSettings();
-        }
-
-        $today = date('Y-m-d');
-        $userId = auth()->id();
-
-        $todayAttendance = $this->attendanceModel
-            ->select('absensi_harian.*', 'loc_in.nama_lokasi as nama_lokasi_masuk', 'loc_out.nama_lokasi as nama_lokasi_pulang')
-            ->leftJoin('absensi_lokasi as loc_in', 'loc_in.id', '=', 'absensi_harian.lokasi_masuk_id')
-            ->leftJoin('absensi_lokasi as loc_out', 'loc_out.id', '=', 'absensi_harian.lokasi_pulang_id')
-            ->where('absensi_harian.user_id', $userId)
-            ->where('absensi_harian.tgl', $today)
-            ->first();
-
-        return view('members.guru.absen', [
-            'setting' => $setting,
-            'attendance' => $todayAttendance,
-        ]);
-    }
-
     private function calculateProgressivePenalty(int $minutes, $setting, string $type = 'Telat'): array
     {
         // Sumber tunggal di AttendancePenaltyService (dulu duplikat di 2 controller).

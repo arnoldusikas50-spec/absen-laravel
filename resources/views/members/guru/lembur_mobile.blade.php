@@ -5,6 +5,16 @@
 $jamMulaiLembur = isset($jamPulangKerja) && $jamPulangKerja !== '' ? substr($jamPulangKerja, 0, 5) : '16:00';
 $tsMulaiLembur  = strtotime($jamMulaiLembur . ':00');
 $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '18:00';
+
+// Hitung kartu per status dari data yang benar-benar dirender, supaya filter
+// kosong memakai sumber yang sama dengan daftar (chip tetap memakai $stats).
+$statusCounts = ['ALL' => count($lembur ?? []), 'PENDING' => 0, 'APPROVED' => 0, 'REJECTED' => 0];
+foreach (($lembur ?? []) as $l) {
+    $statusKey = strtoupper((string) $l->status);
+    if (isset($statusCounts[$statusKey])) {
+        $statusCounts[$statusKey]++;
+    }
+}
 ?>
 
 @section('styles')
@@ -86,6 +96,19 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 
 @section('content')
 
+<div x-data="lemburPage({
+        today: '{{ date('Y-m-d') }}',
+        defaultStart: '{{ $jamMulaiLembur }}',
+        defaultEnd: '{{ $jamSelesaiLembur }}',
+        token: '{{ csrf_token() }}',
+        saveUrl: '{{ url('guru/lembur/save') }}',
+        deleteUrl: '{{ url('guru/lembur/delete') }}',
+        countAll: {{ (int) $statusCounts['ALL'] }},
+        countPending: {{ (int) $statusCounts['PENDING'] }},
+        countApproved: {{ (int) $statusCounts['APPROVED'] }},
+        countRejected: {{ (int) $statusCounts['REJECTED'] }}
+    })" style="display: contents">
+
 <!-- ── Top App Bar ──────────────────────────────────────── -->
 <div class="top-app-bar px-4 flex items-center justify-between border-b border-slate-100 shadow-xs sticky top-0 z-30">
     <div class="flex items-center gap-2.5">
@@ -98,7 +121,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
         </div>
     </div>
     <div>
-        <button type="button" id="btnOpenModalTambah" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-full text-xs font-bold transition-all active:scale-95 border border-amber-200/80 cursor-pointer">
+        <button type="button" id="btnOpenModalTambah" @click="openModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-full text-xs font-bold transition-all active:scale-95 border border-amber-200/80 cursor-pointer">
             <i class="bi bi-plus-lg text-xs font-bold"></i>
             <span>Ajukan</span>
         </button>
@@ -165,21 +188,21 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 
     <!-- ── Filter Chips ──────────────────────────────────── -->
     <div class="status-filter-scroll py-1" role="tablist">
-        <button type="button" class="filter-chip-btn active" data-status="ALL">
+        <button type="button" class="filter-chip-btn" :class="filter === 'ALL' ? 'active' : ''" @click="setFilter('ALL')">
             <span>Semua</span>
             <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-600/30 text-white font-bold">{{ count($lembur ?? []) }}</span>
         </button>
-        <button type="button" class="filter-chip-btn" data-status="PENDING">
+        <button type="button" class="filter-chip-btn" :class="filter === 'PENDING' ? 'active' : ''" @click="setFilter('PENDING')">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             <span>Menunggu</span>
             <span class="text-[10px] text-slate-400 font-bold">({{ (int)($stats['pending_count'] ?? 0) }})</span>
         </button>
-        <button type="button" class="filter-chip-btn" data-status="APPROVED">
+        <button type="button" class="filter-chip-btn" :class="filter === 'APPROVED' ? 'active' : ''" @click="setFilter('APPROVED')">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>Disetujui</span>
             <span class="text-[10px] text-slate-400 font-bold">({{ (int)($stats['approved_count'] ?? 0) }})</span>
         </button>
-        <button type="button" class="filter-chip-btn" data-status="REJECTED">
+        <button type="button" class="filter-chip-btn" :class="filter === 'REJECTED' ? 'active' : ''" @click="setFilter('REJECTED')">
             <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
             <span>Ditolak</span>
             <span class="text-[10px] text-slate-400 font-bold">({{ (int)($stats['rejected_count'] ?? 0) }})</span>
@@ -198,7 +221,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                     Anda belum pernah mengajukan lembur. Catat waktu lembur Anda untuk mendapatkan persetujuan.
                 </p>
                 <div class="pt-2">
-                    <button type="button" onclick="document.getElementById('btnOpenModalTambah').click()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer inline-flex items-center gap-1.5">
+                    <button type="button" @click="openModal()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer inline-flex items-center gap-1.5">
                         <i class="bi bi-plus-lg"></i>
                         <span>Ajukan Lembur Sekarang</span>
                     </button>
@@ -225,8 +248,9 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                 ?>
                 <div class="lembur-item-card lembur-card bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3 hover:border-amber-300 transition-all"
                      data-status="{{ $status }}"
-                     data-id="{{ (int) $l->id }}">
-                    
+                     data-id="{{ (int) $l->id }}"
+                     x-show="filter === 'ALL' || filter === '{{ $status }}'">
+
                     <!-- Header Bar: Date & Status Badge -->
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -300,7 +324,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                                 <i class="bi bi-info-circle"></i>
                                 Belum diverifikasi admin
                             </span>
-                            <button type="button" class="btn-cancel-lembur inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer transition-colors" data-id="{{ (int) $l->id }}">
+                            <button type="button" @click="cancel({{ (int) $l->id }})" class="btn-cancel-lembur inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer transition-colors" data-id="{{ (int) $l->id }}">
                                 <i class="bi bi-trash text-xs"></i>
                                 <span>Batalkan</span>
                             </button>
@@ -312,7 +336,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
         <?php endif; ?>
 
         <!-- Filter Empty State (Hidden by default) -->
-        <div id="filterEmptyState" class="hidden bg-white rounded-2xl p-8 border border-slate-200/80 text-center space-y-2.5 shadow-2xs">
+        <div id="filterEmptyState" x-show="showFilterEmpty" x-cloak class="bg-white rounded-2xl p-8 border border-slate-200/80 text-center space-y-2.5 shadow-2xs">
             <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
                 <i class="bi bi-funnel"></i>
             </div>
@@ -326,7 +350,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
 </div>
 
 <!-- ── Floating Action Button (FAB) ─────────────────────── -->
-<button type="button" onclick="document.getElementById('btnOpenModalTambah').click()" class="fab-lembur w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white flex items-center justify-center cursor-pointer active:scale-95" title="Ajukan Lembur Baru">
+<button type="button" @click="openModal()" class="fab-lembur w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white flex items-center justify-center cursor-pointer active:scale-95" title="Ajukan Lembur Baru">
     <i class="bi bi-plus-lg text-2xl font-bold"></i>
 </button>
 
@@ -362,19 +386,20 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                 </ul>
             </div>
 
-            <form id="formLemburModal" autocomplete="off" class="space-y-3.5">
+            <form id="formLemburModal" x-ref="form" @submit.prevent="submit()" autocomplete="off" class="space-y-3.5">
                 @csrf
 
                 <!-- Tanggal -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Lembur <span class="text-rose-500">*</span></label>
-                    <input class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all" 
-                           type="date" 
-                           name="tgl" 
-                           id="tglInput" 
-                           value="{{ date('Y-m-d') }}" 
-                           min="{{ date('Y-m-d', strtotime('-7 days')) }}" 
-                           max="{{ date('Y-m-d') }}" 
+                    <input class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+                           type="date"
+                           name="tgl"
+                           id="tglInput"
+                           x-model="tgl"
+                           value="{{ date('Y-m-d') }}"
+                           min="{{ date('Y-m-d', strtotime('-7 days')) }}"
+                           max="{{ date('Y-m-d') }}"
                            required>
                 </div>
 
@@ -382,20 +407,22 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Jam Mulai <span class="text-rose-500">*</span></label>
-                        <input class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all" 
-                               type="time" 
-                               name="jam_mulai" 
-                               id="jamMulaiInput" 
+                        <input class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+                               type="time"
+                               name="jam_mulai"
+                               id="jamMulaiInput"
+                               x-model="jamMulai"
                                value="{{ $jamMulaiLembur }}"
                                required>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Jam Selesai <span class="text-rose-500">*</span></label>
-                        <input class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all" 
-                               type="time" 
-                               name="jam_selesai" 
-                               id="jamSelesaiInput" 
-                               value="{{ $jamSelesaiLembur }}" 
+                        <input class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+                               type="time"
+                               name="jam_selesai"
+                               id="jamSelesaiInput"
+                               x-model="jamSelesai"
+                               value="{{ $jamSelesaiLembur }}"
                                required>
                     </div>
                 </div>
@@ -406,7 +433,7 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                         <i class="bi bi-stopwatch text-amber-600"></i>
                         <span>Estimasi Durasi:</span>
                     </span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-xs" id="durationLabel">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md font-extrabold text-xs" :class="duration.cls" id="durationLabel" x-text="duration.label">
                         2 Jam
                     </span>
                 </div>
@@ -414,13 +441,14 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
                 <!-- Keterangan / Alasan Lembur -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Keterangan / Aktivitas <span class="text-slate-400 font-normal">(Maks 1000 karakter)</span></label>
-                    <textarea class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all resize-none" 
-                              name="keterangan" 
-                              id="keteranganInput" 
-                              rows="3" 
-                              maxlength="1000" 
+                    <textarea class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all resize-none"
+                              name="keterangan"
+                              id="keteranganInput"
+                              x-model="keterangan"
+                              rows="3"
+                              maxlength="1000"
                               placeholder="Misal: Rapat koordinasi guru kurikulum, koreksi hasil asesmen sumatif, pendampingan ekstrakurikuler..."></textarea>
-                    <div class="text-[10px] text-right text-slate-400 mt-1" id="charCounter">0 / 1000</div>
+                    <div class="text-[10px] text-right text-slate-400 mt-1" id="charCounter" x-text="keterangan.length + ' / 1000'">0 / 1000</div>
                 </div>
             </form>
         </div>
@@ -429,216 +457,207 @@ $jamSelesaiLembur = $tsMulaiLembur ? date('H:i', $tsMulaiLembur + 2 * 3600) : '1
             <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer" data-tw-dismiss="modal">
                 Batal
             </button>
-            <button type="submit" form="formLemburModal" id="btnSubmitModal" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white transition-all shadow-sm shadow-amber-500/25 cursor-pointer flex items-center gap-1.5">
-                <i class="bi bi-send-fill text-xs"></i>
-                <span>Kirim Pengajuan</span>
+            <button type="submit" form="formLemburModal" id="btnSubmitModal" :disabled="submitting" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white transition-all shadow-sm shadow-amber-500/25 cursor-pointer flex items-center gap-1.5 disabled:opacity-70">
+                <span x-show="submitting" class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <i class="bi bi-send-fill text-xs" x-show="! submitting"></i>
+                <span x-text="submitting ? 'Mengirim...' : 'Kirim Pengajuan'">Kirim Pengajuan</span>
             </button>
         </div>
     </div>
 </div>
 
+</div>
 @endsection
 
 @section('scripts')
 <script>
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+document.addEventListener('alpine:init', () => {
+    Alpine.data('lemburPage', (config) => ({
+        filter: 'ALL',
+        tgl: config.today,
+        jamMulai: config.defaultStart,
+        jamSelesai: config.defaultEnd,
+        keterangan: '',
+        submitting: false,
 
-    function postJson(url, body) {
-        const fd = body instanceof FormData ? body : new URLSearchParams(body);
-        return fetch(url, {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-            body: fd,
-        }).then((response) => response.text().then((text) => {
-            let json = null;
-            try { json = JSON.parse(text); } catch (e) {}
-            return { ok: response.ok, json: json };
-        }));
-    }
+        counts: {
+            ALL: config.countAll,
+            PENDING: config.countPending,
+            APPROVED: config.countApproved,
+            REJECTED: config.countRejected,
+        },
 
-    function calculateDuration() {
-        const start = $('#jamMulaiInput').value;
-        const end = $('#jamSelesaiInput').value;
-        if (!start || !end) return;
+        get duration() {
+            const start = this.jamMulai;
+            const end = this.jamSelesai;
 
-        const [sH, sM] = start.split(':').map(Number);
-        const [eH, eM] = end.split(':').map(Number);
+            if (! start || ! end) {
+                return { label: '', cls: 'bg-amber-100 text-amber-900' };
+            }
 
-        let startMins = sH * 60 + sM;
-        let endMins = eH * 60 + eM;
+            const [sH, sM] = start.split(':').map(Number);
+            const [eH, eM] = end.split(':').map(Number);
 
-        if (endMins <= startMins) {
-            // crosses midnight
-            endMins += 24 * 60;
-        }
+            let startMins = sH * 60 + sM;
+            let endMins = eH * 60 + eM;
 
-        const diffMins = endMins - startMins;
-        const hours = Math.floor(diffMins / 60);
-        const mins = diffMins % 60;
-        const totalHourDec = (diffMins / 60).toFixed(1);
+            if (endMins <= startMins) {
+                // crosses midnight
+                endMins += 24 * 60;
+            }
 
-        let label = `${totalHourDec} Jam`;
-        if (mins > 0) {
-            label = `${hours} Jam ${mins} Menit (${totalHourDec} Jam)`;
-        }
+            const diffMins = endMins - startMins;
+            const hours = Math.floor(diffMins / 60);
+            const mins = diffMins % 60;
+            const totalHourDec = (diffMins / 60).toFixed(1);
 
-        const labelEl = $('#durationLabel');
-        labelEl.textContent = label;
+            let label = `${totalHourDec} Jam`;
 
-        if (totalHourDec < 1) {
-            labelEl.classList.remove('bg-amber-100', 'text-amber-900', 'bg-emerald-100', 'text-emerald-900');
-            labelEl.classList.add('bg-rose-100', 'text-rose-800');
-            labelEl.textContent = `${label} (Kurang dari 1 jam)`;
-        } else if (totalHourDec > 16) {
-            labelEl.classList.remove('bg-amber-100', 'text-amber-900', 'bg-emerald-100', 'text-emerald-900');
-            labelEl.classList.add('bg-rose-100', 'text-rose-800');
-            labelEl.textContent = `${label} (Maks 16 jam)`;
-        } else {
-            labelEl.classList.remove('bg-rose-100', 'text-rose-800');
-            labelEl.classList.add('bg-amber-100', 'text-amber-900');
-        }
-    }
+            if (mins > 0) {
+                label = `${hours} Jam ${mins} Menit (${totalHourDec} Jam)`;
+            }
 
-    // Script berada di akhir body — DOM sudah siap.
+            if (totalHourDec < 1) {
+                return { label: `${label} (Kurang dari 1 jam)`, cls: 'bg-rose-100 text-rose-800' };
+            }
 
-    // Open Modal
-    const btnOpenModal = $('#btnOpenModalTambah');
-    if (btnOpenModal) {
-        btnOpenModal.addEventListener('click', function () {
-            $('#formLemburModal').reset();
-            $('#tglInput').value = '{{ date('Y-m-d') }}';
-            $('#jamMulaiInput').value = '{{ $jamMulaiLembur }}';
-            $('#jamSelesaiInput').value = '{{ $jamSelesaiLembur }}';
-            $('#charCounter').textContent = '0 / 1000';
-            calculateDuration();
+            if (totalHourDec > 16) {
+                return { label: `${label} (Maks 16 jam)`, cls: 'bg-rose-100 text-rose-800' };
+            }
+
+            return { label: label, cls: 'bg-amber-100 text-amber-900' };
+        },
+
+        get visibleCount() {
+            if (this.filter === 'ALL') {
+                return this.counts.ALL || 0;
+            }
+
+            return this.counts[this.filter] || 0;
+        },
+
+        get showFilterEmpty() {
+            return (this.counts.ALL || 0) > 0 && this.visibleCount === 0;
+        },
+
+        setFilter(status) {
+            this.filter = status;
+
+            if (typeof haptic === 'function') {
+                haptic();
+            }
+        },
+
+        openModal() {
+            this.tgl = config.today;
+            this.jamMulai = config.defaultStart;
+            this.jamSelesai = config.defaultEnd;
+            this.keterangan = '';
+            this.submitting = false;
+
             twModalShow('#modalAjukanLembur');
-            if (typeof haptic === 'function') haptic();
-        });
-    }
 
-    // Live Duration Calculation
-    ['#jamMulaiInput', '#jamSelesaiInput'].forEach((sel) => {
-        const node = $(sel);
-        if (!node) return;
-        node.addEventListener('change', calculateDuration);
-        node.addEventListener('input', calculateDuration);
-    });
+            if (typeof haptic === 'function') {
+                haptic();
+            }
+        },
 
-    // Character counter
-    const ketInput = $('#keteranganInput');
-    if (ketInput) {
-        ketInput.addEventListener('input', function () {
-            $('#charCounter').textContent = `${this.value.length} / 1000`;
-        });
-    }
-
-    // Filter status tabs
-    $$('.filter-chip-btn').forEach((btn) => {
-        btn.addEventListener('click', function () {
-            $$('.filter-chip-btn').forEach((b) => b.classList.remove('active'));
-            this.classList.add('active');
-
-            const targetStatus = this.dataset.status;
-            let visibleCount = 0;
-
-            $$('.lembur-item-card').forEach((card) => {
-                const itemStatus = card.dataset.status;
-                if (targetStatus === 'ALL' || itemStatus === targetStatus) {
-                    card.classList.remove('hidden');
-                    visibleCount++;
-                } else {
-                    card.classList.add('hidden');
-                }
+        async postJson(url, body) {
+            const fd = body instanceof FormData ? body : new URLSearchParams(body);
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd,
             });
+            const text = await response.text();
+            let json = null;
 
-            const emptyState = $('#filterEmptyState');
-            if (emptyState) {
-                const hasItems = $$('.lembur-item-card').length > 0;
-                emptyState.classList.toggle('hidden', !(visibleCount === 0 && hasItems));
+            try {
+                json = JSON.parse(text);
+            } catch (e) {}
+
+            return { ok: response.ok, json: json };
+        },
+
+        async submit() {
+            if (this.submitting) {
+                return;
             }
 
-            if (typeof haptic === 'function') haptic();
-        });
-    });
+            this.submitting = true;
 
-    // Cancel/Delete Pending Overtime
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-cancel-lembur');
-        if (!btn) return;
-        const id = btn.dataset.id;
-        if (!id) return;
-
-        Swal.fire({
-            title: 'Batalkan Lembur?',
-            text: 'Pengajuan lembur ini akan dihapus dari sistem.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#94a3b8',
-            confirmButtonText: 'Ya, Batalkan',
-            cancelButtonText: 'Kembali',
-            customClass: {
-                confirmButton: 'rounded-xl px-4 py-2 text-xs font-bold',
-                cancelButton: 'rounded-xl px-4 py-2 text-xs font-bold'
-            }
-        }).then((res) => {
-            if (!res.isConfirmed) return;
-            Swal.fire({ title: 'Membatalkan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
-            postJson(`{{ url('guru/lembur/delete') }}/${id}`, { '_token': '{{ csrf_token() }}' })
-                .then((out) => {
-                    const response = out.json;
-                    if (out.ok && response && response.status) {
-                        Swal.fire({
-                            title: 'Berhasil',
-                            text: response.message || 'Pengajuan lembur berhasil dibatalkan',
-                            icon: 'success',
-                            timer: 1300,
-                            showConfirmButton: false
-                        }).then(() => location.reload());
-                    } else {
-                        Swal.fire('Gagal', (response && response.message) ? response.message : 'Gagal membatalkan pengajuan', 'error');
-                    }
-                })
-                .catch(() => Swal.fire('Error', 'Gagal menghubungi server', 'error'));
-        });
-    });
-
-    // Submit Overtime Form
-    const formModal = $('#formLemburModal');
-    if (formModal) {
-        formModal.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const btn = $('#btnSubmitModal');
-            const resetBtn = '<i class="bi bi-send-fill text-xs"></i><span>Kirim Pengajuan</span>';
-            btn.disabled = true;
-            btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim...</span>';
-
-            postJson('{{ url('guru/lembur/save') }}', new FormData(this)).then((out) => {
+            try {
+                const out = await this.postJson(config.saveUrl, new FormData(this.$refs.form));
                 const res = out.json;
-                btn.disabled = false;
-                btn.innerHTML = resetBtn;
+
+                this.submitting = false;
+
                 if (out.ok && res && res.status) {
                     Swal.fire({
                         title: 'Berhasil!',
                         text: res.message || 'Pengajuan lembur berhasil dikirim',
                         icon: 'success',
                         timer: 1500,
-                        showConfirmButton: false
+                        showConfirmButton: false,
                     }).then(() => location.reload());
                 } else {
                     Swal.fire({
                         title: 'Gagal',
                         text: (res && res.message) ? res.message : 'Gagal mengirim pengajuan lembur',
-                        icon: 'error'
+                        icon: 'error',
                     });
                 }
-            }).catch(() => {
-                btn.disabled = false;
-                btn.innerHTML = resetBtn;
+            } catch (e) {
+                this.submitting = false;
                 Swal.fire('Error', 'Gagal menghubungi server', 'error');
+            }
+        },
+
+        cancel(id) {
+            if (! id) {
+                return;
+            }
+
+            Swal.fire({
+                title: 'Batalkan Lembur?',
+                text: 'Pengajuan lembur ini akan dihapus dari sistem.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'Ya, Batalkan',
+                cancelButtonText: 'Kembali',
+                customClass: {
+                    confirmButton: 'rounded-xl px-4 py-2 text-xs font-bold',
+                    cancelButton: 'rounded-xl px-4 py-2 text-xs font-bold',
+                },
+            }).then((res) => {
+                if (! res.isConfirmed) {
+                    return;
+                }
+
+                Swal.fire({ title: 'Membatalkan...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+
+                this.postJson(config.deleteUrl + '/' + id, { '_token': config.token })
+                    .then((out) => {
+                        const response = out.json;
+
+                        if (out.ok && response && response.status) {
+                            Swal.fire({
+                                title: 'Berhasil',
+                                text: response.message || 'Pengajuan lembur berhasil dibatalkan',
+                                icon: 'success',
+                                timer: 1300,
+                                showConfirmButton: false,
+                            }).then(() => location.reload());
+                        } else {
+                            Swal.fire('Gagal', (response && response.message) ? response.message : 'Gagal membatalkan pengajuan', 'error');
+                        }
+                    })
+                    .catch(() => Swal.fire('Error', 'Gagal menghubungi server', 'error'));
             });
-        });
-    }
+        },
+    }));
+});
 </script>
 @endsection

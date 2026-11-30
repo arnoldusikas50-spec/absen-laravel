@@ -11,6 +11,13 @@
     $btnKembali = $btnSm . ' bg-slate-50 text-slate-700 border-slate-200 btn-back hover:text-slate-800';
     $labelForm = 'block mb-1.5 text-[0.78rem] font-semibold text-slate-700';
     $labelKoreksi = 'flex items-center gap-1.5 mb-[7px] text-[11px] font-extrabold uppercase tracking-[0.5px] text-slate-500';
+    // Baris opsi Mode Dinas / WFH di modal FaceScan: satu rantai utility untuk
+    // kedua baris supaya kelas yang sama tidak ditulis dua kali di markup.
+    $modeRow = 'flex items-center gap-[11px] cursor-pointer rounded-xl border border-transparent p-[9px] transition-[background-color,border-color] duration-200 has-[input:checked]:bg-green-100 has-[input:checked]:border-green-300 has-[input:disabled]:opacity-55';
+    $modeSwitch = "relative w-[42px] h-[23px] shrink-0 rounded-full border border-slate-300 bg-slate-300 transition-colors duration-200 peer-checked:bg-green-500 peer-checked:border-green-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-[17px] after:h-[17px] after:rounded-full after:bg-white after:shadow-[0_1px_3px_rgba(15,23,42,.28)] after:transition-transform after:duration-200 after:ease-[cubic-bezier(.34,1.4,.64,1)] peer-checked:after:translate-x-[19px]";
+    $modeIcon = 'w-[34px] h-[34px] shrink-0 flex items-center justify-center rounded-[11px] text-[15px]';
+    $modeTitle = 'block text-[13px] font-extrabold text-slate-900';
+    $modeSub = 'block mt-px text-[11px] text-slate-500';
 @endphp
 
 @section('styles')
@@ -26,186 +33,11 @@
         animation: jkSheen 2.4s ease-in-out infinite;
     }
     @keyframes jkSheen { 55% { transform: translateX(100%); } 100% { transform: translateX(100%); } }
-    /* ── Face Scanner v2 — 100% mandiri, tanpa Tailwind ────────── */
-    .camera-overlay {
-        --fs-ok: #34d399;
-        --fs-brand: var(--brand-400);
-        --fs-line: rgba(255,255,255,.10);
-        --fs-glass: rgba(255,255,255,.055);
-        position: fixed; top:0; left:0; right:0; bottom:0; z-index: 9999;
-        display: none; flex-direction: column;
-        overflow-y: auto; overscroll-behavior: contain;
-        background:
-            radial-gradient(86% 30% at 50% -8%, rgb(var(--brand-500-rgb) / .34) 0%, rgb(var(--brand-500-rgb) / 0) 72%),
-            radial-gradient(70% 26% at 50% 108%, rgba(45,212,191,.16) 0%, rgba(45,212,191,0) 70%),
-            radial-gradient(130% 100% at 50% 0%, #16233d 0%, #0b1224 54%, #04070f 100%);
-        -webkit-overflow-scrolling: touch;
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    }
-    .camera-overlay.show { display: flex; }
-    .camera-overlay * { -webkit-tap-highlight-color: transparent; }
-
-    /* Header — glass bar */
-    .fs-head { width:100%; max-width:26rem; margin:0 auto; display:flex; align-items:center; gap:12px; padding:calc(.85rem + env(safe-area-inset-top,0px)) 16px 0; color:#fff; }
-    .fs-close { width:40px; height:40px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.07); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:#fff; font-size:16px; cursor:pointer; transition:transform .15s ease, background .2s ease; }
-    .fs-close:active { transform: scale(.9); background:rgba(255,255,255,.16); }
-    .fs-close:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-    .fs-titlewrap { flex:1; min-width:0; text-align:center; }
-    .fs-title { margin:0; font-weight:800; font-size:16.5px; letter-spacing:-.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .fs-sub { margin:3px 0 0; font-weight:500; font-size:12px; color:#8fa0b8; }
-    .fs-head-spacer { width:40px; flex-shrink:0; }
-
-    /* Step rail */
-    .camera-sensor-box { flex:1; display:flex; flex-direction:column; align-items:center; width:100%; max-width:26rem; margin:0 auto; padding:14px 20px calc(1.25rem + env(safe-area-inset-bottom,0px)); }
-    .fs-dots { display:flex; align-items:center; justify-content:center; gap:5px; margin:0 0 14px; }
-    .fs-dots i { width:20px; height:3px; border-radius:999px; background:rgba(255,255,255,.16); transition:background .35s ease, box-shadow .35s ease; }
-    .fs-dots i.on { background:linear-gradient(90deg,var(--fs-brand),var(--brand-600)); box-shadow:0 0 10px rgb(var(--brand-600-rgb) / .6); }
-
-    /* Stage */
-    .camera-video-container { width:100%; max-width:20rem; position:relative; background:radial-gradient(120% 90% at 50% 0%, #101c31 0%, #050a14 72%); border-radius:28px; overflow:hidden; aspect-ratio:3/4; max-height:44vh; border:1px solid var(--fs-line); box-shadow:0 26px 60px -18px rgba(0,0,0,.9), 0 0 0 5px rgba(255,255,255,.018); isolation:isolate; }
-    .camera-video-container > video { position:absolute; inset:0; z-index:0; }
-    .camera-video-container > canvas { z-index:1; }
-    .fs-stage-ring { position:absolute; inset:0; z-index:4; border-radius:inherit; pointer-events:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.05), inset 0 -60px 90px -60px rgba(2,6,23,.9); }
-
-    /* Face frame — spotlight: sebar 100vmax untuk Gelapkan area di luar
-       oval sehingga mata langsung terarah ke bingkai wajah. */
-    .face-guide { position:absolute; left:50%; top:47%; transform:translate(-50%,-50%); width:58%; aspect-ratio:.88; border-radius:50%; border:2px solid rgba(255,255,255,.72); box-shadow:0 0 0 100vmax rgba(2,6,23,.55); overflow:hidden; z-index:3; transition:border-color .3s ease, box-shadow .35s ease, width .35s cubic-bezier(.34,1.3,.64,1), top .35s cubic-bezier(.34,1.3,.64,1); }
-    /* Scanline: garis laser tipis + ekor gradien pendek (bukan blok besar) */
-    .face-guide .fs-scan { position:absolute; left:2%; right:2%; top:-14%; height:14%; background:linear-gradient(180deg, rgb(var(--brand-400-rgb) / 0) 0%, rgb(var(--brand-400-rgb) / .20) 100%); animation:fsScan 2.4s cubic-bezier(.5,0,.5,1) infinite; }
-    .face-guide .fs-scan::after { content:''; position:absolute; left:-2%; right:-2%; bottom:0; height:1.5px; background:#fff; opacity:.95; box-shadow:0 0 8px 1.5px rgb(var(--brand-400-rgb) / .60); }
+    /* ── Face Scanner v2 — keyframes saja; tampilan memakai utility ── */
     @keyframes fsScan { 0% { top:-16%; opacity:0; } 18% { opacity:1; } 64% { top:100%; opacity:1; } 100% { top:100%; opacity:0; } }
-    .face-guide.is-ok { border-color:var(--fs-ok); box-shadow:0 0 0 4px rgba(52,211,153,.12), 0 0 36px rgba(52,211,153,.34), 0 0 0 100vmax rgba(2,6,23,.55); }
-    .face-guide.is-ok .fs-scan { background:linear-gradient(180deg, rgba(52,211,153,0) 0%, rgba(52,211,153,.26) 100%); }
-    .face-guide.is-ok .fs-scan::after { box-shadow:0 0 8px 1.5px rgba(52,211,153,.60); }
-    /* Wajah terdeteksi tapi belum pas bingkai (terlalu dekat / jauh / geser) */
-    .face-guide.is-warn { border-color:#fbbf24; box-shadow:0 0 0 4px rgba(251,191,36,.12), 0 0 30px rgba(251,191,36,.28), 0 0 0 100vmax rgba(2,6,23,.55); }
-
-    /* (Corner brackets dihapus — oval + spotlight sudah cukup sebagai
-       satu-satunya frame fokus, tanpa elemen dekorasi ganda.) */
-
-    /* Stage chips */
-    .fs-topchips { position:absolute; left:12px; right:12px; top:12px; z-index:7; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none; }
-    .fs-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid rgba(255,255,255,.12); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); background:rgba(2,6,23,.55); color:#fff; font-size:11px; font-weight:800; letter-spacing:1px; padding:6px 11px; }
-    .fs-chip.ai { color:#cbd5e1; }
-    .fs-livedot { display:inline-block; width:7px; height:7px; border-radius:999px; background:#34d399; animation:livePulse 1.6s ease-in-out infinite; }
-    .fs-livedot.teal { background:#2dd4bf; }
     @keyframes livePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
-
-    /* Camera-off placeholder (menutup ikon default browser) */
-    .fs-camoff { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:0 24px; text-align:center; background:radial-gradient(80% 60% at 50% 45%, rgba(15,23,42,.35) 0%, rgba(2,6,23,.92) 100%); transition:opacity .5s ease, visibility .5s ease; }
-    .fs-camoff.is-hidden { opacity:0; visibility:hidden; }
-    .fs-camoff-ic { width:62px; height:62px; border-radius:20px; display:flex; align-items:center; justify-content:center; font-size:26px; color:#64748b; background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.08); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
-    .fs-camoff-tx { font-size:12px; font-weight:700; color:#7b8ba3; line-height:1.5; }
-    .fs-camoff-tx b { display:block; color:#cbd5e1; font-size:13px; margin-bottom:2px; }
-
-    /* Bottom scrim + tips */
-    .fs-scrim { position:absolute; left:0; right:0; bottom:0; z-index:2; padding:0 12px 14px; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; background:linear-gradient(180deg, rgba(2,6,23,0) 0%, rgba(2,6,23,.78) 62%); }
-    .fs-scrim span { font-size:11.5px; font-weight:700; color:#cbd5e1; letter-spacing:.2px; background:rgba(2,6,23,.5); border:1px solid rgba(255,255,255,.1); border-radius:999px; padding:6px 13px; display:inline-flex; align-items:center; gap:6px; }
-    .fs-scrim span i { color:var(--fs-brand); font-size:12px; }
-
-    /* Status pill — lebar penuh & tetap supaya tidak bergeser saat teks berganti */
-    #facedetect-status { margin-top:14px; width:100%; max-width:22rem; min-height:40px; display:flex; align-items:center; justify-content:center; gap:9px; color:#e2e8f0; font-size:13px; font-weight:700; text-align:center; line-height:1.35; padding:9px 18px; border-radius:999px; background:var(--fs-glass); border:1px solid var(--fs-line); box-shadow:0 10px 24px -16px rgba(0,0,0,.9); }
-    #facedetect-status small { color:inherit !important; font-size:inherit !important; font-weight:inherit !important; display:inline-flex; align-items:center; gap:6px; }
-    #facedetect-status .dot { width:8px; height:8px; border-radius:999px; background:#fbbf24; flex-shrink:0; box-shadow:0 0 0 3px rgba(251,191,36,.16); animation:livePulse 1.6s ease-in-out infinite; }
-    #facedetect-status .fs-blink { animation:fsBlink 1.3s ease-in-out infinite; }
     @keyframes fsBlink { 0%,100% { opacity:1; } 50% { opacity:.32; } }
-    @media (prefers-reduced-motion: reduce) {
-        #facedetect-status .fs-blink, #facedetect-status .dot { animation:none; }
-        .face-guide .fs-scan { animation:none; top:34%; opacity:1; }
-    }
-    #auto-progress-label { font-weight:800 !important; color:#94a3b8 !important; letter-spacing:.6px; text-transform:uppercase; }
-    #locText i { margin-right:2px; }
-    #locText .text-emerald-500, #locText i.text-emerald-500 { color:#34d399 !important; }
-    #locText .text-red-500, #locText i.text-red-500 { color:#f87171 !important; }
-    #locText .text-amber-500, #locText i.text-amber-500 { color:#fbbf24 !important; }
-
-    /* Shutter */
-    .shutter-btn-wrapper { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:11px; margin-top:18px; }
-    .btn-camera-shutter { position:relative; width:76px; height:76px; border-radius:9999px; background:radial-gradient(circle at 50% 25%, rgba(255,255,255,.10), rgba(255,255,255,.02) 70%); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; border:1.5px solid rgba(255,255,255,.32); box-shadow:0 12px 30px -10px rgb(var(--brand-600-rgb) / .6); transition:transform .16s ease, box-shadow .2s ease; }
-    .btn-camera-shutter::before { content:''; position:absolute; inset:-9px; border-radius:9999px; border:1px solid rgb(var(--brand-400-rgb) / .5); animation:fsPulse 2.6s cubic-bezier(.4,0,.2,1) infinite; pointer-events:none; }
-    .btn-camera-shutter .shutter-core { width:60px; height:60px; border-radius:9999px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:23px; background:linear-gradient(145deg,var(--brand-400) 0%,var(--brand-600) 52%,var(--brand-800) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -6px rgba(0,0,0,.65); transition:transform .16s ease, filter .16s ease; }
-    .btn-camera-shutter:active { transform:scale(.94); }
-    .btn-camera-shutter:active .shutter-core { transform:scale(.92); filter:brightness(.94); }
-    .btn-camera-shutter:active::before { animation:none; opacity:0; }
-    .btn-camera-shutter:disabled { opacity:.5; filter:grayscale(.4); cursor:not-allowed; }
-    .btn-camera-shutter:disabled::before { animation:none; }
-    .btn-camera-shutter:focus-visible { outline:3px solid #fff; outline-offset:4px; }
-    .shutter-btn-label { display:inline-flex; align-items:center; gap:6px; font-weight:800; color:#e2e8f0; font-size:12.5px; letter-spacing:.2px; }
-    .shutter-btn-label i { color:var(--fs-brand); }
-    .shutter-btn-hint { font-size:11px; font-weight:600; color:#64748b; margin-top:-6px; }
-
-    /* Location card */
-    .fs-loc { margin-top:16px; width:100%; max-width:22rem; padding:11px 13px; border-radius:16px; background:var(--fs-glass); border:1px solid var(--fs-line); box-shadow:0 10px 26px -18px rgba(0,0,0,.9); }
-    .fs-loc-main { display:flex; align-items:center; gap:11px; }
-    .fs-loc-txt { flex:1; min-width:0; text-align:left; overflow:hidden; }
-    .fs-loc-label { display:block; font-size:10.5px; font-weight:800; letter-spacing:1.3px; color:#5b6b83; margin-bottom:2px; }
-    #locText { margin:0; font-size:12.5px; font-weight:700; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-    #locText.loc-error { white-space:normal; color:#fca5a5 !important; }
-    .fs-loc-actions { display:none; width:100%; align-items:center; justify-content:center; gap:8px; margin-top:10px; padding-top:10px; border-top:1px dashed rgba(255,255,255,.10); flex-wrap:wrap; }
-    .fs-loc-actions.show { display:flex; }
-    .fs-loc-btn { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:7px 14px; font-size:11.5px; font-weight:800; cursor:pointer; border:1px solid transparent; transition:transform .15s ease, opacity .15s ease; }
-    .fs-loc-btn:active { transform:scale(.95); }
-    .fs-loc-btn-retry { background:var(--brand-600); border-color:var(--brand-400); color:#fff; box-shadow:0 4px 14px rgb(var(--brand-600-rgb) / .4); }
-    .fs-loc-btn-permit { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.2); color:#e2e8f0; }
-    .fs-loc-btn:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-    .fs-loc-btn .bi-spin { animation:fsSpin 1s linear infinite; }
     @keyframes fsSpin { to { transform:rotate(360deg); } }
-
-    .fs-alert { margin-top:12px; width:100%; max-width:22rem; border-radius:14px; border:1px solid rgba(251,191,36,.35); background:rgba(245,158,11,.14); color:#fde68a; font-size:11.5px; font-weight:700; text-align:center; line-height:1.45; padding:9px 12px; }
-    .fs-alert + .fs-more { margin-top:10px; }
-
-    /* Opsi dinas / WFH */
-    .fs-more { margin-top:12px; width:100%; max-width:22rem; border-radius:16px; border:1px solid var(--fs-line); background:rgba(255,255,255,.04); overflow:hidden; transition:border-color .3s ease, background .3s ease; }
-    .fs-more:has(input:checked) { border-color:rgba(52,211,153,.30); background:rgba(16,185,129,.07); }
-    .fs-more > summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; font-size:12px; font-weight:800; color:#94a3b8; transition:color .2s ease; }
-    .fs-more > summary::-webkit-details-marker { display:none; }
-    .fs-more > summary:active { color:#e2e8f0; }
-    .fs-more > summary:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
-    .fs-more-l { display:inline-flex; align-items:center; gap:8px; }
-    .fs-chev { font-size:11px; transition:transform .25s ease; }
-    .fs-more[open] > summary { color:#fff; border-bottom:1px solid rgba(255,255,255,.08); }
-    .fs-more[open] .fs-chev { transform:rotate(180deg); }
-    .camera-options-card { padding:6px 8px 8px; }
-    .mode-row { display:flex; align-items:center; gap:11px; cursor:pointer; border-radius:12px; padding:10px; border:1px solid transparent; transition:background .2s, border-color .2s; }
-    .mode-row + .mode-row { margin-top:2px; }
-    .mode-row:has(input:checked) { background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.35); }
-    .mode-ic { width:34px; height:34px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:11px; font-size:15px; }
-    .mode-ic.amber { background:rgba(251,191,36,.15); color:#fbbf24; }
-    .mode-ic.sky { background:rgba(56,189,248,.15); color:#7dd3fc; }
-    .mode-tx { flex:1; min-width:0; text-align:left; }
-    .mode-tt { display:block; font-size:13px; font-weight:800; color:#fff; }
-    .mode-sub { display:block; font-size:11px; color:#94a3b8; margin-top:1px; }
-    .mode-toggle { position:relative; width:42px; height:23px; border-radius:999px; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.15); transition:background .2s; flex-shrink:0; }
-    .mode-toggle::after { content:''; position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:999px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.35); transition:transform .2s cubic-bezier(.34,1.4,.64,1); }
-    .mode-row:has(input:disabled) { opacity:.55; }
-    input:checked + .mode-toggle { background:#22c55e; border-color:#22c55e; }
-    input:checked + .mode-toggle::after { transform:translateX(19px); }
-    input:focus-visible + .mode-toggle { outline:2px solid #fff; outline-offset:2px; }
-    .fs-sep { border-top:1px solid rgba(255,255,255,.08); margin-top:6px; padding-top:6px; }
-    .fs-foot { margin:14px 0 0; text-align:center; color:#3f4d61; font-size:10px; font-weight:600; line-height:1.6; }
-    .fs-foot i { margin-right:3px; }
-    .fs-hideinput { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-
-    /* Panel opsi dinas / WFH di dalam modal FaceScan (tema terang) */
-    #facescan-modal .fs-more { margin:14px 0 0; width:100%; max-width:none; border-color:#e2e8f0; background:#f8fafc; }
-    #facescan-modal .fs-more:has(input:checked) { border-color:#bbf7d0; background:#f0fdf4; }
-    #facescan-modal .fs-more > summary { color:#334155; padding:11px 13px; }
-    #facescan-modal .fs-more > summary:active { color:#0f172a; }
-    #facescan-modal .fs-more > summary:focus-visible { outline:2px solid var(--brand-500); outline-offset:-2px; }
-    #facescan-modal .fs-more[open] > summary { color:#0f172a; border-bottom-color:#e2e8f0; }
-    #facescan-modal .mode-row { padding:9px; }
-    #facescan-modal .mode-row:has(input:checked) { background:#dcfce7; border-color:#86efac; }
-    #facescan-modal .mode-tt { color:#0f172a; }
-    #facescan-modal .mode-sub { color:#64748b; }
-    #facescan-modal .mode-ic.amber { background:#fef3c7; color:#b45309; }
-    #facescan-modal .mode-ic.sky { background:#e0f2fe; color:#0369a1; }
-    #facescan-modal .mode-toggle { background:#cbd5e1; border-color:#cbd5e1; }
-    #facescan-modal .mode-toggle::after { background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.28); }
-    #facescan-modal input:checked + .mode-toggle { background:#22c55e; border-color:#22c55e; }
-    #facescan-modal input:focus-visible + .mode-toggle { outline:2px solid var(--brand-500); outline-offset:2px; }
-    #facescan-modal .fs-sep { border-top-color:#e2e8f0; }
-    #facescan-modal.is-success .fs-more { display:none; }
 
     /* ── Hero section ───────────────────────────────────────── */
     .hero-section {
@@ -637,142 +469,12 @@
         50% { top: 88%; opacity: .6; }
         100% { top: 8%; opacity: .15; }
     }
-    .facescan-laser { animation: facescanLaser 2.2s cubic-bezier(.4,0,.2,1) infinite; }
     @keyframes facescanPop {
         0% { transform: scale(.5); opacity: 0; }
         70% { transform: scale(1.1); opacity: 1; }
         100% { transform: scale(1); opacity: 1; }
     }
-    .facescan-pop { animation: facescanPop .4s cubic-bezier(.34,1.56,.64,1) forwards; }
-    #facescan-modal { transition: opacity .3s ease; }
-    #facescan-modal-card { transition: transform .3s ease; }
-    #facescan-modal, #facescan-modal-card { font-family: 'Plus Jakarta Sans', sans-serif; }
     #facescan-modal .facescan-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-
-    /* Header — ringkas, aksi di kanan, judul tidak bertabrakan */
-    .fs-modal-head { display: flex; align-items: center; gap: 11px; }
-    .fs-modal-icon { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--brand-100); color: var(--brand-600); font-size: 19px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
-    .fs-modal-title { margin: 0; font-size: 16px; line-height: 1.2; font-weight: 800; color: #0f172a; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fs-modal-sub { margin: 3px 0 0; font-size: 10.5px; line-height: 1.35; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* Viewport kamera */
-    .fs-viewport { position: relative; width: 100%; height: clamp(236px, 38vh, 300px); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 20px; border: 1px solid #0f172a; background: #020617; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
-    /* Preview selfie: di-mirror agar arah gerakan sama dengan pengguna
-       (toleh kiri = tampil kiri). Deteksi wajah & foto absen tetap memakai
-       frame asli video, jadi mirror ini hanya untuk tampilan. */
-    #facescan-video { transform: scaleX(-1); }
-    .fs-fallback { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 42px 22px 54px; text-align: center; background: radial-gradient(80% 65% at 50% 42%, #1e293b 0%, #0b1220 78%); }
-    .fs-fallback-icon { width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: rgba(148,163,184,.08); border: 1px solid rgba(148,163,184,.14); color: #64748b; font-size: 24px; transition: color .25s ease, border-color .25s ease; }
-    .fs-fallback-title { margin: 0; font-size: 12.5px; font-weight: 800; color: #cbd5e1; }
-    .fs-fallback-sub { margin: 0; max-width: 15rem; font-size: 10.5px; line-height: 1.45; color: #64748b; }
-    .fs-deco { pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease; }
-    #facescan-modal.is-scanning .fs-deco { opacity: 1; visibility: visible; }
-    #facescan-modal.is-error .fs-fallback-icon { color: #f87171; border-color: rgba(248,113,113,.28); background: rgba(248,113,113,.08); }
-    #facescan-modal.is-error #facescan-gpsbar { opacity: .45; }
-    .fs-ring { width: min(170px, 58%); aspect-ratio: 1 / 1; }
-
-    /* Chip target + step di dalam viewport */
-    .fs-step-pill { position: absolute; top: 10px; left: 10px; z-index: 9; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 160px); padding: 6px 10px; border-radius: 999px; background: rgba(2,6,23,.72); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 10px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-    #facescan-step-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .fs-viewport-actions { position: absolute; top: 10px; right: 10px; z-index: 9; display: flex; align-items: center; gap: 6px; }
-    .fs-target-chip { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; border: 1px solid transparent; font-size: 9.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-    .fs-target-chip.is-neutral { background: rgba(15,23,42,.72); border-color: rgba(255,255,255,.16); color: #cbd5e1; }
-    .fs-target-chip.is-masuk { background: rgba(6,78,59,.78); border-color: rgba(52,211,153,.45); color: #6ee7b7; }
-    .fs-target-chip.is-pulang { background: rgba(76,5,25,.78); border-color: rgba(251,113,133,.45); color: #fda4af; }
-    .fs-sound-btn { width: 29px; height: 29px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(15,23,42,.72); color: #cbd5e1; font-size: 13px; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .15s ease, color .15s ease, border-color .15s ease; }
-    .fs-sound-btn:hover { background: rgba(30,41,59,.9); color: #fff; }
-    .fs-sound-btn:active { transform: scale(.94); }
-    .fs-sound-btn[aria-pressed="false"] { color: #fda4af; border-color: rgba(251,113,133,.4); background: rgba(76,5,25,.72); }
-    #facescan-gpsbar { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 13px; background: rgba(15,23,42,.92); border: 1px solid rgba(255,255,255,.1); color: #fff; font-size: 10.5px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-    #facescan-loc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #facescan-loc-dist { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); font-size: 9.5px; letter-spacing: .2px; white-space: nowrap; }
-
-    /* Panel progres */
-    .fs-panel { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: #f8fafc; border: 1px solid #eef2f7; }
-    .fs-status-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .fs-status-label { display: flex; align-items: flex-start; gap: 7px; min-width: 0; font-size: 12px; font-weight: 800; line-height: 1.35; color: #0f172a; }
-    .fs-status-label i { flex-shrink: 0; margin-top: 1px; }
-    #facescan-progress-pct { flex-shrink: 0; font-size: 11.5px; font-weight: 700; }
-    .fs-bar { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: #fff; border: 1px solid #e2e8f0; }
-    .fs-hint-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid #e8eef6; font-size: 10.5px; line-height: 1.45; color: #64748b; }
-    .fs-hint-row i { flex-shrink: 0; margin-top: 1px; color: #94a3b8; }
-    .fs-hint-label { flex-shrink: 0; font-weight: 700; color: #475569; }
-    #facescan-explainer { font-weight: 700; color: #334155; }
-
-    /* Error + aksi */
-    #facescan-error { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #be123c; font-size: 11.5px; font-weight: 600; line-height: 1.45; }
-    #facescan-error.hidden { display: none; }
-    #facescan-error i { flex-shrink: 0; margin-top: 1px; }
-    .fs-actions { display: flex; gap: 8px; margin-top: 12px; }
-    .fs-btn { flex: 1; height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 15px; font-size: 12.5px; font-weight: 800; letter-spacing: .1px; cursor: pointer; transition: transform .15s ease, filter .15s ease, opacity .15s ease; }
-    .fs-btn:active { transform: scale(.97); }
-    .fs-btn-secondary { background: #f1f5f9; color: #475569; }
-    .fs-btn-primary { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #fff; box-shadow: 0 10px 22px -14px rgba(15,23,42,.9); }
-    .fs-btn-brand { background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%); color: #fff; box-shadow: 0 10px 22px -14px rgb(var(--brand-600-rgb) / .9); }
-    .fs-btn-primary:active, .fs-btn-brand:active { filter: brightness(.94); }
-    .fs-privacy { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 10px 0 0; font-size: 10px; font-weight: 600; line-height: 1.4; color: #94a3b8; text-align: center; }
-    .fs-privacy i { color: #10b981; font-size: 11px; }
-    .fs-legacy-btn { width: 100%; height: 38px; margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #fecdd3; border-radius: 13px; background: #fff; color: #be123c; font-size: 11px; font-weight: 800; cursor: pointer; }
-    .fs-legacy-btn.hidden { display: none; }
-    #facescan-ring.facescan-ring-ok { border-color: rgba(45,212,191,.95); box-shadow: 0 0 28px rgba(45,212,191,.45); }
-
-    /* Aksi menyesuaikan keadaan: saat memindai hanya "Batalkan",
-       saat penolakan informatif hanya "Mengerti", saat sukses footer hilang.
-       Tombol "Pindai Ulang" hanya muncul bila memang ada yang bisa diulang. */
-    #facescan-modal #facescan-retry { display: none; }
-    #facescan-modal.is-error #facescan-retry,
-    #facescan-modal.is-warn #facescan-retry { display: inline-flex; }
-    #facescan-modal.is-success .fs-panel,
-    #facescan-modal.is-success .fs-actions,
-    #facescan-modal.is-success .fs-privacy,
-    #facescan-modal.is-success .fs-step-pill,
-    #facescan-modal.is-success .fs-viewport-actions,
-    #facescan-modal.is-success #facescan-gpsbar { display: none; }
-    #facescan-modal.is-success #facescan-viewport { border-color: transparent; }
-    /* Saat ditolak, panel progres tidak perlu: status + alasan sudah tampil
-       di viewport dan kotak error, jadi hilangkan duplikasi teks. */
-    #facescan-modal.is-error .fs-panel,
-    #facescan-modal.is-warn .fs-panel,
-    #facescan-modal.is-info .fs-panel { display: none; }
-    /* Viewport dipadatkan agar tidak menyisakan ruang kosong besar
-       ketika pemindaian berhenti karena lokasi/wajah/kamera. */
-    #facescan-modal.is-error .fs-viewport,
-    #facescan-modal.is-warn .fs-viewport,
-    #facescan-modal.is-info .fs-viewport { height: clamp(196px, 28vh, 238px); }
-    #facescan-modal.is-error .fs-step-pill,
-    #facescan-modal.is-warn .fs-step-pill,
-    #facescan-modal.is-info .fs-step-pill { display: none; }
-
-    /* Nada notifikasi — tidak semua penolakan adalah kegagalan.
-       'warn' = guru bisa lanjut setelah paham (belum waktunya, sudah absen),
-       'info' = tidak ada yang salah, cukup ditutup. Hanya 'error' yang merah. */
-    #facescan-error.is-warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }
-    #facescan-error.is-info { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
-    #facescan-modal.is-warn .fs-fallback-icon { color: #fbbf24; border-color: rgba(251,191,36,.3); background: rgba(251,191,36,.1); }
-    #facescan-modal.is-info .fs-fallback-icon { color: #60a5fa; border-color: rgba(96,165,250,.3); background: rgba(96,165,250,.1); }
-    #facescan-modal.is-warn .fs-fallback-title,
-    #facescan-modal.is-info .fs-fallback-title { color: #e2e8f0; }
-
-    /* Struk keberhasilan */
-    .fs-receipt { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; padding: 0 18px; }
-    .fs-receipt-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; background: rgba(16,185,129,.18); border: 1px solid rgba(52,211,153,.5); color: #6ee7b7; }
-    .fs-receipt-pill.is-warn { background: rgba(245,158,11,.18); border-color: rgba(251,191,36,.5); color: #fcd34d; }
-    .fs-receipt-pill.is-info { background: rgba(59,130,246,.18); border-color: rgba(147,197,253,.5); color: #bfdbfe; }
-    .fs-receipt-note { margin: 0; font-size: 11.5px; color: #cbd5e1; text-align: center; line-height: 1.45; max-width: 19rem; }
-    .fs-receipt-meta { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; font-size: 10.5px; color: #94a3b8; text-align: center; }
-    .fs-receipt-meta b { color: #e2e8f0; font-weight: 700; }
-    #facescan-success-close { margin-top: 12px; height: 40px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-    #facescan-success-close:active { transform: scale(.97); }
-    @media (max-height: 680px) {
-        .fs-viewport { height: clamp(210px, 32vh, 240px); }
-        .fs-panel { padding: 10px 12px; }
-        .fs-fallback-icon { width: 46px; height: 46px; font-size: 21px; }
-        .fs-fallback-sub { display: none; }
-        .fs-privacy { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .facescan-laser, .facescan-pop { animation: none !important; }
-    }
 
     /* ── Section headers ────────────────────────────────────── */
     .section-header { padding: 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
@@ -1097,7 +799,12 @@
     // membekukan jam di waktu load.
     witaInit('{{ date('Y-m-d H:i:s') }}');
 </script>
-<div id="ptr-element">
+<div x-data="presensiPage({
+        baseUrl: '{{ url('/') }}',
+        month: '{{ date('Y-m') }}',
+        clock: '{{ date('H:i:s') }}'
+    })" style="display: contents">
+<div id="ptr-element" @touchstart.passive="ptrStart($event)" @touchend.passive="ptrEnd($event)">
     <!-- Hero Section -->
     <div class="hero-section">
         <!-- Background Graphic Decorations -->
@@ -1219,9 +926,9 @@
     <!-- Clock & Status Card -->
     <div class="status-card">
         <div class="clock-display">
-            <div id="digitalClock">{{ date('H:i:s') }}</div>
+            <div id="digitalClock" x-text="clock">{{ date('H:i:s') }}</div>
             <span class="clock-tz">WITA</span>
-            <div id="digitalDate">Mendeteksi waktu...</div>
+            <div id="digitalDate" x-text="dateLabel">Mendeteksi waktu...</div>
         </div>
         
         <?php
@@ -1299,13 +1006,13 @@
             </span>
             <span class="action-label">Scan QR</span>
         </a>
-        <button type="button" class="action-item" data-tab="izin" aria-controls="content-izin">
+        <button type="button" class="action-item" data-tab="izin" aria-controls="content-izin" :class="tab === 'izin' ? 'active' : ''">
             <span class="action-icon icon-izin">
                 <i class="bi bi-calendar-event" aria-hidden="true"></i>
             </span>
             <span class="action-label">Izin/Sakit</span>
         </button>
-        <button type="button" class="action-item" data-tab="koreksi" aria-controls="content-koreksi">
+        <button type="button" class="action-item" data-tab="koreksi" aria-controls="content-koreksi" :class="tab === 'koreksi' ? 'active' : ''">
             <span class="action-icon icon-koreksi">
                 <i class="bi bi-pencil-square" aria-hidden="true"></i>
             </span>
@@ -1315,14 +1022,14 @@
 
     <!-- Toggle Button -->
     <div class="flex justify-center px-4 mb-1">
-        <button type="button" class="btn-toggle-menu" id="btnToggleMenu" aria-expanded="false" aria-controls="extraMenuContainer">
-            <span id="toggleMenuText">Menu Lainnya</span>
+        <button type="button" class="btn-toggle-menu" id="btnToggleMenu" @click="toggleMenu()" :class="menuOpen ? 'active' : ''" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="extraMenuContainer">
+            <span id="toggleMenuText" x-text="menuOpen ? 'Tutup Menu' : 'Menu Lainnya'">Menu Lainnya</span>
             <i class="bi bi-chevron-down ml-1" id="toggleMenuIcon" aria-hidden="true"></i>
         </button>
     </div>
 
     <!-- Action Grid: Menu Tambahan (Toggleable) -->
-    <div id="extraMenuContainer" style="display: none;">
+    <div id="extraMenuContainer" x-show="menuOpen" x-cloak :class="menuOpen ? 'is-open' : ''">
         <div class="action-grid pt-2 pb-2">
             <a class="action-item" href="{{ url('guru/jurnal') }}">
                 <span class="action-icon icon-jurnal">
@@ -1330,7 +1037,7 @@
                 </span>
                 <span class="action-label">Jurnal</span>
             </a>
-            <button type="button" class="action-item" data-tab="history" aria-controls="content-history">
+            <button type="button" class="action-item" data-tab="history" aria-controls="content-history" :class="tab === 'history' ? 'active' : ''">
                 <span class="action-icon icon-stats">
                     <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
                 </span>
@@ -1461,7 +1168,7 @@
     <!-- Content Sections -->
     <div class="main-content">
         <!-- Home / Timeline -->
-        <div id="content-timeline" class="tab-content-tw fade-in-up px-4 pb-5">
+        <div id="content-timeline" class="tab-content-tw px-4 pb-5" x-show="tab === 'home'" :class="tab === 'home' ? 'fade-in-up' : ''">
             <div class="section-header px-0">
                 <h5>Timeline Hari Ini</h5>
                 <a href="#" class="text-sm font-semibold text-brand-600 no-underline" style="padding:6px;margin:-6px;display:inline-flex;border-radius:9999px;" onclick="location.reload();return false;" aria-label="Muat ulang halaman" title="Muat ulang"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></a>
@@ -1994,7 +1701,7 @@
             </div>
 
             <!-- Absen via QR Section (event QR hari ini) -->
-            <div id="qr-event-card" class="m3-card m3-card-elevated mt-3 mx-0 hidden">
+            <div id="qr-event-card" class="m3-card m3-card-elevated mt-3 mx-0" x-show="qrEvents.length > 0" x-cloak>
                 <div class="flex items-center justify-between mb-2">
                     <h6 class="font-bold mb-0 text-slate-800" style="font-size: 14px; letter-spacing: -0.2px;">
                         <i class="bi bi-qr-code-scan mr-2 text-brand-600"></i>Absen via QR
@@ -2002,7 +1709,18 @@
                     <span class="{{ $badgeDasar }} bg-brand-600/[0.08] text-brand-600" style="font-size: 10px; font-weight: 600;">Hari ini</span>
                 </div>
                 <p class="text-slate-400 mb-2" style="font-size: 11px;">Ketuk acara untuk absen — tercatat sebagai absen masuk harian bila dalam jam &amp; area.</p>
-                <div id="qr-event-list" class="space-y-2"></div>
+                <div id="qr-event-list" class="space-y-2">
+                    <template x-for="(ev, idx) in qrEvents" :key="ev.current_token || idx">
+                        <a :href="qrEventUrl(ev)" class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 no-underline hover:border-blue-200 hover:bg-blue-50/50 transition-colors">
+                            <span class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-base shrink-0"><i class="bi bi-qr-code-scan"></i></span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-[13px] font-extrabold text-slate-800 truncate" x-text="ev.nama_acara || 'Acara'"></span>
+                                <span class="block text-[11px] text-slate-400" x-text="qrEventMeta(ev)"></span>
+                            </span>
+                            <i class="bi bi-chevron-right text-slate-300"></i>
+                        </a>
+                    </template>
+                </div>
             </div>
 
             <!-- Aktivitas Rekan Section -->
@@ -2315,7 +2033,7 @@
         </div>
 
         <!-- Tab: Izin -->
-        <div id="content-izin" class="tab-content-tw hidden px-4 pb-5">
+        <div id="content-izin" class="tab-content-tw px-4 pb-5" x-show="tab === 'izin'" x-cloak :class="tab === 'izin' ? 'fade-in-up' : ''">
             <?php
             // Badge status mengikuti pengajuan hari ini, bukan label statis.
             $izinBadgeText  = 'Siap Diisi';
@@ -2454,7 +2172,7 @@
         </div>
 
         <!-- Tab: History -->
-        <div id="content-history" class="tab-content-tw hidden px-4 pb-5">
+        <div id="content-history" class="tab-content-tw px-4 pb-5" x-show="tab === 'history'" x-cloak :class="tab === 'history' ? 'fade-in-up' : ''">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-2.5">
                     <button type="button" class="{{ $btnKembali }} shadow-2xs" onclick="showTab('home')" title="Kembali" aria-label="Kembali">
@@ -2510,7 +2228,7 @@
         </div>
 
         <!-- Tab: Koreksi -->
-        <div id="content-koreksi" class="tab-content-tw hidden px-4 pb-5">
+        <div id="content-koreksi" class="tab-content-tw px-4 pb-5" x-show="tab === 'koreksi'" x-cloak :class="tab === 'koreksi' ? 'fade-in-up' : ''">
              <div class="koreksi-head">
                  <button type="button" class="{{ $btnKembali }} koreksi-back" onclick="showTab('home')" title="Kembali" aria-label="Kembali">
                      <i class="bi bi-arrow-left" aria-hidden="true"></i>
@@ -2568,7 +2286,7 @@
         </div>
 
         <!-- Tab: Ranking -->
-        <div id="content-ranking" class="tab-content-tw hidden px-4 pb-5">
+        <div id="content-ranking" class="tab-content-tw px-4 pb-5" x-show="tab === 'ranking'" x-cloak :class="tab === 'ranking' ? 'fade-in-up' : ''">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-2">
                     <button type="button" class="{{ $btnKembali }}" onclick="showTab('home')" title="Kembali" aria-label="Kembali">
@@ -2586,13 +2304,42 @@
             </div>
 
             <div id="ranking-list-full" class="pb-4">
-                <div class="text-center py-5">
+                <div x-show="rankingState === 'loading'" class="text-center py-5">
                     <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600"></div>
                 </div>
+                <div x-show="rankingState === 'error'" x-cloak class="text-center py-6 text-slate-400">
+                    <i class="bi bi-cloud-slash text-3xl mb-2 block"></i>
+                    <div class="text-[13px]">Gagal memuat leaderboard kedisiplinan.</div>
+                    <button type="button" class="mt-1.5 text-[13px] font-bold text-blue-600 underline" data-muat-ranking @click="loadRanking()">Coba lagi</button>
+                </div>
+                <div x-show="rankingState === 'empty'" x-cloak class="text-center py-6 text-[13px] text-slate-400">Belum ada data kedisiplinan bulan ini.</div>
+                <template x-for="(r, idx) in ranking" :key="r.user_id ?? idx">
+                    <div class="activity-card m3-card-elevated mb-3" :class="rankRing(idx)" style="cursor:pointer" @click="showRankingDetail(idx)">
+                        <div class="relative mr-3 shrink-0">
+                            <img :src="r.avatar" :alt="r.nama" class="foto-orang shadow-sm" onerror="this.onerror=null;this.src='{{ \App\Services\AvatarService::cadangan() }}'">
+                            <div class="absolute bottom-0 end-0 bg-white rounded-full shadow-sm flex items-center justify-center" style="width: 20px; height: 20px; margin-bottom: -5px; margin-right: -5px;">
+                                <span class="font-bold text-slate-800" style="font-size: 10px;" x-text="idx + 1"></span>
+                            </div>
+                        </div>
+                        <div class="grow min-w-0">
+                            <div class="flex justify-between items-center gap-2">
+                                <div class="min-w-0 pr-2">
+                                    <div class="font-bold text-slate-800 truncate" style="font-size: 13px;" x-text="r.nama"></div>
+                                    <div class="text-slate-400 truncate" style="font-size: 10px;" x-text="'@' + r.username"></div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="font-bold text-brand-600" style="font-size: 15px;" x-text="Number(r.score).toFixed(1)"></div>
+                                    <div class="text-slate-400" style="font-size: 9.5px; letter-spacing: .3px; text-transform: uppercase;">SKOR</div>
+                                    <button type="button" class="score-denda" x-show="parseFloat(r.total_denda) > 0" @click.stop="window.showDendaDetail(parseInt(r.user_id || 0), config.month)" x-text="'Rp' + formatAngka(r.total_denda)"></button>
+                                </div>
+                            </div>
+                        </div>
+                        <i class="bi bi-chevron-right ml-2 opacity-25"></i>
+                    </div>
+                </template>
             </div>
         </div>
     </div>
-</div>
 
 <!-- Modal Detail Ranking (Bottom Sheet Tailwind) -->
 <div class="tw-modal" id="rankingDetailModal" tabindex="-1" aria-hidden="true">
@@ -2603,13 +2350,17 @@
             </div>
             <div class="p-4">
                 <div class="flex items-center gap-3 mb-4">
-                    <div id="rd-avatar-container" class="shrink-0"></div>
+                    <div id="rd-avatar-container" class="shrink-0">
+                        <template x-if="detail.avatar">
+                            <img :src="detail.avatar" :alt="detail.nama" class="foto-orang foto-orang-lg shadow-sm" onerror="this.onerror=null;this.src='{{ \App\Services\AvatarService::cadangan() }}'">
+                        </template>
+                    </div>
                     <div class="grow min-w-0">
-                        <h5 class="font-bold mb-0 truncate" id="rd-name">---</h5>
-                        <p class="text-[13px] text-slate-400 mb-0 truncate" id="rd-username">@---</p>
+                        <h5 class="font-bold mb-0 truncate" id="rd-name" x-text="detail.nama">---</h5>
+                        <p class="text-[13px] text-slate-400 mb-0 truncate" id="rd-username" x-text="'@' + detail.username">@---</p>
                     </div>
                     <div class="text-right shrink-0">
-                        <div class="font-bold text-xl text-brand-600 mb-0" id="rd-score">0.0</div>
+                        <div class="font-bold text-xl text-brand-600 mb-0" id="rd-score" x-text="detail.score">0.0</div>
                         <div class="text-slate-400 uppercase" style="font-size: 9.5px; letter-spacing: .3px;">TOTAL SKOR</div>
                     </div>
                 </div>
@@ -2618,28 +2369,28 @@
                     <div class="col-span-2 sm:col-span-1">
                         <div class="p-3 rounded-2xl bg-slate-100">
                             <div class="text-slate-400 text-[13px] mb-1" style="font-size: 10px;">KEHADIRAN</div>
-                            <div class="font-bold text-base"><span id="rd-hadir">0</span> Hari</div>
+                            <div class="font-bold text-base"><span id="rd-hadir" x-text="detail.hadir">0</span> Hari</div>
                             <div class="text-[13px] text-slate-400 mt-1" style="font-size: 10px; line-height: 1.2;">
-                                Hadir <span id="rd-hadir-reguler" class="font-bold text-slate-800">0</span> / Dinas <span id="rd-hadir-dinas" class="font-bold text-brand-600">0</span>
+                                Hadir <span id="rd-hadir-reguler" class="font-bold text-slate-800" x-text="detail.hadirReguler">0</span> / Dinas <span id="rd-hadir-dinas" class="font-bold text-brand-600" x-text="detail.hadirDinas">0</span>
                             </div>
                         </div>
                     </div>
                     <div>
                         <div class="p-3 rounded-2xl bg-slate-100">
                             <div class="text-slate-400 text-[13px] mb-1" style="font-size: 10px;">TEPAT WAKTU</div>
-                            <div class="font-bold text-base text-emerald-600"><span id="rd-ontime">0</span> Hari</div>
+                            <div class="font-bold text-base text-emerald-600"><span id="rd-ontime" x-text="detail.ontime">0</span> Hari</div>
                         </div>
                     </div>
                     <div>
                         <div class="p-3 rounded-2xl bg-slate-100">
                             <div class="text-slate-400 text-[13px] mb-1" style="font-size: 10px;">TERLAMBAT</div>
-                            <div class="font-bold text-base text-amber-500"><span id="rd-late">0</span> Kali</div>
+                            <div class="font-bold text-base text-amber-500"><span id="rd-late" x-text="detail.late">0</span> Kali</div>
                         </div>
                     </div>
                     <div>
                         <div class="p-3 rounded-2xl bg-slate-100">
                             <div class="text-slate-400 text-[13px] mb-1" style="font-size: 10px;">MENIT TELAT</div>
-                            <div class="font-bold text-base text-red-600"><span id="rd-menit">0</span> Menit</div>
+                            <div class="font-bold text-base text-red-600"><span id="rd-menit" x-text="detail.menit">0</span> Menit</div>
                         </div>
                     </div>
                     <div class="col-span-2">
@@ -2648,34 +2399,34 @@
 
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[13px] text-red-600 opacity-75" style="font-size: 11px;">Denda Bulan Ini</span>
-                                <span class="font-bold text-red-600">Rp <span id="rd-denda-bulan-ini">0</span></span>
+                                <span class="font-bold text-red-600">Rp <span id="rd-denda-bulan-ini" x-text="denda.bulanIni">0</span></span>
                             </div>
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[13px] text-red-600 opacity-75" style="font-size: 11px;">Total Denda</span>
-                                <span class="font-bold text-red-600">Rp <span id="rd-denda-total">0</span></span>
+                                <span class="font-bold text-red-600">Rp <span id="rd-denda-total" x-text="denda.total">0</span></span>
                             </div>
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[13px] text-emerald-600 opacity-75" style="font-size: 11px;">Total Dibayar</span>
-                                <span class="font-bold text-emerald-600">Rp <span id="rd-denda-dibayar">0</span></span>
+                                <span class="font-bold text-emerald-600">Rp <span id="rd-denda-dibayar" x-text="denda.dibayar">0</span></span>
                             </div>
                             <div class="bg-white/75 rounded-xl p-2 my-1 border border-red-200" style="font-size: 10.5px;">
                                 <div class="flex justify-between items-center mb-1">
                                     <span class="text-slate-400"><i class="bi bi-cash-stack mr-1 text-emerald-600"></i>Bayar Cash</span>
-                                    <span class="font-bold text-slate-800">Rp <span id="rd-denda-cash">0</span></span>
+                                    <span class="font-bold text-slate-800">Rp <span id="rd-denda-cash" x-text="denda.cash">0</span></span>
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span class="text-slate-400"><i class="bi bi-star-fill mr-1 text-amber-500"></i>Bayar dari Point</span>
-                                    <span class="font-bold text-brand-600">Rp <span id="rd-denda-poin">0</span></span>
+                                    <span class="font-bold text-brand-600">Rp <span id="rd-denda-poin" x-text="denda.poin">0</span></span>
                                 </div>
-                                <div class="flex justify-between items-center mt-1" id="box-rd-denda-saldo" style="display: none;">
+                                <div class="flex justify-between items-center mt-1" id="box-rd-denda-saldo" x-show="denda.saldoRaw > 0" x-cloak>
                                     <span class="text-slate-400"><i class="bi bi-wallet2 mr-1 text-sky-600"></i>Potong Saldo Denda</span>
-                                    <span class="font-bold text-sky-600">Rp <span id="rd-denda-saldo">0</span></span>
+                                    <span class="font-bold text-sky-600">Rp <span id="rd-denda-saldo" x-text="denda.saldo">0</span></span>
                                 </div>
                             </div>
                             <hr class="border-red-200 opacity-25 my-2">
                             <div class="flex justify-between items-center">
                                 <span class="text-[13px] text-red-600 font-bold" style="font-size: 12px;">Sisa Denda</span>
-                                <button type="button" id="rd-denda-btn" class="font-bold text-red-600 text-xl no-underline" style="padding:8px 4px;margin:-8px -4px;" title="Lihat detail denda">Rp <span id="rd-denda">0</span></button>
+                                <button type="button" id="rd-denda-btn" class="font-bold text-red-600 text-xl no-underline" style="padding:8px 4px;margin:-8px -4px;" title="Lihat detail denda" @click="window.showDendaDetail(detail.user_id)">Rp <span id="rd-denda" x-text="denda.sisa">0</span></button>
                             </div>
                         </div>
                     </div>
@@ -2687,8 +2438,8 @@
                         <h6 class="mb-0 font-bold text-[13px] text-blue-600">Informasi Tambahan</h6>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="text-[13px] opacity-75">Datang Awal: <span id="rd-awal">0</span>m</div>
-                        <div class="text-[13px] opacity-75">Pulang Akhir: <span id="rd-akhir">0</span>m</div>
+                        <div class="text-[13px] opacity-75">Datang Awal: <span id="rd-awal" x-text="detail.awal">0</span>m</div>
+                        <div class="text-[13px] opacity-75">Pulang Akhir: <span id="rd-akhir" x-text="detail.akhir">0</span>m</div>
                     </div>
                 </div>
 
@@ -2698,155 +2449,64 @@
     </div>
 </div>
 
-<!-- Face Scanner v2 — mandiri (redesign 2026-09-28) -->
-<div id="cameraModal" class="camera-overlay hidden" data-scanner="v2">
-    <div class="fs-head">
-        <button type="button" onclick="closeCamera()" aria-label="Tutup pemindai" class="fs-close">
-            <i class="bi bi-x-lg"></i>
-        </button>
-        <div class="fs-titlewrap">
-            <h6 id="cameraTitle" class="fs-title">Absen Masuk</h6>
-            <p class="fs-sub">Sejajarkan wajah di dalam bingkai</p>
-        </div>
-        <span class="fs-head-spacer" aria-hidden="true"></span>
-    </div>
-
-    <div class="camera-sensor-box">
-        <div class="camera-video-container">
-            <video id="videoElement" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1);"></video>
-            <canvas id="canvasElement" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);"></canvas>
-
-            <div id="fsCamOff" class="fs-camoff" role="status">
-                <div class="fs-camoff-ic"><i class="bi bi-person-bounding-box"></i></div>
-                <div class="fs-camoff-tx">
-                    <b>Menyiapkan kamera…</b>
-                </div>
-            </div>
-
-            <div class="fs-scrim" role="note">
-                <span><i class="bi bi-brightness-high"></i> Cahaya merata &bull; tanpa masker</span>
-            </div>
-
-            <div id="cameraFlash" style="position:absolute;left:0;top:0;width:100%;height:100%;background:#fff;opacity:0;pointer-events:none;z-index:5;"></div>
-
-            <div id="faceGuide" class="face-guide">
-                <span class="fs-scan" aria-hidden="true"></span>
-            </div>
-
-            <div class="fs-topchips">
-                <span class="fs-chip"><span class="fs-livedot"></span>FACE ID</span>
-            </div>
-
-            <div class="fs-stage-ring"></div>
-        </div>
-
-        <div id="facedetect-status" role="status" aria-live="polite" aria-atomic="true">
-            <span class="dot"></span><span class="fs-blink">Memuat deteksi wajah...</span>
-        </div>
-
-        <div id="auto-progress" style="display:none;margin-top:12px;width:100%;max-width:20rem;text-align:center;">
-            <div style="width:11rem;height:6px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;margin:0 auto 6px;">
-                <div id="auto-progress-bar" style="width:0%;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--brand-400),#34d399);"></div>
-            </div>
-            <div id="auto-progress-label" style="font-size:11px;font-weight:500;color:#cbd5e1;">Menganalisis wajah...</div>
-        </div>
-
-        <div class="shutter-btn-wrapper">
-            <button type="button" id="btnManualCapture" class="btn-camera-shutter" onclick="AbsensiApp.triggerManualCapture()" title="Ambil foto absen" aria-label="Ketuk untuk ambil foto absen">
-                <span class="shutter-core"><i class="bi bi-camera-fill"></i></span>
-            </button>
-            <div class="shutter-btn-label"><i class="bi bi-hand-index-thumb"></i> Ketuk untuk absen</div>
-            <div class="shutter-btn-hint">atau tunggu otomatis saat wajah stabil</div>
-        </div>
-
-        <div class="fs-loc">
-            <div class="fs-loc-main">
-                <div class="fs-loc-txt">
-                    <span class="fs-loc-label">LOKASI ABSEN</span>
-                    <p id="locText"><i class="bi bi-geo-alt"></i> Mendeteksi lokasi...</p>
-                </div>
-            </div>
-            <div class="fs-loc-actions" id="locActions">
-                <button type="button" id="locRetryBtn" class="fs-loc-btn fs-loc-btn-retry" onclick="AbsensiApp.detectLocation()" aria-label="Muat ulang lokasi">
-                    <i class="bi bi-arrow-clockwise"></i><span>Muat Ulang Lokasi</span>
-                </button>
-                <button type="button" id="locPermissionBtn" class="fs-loc-btn fs-loc-btn-permit" onclick="AbsensiApp.showLocationHelp()" aria-label="Cara mengizinkan lokasi">
-                    <i class="bi bi-question-circle"></i><span>Izinkan Lokasi</span>
-                </button>
-            </div>
-        </div>
-
-        <div id="outsideAreaAlert" class="fs-alert hidden">
-            <i class="bi bi-exclamation-triangle-fill"></i> Di luar area — buka opsi di bawah.
-        </div>
-
-    </div>
-</div>
-
 <!-- ══ FaceScan biometric modal ══ -->
-<div id="facescan-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:3600;background:rgba(2,6,23,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;" role="dialog" aria-modal="true" aria-labelledby="facescan-title">
-    <div id="facescan-modal-card" class="bg-white w-full relative" style="max-width:25rem;border-radius:26px;padding:18px;transform:translateY(24px);border:1px solid #f1f5f9;box-shadow:0 25px 60px rgba(2,6,23,.35);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;">
-        <!-- Kepala modal: judul yang dibaca aria-labelledby + tombol senyap -->
-        <div class="fs-modal-head">
-            <div class="fs-modal-icon"><i class="bi bi-person-bounding-box"></i></div>
-            <div style="min-width:0;">
-                <h4 id="facescan-title" class="fs-modal-title m-0">Verifikasi Wajah</h4>
-                <p id="facescan-subtitle" class="fs-modal-sub">Ikuti panduan sampai selesai</p>
-            </div>
-        </div>
+<div id="facescan-modal" data-state="idle" class="group hidden fixed inset-0 z-[3600] w-full h-full items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/[.86] backdrop-blur-[12px] p-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-[calc(16px+env(safe-area-inset-bottom,0px))] opacity-0 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="facescan-title">
+    <div id="facescan-modal-card" class="relative w-full max-w-[25rem] translate-y-6 bg-white rounded-[26px] p-[18px] border border-slate-100 shadow-[0_25px_60px_rgba(2,6,23,.35)] max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain transition-transform duration-300">
+        <!-- Judul tetap ada untuk aria-labelledby, tanpa tampilan di layar. -->
+        <h4 id="facescan-title" class="sr-only">Verifikasi Wajah</h4>
 
         <!-- Camera viewport -->
-        <div id="facescan-viewport" class="fs-viewport" style="margin-top:14px;">
-            <video id="facescan-video" class="w-full h-full hidden" style="object-fit:cover;" autoplay playsinline muted></video>
-            <div id="facescan-fallback" class="fs-fallback">
-                <div class="fs-fallback-icon"><i id="facescan-fallback-icon" class="bi bi-camera-video-off"></i></div>
-                <p id="facescan-fallback-title" class="fs-fallback-title">Kamera belum aktif</p>
-                <p id="facescan-fallback-sub" class="fs-fallback-sub">Pemindaian dimulai otomatis</p>
+        <div id="facescan-viewport" class="relative w-full h-[clamp(236px,38vh,300px)] [@media(max-height:680px)]:h-[clamp(210px,32vh,240px)] flex items-center justify-center overflow-hidden rounded-[20px] border border-slate-900 bg-[#020617] shadow-[inset_0_0_0_1px_rgba(255,255,255,.04)]">
+            <video id="facescan-video" class="w-full h-full hidden object-cover -scale-x-100" autoplay playsinline muted></video>
+            <div id="facescan-fallback" class="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-[7px] px-[22px] pt-[42px] pb-[54px] text-center bg-[radial-gradient(80%_65%_at_50%_42%,#1e293b_0%,#0b1220_78%)]">
+                <div class="w-[54px] h-[54px] shrink-0 flex items-center justify-center rounded-[18px] border border-slate-400/[.14] bg-slate-400/[.08] text-slate-500 text-2xl transition-[color,border-color,background-color] duration-300 [@media(max-height:680px)]:w-[46px] [@media(max-height:680px)]:h-[46px] [@media(max-height:680px)]:text-[21px] group-data-[state=error]:text-red-400 group-data-[state=error]:border-red-400/30 group-data-[state=error]:bg-red-400/10 group-data-[state=warn]:text-amber-400 group-data-[state=warn]:border-amber-400/30 group-data-[state=warn]:bg-amber-400/10 group-data-[state=info]:text-blue-400 group-data-[state=info]:border-blue-400/30 group-data-[state=info]:bg-blue-400/10"><i id="facescan-fallback-icon" class="bi bi-camera-video-off"></i></div>
+                <p id="facescan-fallback-title" class="m-0 text-[12.5px] font-extrabold text-slate-300 group-data-[state=warn]:text-slate-200 group-data-[state=info]:text-slate-200">Kamera belum aktif</p>
+                <p id="facescan-fallback-sub" class="m-0 max-w-[15rem] text-[10.5px] leading-[1.45] text-slate-500 [@media(max-height:680px)]:hidden">Pemindaian dimulai otomatis</p>
             </div>
             <canvas id="facescan-canvas" class="hidden"></canvas>
 
             <!-- Target ring + laser: satu bingkai tipis, tanpa mesh/radar -->
-            <div id="facescan-ring" class="fs-deco fs-ring absolute rounded-full flex items-center justify-center" style="border:1.5px solid rgba(45,212,191,.55);transition:border-color .3s,box-shadow .3s;">
-                <div class="absolute w-full facescan-laser" style="height:2px;background:linear-gradient(90deg,transparent,rgba(45,212,191,.9),transparent);box-shadow:0 0 10px rgba(45,212,191,.55);"></div>
-                <div class="absolute" style="top:-3px;left:-3px;width:18px;height:18px;border-top:2px solid rgba(45,212,191,.75);border-left:2px solid rgba(45,212,191,.75);border-top-left-radius:7px;"></div>
-                <div class="absolute" style="top:-3px;right:-3px;width:18px;height:18px;border-top:2px solid rgba(45,212,191,.75);border-right:2px solid rgba(45,212,191,.75);border-top-right-radius:7px;"></div>
-                <div class="absolute" style="bottom:-3px;left:-3px;width:18px;height:18px;border-bottom:2px solid rgba(45,212,191,.75);border-left:2px solid rgba(45,212,191,.75);border-bottom-left-radius:7px;"></div>
-                <div class="absolute" style="bottom:-3px;right:-3px;width:18px;height:18px;border-bottom:2px solid rgba(45,212,191,.75);border-right:2px solid rgba(45,212,191,.75);border-bottom-right-radius:7px;"></div>
+            <div id="facescan-ring" class="pointer-events-none absolute flex aspect-square w-[min(170px,58%)] items-center justify-center rounded-full border-[1.5px] border-teal-300/55 opacity-0 transition-[opacity,border-color,box-shadow] duration-300 group-data-[state=scanning]:opacity-100 data-[state=ok]:border-teal-300/95 data-[state=ok]:shadow-[0_0_28px_rgba(45,212,191,.45)]">
+                <div class="absolute w-full h-[2px] bg-[linear-gradient(90deg,transparent,rgba(45,212,191,.9),transparent)] shadow-[0_0_10px_rgba(45,212,191,.55)] animate-[facescanLaser_2.2s_cubic-bezier(.4,0,.2,1)_infinite] motion-reduce:animate-none"></div>
+                <div class="absolute -top-[3px] -left-[3px] w-[18px] h-[18px] border-t-2 border-l-2 border-teal-300/75 rounded-tl-[7px]"></div>
+                <div class="absolute -top-[3px] -right-[3px] w-[18px] h-[18px] border-t-2 border-r-2 border-teal-300/75 rounded-tr-[7px]"></div>
+                <div class="absolute -bottom-[3px] -left-[3px] w-[18px] h-[18px] border-b-2 border-l-2 border-teal-300/75 rounded-bl-[7px]"></div>
+                <div class="absolute -bottom-[3px] -right-[3px] w-[18px] h-[18px] border-b-2 border-r-2 border-teal-300/75 rounded-br-[7px]"></div>
             </div>
 
             <!-- Step capsule -->
-            <div class="fs-step-pill">
-                <span class="rounded-full bg-emerald-500 animate-pulse" style="display:inline-block;width:7px;height:7px;flex-shrink:0;"></span>
-                <span id="facescan-step-text" class="font-bold facescan-mono">Menyiapkan...</span>
+            <div id="facescan-steppill" class="absolute top-2.5 left-2.5 z-[9] inline-flex items-center gap-1.5 max-w-[calc(100%-160px)] rounded-full border border-white/[.14] bg-slate-950/[.72] px-2.5 py-1.5 text-[10px] text-white backdrop-blur-[8px]">
+                <span class="inline-block w-[7px] h-[7px] shrink-0 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span>
+                <span id="facescan-step-text" class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis font-bold facescan-mono">Menyiapkan...</span>
             </div>
 
             <!-- Target chip + kontrol suara, menyatu dengan kanvas kamera -->
-            <div class="fs-viewport-actions">
-                <span id="facescan-target-badge" class="fs-target-chip is-neutral">Menyiapkan</span>
-                <button type="button" id="facescan-sound" class="fs-sound-btn" onclick="FaceScan.toggleSound()" aria-pressed="true" aria-label="Suara notifikasi aktif" title="Suara notifikasi">
+            <div id="facescan-vactions" class="absolute top-2.5 right-2.5 z-[9] flex items-center gap-1.5">
+                <span id="facescan-target-badge" data-state="neutral" class="inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-[.4px] backdrop-blur-[8px] data-[state=neutral]:border-white/[.16] data-[state=neutral]:bg-slate-900/[.72] data-[state=neutral]:text-slate-300 data-[state=masuk]:border-emerald-400/45 data-[state=masuk]:bg-emerald-900/[.78] data-[state=masuk]:text-emerald-300 data-[state=pulang]:border-rose-400/45 data-[state=pulang]:bg-rose-950/[.78] data-[state=pulang]:text-rose-300">Menyiapkan</span>
+                <button type="button" id="facescan-sound" class="w-[29px] h-[29px] shrink-0 inline-flex items-center justify-center rounded-full border border-white/[.16] bg-slate-900/[.72] text-[13px] text-slate-300 cursor-pointer backdrop-blur-[8px] transition-[background-color,color,border-color] duration-150 hover:bg-slate-800/[.9] hover:text-white active:scale-[.94] aria-[pressed=false]:text-rose-300 aria-[pressed=false]:border-rose-400/40 aria-[pressed=false]:bg-rose-950/[.72]" onclick="FaceScan.toggleSound()" aria-pressed="true" aria-label="Suara notifikasi aktif" title="Suara notifikasi">
                     <i class="bi bi-volume-up-fill"></i>
                 </button>
             </div>
 
             <!-- GPS bar -->
-            <div id="facescan-gpsbar">
-                <span class="font-semibold truncate flex items-center gap-1" style="min-width:0;">
-                    <i class="bi bi-geo-alt-fill text-rose-500"></i><span id="facescan-loc-name">Mendeteksi GPS...</span>
+            <div id="facescan-gpsbar" class="absolute bottom-2.5 left-2.5 right-2.5 z-[9] flex items-center justify-between gap-2 rounded-[13px] border border-white/10 bg-slate-900/[.92] px-2.5 py-[7px] text-[10.5px] text-white backdrop-blur-[8px] group-data-[state=error]:opacity-[0.45]">
+                <span class="font-semibold truncate flex items-center gap-1 min-w-0">
+                    <i class="bi bi-geo-alt-fill text-rose-500"></i><span id="facescan-loc-name" class="truncate">Mendeteksi GPS...</span>
                 </span>
-                <span id="facescan-loc-dist" class="font-bold facescan-mono" style="white-space:nowrap;">—</span>
+                <span id="facescan-loc-dist" data-tone="" class="font-bold facescan-mono shrink-0 whitespace-nowrap rounded-full border border-white/[.12] bg-white/[.08] px-2 py-0.5 text-[9.5px] tracking-[.2px] data-[tone=ok]:text-teal-400 data-[tone=far]:text-red-400">—</span>
             </div>
 
             <!-- Success overlay: struk singkat hasil absen -->
-            <div id="facescan-success" class="absolute top-0 left-0 w-full h-full text-white" style="display:none;z-index:30;background:radial-gradient(120% 100% at 50% 0%, #0b3d2e 0%, #052e22 55%, #021a13 100%);">
-                <div class="w-full h-full flex flex-col items-center justify-center fs-receipt">
-                    <div id="facescan-success-icon" class="rounded-full bg-emerald-500 flex items-center justify-center text-white facescan-pop" style="width:54px;height:54px;font-size:25px;box-shadow:0 8px 22px -6px rgba(16,185,129,.55);">
+            <div id="facescan-success" class="hidden absolute top-0 left-0 w-full h-full z-30 text-white bg-[radial-gradient(120%_100%_at_50%_0%,#0b3d2e_0%,#052e22_55%,#021a13_100%)]">
+                <div class="w-full h-full flex flex-col items-center justify-center gap-[7px] px-[18px]">
+                    <div id="facescan-success-icon" class="rounded-full bg-emerald-500 flex items-center justify-center text-white text-[25px] w-[54px] h-[54px] shadow-[0_8px_22px_-6px_rgba(16,185,129,.55)] animate-[facescanPop_.4s_cubic-bezier(.34,1.56,.64,1)_forwards] motion-reduce:animate-none">
                         <i class="bi bi-check-lg"></i>
                     </div>
-                    <h4 id="facescan-success-title" class="font-extrabold m-0" style="font-size:16px;letter-spacing:-.2px;">Presensi Berhasil</h4>
-                    <span id="facescan-success-pill" class="fs-receipt-pill"><i class="bi bi-check-circle-fill"></i><span>Tepat Waktu</span></span>
-                    <p id="facescan-success-note" class="fs-receipt-note"></p>
-                    <div id="facescan-success-meta" class="fs-receipt-meta"></div>
-                    <button type="button" id="facescan-success-close" onclick="FaceScan.selesai()">
+                    <h4 id="facescan-success-title" class="font-extrabold m-0 text-[16px] tracking-[-.2px]">Presensi Berhasil</h4>
+                    <span id="facescan-success-pill" data-state="ok" class="inline-flex items-center gap-[5px] rounded-full border px-[11px] py-1 text-[10px] font-extrabold uppercase tracking-[.3px] data-[state=ok]:bg-emerald-500/[.18] data-[state=ok]:border-emerald-400/50 data-[state=ok]:text-emerald-300 data-[state=warn]:bg-amber-500/[.18] data-[state=warn]:border-amber-400/50 data-[state=warn]:text-amber-300 data-[state=info]:bg-blue-500/[.18] data-[state=info]:border-blue-300/50 data-[state=info]:text-blue-200"><i class="bi bi-check-circle-fill"></i><span>Tepat Waktu</span></span>
+                    <p id="facescan-success-note" class="m-0 max-w-[19rem] text-[11.5px] leading-[1.45] text-slate-300 text-center"></p>
+                    <div id="facescan-success-meta" class="flex flex-col gap-[3px] mt-[3px] text-[10.5px] text-slate-400 text-center [&_b]:text-slate-200 [&_b]:font-bold"></div>
+                    <button type="button" id="facescan-success-close" class="mt-3 h-10 px-[22px] inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/[.12] text-xs font-extrabold text-white cursor-pointer backdrop-blur-[8px] active:scale-[.97]" onclick="FaceScan.selesai()">
                         <i class="bi bi-check2-all"></i> Selesai
                     </button>
                 </div>
@@ -2854,77 +2514,76 @@
         </div>
 
         <!-- Progress panel -->
-        <div class="fs-panel">
-            <div class="fs-status-row" aria-live="polite" aria-atomic="true">
-                <span class="fs-status-label">
-                    <i id="facescan-status-icon" class="bi bi-arrow-repeat animate-spin text-slate-400"></i>
+        <div id="facescan-panel" class="mt-3 rounded-[18px] border border-[#eef2f7] bg-slate-50 px-3.5 py-3 [@media(max-height:680px)]:px-3 [@media(max-height:680px)]:py-2.5">
+            <div class="flex items-start justify-between gap-2.5" aria-live="polite" aria-atomic="true">
+                <span class="flex items-start gap-[7px] min-w-0 text-xs font-extrabold leading-[1.35] text-slate-900">
+                    <i id="facescan-status-icon" class="bi bi-arrow-repeat animate-spin motion-reduce:animate-none text-slate-400 shrink-0 mt-px"></i>
                     <span id="facescan-status-label">Menyiapkan pemindai...</span>
                 </span>
-                <span id="facescan-progress-pct" class="text-slate-400 facescan-mono">0%</span>
+                <span id="facescan-progress-pct" class="text-slate-400 facescan-mono shrink-0 text-[11.5px] font-bold">0%</span>
             </div>
-            <div class="fs-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="facescan-progress">
-                <div id="facescan-progress-bar" class="h-full rounded-full" style="width:0%;background:linear-gradient(90deg,var(--brand-500),#f59e0b,#22c55e);transition:width .3s;"></div>
+            <div class="h-1.5 mt-2 overflow-hidden rounded-full bg-white border border-slate-200" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="facescan-progress">
+                <div id="facescan-progress-bar" class="h-full w-0 rounded-full bg-[linear-gradient(90deg,var(--brand-500),#f59e0b,#22c55e)] transition-[width] duration-300"></div>
             </div>
-            <div class="fs-hint-row">
-                <i class="bi bi-info-circle"></i>
-                <span><span class="fs-hint-label">Panduan:</span> <span id="facescan-explainer" class="facescan-mono">Posisikan wajah &amp; tatap kamera</span></span>
+            <div class="flex items-start gap-1.5 mt-[9px] pt-[9px] border-t border-[#e8eef6] text-[10.5px] leading-[1.45] text-slate-500">
+                <i class="bi bi-info-circle shrink-0 mt-px text-slate-400"></i>
+                <span><span class="shrink-0 font-bold text-slate-600">Panduan:</span> <span id="facescan-explainer" class="facescan-mono font-bold text-slate-700">Posisikan wajah &amp; tatap kamera</span></span>
             </div>
         </div>
 
         <!-- Error box -->
-        <div id="facescan-error" class="hidden" role="alert" aria-live="assertive">
-            <i class="bi bi-exclamation-triangle-fill"></i><span id="facescan-error-text"></span>
+        <div id="facescan-error" data-state="error" class="hidden mt-2.5 items-start gap-[7px] rounded-2xl border px-3 py-2.5 text-[11.5px] font-semibold leading-[1.45] data-[state=error]:bg-red-50 data-[state=error]:border-red-200 data-[state=error]:text-rose-700 data-[state=warn]:bg-amber-50 data-[state=warn]:border-amber-200 data-[state=warn]:text-amber-700 data-[state=info]:bg-blue-50 data-[state=info]:border-blue-200 data-[state=info]:text-blue-700" role="alert" aria-live="assertive">
+            <i class="bi bi-exclamation-triangle-fill shrink-0 mt-px"></i><span id="facescan-error-text"></span>
         </div>
 
         <!-- Opsi dinas / WFH — satu panel untuk absen biasa maupun dinas -->
-        <details class="fs-more" id="fsModePanel">
-            <summary>
-                <span class="fs-more-l"><i class="bi bi-sliders2"></i> Opsi dinas / WFH</span>
-                <i class="bi bi-chevron-down fs-chev"></i>
+        <details class="group/details mt-3.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 transition-[border-color,background-color] duration-300 has-[input:checked]:border-green-200 has-[input:checked]:bg-green-50" id="fsModePanel">
+            <summary class="list-none cursor-pointer flex items-center justify-between gap-2.5 px-[13px] py-[11px] text-xs font-extrabold text-slate-700 transition-colors duration-200 active:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-500 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden group-open/details:text-slate-900 group-open/details:border-b group-open/details:border-slate-200">
+                <span class="inline-flex items-center gap-2"><i class="bi bi-sliders2"></i> Opsi dinas / WFH</span>
+                <i class="bi bi-chevron-down text-[11px] transition-transform duration-300 group-open/details:rotate-180"></i>
             </summary>
-            <div class="camera-options-card">
-                <label for="dinasCheck" class="mode-row">
-                    <input type="checkbox" id="dinasCheck" class="fs-hideinput">
-                    <span class="mode-toggle" aria-hidden="true"></span>
-                    <span class="mode-ic amber"><i class="bi bi-briefcase"></i></span>
-                    <span class="mode-tx">
-                        <span class="mode-tt">Mode Dinas</span>
-                        <span class="mode-sub">Tugas luar — tanpa batas radius</span>
+            <div class="px-2 pt-1.5 pb-2">
+                <label class="{{ $modeRow }}" for="dinasCheck">
+                    <input type="checkbox" id="dinasCheck" class="peer sr-only">
+                    <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
+                    <span class="{{ $modeIcon }} bg-amber-100 text-amber-700"><i class="bi bi-briefcase"></i></span>
+                    <span class="flex-1 min-w-0 text-left">
+                        <span class="{{ $modeTitle }}">Mode Dinas</span>
+                        <span class="{{ $modeSub }}">Tugas luar — tanpa batas radius</span>
                     </span>
                 </label>
-                <div id="wfhCheckContainer" class="fs-sep">
-                    <label for="wfhCheck" class="mode-row">
-                        <input type="checkbox" id="wfhCheck" class="fs-hideinput">
-                        <span class="mode-toggle" aria-hidden="true"></span>
-                        <span class="mode-ic sky"><i class="bi bi-house-door"></i></span>
-                        <span class="mode-tx">
-                            <span class="mode-tt">WFH</span>
-                            <span id="wfhQuotaText" class="mode-sub">Work from home sesuai kuota</span>
+                <div class="mt-1.5 pt-1.5 border-t border-slate-200" id="wfhCheckContainer">
+                    <label class="{{ $modeRow }}" for="wfhCheck">
+                        <input type="checkbox" id="wfhCheck" class="peer sr-only">
+                        <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
+                        <span class="{{ $modeIcon }} bg-sky-100 text-sky-700"><i class="bi bi-house-door"></i></span>
+                        <span class="flex-1 min-w-0 text-left">
+                            <span class="{{ $modeTitle }}">WFH</span>
+                            <span id="wfhQuotaText" class="{{ $modeSub }}">Work from home sesuai kuota</span>
                         </span>
                     </label>
                 </div>
-                <div id="dinasKetContainer" class="hidden" style="padding:10px 2px 2px;">
-                    <label for="dinasKeterangan" style="display:block;font-size:11px;font-weight:800;color:#334155;margin-bottom:6px;">
-                        Alasan tugas luar <span style="color:#b45309;">(wajib)</span>
+                <div id="dinasKetContainer" class="hidden px-0.5 pt-2.5 pb-0.5">
+                    <label for="dinasKeterangan" class="block mb-1.5 text-[11px] font-extrabold text-slate-700">
+                        Alasan tugas luar <span class="text-amber-700">(wajib)</span>
                     </label>
                     <input type="text" id="dinasKeterangan" maxlength="200" autocomplete="off"
                            placeholder="mis. Pendampingan lomba di Dinas Pendidikan"
-                           style="width:100%;padding:10px 12px;font-size:13px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;color:#0f172a;">
+                           class="w-full px-3 py-2.5 text-[13px] rounded-xl border border-slate-200 bg-slate-50 text-slate-900">
                 </div>
             </div>
         </details>
 
         <!-- Footer -->
-        <div class="fs-actions">
-            <button type="button" id="facescan-cancel" onclick="FaceScan.close()" class="fs-btn fs-btn-secondary">Batalkan</button>
-            <button type="button" id="facescan-retry" onclick="FaceScan.restart()" class="fs-btn fs-btn-primary">
+        <div id="facescan-actions" class="flex gap-2 mt-3">
+            <button type="button" id="facescan-cancel" class="flex-1 h-[46px] inline-flex items-center justify-center gap-1.5 rounded-[15px] border-0 bg-slate-100 text-slate-600 text-[12.5px] font-extrabold tracking-[.1px] cursor-pointer transition-[transform,filter] duration-150 active:scale-[.97]" onclick="FaceScan.close()">Batalkan</button>
+            <button type="button" id="facescan-retry" class="hidden flex-1 h-[46px] items-center justify-center gap-1.5 rounded-[15px] border-0 text-white text-[12.5px] font-extrabold tracking-[.1px] cursor-pointer transition-[transform,filter] duration-150 active:scale-[.97] active:brightness-[.94] bg-[linear-gradient(135deg,#1e293b_0%,#0f172a_100%)] shadow-[0_10px_22px_-14px_rgba(15,23,42,.9)]" onclick="FaceScan.restart()">
                 <i class="bi bi-arrow-clockwise"></i> <span id="facescan-retry-label">Pindai Ulang</span>
             </button>
         </div>
-        <p class="fs-privacy"><i class="bi bi-shield-lock-fill"></i> Foto hanya dipakai untuk verifikasi presensi.</p>
+        <p id="facescan-privacy" class="flex items-center justify-center gap-[5px] mt-2.5 text-[10px] font-semibold leading-[1.4] text-slate-400 text-center [@media(max-height:680px)]:hidden"><i class="bi bi-shield-lock-fill text-emerald-500 text-[11px]"></i> Foto hanya dipakai untuk verifikasi presensi.</p>
     </div>
 </div>
-
 <!-- ══ Modal Kartu Presensi Digital Guru / GTK ══ -->
 <?php $qrTeacherVal = !empty($user->nip) ? $user->nip : (!empty($user->kode_guru) ? $user->kode_guru : $user->username); ?>
 <div id="teacher-qr-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:9999;background:rgba(2,6,23,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:16px;overflow-y:auto;overscroll-behavior:contain;">
@@ -3002,6 +2661,7 @@
     </div>
 </div>
 
+</div>
 @endsection
 
 @section('scripts')
@@ -3323,52 +2983,18 @@
     AbsensiApp.init({
         baseUrl: '{{ url('/') . '/' }}',
         assetsUrl: '{{ url('assets') }}',
-        faceRegistered: {{ (!empty($face_registered)) ? 'true' : 'false' }},
         csrfToken: '{{ csrf_token() }}',
         csrfName: '_token',
-        fotoWajib: {{ isset($setting->foto_wajib) ? (int) $setting->foto_wajib : 0 }},
-        currentMode: '{{ (!$attendance) ? "checkin" : ((!$attendance->jam_pulang) ? "checkout" : "done") }}',
-        isHoliday: {{ ($is_holiday) ? 'true' : 'false' }},
-        holidayReason: @js((string) ($holiday_reason ?? '')),
-        locations: {!! json_script($locations ?? []) !!},
-        userId: '{{ auth()->id() }}',
         // "Hari ini" versi aplikasi (appTimezone), dipakai penanda
         // "Hari Ini" pada daftar koreksi agar tidak bergantung jam perangkat.
         hariIni: '{{ date('Y-m-d') }}',
         endpoints: {
-            checkin: '/presensi/check-in',
-            checkout: '/presensi/check-out',
             myAttendance: '/presensi/my-attendance',
             koreksi: '/presensi/koreksi',
             myCorrections: '/presensi/my-corrections',
-            history: '/presensi/history',
-            dendaDetail: '/presensi/denda-detail'
+            history: '/presensi/history'
         }
     });
-
-    // Muat event QR hari ini → tampilkan kartu "Absen via QR" (sembunyi bila kosong)
-    (function () {
-        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/+$/, '');
-        const escQr = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        fetch(baseUrl + '/presensi/qr-events', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((res) => {
-            const list = (res && res.status && Array.isArray(res.data)) ? res.data : [];
-            if (!list.length) return;
-            const html = list.map(function(ev) {
-                const jam = escQr((ev.jam_mulai || '').slice(0, 5)) + '–' + escQr((ev.jam_selesai || '').slice(0, 5));
-                const lok = ev.lokasi ? ' · ' + escQr(ev.lokasi) : '';
-                return '<a href="' + baseUrl + '/qr/' + encodeURIComponent(ev.current_token || '') + '" class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 no-underline hover:border-blue-200 hover:bg-blue-50/50 transition-colors">'
-                    + '<span class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-base shrink-0"><i class="bi bi-qr-code-scan"></i></span>'
-                    + '<span class="min-w-0 flex-1"><span class="block text-[13px] font-extrabold text-slate-800 truncate">' + escQr(ev.nama_acara || 'Acara') + '</span>'
-                    + '<span class="block text-[11px] text-slate-400">' + jam + lok + ' · Masuk / Pulang</span></span>'
-                    + '<i class="bi bi-chevron-right text-slate-300"></i></a>';
-            }).join('');
-            $('#qr-event-list').innerHTML = html;
-            $('#qr-event-card').classList.remove('hidden');
-            })
-            .catch(() => {});
-    })();
 
     // Cek denda yang belum dibayar saat dashboard absen mobile dimuat
     (function () {
@@ -3446,317 +3072,31 @@
             });
     })();
 
-    // Clock Logic
-    function updateClock() {
-        const now = witaNow();
-        const timeStr = now.toLocaleTimeString('id-ID', { hour12: false });
-        const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        $('#digitalClock').textContent = timeStr;
-        $('#digitalDate').textContent = dateStr;
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    // Toggle Extra Menu
-    function toggleExtraMenu() {
-        const container = document.getElementById('extraMenuContainer');
-        const btn = document.getElementById('btnToggleMenu');
-        const text = document.getElementById('toggleMenuText');
-        if (!container) return;
-
-        const isVisible = container.style.display !== 'none' && container.style.display !== '';
-        if (isVisible) {
-            container.classList.remove('is-open');
-            container.style.display = 'none';
-            if (btn) {
-                btn.setAttribute('aria-expanded', 'false');
-                btn.classList.remove('active');
-            }
-            if (text) text.textContent = 'Menu Lainnya';
-        } else {
-            container.style.display = '';
-            // Reflow paksa agar animasi tile tetap jalan tiap buka.
-            void container.offsetWidth;
-            container.classList.add('is-open');
-            if (btn) {
-                btn.setAttribute('aria-expanded', 'true');
-                btn.classList.add('active');
-            }
-            if (text) text.textContent = 'Tutup Menu';
-        }
+    // ── Jembatan ke komponen Alpine halaman ini (presensiPage) ──
+    // Inline onclick lama (showTab/showRankingDetail) dan AbsensiApp tetap
+    // memanggil nama global ini; semuanya diteruskan ke state Alpine.
+    function presensiPageComponent() {
+        const root = document.querySelector('[x-data^="presensiPage"]');
+        return root && window.Alpine ? window.Alpine.$data(root) : null;
     }
 
-    // Listener delegasi dipasang dari script ini, bukan onclick inline pada
-    // tombol, agar klik sebelum script bawah selesai dimuat tidak melempar
-    // "toggleExtraMenu is not defined" di HP lambat.
-    document.addEventListener('click', function (e) {
-        const trigger = e.target.closest('#btnToggleMenu');
-        if (trigger) {
-            e.preventDefault();
-            toggleExtraMenu();
-        }
-    });
-
-    // Pull to Refresh logic (Minimal implementation)
-    let startY = 0;
-    const ptrElement = document.getElementById('ptr-element');
-    ptrElement.addEventListener('touchstart', e => {
-        if (window.scrollY === 0) startY = e.touches[0].pageY;
-    }, {passive: true});
-    
-    ptrElement.addEventListener('touchmove', e => {
-        const y = e.touches[0].pageY;
-        if (window.scrollY === 0 && y > startY + 50) {
-            // Simulated pull effect
-        }
-    }, {passive: true});
-    
-    ptrElement.addEventListener('touchend', e => {
-        const y = e.changedTouches[0].pageY;
-        // Jangan reload saat overlay kamera terbuka (swipe di dalam kamera)
-        const cameraOpen = !document.getElementById('cameraModal').classList.contains('hidden');
-        if (window.scrollY === 0 && y > startY + 100 && !cameraOpen) {
-            haptic();
-            location.reload();
-        }
-    }, {passive: true});
-
-    // Perpindahan tab: dilakukan sinkron, animasi masuk memakai .fade-in-up
-    // dari Tailwind. Dulu memakai fadeOut().promise().done() — kalau guru
-    // mengetuk nav dengan cepat, dua callback bisa balapan dan meninggalkan
-    // dua tab (atau justru tidak ada) yang terlihat.
-    window.showTab = function(tab) {
-        const targetId = (tab === 'home' || tab === 'timeline') ? 'content-timeline' : 'content-' + tab;
-        const target = document.getElementById(targetId);
-        if (!target) return;
-
-        const baruDibuka = target.classList.contains('hidden');
-
-        if (baruDibuka) {
-            document.querySelectorAll('.tab-content-tw').forEach(function(pane) {
-                pane.classList.add('hidden');
-                pane.classList.remove('fade-in-up');
-            });
-            target.classList.remove('hidden');
-            // Reflow paksa: tanpa ini kelas animasi yang sama dianggap tidak
-            // berubah, jadi animasinya cuma jalan sekali.
-            void target.offsetWidth;
-            target.classList.add('fade-in-up');
-
-            // Data dimuat saat tab benar-benar dibuka, bukan tiap ketukan.
-            if (typeof AbsensiApp !== 'undefined') {
-                if (tab === 'history') AbsensiApp.loadHistory();
-                if (tab === 'koreksi') AbsensiApp.loadKoreksiData();
-            }
-            if (tab === 'ranking' && typeof loadRankingData === 'function') {
-                loadRankingData();
-            }
-        }
-
-        // Ketuk ulang tab yang sedang aktif tetap mengembalikan posisi lihat,
-        // sama seperti sebelumnya.
-        if (!baruDibuka && (tab === 'home' || tab === 'timeline')) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else if (baruDibuka) {
-            if (tab !== 'home' && tab !== 'timeline') {
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        }
-
-        // Update Nav UI
-        document.querySelectorAll('.nav-item').forEach(function(el) { el.classList.remove('active'); });
-        if (tab === 'home' || tab === 'timeline') {
-            const firstNav = document.querySelector('.bottom-nav .nav-item');
-            if (firstNav) firstNav.classList.add('active');
-        } else {
-            const navMatch = document.querySelector(`.bottom-nav .nav-item[data-tab="${tab}"]`);
-            if (navMatch) {
-                navMatch.classList.add('active');
-            } else {
-                // Tab izin/koreksi/statistik masih bagian dari menu Absen
-                const navAbsen = document.getElementById('nav-btn-absen');
-                if (navAbsen) navAbsen.classList.add('active');
-            }
-        }
-
-        // Update Action Grid active state
-        document.querySelectorAll('.action-item').forEach(function(el) { el.classList.remove('active'); });
-        const actionMatch = document.querySelector(`.action-item[data-tab="${tab}"]`);
-        if (actionMatch) actionMatch.classList.add('active');
+    window.showTab = function (tab) {
+        const page = presensiPageComponent();
+        if (page) page.openTab(tab);
     };
 
-    // Tombol grid ber-data-tab (Izin/Sakit, Koreksi, Statistik) membuka tab terkait
+    window.showRankingDetail = function (idx) {
+        const page = presensiPageComponent();
+        if (page) page.showRankingDetail(idx);
+    };
+
+    // Tombol grid ber-data-tab (Izin/Sakit, Koreksi, Statistik) membuka tab terkait.
     document.addEventListener('click', function (e) {
         const item = e.target.closest('.action-item[data-tab]');
         if (!item) return;
         e.preventDefault();
-        const menu = document.getElementById('extraMenuContainer');
-        if (menu && menu.style.display !== 'none') toggleExtraMenu();
-        const tab = item.getAttribute('data-tab');
-        if (tab && typeof window.showTab === 'function') window.showTab(tab);
+        window.showTab(item.getAttribute('data-tab'));
     });
-
-    // Ranking full logic
-    let rankingDataGlobal = [];
-    const fotoCadangan = '{{ \App\Services\AvatarService::cadangan() }}';
-
-    /** Nama/username disisipkan lewat .html() — wajib di-escape dulu. */
-    function teks(v) {
-        return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
-    }
-
-    /** Tanpa ini, permintaan yang gagal membuat daftar membeku pada spinner. */
-    function renderRankingGagal() {
-        $('#ranking-list-full').innerHTML = '<div class="text-center py-6 text-slate-400">'
-            + '<i class="bi bi-cloud-slash text-3xl mb-2 block"></i>'
-            + '<div class="text-[13px]">Gagal memuat leaderboard kedisiplinan.</div>'
-            + '<button type="button" class="mt-1.5 text-[13px] font-bold text-blue-600 underline" data-muat-ranking>Coba lagi</button>'
-            + '</div>';
-    }
-
-    function loadRankingData() {
-        $('#ranking-list-full').innerHTML = '<div class="text-center py-5"><div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600"></div></div>';
-        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/$/, '');
-        fetch(baseUrl + '/presensi/ranking', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((res) => {
-                if (!res || !res.status || !Array.isArray(res.data)) {
-                    renderRankingGagal();
-                    return;
-                }
-                rankingDataGlobal = res.data;
-                if (!res.data.length) {
-                    $('#ranking-list-full').innerHTML = '<div class="text-center py-6 text-[13px] text-slate-400">Belum ada data kedisiplinan bulan ini.</div>';
-                    return;
-                }
-                renderRankingList(res.data);
-            })
-            .catch(renderRankingGagal);
-    }
-
-    document.addEventListener('click', function (e) {
-        const trigger = e.target.closest('[data-muat-ranking]');
-        if (!trigger) return;
-        e.preventDefault();
-        loadRankingData();
-    });
-
-    function renderRankingList(data) {
-        let html = '';
-        data.forEach((r, idx) => {
-            const rank = idx + 1;
-            const name = r.nama;
-            const avatar = r.avatar;
-
-            let badgeClass = '';
-            if (rank === 1) badgeClass = 'ring-2 ring-amber-400';
-            else if (rank === 2) badgeClass = 'ring-2 ring-slate-300';
-            else if (rank === 3) badgeClass = 'ring-2 ring-orange-400';
-
-            html += `
-            <div class="activity-card m3-card-elevated mb-3 ${badgeClass}" onclick="showRankingDetail(${idx})" style="cursor:pointer">
-                <div class="relative mr-3 shrink-0">
-                    <img src="${avatar}" alt="${teks(name)}" class="foto-orang shadow-sm" onerror="this.onerror=null;this.src='${fotoCadangan}'">
-                    <div class="absolute bottom-0 end-0 bg-white rounded-full shadow-sm flex items-center justify-center" style="width: 20px; height: 20px; margin-bottom: -5px; margin-right: -5px;">
-                        <span class="font-bold text-slate-800" style="font-size: 10px;">${rank}</span>
-                    </div>
-                </div>
-                <div class="grow min-w-0">
-                    <div class="flex justify-between items-center gap-2">
-                        <div class="min-w-0 pr-2">
-                            <div class="font-bold text-slate-800 truncate" style="font-size: 13px;">${teks(name)}</div>
-                            <div class="text-slate-400 truncate" style="font-size: 10px;">@${teks(r.username)}</div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="font-bold text-brand-600" style="font-size: 15px;">${parseFloat(r.score).toFixed(1)}</div>
-                            <div class="text-slate-400" style="font-size: 9.5px; letter-spacing: .3px; text-transform: uppercase;">SKOR</div>
-                            ${parseFloat(r.total_denda) > 0 ? `<button type="button" class="score-denda" onclick="event.stopPropagation(); window.showDendaDetail(${parseInt(r.user_id || 0)}, '{{ date('Y-m') }}')">Rp${parseInt(r.total_denda).toLocaleString('id-ID')}</button>` : ''}
-                        </div>
-                    </div>
-                </div>
-                <i class="bi bi-chevron-right ml-2 opacity-25"></i>
-            </div>`;
-        });
-        $('#ranking-list-full').innerHTML = html;
-    }
-
-    window.showRankingDetail = function(idx) {
-        const r = rankingDataGlobal[idx];
-        if (!r) return;
-
-        const name = r.nama;
-        const avatar = r.avatar;
-
-        $('#rd-name').textContent = name;
-        $('#rd-username').textContent = '@' + r.username;
-        $('#rd-score').textContent = parseFloat(r.score).toFixed(1);
-        $('#rd-hadir').textContent = r.total_hadir || 0;
-
-        const totalHadir = parseInt(r.total_hadir || 0);
-        const hadirDinas = parseInt(r.hadir_dinas || 0);
-        const hadirReguler = (r.hadir_reguler !== undefined) ? parseInt(r.hadir_reguler || 0) : Math.max(0, totalHadir - hadirDinas);
-        $('#rd-hadir-reguler').textContent = hadirReguler;
-        $('#rd-hadir-dinas').textContent = hadirDinas;
-
-        $('#rd-ontime').textContent = r.ontime;
-        $('#rd-late').textContent = r.late;
-        $('#rd-menit').textContent = r.total_telat_menit;
-        $('#rd-awal').textContent = r.total_datang_awal;
-        $('#rd-akhir').textContent = r.total_pulang_akhir;
-        $('#rd-denda-bulan-ini').textContent = parseInt(r.total_denda || 0).toLocaleString('id-ID');
-        
-        // Instant populate from ranking payload
-        const initTotalYtd = parseInt(r.total_denda_ytd !== undefined ? r.total_denda_ytd : 0);
-        const initDibayar = parseInt(r.total_dibayar_ytd !== undefined ? r.total_dibayar_ytd : 0);
-        const initCash = parseInt(r.dibayar_cash_ytd !== undefined ? r.dibayar_cash_ytd : 0);
-        const initPoin = parseInt(r.dibayar_poin_ytd !== undefined ? r.dibayar_poin_ytd : 0);
-        const initSaldo = parseInt(r.dibayar_saldo_ytd !== undefined ? r.dibayar_saldo_ytd : 0);
-        const initSisa = parseInt(r.sisa_denda_ytd !== undefined ? r.sisa_denda_ytd : Math.max(0, initTotalYtd - initDibayar));
-
-        $('#rd-denda-total').textContent = initTotalYtd.toLocaleString('id-ID');
-        $('#rd-denda-dibayar').textContent = initDibayar.toLocaleString('id-ID');
-        $('#rd-denda-cash').textContent = initCash.toLocaleString('id-ID');
-        $('#rd-denda-poin').textContent = initPoin.toLocaleString('id-ID');
-        $('#rd-denda-saldo').textContent = initSaldo.toLocaleString('id-ID');
-        const boxSaldo = $('#box-rd-denda-saldo');
-        if (boxSaldo) boxSaldo.style.display = initSaldo > 0 ? '' : 'none';
-        $('#rd-denda').textContent = initSisa.toLocaleString('id-ID');
-
-        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/$/, '');
-        fetch(baseUrl + '/presensi/denda-ytd?user_id=' + encodeURIComponent(r.user_id), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((resp) => (resp.ok ? resp.json() : null))
-            .then((res) => {
-            if (res && res.status && res.data) {
-                if (res.data.denda_bulan_ini !== undefined) {
-                    $('#rd-denda-bulan-ini').textContent = parseInt(res.data.denda_bulan_ini || 0).toLocaleString('id-ID');
-                }
-                $('#rd-denda-total').textContent = parseInt(res.data.total_denda_ytd || 0).toLocaleString('id-ID');
-                $('#rd-denda-dibayar').textContent = parseInt(res.data.total_dibayar || 0).toLocaleString('id-ID');
-                $('#rd-denda-cash').textContent = parseInt(res.data.dibayar_cash || 0).toLocaleString('id-ID');
-                $('#rd-denda-poin').textContent = parseInt(res.data.dibayar_poin || 0).toLocaleString('id-ID');
-                const sld = parseInt(res.data.dibayar_saldo || 0);
-                $('#rd-denda-saldo').textContent = sld.toLocaleString('id-ID');
-                if (boxSaldo) boxSaldo.style.display = sld > 0 ? '' : 'none';
-                $('#rd-denda').textContent = parseInt(res.data.sisa_denda || 0).toLocaleString('id-ID');
-            }
-            })
-            .catch(() => {});
-
-        const dendaBtn = $('#rd-denda-btn');
-        if (dendaBtn) {
-            dendaBtn.onclick = function(e) {
-                e.preventDefault();
-                window.showDendaDetail(parseInt(r.user_id || 0), '{{ date('Y-m') }}');
-            };
-        }
-        $('#rd-avatar-container').innerHTML = `<img src="${avatar}" alt="${teks(name)}" class="foto-orang foto-orang-lg shadow-sm" onerror="this.onerror=null;this.src='${fotoCadangan}'">`;
-
-        twModalShow('#rankingDetailModal');
-    };
 
     // Detail Denda Modal via SweetAlert2
     window.showDendaDetail = function(userId, month) {
@@ -3912,9 +3252,6 @@
         });
         window.addEventListener('pageshow', function (e) { if (e.persisted) refreshCsrf(false); });
         window.addEventListener('online', function () { refreshCsrf(true); });
-        // Dipakai jalur submit lama (AbsensiApp/handleScanClick) yang punya
-        // penanganan sendiri di public/assets/js/absensi-mobile.js.
-        window.presensiRefreshCsrf = refreshCsrf;
 
         const TARGET0 = '{{ (!$attendance ? 'MASUK' : ((!empty($attendance->jam_pulang) && $attendance->jam_pulang !== '0000-00-00 00:00:00') ? 'DONE' : 'PULANG')) }}';
         const FOTO_WAJIB = {{ isset($setting->foto_wajib) ? (int) $setting->foto_wajib : 0 }};
@@ -4167,11 +3504,43 @@
                     ? 'bi bi-exclamation-circle-fill text-rose-500'
                     : 'bi bi-arrow-repeat animate-spin text-slate-400');
         }
+        // Kelas tombol "Pindai Ulang" dipakai ulang saat status berubah.
+        const RETRY_DASAR = 'flex-1 h-[46px] items-center justify-center gap-1.5 rounded-[15px] border-0 text-white text-[12.5px] font-extrabold tracking-[.1px] cursor-pointer transition-[transform,filter] duration-150 active:scale-[.97] active:brightness-[.94]';
+        const RETRY_PRIMARY = RETRY_DASAR + ' inline-flex bg-[linear-gradient(135deg,#1e293b_0%,#0f172a_100%)] shadow-[0_10px_22px_-14px_rgba(15,23,42,.9)]';
+        const RETRY_BRAND = RETRY_DASAR + ' inline-flex bg-[linear-gradient(135deg,var(--brand-500)_0%,var(--brand-600)_100%)] shadow-[0_10px_22px_-14px_rgb(var(--brand-600-rgb)/.9)]';
+
+        // Tampil/sembunyi tiap bagian mengikuti keadaan modal. Satu tempat saja
+        // supaya setViewportState() dan tampilSukses() tidak saling bertentangan.
+        function aturVisibilitas(state) {
+            const rapat = state === 'error' || state === 'warn' || state === 'info';
+            const sukses = state === 'success';
+            const vp = $('facescan-viewport');
+            if (vp) {
+                vp.classList.toggle('h-[clamp(196px,28vh,238px)]', rapat);
+                vp.classList.toggle('h-[clamp(236px,38vh,300px)]', !rapat);
+                vp.classList.toggle('border-transparent', sukses);
+            }
+            [[$('facescan-panel'), rapat || sukses],
+             [$('facescan-steppill'), rapat || sukses],
+             [$('facescan-vactions'), sukses],
+             [$('facescan-gpsbar'), sukses],
+             [$('facescan-actions'), sukses],
+             [$('facescan-privacy'), sukses],
+             [$('fsModePanel'), sukses]].forEach(function (pasangan) {
+                if (pasangan[0]) pasangan[0].classList.toggle('hidden', pasangan[1]);
+            });
+            const retry = $('facescan-retry');
+            if (retry) {
+                const tampil = state === 'error' || state === 'warn';
+                retry.classList.toggle('hidden', !tampil);
+                retry.classList.toggle('inline-flex', tampil);
+            }
+        }
         function setViewportState(state, title, sub) {
             const m = $('facescan-modal');
             if (!m) return;
-            m.classList.remove('is-idle', 'is-scanning', 'is-error', 'is-warn', 'is-info');
-            m.classList.add('is-' + state);
+            m.dataset.state = state;
+            aturVisibilitas(state);
             if (title !== undefined) $('facescan-fallback-title').textContent = title;
             if (sub !== undefined) $('facescan-fallback-sub').textContent = sub;
         }
@@ -4403,10 +3772,10 @@
         function showError(msg, showLegacy, code) {
             const box = $('facescan-error');
             const teks = rapikanPesan(msg);
-            box.classList.remove('hidden', 'is-warn', 'is-info');
+            box.classList.remove('hidden');
+            box.classList.add('flex');
             const ton = ERROR_TONES[code] || 'error';
-            if (ton === 'warn') box.classList.add('is-warn');
-            if (ton === 'info') box.classList.add('is-info');
+            box.dataset.state = ton;
             const isRange = code === 'OUT_OF_RANGE';
             // Mode Dinas yang dicentang tanpa alasan juga diberi pintu yang sama:
             // "Pindai Ulang" akan gagal berulang sampai alasannya diisi.
@@ -4420,11 +3789,11 @@
                 if (kePanelMode) {
                     // Memindai ulang tidak akan mengubah hasil sebelum mode/alasan
                     // diisi, jadi aksi utama diarahkan ke panel opsi di modal ini.
-                    retry.className = 'fs-btn fs-btn-brand';
+                    retry.className = RETRY_BRAND;
                     retry.innerHTML = '<i class="bi bi-shield-check"></i> ' + (isRange ? 'Buka Mode Dinas / WFH' : 'Lengkapi Alasan Dinas');
                     retry.onclick = function () { bukaModePanel(); };
                 } else {
-                    retry.className = 'fs-btn fs-btn-primary';
+                    retry.className = RETRY_PRIMARY;
                     retry.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Pindai Ulang';
                     retry.onclick = function () { if (!S.busy) start(); };
                 }
@@ -4435,7 +3804,8 @@
             setViewportState(ton, ERROR_TITLES[code] || 'Pemindaian terhenti', ERROR_SUBS[code] || 'Silakan coba lagi.');
             const v = $('facescan-video');
             v.classList.add('hidden'); v.srcObject = null;
-            $('facescan-fallback').style.display = 'flex';
+            $('facescan-fallback').classList.remove('hidden');
+            $('facescan-fallback').classList.add('flex');
             const ic = $('facescan-fallback-icon');
             if (ic) {
                 ic.className = 'bi ' + (ERROR_ICONS[code] || 'bi-exclamation-triangle');
@@ -4461,7 +3831,9 @@
             return ton;
         }
         function hideError() {
-            $('facescan-error').classList.add('hidden');
+            const box = $('facescan-error');
+            box.classList.add('hidden');
+            box.classList.remove('flex');
         }
         // Absen pulang ditolak karena sesi terjadwal belum selesai jurnalnya.
         // Dua kelompok dibedakan: "belum diisi" (tautan Isi) dan "menunggu
@@ -4579,22 +3951,21 @@
             hideError();
             setProgress(0);
             const m = $('facescan-modal');
-            if (m) m.classList.remove('is-success');
-            const sub = $('facescan-subtitle');
-            if (sub) sub.textContent = 'Ikuti panduan sampai selesai';
+            if (m) m.dataset.state = 'idle';
             const cancel = $('facescan-cancel');
             if (cancel) cancel.textContent = 'Batalkan';
             const retry = $('facescan-retry');
             if (retry) {
-                retry.className = 'fs-btn fs-btn-primary';
+                retry.className = RETRY_PRIMARY;
                 retry.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Pindai Ulang';
                 retry.onclick = function () { if (!S.busy) start(); };
             }
-            $('facescan-success').style.display = 'none';
-            $('facescan-ring').classList.remove('facescan-ring-ok');
+            $('facescan-success').classList.add('hidden');
+            $('facescan-ring').dataset.state = '';
             const v = $('facescan-video');
             v.classList.add('hidden'); v.srcObject = null;
-            $('facescan-fallback').style.display = 'flex';
+            $('facescan-fallback').classList.remove('hidden');
+            $('facescan-fallback').classList.add('flex');
             applyTargetBadge();
             setStep('Menyiapkan...');
             setStatus('Menyiapkan pemindai...');
@@ -4602,13 +3973,13 @@
             setViewportState('idle', 'Kamera belum aktif', 'Pemindaian dimulai otomatis');
             $('facescan-loc-name').textContent = 'Mendeteksi GPS...';
             $('facescan-loc-dist').textContent = '—';
-            $('facescan-loc-dist').style.color = '';
+            $('facescan-loc-dist').dataset.tone = '';
         }
         function applyTargetBadge() {
             const b = $('facescan-target-badge');
             const masuk = S.target === 'MASUK';
             b.textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
-            b.className = 'fs-target-chip ' + (masuk ? 'is-masuk' : 'is-pulang');
+            b.dataset.state = masuk ? 'masuk' : 'pulang';
             $('facescan-explainer').textContent = masuk
                 ? 'Terdeteksi: Anda belum melakukan Absen Masuk'
                 : 'Terdeteksi: Anda siap melakukan Absen Pulang';
@@ -4693,7 +4064,7 @@
                     if (!best) {
                         $('facescan-loc-name').textContent = 'Lokasi belum disetting';
                         $('facescan-loc-dist').textContent = '—';
-                        $('facescan-loc-dist').style.color = '';
+                        $('facescan-loc-dist').dataset.tone = '';
                         return reject({ code: 'NO_LOC', msg: 'Titik lokasi belum disetting admin. Hubungi admin sekolah.' });
                     }
                     const r = parseFloat(best.radius_meter) || 0;
@@ -4703,7 +4074,7 @@
                     $('facescan-loc-name').textContent = S.locName;
                     const dd = $('facescan-loc-dist');
                     dd.textContent = formatJarak(S.locDist) + ' · ' + (S.inRange ? 'Dalam radius' : 'Di luar radius');
-                    dd.style.color = S.inRange ? '#2dd4bf' : '#f87171';
+                    dd.dataset.tone = S.inRange ? 'ok' : 'far';
                     setProgress(30);
                     if (!S.inRange) {
                         // Mode Dinas / WFH membuat radius tidak lagi menjadi penghalang,
@@ -4771,7 +4142,8 @@
                     });
                     video.srcObject = S.stream;
                     video.classList.remove('hidden');
-                    $('facescan-fallback').style.display = 'none';
+                    $('facescan-fallback').classList.add('hidden');
+                    $('facescan-fallback').classList.remove('flex');
                     setViewportState('scanning');
                     await video.play().catch(() => {});
                 } catch (e) {
@@ -4828,7 +4200,7 @@
                                     cv.width = video.videoWidth || 640; cv.height = video.videoHeight || 480;
                                     cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
                                     S.foto = cv.toDataURL('image/jpeg', 0.8);
-                                    $('facescan-ring').classList.add('facescan-ring-ok');
+                                    $('facescan-ring').dataset.state = 'ok';
                                     bunyi('tik');
                                     setProgress(70);
                                     setHint('Wajah terverifikasi. Mengirim presensi...');
@@ -5116,7 +4488,7 @@
                 throw { code: 'JURNAL', msg: (res.message || 'Jurnal mengajar belum lengkap.'), data: res.data };
             }
             if (!(res && res.status)) throw { code: 'SERVER', msg: (res && res.message) || 'Presensi belum tersimpan. Silakan ulangi beberapa saat lagi.' };
-            if ($('facescan-modal').style.display !== 'flex') return;
+            if ($('facescan-modal').classList.contains('hidden')) return;
             tampilSukses(res, {
                 masuk: S.target === 'MASUK',
                 dinas: mode.is_dinas === 1,
@@ -5132,9 +4504,8 @@
         // Berhasil!" — guru tidak tahu ia tercatat telat sampai membuka rekap.
         function tampilSukses(res, ctx) {
             setProgress(100);
-            $('facescan-modal').classList.add('is-success');
-            const sub = $('facescan-subtitle');
-            if (sub) sub.textContent = 'Presensi berhasil dicatat';
+            $('facescan-modal').dataset.state = 'success';
+            aturVisibilitas('success');
             const d = (res && res.data) || {};
             const menit = Math.max(0, parseInt(ctx.masuk ? d.telat_menit : d.pulang_cepat_menit, 10) || 0);
             const perluVerif = String(d.status_masuk || '').toUpperCase() === 'PENDING_VERIFICATION';
@@ -5157,7 +4528,7 @@
             $('facescan-success-title').textContent = ctx.masuk ? 'Absen Masuk Berhasil' : 'Absen Pulang Berhasil';
 
             const pill = $('facescan-success-pill');
-            pill.className = 'fs-receipt-pill' + (ton === 'ok' ? '' : ' is-' + ton);
+            pill.dataset.state = ton;
             pill.textContent = '';
             const ikonPill = document.createElement('i');
             ikonPill.className = 'bi ' + (ton === 'warn' ? 'bi-exclamation-circle-fill'
@@ -5168,7 +4539,7 @@
             pill.appendChild(teksPill);
 
             const ic = $('facescan-success-icon');
-            ic.className = 'rounded-full flex items-center justify-center text-white facescan-pop '
+            ic.className = 'rounded-full flex items-center justify-center text-white animate-[facescanPop_.4s_cubic-bezier(.34,1.56,.64,1)_forwards] motion-reduce:animate-none '
                 + (ton === 'warn' ? 'bg-amber-500' : (ton === 'info' ? 'bg-sky-500' : 'bg-emerald-500'));
 
             const nama = [d.sapaan, d.nama_depan].filter(Boolean).join(' ').trim();
@@ -5200,7 +4571,7 @@
                 kotak.appendChild(p);
             });
 
-            $('facescan-success').style.display = 'block';
+            $('facescan-success').classList.remove('hidden');
             setStatus('Berhasil', true);
             setHint(ton === 'warn' ? 'Presensi tersimpan — lihat statusnya di atas.' : 'Presensi tersimpan.');
 
@@ -5296,33 +4667,42 @@
             const m = $('facescan-modal');
             if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
             lockBody();
-            m.style.display = 'flex';
+            m.classList.remove('hidden');
+            m.classList.add('flex');
             requestAnimationFrame(() => requestAnimationFrame(() => {
-                m.style.opacity = '1';
+                m.classList.remove('opacity-0');
+                m.classList.add('opacity-100');
                 const c = $('facescan-cancel');
                 if (c) c.focus({ preventScroll: true });
             }));
             requestAnimationFrame(() => {
-                $('facescan-modal-card').style.transform = 'translateY(0)';
+                const card = $('facescan-modal-card');
+                card.classList.remove('translate-y-6');
+                card.classList.add('translate-y-0');
             });
         }
         function closeModal() {
+            const m = $('facescan-modal');
             stopStream();
             unlockBody();
-            $('facescan-modal').style.opacity = '0';
-            $('facescan-modal-card').style.transform = 'translateY(24px)';
+            m.classList.remove('opacity-100');
+            m.classList.add('opacity-0');
+            const card = $('facescan-modal-card');
+            card.classList.add('translate-y-6');
+            card.classList.remove('translate-y-0');
             if (hideTimer) clearTimeout(hideTimer);
             hideTimer = setTimeout(() => {
                 hideTimer = null;
-                $('facescan-modal').style.display = 'none';
+                m.classList.add('hidden');
+                m.classList.remove('flex');
             }, 300);
         }
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
             if (window.Swal && Swal.isVisible && Swal.isVisible()) return;
-            if ($('facescan-modal').style.display === 'flex') {
+            if (!$('facescan-modal').classList.contains('hidden')) {
                 e.preventDefault();
-                if ($('facescan-modal').classList.contains('is-success')) selesai();
+                if ($('facescan-modal').dataset.state === 'success') selesai();
                 else closeModal();
             }
         });
@@ -5372,6 +4752,286 @@
             legacy: () => { bukaModePanel(); }
         };
     })();
+</script>
 
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('presensiPage', (config) => ({
+        tab: 'home',
+        menuOpen: false,
+        clock: config.clock,
+        dateLabel: '',
+        qrEvents: [],
+        ranking: [],
+        rankingState: 'loading',
+        detail: {
+            user_id: 0,
+            nama: '---',
+            username: '',
+            avatar: '',
+            score: '0.0',
+            hadir: 0,
+            hadirReguler: 0,
+            hadirDinas: 0,
+            ontime: 0,
+            late: 0,
+            menit: 0,
+            awal: 0,
+            akhir: 0
+        },
+        denda: {
+            bulanIni: '0',
+            total: '0',
+            dibayar: '0',
+            cash: '0',
+            poin: '0',
+            saldo: '0',
+            saldoRaw: 0,
+            sisa: '0'
+        },
+        ptrStartY: null,
+        clockTimer: null,
+
+        init() {
+            this.tickClock();
+            this.clockTimer = setInterval(() => this.tickClock(), 1000);
+            this.loadQrEvents();
+        },
+
+        destroy() {
+            if (this.clockTimer) clearInterval(this.clockTimer);
+        },
+
+        get baseUrl() {
+            return (config.baseUrl || '').replace(/\/+$/, '');
+        },
+
+        get jsonHeaders() {
+            return { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        },
+
+        formatAngka(value) {
+            return parseInt(value || 0, 10).toLocaleString('id-ID');
+        },
+
+        tickClock() {
+            if (typeof witaNow !== 'function') {
+                return;
+            }
+
+            const now = witaNow();
+
+            this.clock = now.toLocaleTimeString('id-ID', { hour12: false });
+            this.dateLabel = now.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+        },
+
+        toggleMenu() {
+            this.menuOpen = !this.menuOpen;
+        },
+
+        openTab(tab) {
+            const target = (tab === 'home' || tab === 'timeline') ? 'home' : tab;
+            const baruDibuka = this.tab !== target;
+
+            this.menuOpen = false;
+            this.tab = target;
+
+            if (baruDibuka) {
+                if (typeof AbsensiApp !== 'undefined') {
+                    if (target === 'history') AbsensiApp.loadHistory();
+                    if (target === 'koreksi') AbsensiApp.loadKoreksiData();
+                }
+
+                if (target === 'ranking') {
+                    this.loadRanking();
+                }
+            }
+
+            this.syncNav(target);
+
+            if (baruDibuka && target !== 'home') {
+                this.$nextTick(() => {
+                    const pane = document.getElementById('content-' + target);
+                    if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            } else if (baruDibuka || target === 'home') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        },
+
+        syncNav(tab) {
+            document.querySelectorAll('.nav-item').forEach((el) => el.classList.remove('active'));
+
+            if (tab === 'home' || tab === 'timeline') {
+                const firstNav = document.querySelector('.bottom-nav .nav-item');
+                if (firstNav) firstNav.classList.add('active');
+            } else {
+                const navMatch = document.querySelector(`.bottom-nav .nav-item[data-tab="${tab}"]`);
+                const navAbsen = document.getElementById('nav-btn-absen');
+
+                if (navMatch) {
+                    navMatch.classList.add('active');
+                } else if (navAbsen) {
+                    navAbsen.classList.add('active');
+                }
+            }
+        },
+
+        ptrStart(event) {
+            this.ptrStartY = window.scrollY === 0 ? event.touches[0].pageY : null;
+        },
+
+        ptrEnd(event) {
+            const startY = this.ptrStartY;
+            this.ptrStartY = null;
+
+            if (startY === null || window.scrollY !== 0) {
+                return;
+            }
+
+            const faceModal = document.getElementById('facescan-modal');
+            const modalOpen = faceModal ? !faceModal.classList.contains('hidden') : false;
+
+            if (event.changedTouches[0].pageY > startY + 100 && !modalOpen) {
+                if (typeof haptic === 'function') haptic();
+                location.reload();
+            }
+        },
+
+        qrEventUrl(ev) {
+            return this.baseUrl + '/qr/' + encodeURIComponent(ev.current_token || '');
+        },
+
+        qrEventMeta(ev) {
+            const jam = (ev.jam_mulai || '').slice(0, 5) + '–' + (ev.jam_selesai || '').slice(0, 5);
+            const lok = ev.lokasi ? ' · ' + ev.lokasi : '';
+
+            return jam + lok + ' · Masuk / Pulang';
+        },
+
+        async loadQrEvents() {
+            try {
+                const response = await fetch(this.baseUrl + '/presensi/qr-events', { headers: this.jsonHeaders });
+
+                if (!response.ok) {
+                    return;
+                }
+
+                const res = await response.json();
+
+                if (res && res.status && Array.isArray(res.data)) {
+                    this.qrEvents = res.data;
+                }
+            } catch (e) {}
+        },
+
+        rankRing(idx) {
+            if (idx === 0) return 'ring-2 ring-amber-400';
+            if (idx === 1) return 'ring-2 ring-slate-300';
+            if (idx === 2) return 'ring-2 ring-orange-400';
+
+            return '';
+        },
+
+        async loadRanking() {
+            this.rankingState = 'loading';
+
+            try {
+                const response = await fetch(this.baseUrl + '/presensi/ranking', { headers: this.jsonHeaders });
+
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                const res = await response.json();
+
+                if (!res || !res.status || !Array.isArray(res.data)) {
+                    throw new Error('Respons tidak valid');
+                }
+
+                this.ranking = res.data;
+                this.rankingState = res.data.length ? 'ready' : 'empty';
+            } catch (e) {
+                this.rankingState = 'error';
+            }
+        },
+
+        showRankingDetail(idx) {
+            const r = this.ranking[idx];
+            if (!r) return;
+
+            const totalHadir = parseInt(r.total_hadir || 0, 10);
+            const hadirDinas = parseInt(r.hadir_dinas || 0, 10);
+            const hadirReguler = (r.hadir_reguler !== undefined)
+                ? parseInt(r.hadir_reguler || 0, 10)
+                : Math.max(0, totalHadir - hadirDinas);
+
+            const totalYtd = parseInt(r.total_denda_ytd !== undefined ? r.total_denda_ytd : 0, 10);
+            const dibayar = parseInt(r.total_dibayar_ytd !== undefined ? r.total_dibayar_ytd : 0, 10);
+            const cash = parseInt(r.dibayar_cash_ytd !== undefined ? r.dibayar_cash_ytd : 0, 10);
+            const poin = parseInt(r.dibayar_poin_ytd !== undefined ? r.dibayar_poin_ytd : 0, 10);
+            const saldo = parseInt(r.dibayar_saldo_ytd !== undefined ? r.dibayar_saldo_ytd : 0, 10);
+            const sisa = parseInt(r.sisa_denda_ytd !== undefined ? r.sisa_denda_ytd : Math.max(0, totalYtd - dibayar), 10);
+
+            this.detail = {
+                user_id: parseInt(r.user_id || 0, 10),
+                nama: r.nama,
+                username: r.username,
+                avatar: r.avatar,
+                score: Number(r.score).toFixed(1),
+                hadir: totalHadir,
+                hadirReguler: hadirReguler,
+                hadirDinas: hadirDinas,
+                ontime: r.ontime || 0,
+                late: r.late || 0,
+                menit: r.total_telat_menit || 0,
+                awal: r.total_datang_awal || 0,
+                akhir: r.total_pulang_akhir || 0
+            };
+
+            this.denda = {
+                bulanIni: this.formatAngka(r.total_denda),
+                total: this.formatAngka(totalYtd),
+                dibayar: this.formatAngka(dibayar),
+                cash: this.formatAngka(cash),
+                poin: this.formatAngka(poin),
+                saldo: this.formatAngka(saldo),
+                saldoRaw: saldo,
+                sisa: this.formatAngka(sisa)
+            };
+
+            twModalShow('#rankingDetailModal');
+
+            fetch(this.baseUrl + '/presensi/denda-ytd?user_id=' + encodeURIComponent(r.user_id), { headers: this.jsonHeaders })
+                .then((response) => (response.ok ? response.json() : null))
+                .then((res) => {
+                    if (!res || !res.status || !res.data) {
+                        return;
+                    }
+
+                    const data = res.data;
+                    const saldoBaru = parseInt(data.dibayar_saldo || 0, 10);
+
+                    if (data.denda_bulan_ini !== undefined) {
+                        this.denda.bulanIni = this.formatAngka(data.denda_bulan_ini);
+                    }
+
+                    this.denda.total = this.formatAngka(data.total_denda_ytd);
+                    this.denda.dibayar = this.formatAngka(data.total_dibayar);
+                    this.denda.cash = this.formatAngka(data.dibayar_cash);
+                    this.denda.poin = this.formatAngka(data.dibayar_poin);
+                    this.denda.saldo = this.formatAngka(saldoBaru);
+                    this.denda.saldoRaw = saldoBaru;
+                    this.denda.sisa = this.formatAngka(data.sisa_denda);
+                })
+                .catch(() => {});
+        }
+    }));
+});
 </script>
 @endsection

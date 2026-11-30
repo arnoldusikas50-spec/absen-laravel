@@ -71,6 +71,8 @@
 
 @section('content')
 
+<div x-data="kalenderPage" style="display: contents">
+
 <!-- ── Top App Bar ──────────────────────────────────────── -->
 <div class="top-app-bar px-4 flex items-center justify-between border-b border-slate-100 shadow-xs">
     <div class="flex items-center gap-2.5">
@@ -173,16 +175,16 @@
 
     <!-- ── Filter Category Tabs ───────────────────────────── -->
     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-        <button type="button" onclick="setFilter('ALL', this)" class="cat-pill active px-3 py-1.5 rounded-full text-xs font-bold transition-all bg-blue-600 text-white shadow-2xs shrink-0 cursor-pointer">
+        <button type="button" @click="setFilter('ALL')" :class="filter === 'ALL' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs shrink-0 cursor-pointer">
             Semua (<span id="count-all">0</span>)
         </button>
-        <button type="button" onclick="setFilter('EVENT', this)" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-2xs shrink-0 cursor-pointer">
+        <button type="button" @click="setFilter('EVENT')" :class="filter === 'EVENT' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs shrink-0 cursor-pointer">
             Agenda
         </button>
-        <button type="button" onclick="setFilter('LIBUR', this)" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-2xs shrink-0 cursor-pointer">
+        <button type="button" @click="setFilter('LIBUR')" :class="filter === 'LIBUR' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs shrink-0 cursor-pointer">
             Hari Libur
         </button>
-        <button type="button" onclick="setFilter('UJIAN', this)" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-2xs shrink-0 cursor-pointer">
+        <button type="button" @click="setFilter('UJIAN')" :class="filter === 'UJIAN' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'" class="cat-pill px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs shrink-0 cursor-pointer">
             Ujian
         </button>
     </div>
@@ -244,6 +246,7 @@
     </div>
 </div>
 
+</div>
 @endsection
 
 @section('scripts')
@@ -300,18 +303,21 @@ function goToToday() {
     loadEvents();
 }
 
-function setFilter(tipe, btnEl) {
+// Alpine memegang tampilan pil filter; renderer tetap memakai activeFilter.
+window.kalenderSetFilter = function (tipe) {
     activeFilter = tipe;
-    document.querySelectorAll('.cat-pill').forEach(el => {
-        el.classList.remove('bg-blue-600', 'text-white');
-        el.classList.add('bg-white', 'border', 'border-slate-200', 'text-slate-600');
-    });
-    if (btnEl) {
-        btnEl.classList.remove('bg-white', 'border', 'border-slate-200', 'text-slate-600');
-        btnEl.classList.add('bg-blue-600', 'text-white');
-    }
     renderEvents();
-}
+};
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('kalenderPage', () => ({
+        filter: 'ALL',
+        setFilter(tipe) {
+            this.filter = tipe;
+            window.kalenderSetFilter(tipe);
+        }
+    }));
+});
 
 function resetDateSelection() {
     selectedDate = null;

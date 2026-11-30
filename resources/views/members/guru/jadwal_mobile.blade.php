@@ -113,6 +113,8 @@
 
 @section('content')
 
+<div x-data="jadwalPage" style="display: contents">
+
 <!-- ── Top App Bar ──────────────────────────────────────── -->
 <div class="top-app-bar px-4 flex items-center justify-between border-b border-slate-100 shadow-xs sticky top-0 z-30">
     <div class="flex items-center gap-2.5">
@@ -125,7 +127,7 @@
         </div>
     </div>
     <div>
-        <button type="button" id="btnHeaderTambah" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-xs font-bold transition-all active:scale-95 border border-blue-100/80 cursor-pointer">
+        <button type="button" id="btnHeaderTambah" @click="headerAdd()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-full text-xs font-bold transition-all active:scale-95 border border-blue-100/80 cursor-pointer">
             <i class="bi bi-plus-lg text-xs font-bold"></i>
             <span>Jadwal Mandiri</span>
         </button>
@@ -137,11 +139,11 @@
 
     <!-- ── Segmented Tab Switcher ────────────────────────── -->
     <div class="bg-slate-100/90 p-1 rounded-2xl flex items-center gap-1 border border-slate-200/60 shadow-inner">
-        <button type="button" id="tabBtnKbm" class="flex-1 py-2 rounded-xl text-xs font-bold text-center transition-all bg-white text-blue-700 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" id="tabBtnKbm" @click="showTab('kbm')" :class="tab === 'kbm' ? 'bg-white text-blue-700 shadow-sm font-bold' : 'text-slate-500 font-semibold'" class="flex-1 py-2 rounded-xl text-xs text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer">
             <i class="bi bi-calendar3 text-sm"></i>
             <span>Jadwal Harian (KBM)</span>
         </button>
-        <button type="button" id="tabBtnMandiri" class="flex-1 py-2 rounded-xl text-xs font-semibold text-center transition-all text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" id="tabBtnMandiri" @click="showTab('mandiri')" :class="tab === 'mandiri' ? 'bg-white text-blue-700 shadow-sm font-bold' : 'text-slate-500 font-semibold'" class="flex-1 py-2 rounded-xl text-xs text-center transition-all hover:text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
             <i class="bi bi-person-workspace text-sm"></i>
             <span>Jadwal Mandiri</span>
             <span class="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-700" id="mandiriCountBadge">{{ count($jadwal_pribadi ?? []) }}</span>
@@ -151,7 +153,7 @@
     <!-- ══════════════════════════════════════════════════════ -->
     <!-- TAB 1: JADWAL HARIAN KBM                               -->
     <!-- ══════════════════════════════════════════════════════ -->
-    <div id="sectionKbm" class="space-y-3.5">
+    <div id="sectionKbm" class="space-y-3.5" x-show="tab === 'kbm'">
 
         <!-- Day Selector Chips -->
         <div>
@@ -164,10 +166,12 @@
                     $isToday = ((int)$k === (int)date('N'));
                 ?>
                 <button type="button" 
-                        class="day-chip-btn {{ $k == $today ? 'active' : '' }} {{ $isToday ? 'is-today-chip' : '' }}" 
+                        @click="selectDay('{{ $k }}')"
+                        :class="day === '{{ $k }}' ? 'active' : ''"
+                        class="day-chip-btn {{ $isToday ? 'is-today-chip' : '' }}" 
                         data-day="{{ $k }}" 
                         role="tab" 
-                        aria-selected="{{ $k == $today ? 'true' : 'false' }}">
+                        :aria-selected="day === '{{ $k }}' ? 'true' : 'false'">
                     <span>{{ $v }}</span>
                     <?php if ($isToday): ?>
                         <span class="w-1.5 h-1.5 rounded-full {{ $k == $today ? 'bg-white' : 'bg-blue-600' }}"></span>
@@ -216,7 +220,7 @@
                 </span>
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-[10px]" id="activeDayChip">
                     <i class="bi bi-calendar2-day text-[10px]"></i>
-                    <span id="activeDayLabel">-</span>
+                    <span id="activeDayLabel" x-text="dayLabel">-</span>
                 </span>
             </div>
         </div>
@@ -246,7 +250,7 @@
     <!-- ══════════════════════════════════════════════════════ -->
     <!-- TAB 2: JADWAL MANDIRI SAYA                             -->
     <!-- ══════════════════════════════════════════════════════ -->
-    <div id="sectionMandiri" class="space-y-3 hidden">
+    <div id="sectionMandiri" class="space-y-3" x-show="tab === 'mandiri'" x-cloak>
         <!-- Info Banner -->
         <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-3.5 flex items-start gap-3">
             <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -261,7 +265,7 @@
         </div>
 
         <!-- Add Button -->
-        <button type="button" id="btnTambahJadwalPribadi" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-2xl text-xs font-bold shadow-sm shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
+        <button type="button" id="btnTambahJadwalPribadi" @click="openPribadiForm()" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-2xl text-xs font-bold shadow-sm shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
             <i class="bi bi-plus-circle-fill text-sm"></i>
             <span>Tambah Jadwal Mandiri Baru</span>
         </button>
@@ -518,6 +522,7 @@
     </div>
 </template>
 
+</div>
 @endsection
 
 @section('scripts')
@@ -574,15 +579,6 @@
     function getClassName(id) {
         const k = String(id);
         return (allKelas && allKelas[k]) ? allKelas[k] : id;
-    }
-
-    function updateActiveDayUI() {
-        el('activeDayLabel').textContent = dayLabels[scheduleState.day] || '-';
-        $$('.day-chip-btn').forEach(function (btn) {
-            const isActive = String(btn.dataset.day) === String(scheduleState.day);
-            btn.classList.toggle('active', isActive);
-            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        });
     }
 
     function rebuildFilterOptions() {
@@ -646,7 +642,6 @@
         }).then((res) => {
                 el('skeleton-container').style.display = 'none';
                 scheduleState.day = String(day);
-                updateActiveDayUI();
                 if (res && res.status) {
                     ingestJadwal(res.data);
                 } else {
@@ -797,72 +792,50 @@
     }
 
     // Script berada di akhir body — DOM sudah siap.
-    updateActiveDayUI();
     rebuildFilterOptions();
     loadJadwal(currentDaySelected);
 
-    const tabBtnKbm = el('tabBtnKbm');
-    const tabBtnMandiri = el('tabBtnMandiri');
-    const btnHeaderTambah = el('btnHeaderTambah');
-    const sectionKbm = el('sectionKbm');
-    const sectionMandiri = el('sectionMandiri');
-
-    function showTab(which) {
-        const kbmActive = 'bg-white text-blue-700 shadow-sm font-bold';
-        const kbmInactive = 'text-slate-500 font-semibold';
-        if (which === 'kbm') {
-            tabBtnKbm.classList.add(...kbmActive.split(' '));
-            tabBtnKbm.classList.remove(...kbmInactive.split(' '));
-            tabBtnMandiri.classList.remove(...kbmActive.split(' '));
-            tabBtnMandiri.classList.add(...kbmInactive.split(' '));
-            sectionKbm.classList.remove('hidden');
-            sectionMandiri.classList.add('hidden');
-        } else {
-            tabBtnMandiri.classList.add(...kbmActive.split(' '));
-            tabBtnMandiri.classList.remove(...kbmInactive.split(' '));
-            tabBtnKbm.classList.remove(...kbmActive.split(' '));
-            tabBtnKbm.classList.add(...kbmInactive.split(' '));
-            sectionMandiri.classList.remove('hidden');
-            sectionKbm.classList.add('hidden');
-        }
+    // Alpine page shell: tab, chip hari, dan tombol tambah. Kartu jadwal
+    // tetap dirender oleh skrip ini.
+    window.jadwalPickDay = function (day) {
+        currentDaySelected = String(day);
+        scheduleState.query = '';
+        scheduleState.filterKelas = '';
+        scheduleState.filterMapel = '';
+        el('searchInput').value = '';
+        el('filterKelas').value = '';
+        el('filterMapel').value = '';
+        loadJadwal(currentDaySelected);
         if (typeof haptic === 'function') haptic();
-    }
+    };
 
-    // Segmented Tab Switcher
-    if (tabBtnKbm) tabBtnKbm.addEventListener('click', () => showTab('kbm'));
-
-    if (tabBtnMandiri) {
-        tabBtnMandiri.addEventListener('click', () => showTab('mandiri'));
-    }
-    if (btnHeaderTambah) {
-        btnHeaderTambah.addEventListener('click', function (e) {
-            if (sectionMandiri && !sectionMandiri.classList.contains('hidden')) {
-                // If already on mandiri tab, open modal directly
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('jadwalPage', () => ({
+            tab: 'kbm',
+            day: String(currentDaySelected),
+            get dayLabel() {
+                return dayLabels[this.day] || '-';
+            },
+            showTab(which) {
+                this.tab = which;
+                if (typeof haptic === 'function') haptic();
+            },
+            headerAdd() {
+                if (this.tab === 'mandiri') {
+                    this.openPribadiForm();
+                    return;
+                }
+                this.showTab('mandiri');
+            },
+            openPribadiForm() {
                 resetPribadiForm();
                 twModalShow('#modalJadwalPribadi');
-                return;
+            },
+            selectDay(day) {
+                this.day = String(day);
+                window.jadwalPickDay(this.day);
             }
-            showTab('mandiri');
-        });
-    }
-
-    // Day Selector Button
-    $$('.day-chip-btn').forEach((btn) => {
-        btn.addEventListener('click', function () {
-            $$('.day-chip-btn').forEach((b) => b.classList.remove('active'));
-            this.classList.add('active');
-            currentDaySelected = this.dataset.day;
-
-            scheduleState.query = '';
-            scheduleState.filterKelas = '';
-            scheduleState.filterMapel = '';
-            el('searchInput').value = '';
-            el('filterKelas').value = '';
-            el('filterMapel').value = '';
-
-            loadJadwal(currentDaySelected);
-            if (typeof haptic === 'function') haptic();
-        });
+        }));
     });
 
     // Search Input
@@ -915,11 +888,6 @@
         el('jp_id_kelas').value = '';
         el('jp_ruangan').value = '';
     }
-
-    el('btnTambahJadwalPribadi').addEventListener('click', function () {
-        resetPribadiForm();
-        twModalShow('#modalJadwalPribadi');
-    });
 
     // Edit Personal Schedule
     const myScheduleList = el('myScheduleList');

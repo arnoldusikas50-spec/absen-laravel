@@ -6,7 +6,7 @@
  *  - Aset statis same-origin (/assets/, /icons/): StaleWhileRevalidate (< 1 hari)
  *  - POST / API check-in-out / Realtime data: diabaikan (network only)
  */
-const CACHE_VERSION = 'presensi-v9';
+const CACHE_VERSION = 'presensi-v11';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000; // Batas umur cache: 1 hari (24 jam)
