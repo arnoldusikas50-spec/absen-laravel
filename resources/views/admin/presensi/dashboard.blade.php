@@ -179,7 +179,7 @@ $kpi = [
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ asset('assets/plugins/chart.js/chart.umd.min.js') }}"></script>
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('dashboardPresensi', () => ({
@@ -195,7 +195,7 @@ document.addEventListener('alpine:init', () => {
             };
 
             // Chart.js dimuat oleh <script> klasik di atas (sebelum modul Alpine).
-            // Bila CDN gagal, panel tetap tampil tanpa grafik, bukan error JS.
+            // Bila library gagal termuat, panel tetap tampil tanpa grafik, bukan error JS.
             if (typeof window.Chart === 'undefined') {
                 return;
             }

@@ -543,7 +543,6 @@
         <div style="text-align:center">
             <a href="{{ url('presensi/google') }}" class="google-link">
                 <img src="{{ asset('assets/img/google-icon.svg') }}"
-                     onerror="this.src='https://www.svgrepo.com/show/475656/google-color.svg'"
                      width="16" height="16" alt="">
                 <span>Masuk dengan Google</span>
             </a>

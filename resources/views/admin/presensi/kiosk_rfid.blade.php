@@ -19,9 +19,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Font Awesome 6 Icons & SweetAlert2 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Ikon lokal (Lucide mask) & SweetAlert2 -->
     @vite(['resources/css/app.css'])
+    <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
 
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
@@ -185,20 +185,20 @@
             <!-- Tombol Aksi (kanan atas di mobile, paling kanan di desktop) -->
             <div class="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button type="button" id="btn-toggle-sound" onclick="toggleSound()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Suara Bel" aria-label="Nyalakan atau matikan suara bel">
-                    <i id="icon-sound" class="fa-solid fa-volume-high text-emerald-400 text-xs sm:text-sm"></i>
+                    <i id="icon-sound" class="bi bi-volume-up-fill text-emerald-400 text-xs sm:text-sm"></i>
                 </button>
 
                 <button type="button" onclick="toggleFullscreen()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Layar Penuh" aria-label="Alihkan layar penuh">
-                    <i id="fullscreenIcon" class="fa-solid fa-expand text-xs sm:text-sm"></i>
+                    <i id="fullscreenIcon" class="bi bi-arrows-fullscreen text-xs sm:text-sm"></i>
                 </button>
 
                 <a href="{{ url('scanner') }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-cyan-400 border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Buka Scanner Kamera QR" aria-label="Buka scanner kamera QR">
-                    <i class="fa-solid fa-qrcode text-xs sm:text-sm"></i>
+                    <i class="bi bi-qr-code text-xs sm:text-sm"></i>
                 </a>
 
                 @if(!empty($isLoggedIn))
                 <a href="{{ url('dashboard') }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white border border-rose-500/20 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Keluar" aria-label="Tutup kiosk dan kembali ke dashboard">
-                    <i class="fa-solid fa-xmark text-xs sm:text-sm"></i>
+                    <i class="bi bi-x text-xs sm:text-sm"></i>
                 </a>
                 @endif
             </div>
@@ -219,13 +219,13 @@
                 <!-- Mode Selector (Auto / Masuk / Pulang) -->
                 <div class="inline-flex p-1 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs font-semibold" id="mode-group" role="group" aria-label="Mode presensi">
                     <button type="button" class="mode-btn active px-2.5 sm:px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5" data-mode="auto" aria-pressed="true" title="Mode otomatis mengikuti jadwal">
-                        <i class="fa-solid fa-bolt text-xs" aria-hidden="true"></i> <span>Auto</span>
+                        <i class="bi bi-lightning-charge-fill text-xs" aria-hidden="true"></i> <span>Auto</span>
                     </button>
                     <button type="button" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-400 hover:text-white transition-all flex items-center gap-1.5" data-mode="masuk" aria-pressed="false" title="Paksa absen masuk">
-                        <i class="fa-solid fa-arrow-right-to-bracket text-xs" aria-hidden="true"></i> <span>Masuk</span>
+                        <i class="bi bi-box-arrow-in-right text-xs" aria-hidden="true"></i> <span>Masuk</span>
                     </button>
                     <button type="button" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-400 hover:text-white transition-all flex items-center gap-1.5" data-mode="pulang" aria-pressed="false" title="Paksa absen pulang">
-                        <i class="fa-solid fa-arrow-right-from-bracket text-xs" aria-hidden="true"></i> <span>Pulang</span>
+                        <i class="bi bi-box-arrow-right text-xs" aria-hidden="true"></i> <span>Pulang</span>
                     </button>
                 </div>
             </div>
@@ -252,17 +252,17 @@
                     <div>
                         @if(!empty($qr_window))
                         <span class="px-3 py-1 rounded-full bg-slate-900/70 border border-slate-800 text-slate-400 font-mono-num text-[11px] inline-flex items-center gap-1.5 shadow-sm">
-                            <i class="fa-regular fa-clock text-[10px] text-teal-400"></i> {{ $qr_window }}
+                            <i class="bi bi-clock text-[10px] text-teal-400"></i> {{ $qr_window }}
                         </span>
                         @endif
                     </div>
 
                     <div class="flex items-center gap-2 font-mono-num text-[11px] text-slate-400">
                         <span id="gps-chip" class="px-2.5 py-1 rounded-full bg-slate-900/70 text-slate-400 text-[10px] font-bold border border-slate-700/80">
-                            <i class="fa-solid fa-location-dot mr-1"></i> GPS…
+                            <i class="bi bi-geo-alt-fill mr-1"></i> GPS…
                         </span>
                         <span id="nfc-chip" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold border border-emerald-500/30">
-                            <i class="fa-solid fa-wifi mr-1"></i> NFC
+                            <i class="bi bi-wifi mr-1"></i> NFC
                         </span>
                         <span id="reader-status-pill" class="px-3 py-1 rounded-full bg-slate-900/80 text-slate-300 border border-slate-700/80 flex items-center gap-1.5 shadow-sm">
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -285,7 +285,7 @@
                         <!-- Tap Card Button / Emblem -->
                         <div class="w-36 sm:w-40 py-4 sm:py-5 rounded-3xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-cyan-400 text-slate-950 shadow-[0_0_45px_rgba(20,184,166,0.6)] flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 transform active:scale-95 hover:scale-105 hover:shadow-[0_0_65px_rgba(20,184,166,0.85)] z-10 border border-teal-200/50">
                             <div class="text-2xl font-black mb-0.5 flex items-center justify-center text-slate-950">
-                                <span>((&nbsp;</span><i class="fa-solid fa-wifi rotate-90 text-xl inline-block -mx-1"></i><span>&nbsp;))</span>
+                                <span>((&nbsp;</span><i class="bi bi-wifi rotate-90 text-xl inline-block -mx-1"></i><span>&nbsp;))</span>
                             </div>
                             <span class="text-[11px] font-black tracking-widest uppercase text-slate-950">TAP CARD</span>
                         </div>
@@ -302,10 +302,10 @@
 
                     <div class="flex flex-wrap items-center justify-center gap-2">
                         <button type="button" id="btn-enable-nfc" onclick="startNfcScan()" class="hidden items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-300/60 text-xs font-bold transition-all shadow-md hover:scale-105 active:scale-95">
-                            <i class="fa-solid fa-wifi"></i> Aktifkan Sensor NFC
+                            <i class="bi bi-wifi"></i> Aktifkan Sensor NFC
                         </button>
                         <button type="button" onclick="promptManualUid()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 text-xs font-semibold transition-all shadow-md hover:scale-105 active:scale-95">
-                            <i class="fa-solid fa-keyboard text-slate-400"></i> Input Manual
+                            <i class="bi bi-keyboard text-slate-400"></i> Input Manual
                         </button>
                     </div>
                 </div>
@@ -318,7 +318,7 @@
                     <!-- Banner Status Kehadiran -->
                     <div id="statusBanner" class="w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between font-bold text-sm sm:text-base transition-colors shadow-lg">
                         <div class="flex items-center gap-2.5 sm:gap-3">
-                            <i id="statusIcon" class="fa-solid fa-circle-check text-xl"></i>
+                            <i id="statusIcon" class="bi bi-check-circle-fill text-xl"></i>
                             <span id="statusText">ABSEN MASUK BERHASIL</span>
                         </div>
                         <span id="scanTimestamp" class="font-mono-num text-xs sm:text-sm px-2.5 py-1 rounded-lg bg-black/20">07:05:12 WITA</span>
@@ -331,7 +331,7 @@
                             <img id="personPhoto" src="{{ asset('assets/img/siswa.png') }}" alt="Foto"
                                  class="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl object-cover border-2 border-slate-700 shadow-xl bg-slate-800">
                             <div id="photoBadge" class="absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900">
-                                <i id="photoBadgeIcon" class="fa-solid fa-check text-sm"></i>
+                                <i id="photoBadgeIcon" class="bi bi-check-lg text-sm"></i>
                             </div>
                         </div>
 
@@ -387,7 +387,7 @@
                 <!-- ────────────────────────────────────────────── -->
                 <div id="errorView" class="hidden flex-col items-center text-center z-10 max-w-md mx-auto my-auto py-4">
                     <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-rose-500/10 border border-rose-500/30 text-rose-500 flex items-center justify-center text-4xl sm:text-5xl mb-4 shadow-lg shadow-rose-500/15">
-                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <i class="bi bi-exclamation-triangle"></i>
                     </div>
                     <h2 id="errorTitle" class="text-xl sm:text-2xl font-bold text-white mb-2">Kartu Tidak Terdaftar!</h2>
                     <p id="errorUidLine" class="text-slate-400 text-xs sm:text-sm mb-3">
@@ -411,7 +411,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TOTAL HADIR</span>
-                        <i class="fa-solid fa-users text-emerald-400 text-sm"></i>
+                        <i class="bi bi-people text-emerald-400 text-sm"></i>
                     </div>
                     <div id="statTotalHadir" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white font-mono-num">
                         {{ $stats['hadir'] ?? 0 }}
@@ -423,7 +423,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TEPAT WAKTU</span>
-                        <i class="fa-solid fa-square-check text-teal-400 text-sm"></i>
+                        <i class="bi bi-check2-square text-teal-400 text-sm"></i>
                     </div>
                     <div id="statTepatWaktu" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-teal-400 font-mono-num">
                         {{ max(0, ($stats['hadir'] ?? 0) - ($stats['terlambat'] ?? 0)) }}
@@ -435,7 +435,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TERLAMBAT</span>
-                        <i class="fa-solid fa-clock-rotate-left text-amber-400 text-sm"></i>
+                        <i class="bi bi-clock-history text-amber-400 text-sm"></i>
                     </div>
                     <div id="statTerlambat" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-amber-400 font-mono-num">
                         {{ $stats['terlambat'] ?? 0 }}
@@ -447,7 +447,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>SUDAH PULANG</span>
-                        <i class="fa-solid fa-arrow-right-from-bracket text-blue-400 text-sm"></i>
+                        <i class="bi bi-box-arrow-right text-blue-400 text-sm"></i>
                     </div>
                     <div id="statSudahPulang" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-blue-400 font-mono-num">
                         {{ $stats['keluar'] ?? 0 }}
@@ -461,7 +461,7 @@
             <div class="flex-1 glass-card rounded-3xl p-4 sm:p-5 flex flex-col min-h-[360px] sm:min-h-[400px]">
                 <div class="flex items-center justify-between pb-3.5 border-b border-slate-800">
                     <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-tower-broadcast text-emerald-400 text-sm" aria-hidden="true"></i>
+                        <i class="bi bi-broadcast text-emerald-400 text-sm" aria-hidden="true"></i>
                         <h3 class="font-bold text-white text-sm sm:text-base m-0">Aktivitas Tap Terkini</h3>
                     </div>
                     <span class="text-[11px] font-semibold bg-slate-800/80 text-slate-300 px-2.5 py-1 rounded-full border border-slate-700/80 flex items-center gap-1.5">
@@ -473,7 +473,7 @@
                 <!-- Feed Container -->
                 <div id="attendanceLogList" class="flex-1 overflow-y-auto space-y-2.5 pt-3.5 pr-1 max-h-[380px] sm:max-h-[420px]">
                     <div id="empty-feed-placeholder" class="py-12 text-center text-xs text-slate-500">
-                        <i class="fa-solid fa-inbox text-2xl mb-1.5 block text-slate-600"></i>
+                        <i class="bi bi-inbox text-2xl mb-1.5 block text-slate-600"></i>
                         Belum ada aktivitas presensi hari ini
                     </div>
                 </div>
@@ -492,10 +492,10 @@
         </div>
         <div class="flex items-center gap-3 text-[11px]">
             <span class="hidden lg:inline-flex items-center gap-1.5 text-slate-500">
-                <i class="fa-solid fa-keyboard"></i> F layar penuh &middot; M mode &middot; S suara
+                <i class="bi bi-keyboard"></i> F layar penuh &middot; M mode &middot; S suara
             </span>
             <span class="flex items-center gap-1.5 text-emerald-400">
-                <i class="fa-solid fa-wifi"></i> Online
+                <i class="bi bi-wifi"></i> Online
             </span>
         </div>
     </footer>
@@ -603,8 +603,8 @@
         // walau suara sudah dimatikan pada sesi sebelumnya).
         function syncSoundIcon() {
             el('icon-sound').className = soundEnabled
-                ? 'fa-solid fa-volume-high text-emerald-400 text-xs sm:text-sm'
-                : 'fa-solid fa-volume-xmark text-slate-500 text-xs sm:text-sm';
+                ? 'bi bi-volume-up-fill text-emerald-400 text-xs sm:text-sm'
+                : 'bi bi-volume-mute-fill text-slate-500 text-xs sm:text-sm';
             const btn = el('btn-toggle-sound');
             btn.title = soundEnabled ? 'Suara bel aktif' : 'Suara bel mati';
             btn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
@@ -727,16 +727,16 @@
             const chip = el('gps-chip');
             if (kioskLoc.lat === null) {
                 chip.className = 'px-2.5 py-1 rounded-full bg-slate-900/70 text-slate-400 text-[10px] font-bold border border-slate-700/80';
-                chip.innerHTML = '<i class="fa-solid fa-location-dot mr-1"></i> GPS…';
+                chip.innerHTML = '<i class="bi bi-geo-alt-fill mr-1"></i> GPS…';
             } else {
                 chip.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold border border-emerald-500/30';
-                chip.innerHTML = '<i class="fa-solid fa-location-dot mr-1"></i> GPS ±' + Math.round(kioskLoc.accuracy || 0) + 'm';
+                chip.innerHTML = '<i class="bi bi-geo-alt-fill mr-1"></i> GPS ±' + Math.round(kioskLoc.accuracy || 0) + 'm';
             }
         }
 
         function startGpsWatch() {
             if (!('geolocation' in navigator)) {
-                el('gps-chip').innerHTML = '<i class="fa-solid fa-location-dot mr-1"></i> Tanpa GPS';
+                el('gps-chip').innerHTML = '<i class="bi bi-geo-alt-fill mr-1"></i> Tanpa GPS';
                 return;
             }
             try {
@@ -749,7 +749,7 @@
                         if (kioskLoc.lat === null) {
                             el('gps-chip')
                                 .className = 'px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 text-[10px] font-bold border border-rose-500/30';
-                            el('gps-chip').innerHTML = '<i class="fa-solid fa-location-dot mr-1"></i> GPS ditolak';
+                            el('gps-chip').innerHTML = '<i class="bi bi-geo-alt-fill mr-1"></i> GPS ditolak';
                         } else {
                             updateGpsPill();
                         }
@@ -883,10 +883,10 @@
                 container.className = 'flex-1 glass-panel state-info border-2 border-blue-500/70 rounded-3xl p-6 sm:p-8 md:p-9 flex flex-col items-center justify-between relative overflow-hidden transition-all duration-300 shadow-2xl shadow-blue-500/15 min-h-[400px] sm:min-h-[480px]';
                 glow.className = 'absolute inset-0 bg-gradient-to-b from-blue-500/15 to-transparent pointer-events-none';
                 statusBanner.className = 'w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between font-bold text-sm sm:text-base bg-blue-500/20 text-blue-300 border border-blue-500/30';
-                statusIcon.className = 'fa-solid fa-house-circle-check text-xl text-blue-400';
+                statusIcon.className = 'bi bi-house-door text-xl text-blue-400';
                 statusText.textContent = `ABSEN PULANG ${isGuru ? 'GURU' : 'SISWA'} TERCATAT`;
                 photoBadge.className = 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900';
-                photoBadgeIcon.className = 'fa-solid fa-house text-sm';
+                photoBadgeIcon.className = 'bi bi-house text-sm';
                 personNote.className = 'font-semibold text-blue-400 text-xs sm:text-sm m-0';
                 personNote.textContent = 'Absen Pulang Selesai';
                 playBeepSound('success');
@@ -895,10 +895,10 @@
                 container.className = 'flex-1 glass-panel state-warning border-2 border-amber-500/70 rounded-3xl p-6 sm:p-8 md:p-9 flex flex-col items-center justify-between relative overflow-hidden transition-all duration-300 shadow-2xl shadow-amber-500/15 min-h-[400px] sm:min-h-[480px]';
                 glow.className = 'absolute inset-0 bg-gradient-to-b from-amber-500/15 to-transparent pointer-events-none';
                 statusBanner.className = 'w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between font-bold text-sm sm:text-base bg-amber-500/20 text-amber-300 border border-amber-500/30';
-                statusIcon.className = 'fa-solid fa-clock text-xl text-amber-400';
+                statusIcon.className = 'bi bi-clock text-xl text-amber-400';
                 statusText.textContent = `ABSEN MASUK ${isGuru ? 'GURU' : 'SISWA'} (TERLAMBAT)`;
                 photoBadge.className = 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900';
-                photoBadgeIcon.className = 'fa-solid fa-clock text-sm';
+                photoBadgeIcon.className = 'bi bi-clock text-sm';
                 personNote.className = 'font-semibold text-amber-400 text-xs sm:text-sm m-0';
                 personNote.textContent = `Terlambat (${telatMenit} Menit)`;
                 playBeepSound('warning');
@@ -906,10 +906,10 @@
                 container.className = 'flex-1 glass-panel state-success border-2 border-emerald-500/70 rounded-3xl p-6 sm:p-8 md:p-9 flex flex-col items-center justify-between relative overflow-hidden transition-all duration-300 shadow-2xl shadow-emerald-500/15 min-h-[400px] sm:min-h-[480px]';
                 glow.className = 'absolute inset-0 bg-gradient-to-b from-emerald-500/15 to-transparent pointer-events-none';
                 statusBanner.className = 'w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between font-bold text-sm sm:text-base bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-                statusIcon.className = 'fa-solid fa-circle-check text-xl text-emerald-400';
+                statusIcon.className = 'bi bi-check-circle-fill text-xl text-emerald-400';
                 statusText.textContent = `ABSEN MASUK ${isGuru ? 'GURU' : 'SISWA'} BERHASIL`;
                 photoBadge.className = 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900';
-                photoBadgeIcon.className = 'fa-solid fa-check text-sm';
+                photoBadgeIcon.className = 'bi bi-check-lg text-sm';
                 personNote.className = 'font-semibold text-emerald-400 text-xs sm:text-sm m-0';
                 personNote.textContent = 'Hadir Tepat Waktu';
                 playBeepSound('success');
@@ -1040,7 +1040,7 @@
             if (!attendanceLogs || attendanceLogs.length === 0) {
                 container.innerHTML = `
                     <div id="empty-feed-placeholder" class="py-12 text-center text-xs text-slate-500">
-                        <i class="fa-solid fa-inbox text-2xl mb-1.5 block text-slate-600"></i>
+                        <i class="bi bi-inbox text-2xl mb-1.5 block text-slate-600"></i>
                         Belum ada aktivitas presensi hari ini
                     </div>
                 `;
@@ -1224,7 +1224,7 @@
                 input: 'text',
                 inputAttributes: { autocapitalize: 'characters', autocomplete: 'off', placeholder: 'Ketik UID atau nomor...' },
                 showCancelButton: true,
-                confirmButtonText: '<i class="fa-solid fa-check mr-1"></i> Proses',
+                confirmButtonText: '<i class="bi bi-check-lg mr-1"></i> Proses',
                 cancelButtonText: 'Batal',
                 background: '#0a0f1d',
                 color: '#f8fafc',
@@ -1243,10 +1243,10 @@
             const icon = document.getElementById('fullscreenIcon');
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(() => {});
-                if (icon) icon.className = 'fa-solid fa-compress text-xs sm:text-sm';
+                if (icon) icon.className = 'bi bi-arrows-angle-contract text-xs sm:text-sm';
             } else {
                 if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-                if (icon) icon.className = 'fa-solid fa-expand text-xs sm:text-sm';
+                if (icon) icon.className = 'bi bi-arrows-fullscreen text-xs sm:text-sm';
             }
         };
 

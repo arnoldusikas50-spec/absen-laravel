@@ -115,7 +115,7 @@
 
                     <a href="{{ url('presensi/google') }}"
                         class="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border-[1.5px] border-slate-200 bg-white text-sm font-semibold text-slate-700 no-underline shadow-xs transition-all hover:-translate-y-px hover:border-slate-300 hover:bg-slate-50">
-                        <img src="https://www.svgrepo.com/show/475656/google-color.svg" width="19" height="19" alt="Google">
+                        <img src="{{ asset('assets/img/google-icon.svg') }}" width="19" height="19" alt="Google">
                         <span>Masuk dengan Google</span>
                     </a>
                 @endif

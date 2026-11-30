@@ -303,7 +303,7 @@ $pageConfig = [
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
 <script>
 // Didaftarkan sebagai fungsi global agar tetap tersedia walau Alpine sudah berjalan
 // lebih dulu (mis. saat skrip ini dieksekusi setelah alpine:init).

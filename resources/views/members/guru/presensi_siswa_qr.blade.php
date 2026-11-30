@@ -958,7 +958,7 @@ $csrfHash  = csrf_token();
 
 @section('scripts')
 <!-- html5-qrcode library -->
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ asset('assets/plugins/html5-qrcode/html5-qrcode.min.js') }}"></script>
 <script src="{{ url('assets/js/wita-clock.js?v=' . (@filemtime(public_path() . '/' . 'assets/js/wita-clock.js') ?: time())) }}"></script>
 
 <script>

@@ -1,7 +1,6 @@
 @extends('layouts.main')
 
 @section('styles')
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
 <style>
     #kalender.fc { --fc-border-color: #e2e8f0; font-size: .8125rem; }
     #kalender .fc-toolbar { gap: .5rem; flex-wrap: wrap; }
@@ -849,8 +848,7 @@
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
+<script src="{{ asset('assets/plugins/fullcalendar/index.global.min.js') }}"></script>
 <script>
 document.addEventListener('alpine:init', () => {
     const state = { calendar: null, feedEvents: [], feedLoaded: false };

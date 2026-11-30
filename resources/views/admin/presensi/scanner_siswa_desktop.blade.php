@@ -19,9 +19,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Font Awesome 6 Icons & SweetAlert2 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Ikon lokal (Lucide mask) & SweetAlert2 -->
     @vite(['resources/css/app.css'])
+    <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
 
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
@@ -307,20 +307,20 @@
             <!-- Tombol Aksi -->
             <div class="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button type="button" id="btn-open-audio" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Pengaturan Suara" aria-label="Buka pengaturan suara">
-                    <i id="header-audio-icon" class="fa-solid fa-volume-high text-emerald-400 text-xs sm:text-sm"></i>
+                    <i id="header-audio-icon" class="bi bi-volume-up-fill text-emerald-400 text-xs sm:text-sm"></i>
                 </button>
 
                 <button type="button" id="btn-fullscreen" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Layar Penuh" aria-label="Alihkan layar penuh">
-                    <i id="fullscreenIcon" class="fa-solid fa-expand text-xs sm:text-sm"></i>
+                    <i id="fullscreenIcon" class="bi bi-arrows-fullscreen text-xs sm:text-sm"></i>
                 </button>
 
                 <a href="{{ url('kiosk') }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-cyan-400 border border-slate-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Buka Terminal Kiosk RFID / NFC" aria-label="Buka terminal kiosk RFID">
-                    <i class="fa-solid fa-wifi rotate-90 text-xs sm:text-sm"></i>
+                    <i class="bi bi-wifi rotate-90 text-xs sm:text-sm"></i>
                 </a>
 
                 @if(!empty($isLoggedIn))
                 <a href="{{ url('admin/presensi') }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white border border-rose-500/20 flex items-center justify-center transition-all hover:scale-105 active:scale-95" title="Keluar" aria-label="Tutup scanner dan kembali ke panel admin">
-                    <i class="fa-solid fa-xmark text-xs sm:text-sm"></i>
+                    <i class="bi bi-x text-xs sm:text-sm"></i>
                 </a>
                 @endif
             </div>
@@ -335,13 +335,13 @@
 
                 <div class="inline-flex p-1 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs font-semibold" id="mode-group" role="group" aria-label="Mode presensi">
                     <button type="button" class="mode-btn active px-2.5 sm:px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5" data-mode="auto" aria-pressed="true" title="Mode otomatis mengikuti jadwal">
-                        <i class="fa-solid fa-bolt text-xs" aria-hidden="true"></i> <span>Auto</span>
+                        <i class="bi bi-lightning-charge-fill text-xs" aria-hidden="true"></i> <span>Auto</span>
                     </button>
                     <button type="button" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-400 hover:text-white transition-all flex items-center gap-1.5" data-mode="masuk" aria-pressed="false" title="Paksa absen masuk">
-                        <i class="fa-solid fa-arrow-right-to-bracket text-xs" aria-hidden="true"></i> <span>Masuk</span>
+                        <i class="bi bi-box-arrow-in-right text-xs" aria-hidden="true"></i> <span>Masuk</span>
                     </button>
                     <button type="button" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-slate-400 hover:text-white transition-all flex items-center gap-1.5" data-mode="pulang" aria-pressed="false" title="Paksa absen pulang">
-                        <i class="fa-solid fa-arrow-right-from-bracket text-xs" aria-hidden="true"></i> <span>Pulang</span>
+                        <i class="bi bi-box-arrow-right text-xs" aria-hidden="true"></i> <span>Pulang</span>
                     </button>
                 </div>
             </div>
@@ -366,14 +366,14 @@
                     <div>
                         @if(!empty($qr_window))
                         <span class="px-3 py-1 rounded-full bg-slate-900/70 border border-slate-800 text-slate-400 font-mono-num text-[11px] inline-flex items-center gap-1.5 shadow-sm">
-                            <i class="fa-regular fa-clock text-[10px] text-teal-400"></i> {{ $qr_window }}
+                            <i class="bi bi-clock text-[10px] text-teal-400"></i> {{ $qr_window }}
                         </span>
                         @endif
                     </div>
 
                     <div class="flex items-center gap-1.5 font-mono-num text-[11px] text-slate-400">
                         <span id="gps-lock-pill" class="px-2.5 py-1 rounded-full bg-slate-900/80 text-slate-300 border border-slate-700/80 inline-flex items-center gap-1.5 shadow-sm" title="Status GPS untuk geofence">
-                            <i id="gps-lock-icon" class="fa-solid fa-location-dot text-[10px] text-slate-400"></i>
+                            <i id="gps-lock-icon" class="bi bi-geo-alt-fill text-[10px] text-slate-400"></i>
                             <span id="gps-lock-text">GPS…</span>
                         </span>
                         <span id="reader-status-pill" class="px-3 py-1 rounded-full bg-slate-900/80 text-slate-300 border border-slate-700/80 flex items-center gap-1.5 shadow-sm">
@@ -405,23 +405,23 @@
                                     <select id="select-video-device" class="hud-control pr-6 appearance-none cursor-pointer" aria-label="Pilih kamera">
                                         <option value="">Deteksi kamera…</option>
                                     </select>
-                                    <i class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 text-[9px] pointer-events-none"></i>
+                                    <i class="bi bi-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 text-[9px] pointer-events-none"></i>
                                 </div>
 
                                 <button type="button" id="btn-flip-cam" class="hud-control" title="Ganti kamera depan/belakang">
-                                    <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                                    <i class="bi bi-arrow-repeat text-xs"></i>
                                     <span class="hidden sm:inline">Flip</span>
                                 </button>
 
                                 <button type="button" id="btn-desktop-torch" class="hud-control hidden" title="Lampu senter">
-                                    <i class="fa-solid fa-bolt text-xs text-amber-400"></i>
+                                    <i class="bi bi-lightning-charge-fill text-xs text-amber-400"></i>
                                     <span class="hidden sm:inline">Senter</span>
                                 </button>
                             </div>
 
                             <div class="flex items-center">
                                 <button type="button" id="btn-desktop-pause" class="hud-control" title="Jeda kamera">
-                                    <i class="fa-solid fa-pause text-xs" id="icon-pause-cam"></i>
+                                    <i class="bi bi-pause-fill text-xs" id="icon-pause-cam"></i>
                                     <span class="hidden sm:inline" id="label-pause-cam">Jeda</span>
                                 </button>
                             </div>
@@ -442,7 +442,7 @@
                         <!-- Error Overlay -->
                         <div id="camera-error-overlay" class="absolute inset-0 z-20 hidden flex-col items-center justify-center bg-slate-950/95 text-white gap-3 p-6 text-center">
                             <div class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 text-xl">
-                                <i class="fa-solid fa-video-slash"></i>
+                                <i class="bi bi-camera-video-off"></i>
                             </div>
                             <div>
                                 <h6 class="font-semibold text-sm m-0 text-white">Kamera Belum Terhubung</h6>
@@ -461,11 +461,11 @@
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mt-3.5">
                         <div class="sm:col-span-7">
                             <label for="input-barcode-scanner" class="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5 mb-1.5">
-                                <i class="fa-solid fa-barcode text-slate-500"></i>
+                                <i class="bi bi-upc-scan text-slate-500"></i>
                                 <span>Scanner Gun QR / Input Manual</span>
                             </label>
                             <div class="relative">
-                                <i class="fa-solid fa-keyboard absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none"></i>
+                                <i class="bi bi-keyboard absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none"></i>
                                 <input type="text" id="input-barcode-scanner" autocomplete="off" autofocus
                                     placeholder="Scan QR atau ketik NIS…"
                                     class="dark-input w-full pl-9 pr-24 py-2.5 text-xs font-medium">
@@ -502,7 +502,7 @@
 
                     <div id="statusBanner" class="w-full py-3.5 px-5 rounded-2xl mb-5 flex items-center justify-between gap-2 font-bold text-sm sm:text-base transition-colors shadow-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                            <i id="statusIcon" class="fa-solid fa-circle-check text-xl shrink-0"></i>
+                            <i id="statusIcon" class="bi bi-check-circle-fill text-xl shrink-0"></i>
                             <span id="statusText" class="truncate">ABSEN MASUK BERHASIL</span>
                         </div>
                         <span id="scanTimestamp" class="font-mono-num text-xs sm:text-sm px-2.5 py-1 rounded-lg bg-black/20 shrink-0">--:--:-- WITA</span>
@@ -513,7 +513,7 @@
                             <img id="personPhoto" src="{{ asset('assets/img/siswa.png') }}" alt="Foto"
                                  class="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl object-cover border-2 border-slate-700 shadow-xl bg-slate-800">
                             <div id="photoBadge" class="absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900">
-                                <i id="photoBadgeIcon" class="fa-solid fa-check text-sm"></i>
+                                <i id="photoBadgeIcon" class="bi bi-check-lg text-sm"></i>
                             </div>
                         </div>
 
@@ -567,7 +567,7 @@
                 <!-- ────────────────────────────────────────────── -->
                 <div id="errorView" class="hidden flex-col items-center text-center z-10 max-w-md mx-auto my-auto py-4">
                     <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-rose-500/10 border border-rose-500/30 text-rose-500 flex items-center justify-center text-4xl sm:text-5xl mb-4 shadow-lg shadow-rose-500/15">
-                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <i class="bi bi-exclamation-triangle"></i>
                     </div>
                     <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">Presensi Tidak Dapat Diproses</h2>
                     <p id="errorMessage" class="text-slate-400 text-xs sm:text-sm mb-2">Terjadi kesalahan.</p>
@@ -586,7 +586,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TOTAL HADIR</span>
-                        <i class="fa-solid fa-users text-emerald-400 text-sm"></i>
+                        <i class="bi bi-people text-emerald-400 text-sm"></i>
                     </div>
                     <div id="statTotalHadir" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white font-mono-num">{{ (int) ($stats['hadir'] ?? 0) }}</div>
                     <div class="text-[11px] text-emerald-400/80 mt-1 font-medium">Siswa &amp; Guru</div>
@@ -595,7 +595,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TEPAT WAKTU</span>
-                        <i class="fa-solid fa-square-check text-teal-400 text-sm"></i>
+                        <i class="bi bi-check2-square text-teal-400 text-sm"></i>
                     </div>
                     <div id="statTepatWaktu" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-teal-400 font-mono-num">{{ max(0, (int) ($stats['hadir'] ?? 0) - (int) ($stats['terlambat'] ?? 0)) }}</div>
                     <div class="text-[11px] text-teal-400/80 mt-1 font-medium">Tepat Waktu</div>
@@ -604,7 +604,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>TERLAMBAT</span>
-                        <i class="fa-solid fa-clock-rotate-left text-amber-400 text-sm"></i>
+                        <i class="bi bi-clock-history text-amber-400 text-sm"></i>
                     </div>
                     <div id="statTerlambat" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-amber-400 font-mono-num">{{ (int) ($stats['terlambat'] ?? 0) }}</div>
                     <div class="text-[11px] text-amber-400/80 mt-1 font-medium">Terlambat</div>
@@ -613,7 +613,7 @@
                 <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-lg">
                     <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-400 mb-2">
                         <span>SUDAH PULANG</span>
-                        <i class="fa-solid fa-arrow-right-from-bracket text-blue-400 text-sm"></i>
+                        <i class="bi bi-box-arrow-right text-blue-400 text-sm"></i>
                     </div>
                     <div id="statSudahPulang" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-blue-400 font-mono-num">{{ (int) ($stats['keluar'] ?? 0) }}</div>
                     <div class="text-[11px] text-blue-400/80 mt-1 font-medium">Sudah Pulang</div>
@@ -624,7 +624,7 @@
             <div class="flex-1 glass-card rounded-3xl p-4 sm:p-5 flex flex-col min-h-[360px] sm:min-h-[400px]">
                 <div class="flex items-center justify-between pb-3.5 border-b border-slate-800">
                     <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-tower-broadcast text-emerald-400 text-sm" aria-hidden="true"></i>
+                        <i class="bi bi-broadcast text-emerald-400 text-sm" aria-hidden="true"></i>
                         <h3 class="font-bold text-white text-sm sm:text-base m-0">Aktivitas Scan Terkini</h3>
                     </div>
                     <span class="text-[11px] font-semibold bg-slate-800/80 text-slate-300 px-2.5 py-1 rounded-full border border-slate-700/80 flex items-center gap-1.5">
@@ -635,7 +635,7 @@
 
                 <div id="attendanceLogList" class="flex-1 overflow-y-auto space-y-2.5 pt-3.5 pr-1 max-h-[380px] sm:max-h-[420px]">
                     <div id="empty-feed-placeholder" class="py-12 text-center text-xs text-slate-500">
-                        <i class="fa-solid fa-inbox text-2xl mb-1.5 block text-slate-600"></i>
+                        <i class="bi bi-inbox text-2xl mb-1.5 block text-slate-600"></i>
                         Belum ada aktivitas presensi hari ini
                     </div>
                 </div>
@@ -654,10 +654,10 @@
         </div>
         <div class="flex items-center gap-3 text-[11px]">
             <span class="hidden lg:inline-flex items-center gap-1.5 text-slate-500">
-                <i class="fa-solid fa-keyboard"></i> F layar penuh &middot; M mode &middot; S suara
+                <i class="bi bi-keyboard"></i> F layar penuh &middot; M mode &middot; S suara
             </span>
             <span class="flex items-center gap-1.5 text-emerald-400">
-                <i class="fa-solid fa-wifi"></i> Online
+                <i class="bi bi-wifi"></i> Online
             </span>
         </div>
     </footer>
@@ -669,11 +669,11 @@
         <div class="glass-panel w-full max-w-sm rounded-3xl p-5" role="dialog" aria-modal="true" aria-labelledby="modal-audio-title">
             <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
                 <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-volume-high text-emerald-400 text-sm"></i>
+                    <i class="bi bi-volume-up-fill text-emerald-400 text-sm"></i>
                     <h3 id="modal-audio-title" class="font-bold text-white text-sm m-0">Pengaturan Suara</h3>
                 </div>
                 <button type="button" id="btn-close-audio" class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors" aria-label="Tutup pengaturan suara">
-                    <i class="fa-solid fa-xmark text-xs"></i>
+                    <i class="bi bi-x text-xs"></i>
                 </button>
             </div>
 
@@ -699,10 +699,10 @@
                 <span class="text-[11px] text-slate-400 block mb-2">Uji Suara</span>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" data-soundtest="in" class="py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors">
-                        <i class="fa-solid fa-play text-[10px]"></i> Masuk
+                        <i class="bi bi-play-fill text-[10px]"></i> Masuk
                     </button>
                     <button type="button" data-soundtest="out" class="py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors">
-                        <i class="fa-solid fa-play text-[10px]"></i> Pulang
+                        <i class="bi bi-play-fill text-[10px]"></i> Pulang
                     </button>
                 </div>
             </div>
@@ -710,7 +710,7 @@
     </div>
 
     <!-- html5-qrcode library -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="{{ asset('assets/plugins/html5-qrcode/html5-qrcode.min.js') }}"></script>
 
     <script>
     (function () {
@@ -900,8 +900,8 @@
             const icon = document.getElementById('header-audio-icon');
             if (icon) {
                 icon.className = (soundEnabled || voiceEnabled)
-                    ? 'fa-solid fa-volume-high text-emerald-400 text-xs sm:text-sm'
-                    : 'fa-solid fa-volume-xmark text-slate-500 text-xs sm:text-sm';
+                    ? 'bi bi-volume-up-fill text-emerald-400 text-xs sm:text-sm'
+                    : 'bi bi-volume-mute-fill text-slate-500 text-xs sm:text-sm';
             }
             el('setting-sound-chime').checked = soundEnabled;
             el('setting-voice-tts').checked = voiceEnabled;
@@ -1027,10 +1027,10 @@
         // ── 4. GPS ──────────────────────────────────────
         function updateGpsPill() {
             if (kioskLoc.lat === null) {
-                el('gps-lock-icon').className = 'fa-solid fa-location-dot text-[10px] text-slate-400';
+                el('gps-lock-icon').className = 'bi bi-geo-alt-fill text-[10px] text-slate-400';
                 el('gps-lock-text').textContent = 'GPS…';
             } else {
-                el('gps-lock-icon').className = 'fa-solid fa-location-dot text-[10px] text-emerald-400';
+                el('gps-lock-icon').className = 'bi bi-geo-alt-fill text-[10px] text-emerald-400';
                 el('gps-lock-text').textContent = 'GPS ±' + Math.round(kioskLoc.accuracy || 0) + 'm';
             }
         }
@@ -1131,7 +1131,7 @@
                     isScanning = true;
                     isCameraPaused = false;
                     el('label-pause-cam').textContent = 'Jeda';
-                    el('icon-pause-cam').className = 'fa-solid fa-pause text-xs';
+                    el('icon-pause-cam').className = 'bi bi-pause-fill text-xs';
                     checkTorchSupport();
                     focusBarcodeInput();
                 })
@@ -1168,13 +1168,13 @@
                 html5QrCode.pause();
                 isCameraPaused = true;
                 el('label-pause-cam').textContent = 'Lanjut';
-                el('icon-pause-cam').className = 'fa-solid fa-play text-xs';
+                el('icon-pause-cam').className = 'bi bi-play-fill text-xs';
                 setReaderStatus('Dijeda');
             } else {
                 html5QrCode.resume();
                 isCameraPaused = false;
                 el('label-pause-cam').textContent = 'Jeda';
-                el('icon-pause-cam').className = 'fa-solid fa-pause text-xs';
+                el('icon-pause-cam').className = 'bi bi-pause-fill text-xs';
                 setReaderStatus('Kamera aktif');
             }
         }
@@ -1304,20 +1304,20 @@
             }
 
             const configs = {
-                check_in:  { tone: 'success', icon: 'fa-circle-check',    label: 'ABSEN MASUK',          note: 'Hadir Tepat Waktu',      sound: 'success_in',  tts: 'Hadir.' },
-                check_out: { tone: 'info',    icon: 'fa-house-circle-check', label: 'ABSEN PULANG',       note: 'Absen pulang selesai',   sound: 'success_out', tts: 'Pulang.' },
-                already_in: { tone: 'warning', icon: 'fa-clock',           label: 'SUDAH ABSEN MASUK',    note: 'Sudah tercatat masuk',   sound: 'warning', tts: 'Sudah absen masuk.' },
-                already_out: { tone: 'warning', icon: 'fa-clock',          label: 'SUDAH ABSEN PULANG',   note: 'Sudah tercatat pulang',  sound: 'warning', tts: 'Sudah absen pulang.' },
-                not_in:    { tone: 'warning', icon: 'fa-triangle-exclamation', label: 'BELUM ABSEN MASUK', note: 'Silakan absen masuk dulu', sound: 'warning', tts: 'Belum absen masuk.' },
-                izin:      { tone: 'warning', icon: 'fa-file-medical',     label: 'IZIN / SAKIT',         note: 'Berstatus izin',         sound: 'warning', tts: 'Berstatus izin.' },
-                jurnal_kurang: { tone: 'error', icon: 'fa-triangle-exclamation', label: 'JURNAL BELUM LENGKAP', note: 'Lengkapi jurnal mengajar', sound: 'warning', tts: 'Jurnal mengajar belum lengkap.' },
-                error:     { tone: 'error',   icon: 'fa-triangle-exclamation', label: 'GAGAL',            note: 'Presensi gagal',         sound: 'error',   tts: 'Presensi tidak berhasil.' }
+                check_in:  { tone: 'success', icon: 'bi-check-circle-fill',    label: 'ABSEN MASUK',          note: 'Hadir Tepat Waktu',      sound: 'success_in',  tts: 'Hadir.' },
+                check_out: { tone: 'info',    icon: 'bi-house-door', label: 'ABSEN PULANG',       note: 'Absen pulang selesai',   sound: 'success_out', tts: 'Pulang.' },
+                already_in: { tone: 'warning', icon: 'bi-clock',           label: 'SUDAH ABSEN MASUK',    note: 'Sudah tercatat masuk',   sound: 'warning', tts: 'Sudah absen masuk.' },
+                already_out: { tone: 'warning', icon: 'bi-clock',          label: 'SUDAH ABSEN PULANG',   note: 'Sudah tercatat pulang',  sound: 'warning', tts: 'Sudah absen pulang.' },
+                not_in:    { tone: 'warning', icon: 'bi-exclamation-triangle', label: 'BELUM ABSEN MASUK', note: 'Silakan absen masuk dulu', sound: 'warning', tts: 'Belum absen masuk.' },
+                izin:      { tone: 'warning', icon: 'bi-file-earmark-medical',     label: 'IZIN / SAKIT',         note: 'Berstatus izin',         sound: 'warning', tts: 'Berstatus izin.' },
+                jurnal_kurang: { tone: 'error', icon: 'bi-exclamation-triangle', label: 'JURNAL BELUM LENGKAP', note: 'Lengkapi jurnal mengajar', sound: 'warning', tts: 'Jurnal mengajar belum lengkap.' },
+                error:     { tone: 'error',   icon: 'bi-exclamation-triangle', label: 'GAGAL',            note: 'Presensi gagal',         sound: 'error',   tts: 'Presensi tidak berhasil.' }
             };
             const cfg = Object.assign({}, configs[type] || configs.error, { label: (configs[type] || configs.error).label + (isGuru ? ' (GURU)' : '') });
 
             if (type === 'check_in' && res.telat) {
                 cfg.tone = 'warning';
-                cfg.icon = 'fa-clock';
+                cfg.icon = 'bi-clock';
                 cfg.label = 'ABSEN MASUK TERLAMBAT' + (isGuru ? ' (GURU)' : '');
                 cfg.note = 'Terlambat (' + (res.telat_menit || 0) + ' menit)';
                 cfg.sound = 'warning';
@@ -1333,13 +1333,13 @@
             }[cfg.tone] || 'bg-slate-800 text-slate-300 border border-slate-700');
 
             const iconColor = { success: 'text-emerald-400', info: 'text-blue-400', warning: 'text-amber-400', error: 'text-rose-400' }[cfg.tone];
-            el('statusIcon').className = 'fa-solid ' + cfg.icon + ' text-xl ' + iconColor;
+            el('statusIcon').className = 'bi ' + cfg.icon + ' text-xl ' + iconColor;
             el('statusText').textContent = res.message ? String(res.message).toUpperCase() : cfg.label;
             el('scanTimestamp').textContent = timeStr + ' WITA';
 
             const photoBadgeBg = { success: 'bg-emerald-500', info: 'bg-blue-500', warning: 'bg-amber-500', error: 'bg-rose-500' }[cfg.tone];
             el('photoBadge').className = 'absolute -bottom-2 -right-2 w-8 h-8 sm:w-9 sm:h-9 rounded-xl ' + photoBadgeBg + ' text-white flex items-center justify-center shadow-lg border-2 border-slate-900';
-            el('photoBadgeIcon').className = 'fa-solid ' + cfg.icon + ' text-sm';
+            el('photoBadgeIcon').className = 'bi ' + cfg.icon + ' text-sm';
             el('personNote').className = 'font-semibold ' + iconColor + ' text-xs sm:text-sm m-0 truncate';
             el('personNote').textContent = cfg.note;
 
@@ -1449,7 +1449,7 @@
             if (!rows || rows.length === 0) {
                 container.innerHTML = `
                     <div id="empty-feed-placeholder" class="py-12 text-center text-xs text-slate-500">
-                        <i class="fa-solid fa-inbox text-2xl mb-1.5 block text-slate-600"></i>
+                        <i class="bi bi-inbox text-2xl mb-1.5 block text-slate-600"></i>
                         Belum ada aktivitas presensi hari ini
                     </div>
                 `;
@@ -1533,7 +1533,7 @@
                     if (feedTimer) { clearInterval(feedTimer); feedTimer = null; }
                     el('attendanceLogList').innerHTML = `
                         <div class="py-12 px-4 text-center text-xs text-slate-400">
-                            <i class="fa-solid fa-lock text-2xl mb-2 block text-rose-400"></i>
+                            <i class="bi bi-lock-fill text-2xl mb-2 block text-rose-400"></i>
                             <p class="font-bold text-white m-0 mb-1">Feed terkunci</p>
                             <p class="m-0">Token Kiosk belum diisi admin. Muat ulang halaman setelah token diatur di Pengaturan &rarr; Presensi.</p>
                         </div>
@@ -1563,10 +1563,10 @@
             const icon = document.getElementById('fullscreenIcon');
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(function () {});
-                if (icon) icon.className = 'fa-solid fa-compress text-xs sm:text-sm';
+                if (icon) icon.className = 'bi bi-arrows-angle-contract text-xs sm:text-sm';
             } else {
                 if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
-                if (icon) icon.className = 'fa-solid fa-expand text-xs sm:text-sm';
+                if (icon) icon.className = 'bi bi-arrows-fullscreen text-xs sm:text-sm';
             }
         }
 

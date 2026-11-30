@@ -111,6 +111,7 @@ $pageConfig = [
 @endsection
 
 @section('scripts')
+<script src="{{ asset('assets/plugins/chart.js/chart.umd.min.js') }}"></script>
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('poinSiswaDetail', () => ({

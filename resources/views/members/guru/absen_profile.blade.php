@@ -624,7 +624,7 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
 @endsection
 
 @section('scripts')
-<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script defer src="{{ asset('assets/js/face-api.min.js') }}"></script>
 <script>
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -884,7 +884,7 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
     // ── Preload Face Models ────────────────────────────────
     async function preloadFaceModels() {
         if (typeof faceapi === 'undefined') return;
-        const modelUrl = 'https://justadudewhohacks.github.io/face-api.js/models';
+        const modelUrl = '{{ asset('assets/models') }}';
         try {
             await Promise.all([
                 faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl),

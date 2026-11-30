@@ -34,10 +34,6 @@
 
     <!-- SweetAlert2 -->
     <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
-    <!-- Toastr -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/toastr/toastr.min.css') }}">
-    <!-- Toastr show -->
-    <link rel="stylesheet" href="{{ asset('assets/app/css/show.toast.css') }}">
 
     <!-- App Custom CSS + Tailwind overrides -->
     <link rel="stylesheet" type="text/css" href="{{ asset('assets/app/css/tailwind-admin.css') }}">
@@ -77,11 +73,6 @@
             });
         }
 
-        function showToast(type, msg) {
-            if (type === 'success') showSuccessToast(msg);
-            else if (type === 'error') showDangerToast(msg);
-            else showInfoToast(msg);
-        }
     </script>
 
     @yield('styles')
@@ -137,12 +128,8 @@
     <!-- ===== JS ===== -->
     <!-- SweetAlert2 -->
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
-    <!-- Toastr -->
-    <script src="{{ asset('assets/plugins/toastr/toastr.min.js') }}"></script>
     <!-- Chart.js -->
     <script src="{{ asset('assets/plugins/chart.js/Chart.min.js') }}"></script>
-    <!-- Toastr show -->
-    <script src="{{ asset('assets/app/js/show.toast.js') }}"></script>
 
     @yield('scripts')
 </body>

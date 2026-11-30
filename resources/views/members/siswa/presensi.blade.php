@@ -656,10 +656,18 @@ document.addEventListener('alpine:init', () => {
                             correctLevel: QRCode.CorrectLevel.M,
                         });
                     } catch (e) {
-                        kotak.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(config.qr) + '" alt="QR Code" class="h-[176px] w-[176px] rounded-lg">';
+                        kotak.innerHTML = '';
+                        const fallback = document.createElement('div');
+                        fallback.className = 'flex h-[176px] w-[176px] items-center justify-center rounded-lg bg-slate-50 p-3 text-center font-mono text-[11px] break-all text-slate-600';
+                        fallback.textContent = config.qr;
+                        kotak.appendChild(fallback);
                     }
                 } else {
-                    kotak.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(config.qr) + '" alt="QR Code" class="h-[176px] w-[176px] rounded-lg">';
+                    kotak.innerHTML = '';
+                    const fallback = document.createElement('div');
+                    fallback.className = 'flex h-[176px] w-[176px] items-center justify-center rounded-lg bg-slate-50 p-3 text-center font-mono text-[11px] break-all text-slate-600';
+                    fallback.textContent = config.qr;
+                    kotak.appendChild(fallback);
                 }
 
                 this.qrDibuat = true;

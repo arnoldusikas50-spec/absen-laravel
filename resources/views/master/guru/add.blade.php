@@ -227,7 +227,7 @@
 @endsection
 
 @section('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+<script src="{{ asset('assets/app/js/excel/exceljs.js') }}"></script>
 
 <script>
     document.addEventListener('alpine:init', () => {

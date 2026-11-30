@@ -3007,7 +3007,7 @@
 @section('scripts')
 <script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
 <script src="{{ asset('assets/js/face-api.min.js') }}"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script defer src="{{ asset('assets/plugins/canvas-confetti/confetti.browser.min.js') }}"></script>
 <script src="{{ url('assets/js/absensi-mobile.js?v=' . (@filemtime(public_path() . '/' . 'assets/js/absensi-mobile.js') ?: time())) }}"></script>
 <script>
     // Digital Teacher QR Modal handlers
@@ -3054,7 +3054,11 @@
 
     function renderQrFallback(el, text) {
         if (!el) return;
-        el.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(text) + '" alt="QR Code" style="width:180px;height:180px;display:block;border-radius:8px;" onerror="this.outerHTML=\'<span class=\\\'font-mono font-bold text-sm\\\'>' + text + '</span>\'">';
+        el.innerHTML = '';
+        const fallback = document.createElement('div');
+        fallback.className = 'flex h-[180px] w-[180px] items-center justify-center rounded-lg bg-slate-50 p-3 text-center font-mono text-[11px] break-all text-slate-600';
+        fallback.textContent = text;
+        el.appendChild(fallback);
         teacherQrGenerated = true;
     }
 
@@ -3918,7 +3922,6 @@
         const HOLIDAY_REASON = @js((string) ($holiday_reason ?? ''));
         const LOCATIONS = {!! json_script($locations ?? []) !!};
         const MODEL_LOCAL = '{{ asset('assets/models') }}';
-        const MODEL_CDN = 'https://justadudewhohacks.github.io/face-api.js/models';
         const TEGURAN_FRASA = 'ya, saya akan meningkatkan disiplin';
 
         const S = {
@@ -4751,8 +4754,7 @@
                 faceapi.nets.faceLandmark68Net.loadFromUri(u),
                 faceapi.nets.faceRecognitionNet.loadFromUri(u)
             ]);
-            try { await loads(MODEL_LOCAL); }
-            catch (e) { await loads(MODEL_CDN); }
+            await loads(MODEL_LOCAL);
             S.modelsLoaded = true;
         }
 
