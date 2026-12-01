@@ -1484,7 +1484,7 @@
                         </div>
                     </div>
                 `;
-            }).join(''));
+            }).join('');
         }
 
         function loadFeed() {

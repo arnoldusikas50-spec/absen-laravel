@@ -2077,7 +2077,7 @@ $csrfHash  = csrf_token();
             $('#history-list').innerHTML = `
                 <div class="activity-card"><div class="skel-item w-11 h-11 flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="skel-item h-3.5 w-3/4"></div><div class="skel-item h-2.5 w-1/2"></div></div></div>
                 <div class="activity-card"><div class="skel-item w-11 h-11 flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="skel-item h-3.5 w-3/4"></div><div class="skel-item h-2.5 w-1/2"></div></div></div>
-            `);
+            `;
         }
 
         const offset = append ? allHistoryRows.length : 0;
@@ -2219,7 +2219,7 @@ $csrfHash  = csrf_token();
                 <i class="bi bi-person-check text-4xl text-slate-300 block mb-2"></i>
                 <p class="font-bold text-sm text-slate-600 m-0">Belum Ada Presensi Hari Ini</p>
                 <p class="text-xs text-slate-400 mt-1 m-0">Arahkan kamera ke QR Card Siswa atau input manual.</p>
-            </div>`);
+            </div>`;
             return;
         }
 
@@ -2229,7 +2229,7 @@ $csrfHash  = csrf_token();
                 <i class="bi bi-check-circle-fill text-4xl text-emerald-400 block mb-2"></i>
                 <p class="font-bold text-sm text-slate-600 m-0">Semua Sudah Absen Pulang</p>
                 <p class="text-xs text-slate-400 mt-1 m-0">Tidak ada siswa yang belum checkout hari ini.</p>
-            </div>`);
+            </div>`;
             return;
         }
 
