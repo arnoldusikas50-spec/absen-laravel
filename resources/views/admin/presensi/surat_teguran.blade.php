@@ -105,7 +105,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="suratTeguran(@js($config))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="suratTeguran(@js($config))">
 
     <x-ui.page-header title="{{ $judul ?? 'Surat Teguran Guru' }}" icon="bi-envelope-exclamation" tone="rose"
         subtitle="Surat resmi untuk guru yang kehadirannya sudah melewati ambang. Terbit otomatis setiap tanggal 7, 14, 21, dan akhir bulan."

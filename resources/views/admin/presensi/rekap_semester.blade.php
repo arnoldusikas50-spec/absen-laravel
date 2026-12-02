@@ -54,12 +54,12 @@
             'dinas' => (int) $r->total_dinas,
             'alpha' => (int) $r->total_alpha,
             'persen' => round($persen, 1),
-            'persenTeks' => number_format($persen, 1),
+            'persenTeks' => number_format($persen, 1, ',', '.'),
             'barWidth' => min(max($persen, 0), 100),
             'status' => $status,
             'statusLabel' => $status['label'],
             'poin' => $poin,
-            'poinTeks' => ($poin >= 0 ? '+' : '').number_format($poin),
+            'poinTeks' => ($poin >= 0 ? '+' : '').number_format($poin, 0, ',', '.'),
             'denda' => $denda,
             'dendaTeks' => $denda > 0 ? 'Rp '.number_format($denda, 0, ',', '.') : '—',
         ];
@@ -103,7 +103,7 @@
     $judulRekap = 'Rekap Semester '.$semLabel.' '.$tahun;
 @endphp
 
-<div class="space-y-4" x-data="rekapSemester(@js($config))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="rekapSemester(@js($config))">
 
     <x-ui.page-header title="{{ $judul ?? 'Rekap Kehadiran Per Semester' }}" icon="bi-journal-check" tone="emerald"
         subtitle="Semester {{ $semLabel }} &middot; TP {{ $tpLabel }} &middot; {{ $periode }}{{ $isPartial ? ' · Parsial s/d hari ini' : '' }}"
@@ -219,7 +219,7 @@
                     <div class="min-w-0 flex-1">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $item['label'] }}</p>
                         <div class="mt-0.5 flex items-baseline gap-2">
-                            <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format($item['nilai']) }}</p>
+                            <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format($item['nilai'], 0, ',', '.') }}</p>
                             @if ($item['tambahan'])
                                 <span class="text-[11px] font-bold tabular-nums text-slate-400">{{ $item['tambahan'] }}</span>
                             @endif
@@ -244,7 +244,7 @@
     <x-ui.card body-class="p-0" title="{{ $judulRekap }}" icon="bi-table" subtitle="Klik judul kolom untuk mengurutkan data.">
         <x-slot:meta>
             <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
-                <i class="bi bi-graph-up-arrow"></i> {{ number_format((float) ($summary['rata_kehadiran'] ?? 0), 1) }}% rata-rata
+                <i class="bi bi-graph-up-arrow"></i> {{ number_format((float) ($summary['rata_kehadiran'] ?? 0), 1, ',', '.') }}% rata-rata
             </span>
         </x-slot:meta>
 

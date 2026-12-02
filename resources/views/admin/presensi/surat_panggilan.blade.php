@@ -138,7 +138,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="suratPanggilan(@js($config))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="suratPanggilan(@js($config))">
 
     <x-ui.page-header title="{{ $judul ?? 'Surat Panggilan Orang Tua' }}" icon="bi-envelope-open" tone="amber"
         subtitle="Surat otomatis ke orang tua/wali siswa yang kehadirannya sudah melewati ambang. Terbit setiap tanggal 7, 14, 21, dan akhir bulan."
@@ -595,92 +595,92 @@
             </p>
         </div>
     </div>
+
+    {{-- ══════════ MODAL: BUAT SURAT PANGGILAN MANUAL ══════════ --}}
+    <x-ui.modal id="buatSuratModal" title="Buat Surat Panggilan" icon="bi-envelope-plus" tone="amber" size="max-w-lg">
+        <form x-on:submit.prevent="kirimBuat()">
+            <div class="space-y-4 p-5">
+                <div class="flex gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+                    <i class="bi bi-info-circle-fill mt-0.5 shrink-0"></i>
+                    <p class="leading-relaxed">
+                        Surat akan diterbitkan untuk <strong x-text="buat.nama || '—'"></strong>
+                        pada periode <strong>{{ ($blnIdx[(int) $bulan] ?? '-').' '.(int) $tahun }}</strong>.
+                    </p>
+                </div>
+
+                <div>
+                    <label for="buatLevel" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Tingkat Surat</label>
+                    <select id="buatLevel" x-model.number="buat.level"
+                        class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                        <template x-for="lv in ambang" :key="lv">
+                            <option :value="lv" x-text="labelLevel[lv]"></option>
+                        </template>
+                    </select>
+                    <p class="mt-1 text-[11px] text-slate-400">Tingkat terberat yang sudah dilampaui dipilih otomatis dari tabel.</p>
+                </div>
+
+                <div>
+                    <label for="buatKeterangan" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Alasan <span class="font-normal normal-case text-slate-400">(opsional, tersimpan di data)</span>
+                    </label>
+                    <textarea id="buatKeterangan" x-model="buat.keterangan" rows="3" maxlength="255"
+                        placeholder="mis. Sudah ditindaklanjuti via telepon"
+                        class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"></textarea>
+                    <p class="mt-1 text-right text-[11px] text-slate-400"><span x-text="buat.keterangan.length"></span>/255 karakter</p>
+                </div>
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+                <button type="button" data-ui-dismiss="modal"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100">
+                    Batal
+                </button>
+                <button type="submit" :disabled="memproses"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">
+                    <i class="bi" :class="memproses && proses === 'buat' ? 'bi-arrow-repeat animate-spin' : 'bi-plus-lg'"></i>
+                    Ya, Buat Surat
+                </button>
+            </div>
+        </form>
+    </x-ui.modal>
+
+    {{-- ══════════ MODAL: BATALKAN SURAT ══════════ --}}
+    <x-ui.modal id="batalSuratModal" title="Batalkan Surat Panggilan" icon="bi-x-circle" tone="rose" size="max-w-lg">
+        <form x-on:submit.prevent="batalkanSurat()">
+            <div class="space-y-4 p-5">
+                <div class="flex gap-2 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    <i class="bi bi-exclamation-triangle-fill mt-0.5 shrink-0"></i>
+                    <p class="leading-relaxed">
+                        Surat <strong x-text="batal.nomor || '—'"></strong> milik <strong x-text="batal.nama || '—'"></strong>
+                        akan berstatus dibatalkan. Surat tidak dihapus, arsipnya tetap tersimpan.
+                    </p>
+                </div>
+
+                <div>
+                    <label for="batalAlasan" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Alasan Pembatalan <span class="font-normal normal-case text-slate-400">(opsional, maks 255 karakter)</span>
+                    </label>
+                    <textarea id="batalAlasan" x-model="batal.alasan" x-ref="alasan" rows="3" maxlength="255"
+                        placeholder="mis. Sudah ada izin resmi"
+                        class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"></textarea>
+                    <p class="mt-1 text-right text-[11px] text-slate-400"><span x-text="batal.alasan.length"></span>/255 karakter</p>
+                </div>
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+                <button type="button" data-ui-dismiss="modal"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100">
+                    Kembali
+                </button>
+                <button type="submit" :disabled="memproses"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    <i class="bi" :class="memproses && proses === 'batal' ? 'bi-arrow-repeat animate-spin' : 'bi-x-circle'"></i>
+                    Ya, Batalkan
+                </button>
+            </div>
+        </form>
+    </x-ui.modal>
 </div>
-
-{{-- ══════════ MODAL: BUAT SURAT PANGGILAN MANUAL ══════════ --}}
-<x-ui.modal id="buatSuratModal" title="Buat Surat Panggilan" icon="bi-envelope-plus" tone="amber" size="max-w-lg">
-    <form x-on:submit.prevent="kirimBuat()">
-        <div class="space-y-4 p-5">
-            <div class="flex gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
-                <i class="bi bi-info-circle-fill mt-0.5 shrink-0"></i>
-                <p class="leading-relaxed">
-                    Surat akan diterbitkan untuk <strong x-text="buat.nama || '—'"></strong>
-                    pada periode <strong>{{ ($blnIdx[(int) $bulan] ?? '-').' '.(int) $tahun }}</strong>.
-                </p>
-            </div>
-
-            <div>
-                <label for="buatLevel" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Tingkat Surat</label>
-                <select id="buatLevel" x-model.number="buat.level"
-                    class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
-                    <template x-for="lv in ambang" :key="lv">
-                        <option :value="lv" x-text="labelLevel[lv]"></option>
-                    </template>
-                </select>
-                <p class="mt-1 text-[11px] text-slate-400">Tingkat terberat yang sudah dilampaui dipilih otomatis dari tabel.</p>
-            </div>
-
-            <div>
-                <label for="buatKeterangan" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Alasan <span class="font-normal normal-case text-slate-400">(opsional, tersimpan di data)</span>
-                </label>
-                <textarea id="buatKeterangan" x-model="buat.keterangan" rows="3" maxlength="255"
-                    placeholder="mis. Sudah ditindaklanjuti via telepon"
-                    class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"></textarea>
-                <p class="mt-1 text-right text-[11px] text-slate-400"><span x-text="buat.keterangan.length"></span>/255 karakter</p>
-            </div>
-        </div>
-
-        <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
-            <button type="button" data-ui-dismiss="modal"
-                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100">
-                Batal
-            </button>
-            <button type="submit" :disabled="memproses"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">
-                <i class="bi" :class="memproses && proses === 'buat' ? 'bi-arrow-repeat animate-spin' : 'bi-plus-lg'"></i>
-                Ya, Buat Surat
-            </button>
-        </div>
-    </form>
-</x-ui.modal>
-
-{{-- ══════════ MODAL: BATALKAN SURAT ══════════ --}}
-<x-ui.modal id="batalSuratModal" title="Batalkan Surat Panggilan" icon="bi-x-circle" tone="rose" size="max-w-lg">
-    <form x-on:submit.prevent="batalkanSurat()">
-        <div class="space-y-4 p-5">
-            <div class="flex gap-2 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-                <i class="bi bi-exclamation-triangle-fill mt-0.5 shrink-0"></i>
-                <p class="leading-relaxed">
-                    Surat <strong x-text="batal.nomor || '—'"></strong> milik <strong x-text="batal.nama || '—'"></strong>
-                    akan berstatus dibatalkan. Surat tidak dihapus, arsipnya tetap tersimpan.
-                </p>
-            </div>
-
-            <div>
-                <label for="batalAlasan" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Alasan Pembatalan <span class="font-normal normal-case text-slate-400">(opsional, maks 255 karakter)</span>
-                </label>
-                <textarea id="batalAlasan" x-model="batal.alasan" x-ref="alasan" rows="3" maxlength="255"
-                    placeholder="mis. Sudah ada izin resmi"
-                    class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"></textarea>
-                <p class="mt-1 text-right text-[11px] text-slate-400"><span x-text="batal.alasan.length"></span>/255 karakter</p>
-            </div>
-        </div>
-
-        <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
-            <button type="button" data-ui-dismiss="modal"
-                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100">
-                Kembali
-            </button>
-            <button type="submit" :disabled="memproses"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">
-                <i class="bi" :class="memproses && proses === 'batal' ? 'bi-arrow-repeat animate-spin' : 'bi-x-circle'"></i>
-                Ya, Batalkan
-            </button>
-        </div>
-    </form>
-</x-ui.modal>
 @endsection
 
 @section('scripts')

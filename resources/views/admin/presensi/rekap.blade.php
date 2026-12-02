@@ -223,7 +223,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="rekapBulanan(@js($config))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="rekapBulanan(@js($config))">
 
     <x-ui.page-header title="Rekap Presensi Bulanan" icon="bi-file-earmark-spreadsheet" tone="emerald"
         subtitle="{{ $labelPeriode }} — {{ count($users) }} guru"

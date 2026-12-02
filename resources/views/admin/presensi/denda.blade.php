@@ -142,7 +142,7 @@
     ];
 @endphp
 
-<div class="space-y-4"
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6"
      x-data="dendaPage({
         csrf: @js(csrf_token()),
         tarif: {{ (int) max(1, (float) ($dendaPerPoin ?? 1000)) }},
@@ -182,7 +182,7 @@
 
     <!-- 5 Summary Metric Cards -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <x-ui.card body-class="p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg text-blue-600">
                     <i class="bi bi-people-fill"></i>
@@ -195,9 +195,9 @@
                     <p class="mt-0.5 truncate text-[11px] text-slate-400">{{ $countLunas }} Lunas &middot; {{ $countBelum + $countSebagian }} Belum</p>
                 </div>
             </div>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <x-ui.card body-class="p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg text-slate-700">
                     <i class="bi bi-receipt-cutoff"></i>
@@ -208,9 +208,9 @@
                     <p class="mt-0.5 truncate text-[11px] text-slate-400">Harian + Alpa Bulan Ini</p>
                 </div>
             </div>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <x-ui.card body-class="p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-600">
                     <i class="bi bi-cash-stack"></i>
@@ -224,9 +224,9 @@
                     @endif
                 </div>
             </div>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <x-ui.card body-class="p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-lg text-violet-600">
                     <i class="bi bi-stars"></i>
@@ -237,9 +237,9 @@
                     <p class="mt-0.5 truncate text-[11px] text-slate-400">Voucher Reward GTK</p>
                 </div>
             </div>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <x-ui.card body-class="p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-lg text-rose-500">
                     <i class="bi bi-hourglass-split"></i>
@@ -253,7 +253,7 @@
                     <p class="mt-0.5 text-[11px] text-slate-400">{{ $persenLunas }}% Terselesaikan</p>
                 </div>
             </div>
-        </div>
+        </x-ui.card>
     </div>
 
     <!-- Info Denda Alpa Flat -->

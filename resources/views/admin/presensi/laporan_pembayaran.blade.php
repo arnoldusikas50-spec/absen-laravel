@@ -54,7 +54,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="laporanPembayaran(@js($laporanConfig))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="laporanPembayaran(@js($laporanConfig))">
 
     <x-ui.page-header title="Laporan Pembayaran Denda" icon="bi-journal-text" tone="blue"
         subtitle="Riwayat pembayaran denda guru/pegawai • {{ implode(' • ', $infoFilter) }}"

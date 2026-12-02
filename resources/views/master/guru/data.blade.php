@@ -289,21 +289,19 @@ $guruNonaktif = $totalGuru - $guruAktif;
                 </div>
             </div>
 
-            <p x-show="total === 0" x-cloak class="py-8 text-center text-sm text-slate-400">
-                Tidak ada guru yang cocok dengan pencarian atau filter.
-            </p>
+            <div class="p-5" x-show="total === 0" x-cloak>
+                <x-ui.empty icon="bi-search" title="Tidak ada guru yang cocok"
+                    description="Coba ubah kata kunci pencarian atau filter status." />
+            </div>
         <?php else: ?>
-            <div class="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center text-2xl">
-                    <i class="bi bi-people"></i>
-                </div>
-                <h5 class="font-bold text-slate-700 mb-1">Belum Ada Data Guru</h5>
-                <p class="text-sm text-slate-400 max-w-sm mx-auto mb-4">
-                    Belum ada guru yang terdaftar. Tambahkan guru secara manual atau import dari format Excel.
-                </p>
-                <a href="{{ url('dataguru/add') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700 shadow-xs shadow-blue-500/20">
-                    <i class="bi bi-plus-lg"></i> Tambah / Import Guru
-                </a>
+            <div class="p-5">
+                <x-ui.empty icon="bi-people" title="Belum Ada Data Guru"
+                    description="Belum ada guru yang terdaftar. Tambahkan guru secara manual atau import dari format Excel.">
+                    <a href="{{ url('dataguru/add') }}"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-blue-700">
+                        <i class="bi bi-plus-lg"></i> Tambah / Import Guru
+                    </a>
+                </x-ui.empty>
             </div>
         <?php endif; ?>
     </x-ui.card>
