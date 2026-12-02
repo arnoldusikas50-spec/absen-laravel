@@ -1047,11 +1047,16 @@ $csrfHash  = csrf_token();
     const PAGE_QR_HASH = '{{ $hash ?? '' }}';
     // Shim promise bergaya jQuery (.done/.fail/.always) agar pemanggil
     // tidak perlu ditulis ulang — fetch mengembalikan response JSON.
+    // Method dipasang langsung pada promise yang dikembalikan: me-return
+    // thenable dari .then() terakhir membuat promise luar me-resolve ke
+    // nilai dalam (bukan ke promise itu sendiri), jadi .done tidak pernah
+    // ditemukan dan seluruh rantai .fail/.always ikut terlewat.
     function postJson(url, data) {
         data[CSRF_NAME] = csrfHash;
         const headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
         if (PAGE_QR_HASH) headers['X-QR-Hash'] = PAGE_QR_HASH;
-        return fetch(url, {
+
+        const p = fetch(url, {
             method: 'POST',
             headers: headers,
             body: new URLSearchParams(data),
@@ -1059,20 +1064,20 @@ $csrfHash  = csrf_token();
             let json = null;
             try { json = JSON.parse(text); } catch (e) {}
             if (json && json[CSRF_NAME]) refreshCsrf(json[CSRF_NAME]);
-            const out = { ok: response.ok, status: response.status, json: json, _res: json };
-            if (response.ok && json !== null) {
-                out._done = [json];
-            } else {
-                out._fail = [{ status: response.status, responseJSON: json, responseText: text }, json === null ? 'parsererror' : 'error'];
-            }
-            return out;
-        })).then((out) => {
-            const p = Promise.resolve(out);
-            p.done = (fn) => { if (out._done) fn.apply(null, out._done); return p; };
-            p.fail = (fn) => { if (out._fail) fn.apply(null, out._fail); return p; };
-            p.always = (fn) => { fn(); return p; };
+            return { ok: response.ok, status: response.status, json: json, text: text };
+        })).catch(() => ({ ok: false, status: 0, json: null, text: '' }));
+
+        const isDone = (out) => out.ok && out.json !== null;
+        p.done = (fn) => { p.then((out) => { if (isDone(out)) fn(out.json); }); return p; };
+        p.fail = (fn) => {
+            p.then((out) => {
+                if (isDone(out)) return;
+                fn({ status: out.status, responseJSON: out.json, responseText: out.text }, out.json === null ? 'parsererror' : 'error');
+            });
             return p;
-        });
+        };
+        p.always = (fn) => { p.then(() => fn()); return p; };
+        return p;
     }
 
     // ── Audio Engine (Zero-latency Web Audio & TTS) ───

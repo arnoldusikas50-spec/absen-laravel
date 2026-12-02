@@ -35,7 +35,7 @@ use App\Http\Controllers\Siswa\PresensiController;
 use App\Http\Controllers\UseradminController;
 use App\Http\Controllers\UserguruController;
 use App\Http\Controllers\UsersiswaController;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // lain: kedua halaman login mengirim token (form backend memakai @csrf,
@@ -302,13 +302,13 @@ Route::get('admin/presensi/kiosk', [PresensiSiswaQrController::class, 'kioskRfid
 
 Route::get('scanner', [PresensiSiswaQrController::class, 'desktop'])->name('scanner.desktop');
 Route::get('scanner/{id}', [PresensiSiswaQrController::class, 'desktop'])->whereNumber('id')->name('scanner.desktop.2');
-Route::post('scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->withoutMiddleware([VerifyCsrfToken::class])->name('scanner.scan.scan_qr');
+Route::post('scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->withoutMiddleware([PreventRequestForgery::class])->name('scanner.scan.scan_qr');
 Route::get('scanner/history', [PresensiSiswaQrController::class, 'getHistory'])->name('scanner.history.get_history');
 Route::post('scanner', [PresensiSiswaQrController::class, 'unlockKiosk'])->name('scanner.unlock_kiosk');
 Route::post('scanner/{id}', [PresensiSiswaQrController::class, 'unlockKiosk'])->whereNumber('id')->name('scanner.unlock_kiosk.2');
 Route::get('admin/presensi/siswa/scanner', [PresensiSiswaQrController::class, 'desktop'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.desktop');
 Route::get('admin/presensi/siswa/scanner/{id}', [PresensiSiswaQrController::class, 'desktop'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.desktop.2');
-Route::post('admin/presensi/siswa/scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:admin'])->withoutMiddleware([VerifyCsrfToken::class])->name('admin.presensi.siswa.scanner.scan.scan_qr');
+Route::post('admin/presensi/siswa/scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:admin'])->withoutMiddleware([PreventRequestForgery::class])->name('admin.presensi.siswa.scanner.scan.scan_qr');
 Route::get('admin/presensi/siswa/scanner/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.history.get_history');
 Route::get('admin/presensi/siswa/kartu', [KartuSiswaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.kartu.index');
 Route::get('admin/presensi/siswa/kartu/cetak', [KartuSiswaController::class, 'cetak'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.kartu.cetak');
@@ -572,11 +572,11 @@ Route::post('datajurusan/delete', [DatajurusanController::class, 'delete'])->mid
 Route::get('datajurusan/get_data/{id}', [DatajurusanController::class, 'get_data'])->middleware(['auth', 'role:admin'])->name('datajurusan.get_data');
 Route::get('guru/presensi-siswa', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.index');
 Route::get('guru/presensi-siswa/kelas/{id}', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.kelas.index');
-Route::post('guru/presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([VerifyCsrfToken::class])->name('guru.presensi-siswa.scan.scan_qr');
+Route::post('guru/presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([PreventRequestForgery::class])->name('guru.presensi-siswa.scan.scan_qr');
 Route::get('guru/presensi-siswa/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.history.get_history');
 Route::get('presensi-siswa', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.index');
 Route::get('presensi-siswa/kelas/{id}', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.kelas.index');
-Route::post('presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([VerifyCsrfToken::class])->name('presensi-siswa.scan.scan_qr');
+Route::post('presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([PreventRequestForgery::class])->name('presensi-siswa.scan.scan_qr');
 Route::get('presensi-siswa/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.history.get_history');
 Route::get('siswa/presensi', [PresensiController::class, 'index'])->middleware(['auth', 'role:siswa'])->name('siswa.presensi.index');
 Route::get('siswa/presensi/history', [PresensiController::class, 'history'])->middleware(['auth', 'role:siswa'])->name('siswa.presensi.history');

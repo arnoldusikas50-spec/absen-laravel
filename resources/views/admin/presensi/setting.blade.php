@@ -105,7 +105,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="settingPage(@js($pageConfig))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="settingPage(@js($pageConfig))">
 
     <x-ui.page-header
         title="Pengaturan Sistem"
@@ -161,7 +161,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             
                             <!-- Card 1: Identitas Pokok Sekolah -->
-                            <x-ui.card title="Identitas Lembaga &amp; Aplikasi" icon="bi-building" tone="blue" subtitle="Nama resmi sekolah dan jenjang satuan pendidikan" bodyClass="p-6 space-y-4">
+                            <x-ui.card title="Identitas Lembaga & Aplikasi" icon="bi-building" tone="blue" subtitle="Nama resmi sekolah dan jenjang satuan pendidikan" bodyClass="p-6 space-y-4">
                                 <x-slot:actions>
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700">Wajib</span>
                                 </x-slot:actions>
@@ -209,7 +209,7 @@
                             </x-ui.card>
 
                             <!-- Card 2: Alamat & Wilayah -->
-                            <x-ui.card title="Alamat &amp; Domisili" icon="bi-geo-alt" tone="blue" subtitle="Lokasi geografis fisik instansi" bodyClass="p-6 space-y-4">
+                            <x-ui.card title="Alamat & Domisili" icon="bi-geo-alt" tone="blue" subtitle="Lokasi geografis fisik instansi" bodyClass="p-6 space-y-4">
                                 <div>
                                     <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Alamat Lengkap Jalan <span class="text-red-500">*</span></label>
                                     <textarea name="alamat" rows="2" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="Nama jalan, nomor, RT/RW" required>{{ $setting->alamat ?? '' }}</textarea>
@@ -265,7 +265,7 @@
                             </x-ui.card>
 
                             <!-- Card 4: Penanggung Jawab & Parameter absensi by ikasmedia/AI -->
-                            <x-ui.card title="Pimpinan &amp; Opsi Sistem" icon="bi-person-badge" tone="violet" bodyClass="p-6 space-y-4">
+                            <x-ui.card title="Pimpinan & Opsi Sistem" icon="bi-person-badge" tone="violet" bodyClass="p-6 space-y-4">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Kepala Sekolah <span class="text-red-500">*</span></label>
@@ -341,7 +341,7 @@
                     </form>
 
                     <!-- Card: Identitas Visual & Media Upload -->
-                    <x-ui.card title="Identitas Visual &amp; Dokumen Branding" icon="bi-images" tone="amber" subtitle="Unggah logo resmi, cap stempel, tanda tangan digital, dan kop surat sekolah (Format: JPG/PNG/WEBP, Maks. 5MB)" bodyClass="p-6" class="mt-6 mb-6">
+                    <x-ui.card title="Identitas Visual & Dokumen Branding" icon="bi-images" tone="amber" subtitle="Unggah logo resmi, cap stempel, tanda tangan digital, dan kop surat sekolah (Format: JPG/PNG/WEBP, Maks. 5MB)" bodyClass="p-6">
                         <x-slot:actions>
                             <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700">Realtime Upload</span>
                         </x-slot:actions>
@@ -399,10 +399,10 @@
                                         <table class="w-full text-sm">
                                             <thead class="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                                 <tr>
-                                                    <th class="w-32">Hari</th>
-                                                    <th>Jam Masuk</th>
-                                                    <th>Jam Pulang</th>
-                                                    <th class="text-center w-28">Status Libur</th>
+                                                    <th class="w-32 px-4 py-3">Hari</th>
+                                                    <th class="px-4 py-3">Jam Masuk</th>
+                                                    <th class="px-4 py-3">Jam Pulang</th>
+                                                    <th class="w-28 px-4 py-3 text-center">Status Libur</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="divide-y divide-slate-100">
@@ -423,19 +423,21 @@
                     $isLibur = $row ? $row->is_libur : ($k == 7 ? 1 : 0);
                     ?>
                                                 <tr class="hover:bg-slate-50/80 transition-colors">
-                                                    <td class="font-semibold text-slate-800 flex items-center gap-2">
-                                                        <span class="w-2 h-2 rounded-full {{ $k == 7 ? 'bg-red-500' : 'bg-blue-500' }}"></span>
-                                                        {{ $dayName }}
+                                                    <td class="px-4 py-3 font-semibold text-slate-800">
+                                                        <span class="flex items-center gap-2">
+                                                            <span class="h-2 w-2 rounded-full {{ $k == 7 ? 'bg-red-500' : 'bg-blue-500' }}"></span>
+                                                            {{ $dayName }}
+                                                        </span>
                                                     </td>
-                                                    <td>
+                                                    <td class="px-4 py-3">
                                                         <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" 
                                                             name="jadwal[{{ $k }}][jam_masuk]" x-model="jadwal[{{ $k }}].masuk" value="{{ substr($jamMasuk, 0, 5) }}">
                                                     </td>
-                                                    <td>
+                                                    <td class="px-4 py-3">
                                                         <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" 
                                                             name="jadwal[{{ $k }}][jam_pulang]" x-model="jadwal[{{ $k }}].pulang" value="{{ substr($jamPulang, 0, 5) }}">
                                                     </td>
-                                                    <td class="text-center">
+                                                    <td class="px-4 py-3 text-center">
                                                         <label class="relative my-auto inline-flex h-6 w-11 shrink-0 cursor-pointer items-center"><input type="checkbox" class="peer sr-only" name="jadwal[{{ $k }}][is_libur]" value="1" x-model="jadwal[{{ $k }}].libur"><span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span></label>
                                                     </td>
                                                 </tr>
@@ -443,7 +445,7 @@
                                             </tbody>
                                         </table>
                                     </div>
-                                    <div class="px-6 py-3 bg-blue-50/60 border-t border-blue-100 flex items-center gap-2 text-xs text-blue-700">
+                                    <div class="border-t border-blue-100 bg-blue-50/60 px-5 py-3 flex items-center gap-2 text-xs text-blue-700">
                                         <i class="bi bi-info-circle shrink-0"></i>
                                         Pada hari yang ditandai <b>Libur</b>, guru tidak diwajibkan presensi dan tidak akan terkena sanksi alpa/denda.
                                     </div>
@@ -459,7 +461,7 @@
                                 <!-- Toleransi Batas Waktu Keterlambatan (Grace Period) -->
                                 <x-ui.card title="Toleransi Batas Waktu Absensi" icon="bi-clock-history" tone="amber" subtitle="Kelonggaran menit sebelum absensi dinyatakan terlambat" bodyClass="p-6 space-y-4" class="shadow-sm">
                                     <x-slot:actions>
-                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                                         <i class="bi bi-stopwatch"></i> <span x-text="grace + ' Menit'">{{ (int) ($absenSetting->grace_period ?? 15) }} Menit</span>
                                     </x-slot:actions>
                                     <div>
@@ -504,7 +506,7 @@
                                 </x-ui.card>
 
                                 <!-- Radius & Geofence GPS -->
-                                <x-ui.card title="Radius &amp; Geofence GPS" icon="bi-geo-alt-fill" tone="rose" subtitle="Toleransi jarak presensi dari titik sekolah" bodyClass="p-6 space-y-4">
+                                <x-ui.card title="Radius & Geofence GPS" icon="bi-geo-alt-fill" tone="rose" subtitle="Toleransi jarak presensi dari titik sekolah" bodyClass="p-6 space-y-4">
                                     <div>
                                         <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Toleransi Jarak Absen</label>
                                         <div class="flex items-center gap-2">
@@ -532,7 +534,7 @@
                         </div>
 
                         <!-- Integrasi Jadwal & Jurnal Mengajar -->
-                        <x-ui.card title="Integrasi Jadwal &amp; Jurnal Mengajar" icon="bi-journal-check" tone="blue" subtitle="Syarat jurnal sebelum guru diizinkan absen pulang" bodyClass="p-6" class="mt-6">
+                        <x-ui.card title="Integrasi Jadwal & Jurnal Mengajar" icon="bi-journal-check" tone="blue" subtitle="Syarat jurnal sebelum guru diizinkan absen pulang" bodyClass="p-6" class="mt-6">
                             <div class="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/50">
                                 <div class="pr-4">
                                     <span class="font-bold block text-sm text-slate-800">Wajib Isi Jurnal Sebelum Absen Pulang</span>
@@ -541,7 +543,7 @@
                                         Guru tanpa jadwal, sesi yang belum selesai, hari libur, dan absen Dinas dikecualikan.
                                     </span>
                                 </div>
-                                <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                     <input type="checkbox" class="peer sr-only" name="wajib_jurnal_sebelum_pulang" value="1" {{ (int) ($absenSetting->wajib_jurnal_sebelum_pulang ?? 1) === 1 ? 'checked' : '' }}>
                                     <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                 </label>
@@ -558,7 +560,7 @@
                                         Aktif hanya bila sakelar di atas juga aktif.
                                     </span>
                                 </div>
-                                <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                     <input type="checkbox" class="peer sr-only" name="wajib_jurnal_tervalidasi_sebelum_pulang" value="1" {{ (int) ($absenSetting->wajib_jurnal_tervalidasi_sebelum_pulang ?? 0) === 1 ? 'checked' : '' }}>
                                     <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                 </label>
@@ -577,8 +579,8 @@
                                 <x-slot:actions>
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700">ResNet-34 AI</span>
                                 </x-slot:actions>
-                                <div class="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed border-blue-200 bg-blue-50 text-blue-800 flex items-center gap-3">
-                                    <i class="bi bi-cpu text-2xl text-blue-600 shrink-0"></i>
+                                <div class="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs leading-relaxed text-blue-800">
+                                    <i class="bi bi-cpu mt-0.5 shrink-0 text-2xl text-blue-600"></i>
                                     <div class="text-xs">
                                         Sistem menggunakan modul <b>Face-API AI (128D Face Descriptor)</b> untuk membandingkan wajah selfie dengan foto profil terdaftar secara real-time di browser.
                                     </div>
@@ -643,13 +645,13 @@
                             </x-ui.card>
 
                             <!-- Aturan Kamera & Foto Profil -->
-                            <x-ui.card title="Kebijakan Kamera &amp; Foto Profil" icon="bi-camera" tone="blue" subtitle="Ketentuan selfie pada jalur Face ID (absen QR tidak memakai kamera)" bodyClass="p-6 space-y-5">
+                            <x-ui.card title="Kebijakan Kamera & Foto Profil" icon="bi-camera" tone="blue" subtitle="Ketentuan selfie pada jalur Face ID (absen QR tidak memakai kamera)" bodyClass="p-6 space-y-5">
                                 <div class="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/50">
                                     <div>
                                         <span class="font-bold block text-sm text-slate-800">Wajib Foto Selfie (Face ID)</span>
                                         <span class="text-xs text-slate-500">Berlaku hanya untuk absen masuk &amp; pulang via Face ID. Absen QR tidak memerlukan foto atau verifikasi wajah.</span>
                                     </div>
-                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                         <input type="checkbox" class="peer sr-only" name="foto_wajib" value="1" {{ ($absenSetting->foto_wajib ?? true) ? 'checked' : '' }}>
                                         <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                     </label>
@@ -660,7 +662,7 @@
                                         <span class="font-bold block text-sm text-slate-800">Verifikasi Wajah Saat WFH</span>
                                         <span class="text-xs text-slate-500">Wajib memverifikasi kecocokan wajah jika melakukan presensi dari rumah (WFH).</span>
                                     </div>
-                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                         <input type="checkbox" class="peer sr-only" name="wfh_wajib_wajah" value="1" {{ ($absenSetting->wfh_wajib_wajah ?? 1) ? 'checked' : '' }}>
                                         <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                     </label>
@@ -805,16 +807,16 @@
                             </x-ui.card>
 
                             <!-- 4. Tarif Denda Bertingkat (Tiered Penalties) -->
-                            <x-ui.card title="4. Tarif Denda &amp; Poin Keterlambatan Berjenjang" icon="bi-sort-numeric-down" tone="amber" subtitle="Skema denda rupiah dan poin per menit berdasarkan durasi telat" bodyClass="p-6 space-y-6">
+                            <x-ui.card title="4. Tarif Denda & Poin Keterlambatan Berjenjang" icon="bi-sort-numeric-down" tone="amber" subtitle="Skema denda rupiah dan poin per menit berdasarkan durasi telat" bodyClass="p-6 space-y-6">
                                 <x-slot:actions>
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700">Tiered System</span>
                                 </x-slot:actions>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <!-- Tier 1 -->
-                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm p-4">
+                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm">
                                         <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                                             <span class="font-bold text-sm text-slate-800">Tier 1 (1 - 30 Menit)</span>
-                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-600 text-[10px]">Ringan</span>
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-600">Ringan</span>
                                         </div>
                                         <div class="space-y-3">
                                             <div>
@@ -837,10 +839,10 @@
                                     </div>
 
                                     <!-- Tier 2 -->
-                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm p-4">
+                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm">
                                         <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                                             <span class="font-bold text-sm text-slate-800">Tier 2 (31 - 60 Menit)</span>
-                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 text-[10px]">Sedang</span>
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700">Sedang</span>
                                         </div>
                                         <div class="space-y-3">
                                             <div>
@@ -863,10 +865,10 @@
                                     </div>
 
                                     <!-- Tier 3 -->
-                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm p-4">
+                                    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-sm">
                                         <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                                             <span class="font-bold text-sm text-slate-800">Tier 3 (&gt; 60 Menit)</span>
-                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 text-[10px]">Berat</span>
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-700">Berat</span>
                                         </div>
                                         <div class="space-y-3">
                                             <div>
@@ -889,7 +891,7 @@
                                     </div>
                                 </div>
 
-                                <!-- 5. Batasan Denda & Alpha -->
+                                <!-- Batasan Denda & Alpha -->
                                 <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                                     <div class="font-bold text-xs text-slate-700 uppercase tracking-wide mb-3 flex items-center gap-1.5">
                                         <i class="bi bi-shield-lock text-slate-500"></i> Batasan Maksimal &amp; Denda Alpha
@@ -926,14 +928,14 @@
 
                                 </div>
 
-                                <!-- 6. Interactive Simulator Calculator -->
+                                <!-- Simulator Perhitungan Denda -->
                                 <div class="p-4 rounded-2xl border border-blue-200 bg-blue-50/60">
                                     <div class="flex justify-between items-center mb-3">
                                         <div class="flex items-center gap-2">
                                             <i class="bi bi-lightning-charge-fill text-blue-600"></i>
                                             <h6 class="font-bold text-slate-800 text-sm mb-0">Simulator Live Perhitungan Denda</h6>
                                         </div>
-                                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700 text-[10px]">Simulasi Interaktif</span>
+                                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700">Simulasi Interaktif</span>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
                                         <div>
@@ -955,8 +957,8 @@
                                 </div>
                             </x-ui.card>
 
-                            <!-- 7. Denda Siswa (Alpha & Bolos) -->
-                            <x-ui.card title="7. Denda Siswa (Alpha &amp; Bolos)" icon="bi-bank" tone="rose" subtitle="Tagihan rupiah per hari untuk siswa yang tidak masuk tanpa keterangan atau masuk tanpa absen pulang" bodyClass="p-6">
+                            <!-- Denda Siswa (Alpha & Bolos) -->
+                            <x-ui.card title="5. Denda Siswa (Alpha & Bolos)" icon="bi-bank" tone="rose" subtitle="Tagihan rupiah per hari untuk siswa yang tidak masuk tanpa keterangan atau masuk tanpa absen pulang" bodyClass="p-6">
                                 <x-slot:actions>
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-700">Presensi Siswa</span>
                                 </x-slot:actions>
@@ -1006,7 +1008,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             
                             <!-- Batas Izin, Cuti & Standar Kehadiran -->
-                            <x-ui.card title="Batas Kuota Izin, Cuti &amp; Kehadiran" icon="bi-shield-check" tone="violet" subtitle="Pembatasan durasi permohonan dispensasi guru" bodyClass="p-6 space-y-5">
+                            <x-ui.card title="Batas Kuota Izin, Cuti & Kehadiran" icon="bi-shield-check" tone="violet" subtitle="Pembatasan durasi permohonan dispensasi guru" bodyClass="p-6 space-y-5">
                                 <p class="text-xs text-slate-500 mb-0 leading-relaxed">
                                     Kuota dihitung dari <b>hari kerja efektif</b> — akhir pekan dan hari libur
                                     tidak memotong kuota, karena hari-hari itu memang tidak menghasilkan
@@ -1101,7 +1103,7 @@
                                 </div>
 
                                 <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/50">
-                                    <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500 text-amber-900 flex items-center gap-1.5">
+                                    <label class="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-900">
                                         <i class="bi bi-percent text-amber-600"></i> Batas Minimum Kehadiran (Standar SMA/Disdik)
                                     </label>
                                     <div class="flex items-center gap-2 max-w-xs">
@@ -1126,7 +1128,7 @@
                                         <span class="font-bold block text-sm text-slate-800">Alert Kehadiran Rendah</span>
                                         <span class="text-xs text-slate-500">Tampilkan indikator peringatan di monitoring jika kehadiran guru di bawah standar.</span>
                                     </div>
-                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                         <input type="checkbox" class="peer sr-only" name="alert_kehadiran_enabled" value="1" {{ ($absenSetting->alert_kehadiran_enabled ?? 1) ? 'checked' : '' }}>
                                         <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                     </label>
@@ -1140,7 +1142,7 @@
                                         <span class="font-bold block text-sm text-slate-800">Aktifkan Fitur WFH</span>
                                         <span class="text-xs text-slate-500">Izinkan guru memilih opsi presensi bekerja dari rumah.</span>
                                     </div>
-                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
+                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
                                         <input type="checkbox" class="peer sr-only" name="wfh_enabled" value="1" {{ ($absenSetting->wfh_enabled ?? 0) ? 'checked' : '' }} x-model="wfh">
                                         <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                     </label>
@@ -1170,55 +1172,55 @@
                                 </div>
                             </x-ui.card>
                         </div>
-                            <!-- Kebijakan Jam Operasional Scanner QR Siswa -->
-                            <x-ui.card title="Jam Operasional Scanner QR Siswa" icon="bi-qr-code-scan" tone="rose" bodyClass="p-6 space-y-5">
-                                <div class="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                                    <div>
-                                        <span class="font-bold block text-sm text-slate-800">Batasi Jam Scan Masuk</span>
-                                        <span class="text-xs text-slate-500">Matikan untuk scan 24 jam (tidak disarankan).</span>
-                                    </div>
-                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center shrink-0 ml-3">
-                                        <input type="checkbox" class="peer sr-only" name="qr_scan_aktif" value="1" {{ ($absenSetting->qr_scan_aktif ?? 1) ? 'checked' : '' }} x-model="qr">
-                                        <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
-                                    </label>
+                        <!-- Kebijakan Jam Operasional Scanner QR Siswa -->
+                        <x-ui.card title="Jam Operasional Scanner QR Siswa" icon="bi-qr-code-scan" tone="rose" bodyClass="p-6 space-y-5">
+                            <div class="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                                <div>
+                                    <span class="font-bold block text-sm text-slate-800">Batasi Jam Scan Masuk</span>
+                                    <span class="text-xs text-slate-500">Matikan untuk scan 24 jam (tidak disarankan).</span>
                                 </div>
+                                <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center ml-3">
+                                    <input type="checkbox" class="peer sr-only" name="qr_scan_aktif" value="1" {{ ($absenSetting->qr_scan_aktif ?? 1) ? 'checked' : '' }} x-model="qr">
+                                    <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
+                                </label>
+                            </div>
 
-                                <div class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" x-show="qr" x-cloak>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Scan Dibuka Pukul</label>
-                                            <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" name="qr_scan_mulai"
-                                                value="{{ substr((string)($absenSetting->qr_scan_mulai ?? '05:30:00'), 0, 5) }}">
-                                        </div>
-                                        <div>
-                                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Scan Ditutup Pukul</label>
-                                            <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" name="qr_scan_selesai"
-                                                value="{{ substr((string)($absenSetting->qr_scan_selesai ?? '18:00:00'), 0, 5) }}">
-                                        </div>
-                                    </div>
-                                    <p class="text-[11px] text-slate-400">Contoh: 05:30–18:00 WITA. Berlaku untuk halaman <code>/scanner</code> &amp; <code>/guru/presensi-siswa</code>. Selain itu scan masuk mengikuti jadwal masuk hari ini (dibuka 1 jam sebelum, ditutup 3 jam setelah) dan scan pulang langsung dibuka setelah jendela masuk ditutup — sama seperti absen wajah. Jam selesai berlaku dua arah: lewat jam itu scan masuk <b>dan</b> pulang ditolak, dan cron <code>/cron/daily</code> menandai siswa yang masuk tanpa pulang sebagai &quot;pulang tidak tercatat&quot; (jam keluar tetap kosong, tidak diisi otomatis).</p>
+                            <div class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" x-show="qr" x-cloak>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Token Kiosk /scanner (wajib untuk kiosk publik)</label>
-                                        <?php $tokenKioskAktif = trim((string) ($absenSetting->qr_kiosk_token ?? '')) !== ''; ?>
-                                        <div class="mb-2">
-                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold {{ $tokenKioskAktif ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
-                                                <i class="bi {{ $tokenKioskAktif ? 'bi-shield-lock-fill' : 'bi-shield-exclamation' }}"></i>
-                                                {{ $tokenKioskAktif ? 'Token terpasang — /scanner terkunci' : 'Belum ada token — /scanner publik ditolak' }}
-                                            </span>
-                                        </div>
-                                        <input type="password" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono" name="qr_kiosk_token" value=""
-                                            placeholder="{{ $tokenKioskAktif ? 'Tidak diubah — isi hanya untuk mengganti token' : 'Isi token untuk mengunci kiosk' }}"
-                                            maxlength="64" autocomplete="new-password">
-                                        <?php if ($tokenKioskAktif) { ?>
-                                        <label class="flex items-center gap-2 text-[12px] text-slate-500 mt-2">
-                                            <input type="checkbox" name="qr_kiosk_token_hapus" value="1" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/30">
-                                            Hapus token (buka kembali /scanner untuk umum)
-                                        </label>
-                                        <?php } ?>
-                                        <p class="text-[11px] text-slate-400 mt-1">Bila terpasang, <b>seluruh</b> jalur publik <code>/scanner</code> — halaman kiosk, <code>/scanner/scan</code>, dan <code>/scanner/history</code> — menolak permintaan tanpa token. Daftarkan perangkat kiosk sekali lewat <code>/scanner?k=TOKEN</code> atau kolom buka-kunci di halaman itu; setelahnya perangkat dikenali sendiri. Kolom ini write-only: nilai token tidak pernah ditampilkan kembali, dan menyimpan form tanpa mengisi kolom tidak mengubahnya. Selama token kosong, halaman <code>/scanner</code> publik beserta endpoint scan/riwayatnya <b>menolak akses</b> (kecuali admin/guru yang sedang login).</p>
+                                        <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Scan Dibuka Pukul</label>
+                                        <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" name="qr_scan_mulai"
+                                            value="{{ substr((string)($absenSetting->qr_scan_mulai ?? '05:30:00'), 0, 5) }}">
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Scan Ditutup Pukul</label>
+                                        <input type="time" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" name="qr_scan_selesai"
+                                            value="{{ substr((string)($absenSetting->qr_scan_selesai ?? '18:00:00'), 0, 5) }}">
                                     </div>
                                 </div>
-                            </x-ui.card>
+                                <p class="text-[11px] text-slate-400">Contoh: 05:30–18:00 WITA. Berlaku untuk halaman <code>/scanner</code> &amp; <code>/guru/presensi-siswa</code>. Selain itu scan masuk mengikuti jadwal masuk hari ini (dibuka 1 jam sebelum, ditutup 3 jam setelah) dan scan pulang langsung dibuka setelah jendela masuk ditutup — sama seperti absen wajah. Jam selesai berlaku dua arah: lewat jam itu scan masuk <b>dan</b> pulang ditolak, dan cron <code>/cron/daily</code> menandai siswa yang masuk tanpa pulang sebagai &quot;pulang tidak tercatat&quot; (jam keluar tetap kosong, tidak diisi otomatis).</p>
+                                <div>
+                                    <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Token Kiosk /scanner (wajib untuk kiosk publik)</label>
+                                    <?php $tokenKioskAktif = trim((string) ($absenSetting->qr_kiosk_token ?? '')) !== ''; ?>
+                                    <div class="mb-2">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold {{ $tokenKioskAktif ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
+                                            <i class="bi {{ $tokenKioskAktif ? 'bi-shield-lock-fill' : 'bi-shield-exclamation' }}"></i>
+                                            {{ $tokenKioskAktif ? 'Token terpasang — /scanner terkunci' : 'Belum ada token — /scanner publik ditolak' }}
+                                        </span>
+                                    </div>
+                                    <input type="password" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono" name="qr_kiosk_token" value=""
+                                        placeholder="{{ $tokenKioskAktif ? 'Tidak diubah — isi hanya untuk mengganti token' : 'Isi token untuk mengunci kiosk' }}"
+                                        maxlength="64" autocomplete="new-password">
+                                    <?php if ($tokenKioskAktif) { ?>
+                                    <label class="flex items-center gap-2 text-[12px] text-slate-500 mt-2">
+                                        <input type="checkbox" name="qr_kiosk_token_hapus" value="1" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/30">
+                                        Hapus token (buka kembali /scanner untuk umum)
+                                    </label>
+                                    <?php } ?>
+                                    <p class="text-[11px] text-slate-400 mt-1">Bila terpasang, <b>seluruh</b> jalur publik <code>/scanner</code> — halaman kiosk, <code>/scanner/scan</code>, dan <code>/scanner/history</code> — menolak permintaan tanpa token. Daftarkan perangkat kiosk sekali lewat <code>/scanner?k=TOKEN</code> atau kolom buka-kunci di halaman itu; setelahnya perangkat dikenali sendiri. Kolom ini write-only: nilai token tidak pernah ditampilkan kembali, dan menyimpan form tanpa mengisi kolom tidak mengubahnya. Selama token kosong, halaman <code>/scanner</code> publik beserta endpoint scan/riwayatnya <b>menolak akses</b> (kecuali admin/guru yang sedang login).</p>
+                                </div>
+                            </div>
+                        </x-ui.card>
                     </div>
 
                     <!-- ==================================================== -->
@@ -1230,7 +1232,7 @@
                                 
                                 <!-- Bot Telegram Card -->
                                 <x-ui.card title="Notifikasi Bot Telegram" icon="bi-telegram" tone="blue" subtitle="Broadcast laporan absensi ke grup/channel" bodyClass="p-6 space-y-4">
-                                    <div class="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed border-blue-200 bg-blue-50 text-blue-800 text-xs">
+                                    <div class="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed border-blue-200 bg-blue-50 text-blue-800">
                                         Kirim ringkasan harian dan alert keterlambatan otomatis. Dapatkan bot token gratis melalui <a href="https://t.me/BotFather" target="_blank" class="font-bold underline">@BotFather</a>.
                                     </div>
                                     <div>
@@ -1311,7 +1313,7 @@
 
                                     <!-- Panel Fonnte -->
                                     <div class="space-y-4" x-show="waMode === 'fonnte'" x-cloak>
-                                        <div class="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed border-blue-200 bg-blue-50 text-blue-800 text-xs">
+                                        <div class="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed border-blue-200 bg-blue-50 text-blue-800">
                                             Integrasi via layanan gateway <a href="https://fonnte.com" target="_blank" class="font-bold underline text-emerald-600">Fonnte</a>.
                                         </div>
                                         <div>
@@ -1345,7 +1347,7 @@
                             </div>
 
                             <!-- Google OAuth Single Sign-On Integration Card -->
-                            <x-ui.card title="Integrasi Login Akun Google (Single Sign-On)" icon="bi-google" tone="blue" subtitle="Login instan bagi guru &amp; staf menggunakan akun Google Workspace / Gmail" bodyClass="p-6">
+                            <x-ui.card title="Integrasi Login Akun Google (Single Sign-On)" icon="bi-google" tone="blue" subtitle="Login instan bagi guru & staf menggunakan akun Google Workspace / Gmail" bodyClass="p-6">
                                 <x-slot:actions>
                                     <div class="flex items-center gap-2">
                                         <span class="text-xs font-semibold text-slate-600">Aktifkan SSO</span>
@@ -1483,8 +1485,8 @@
                                 </div>
                             </x-ui.card>
 
-                            <div class="rounded-2xl border border-slate-200 bg-white p-4 flex items-start gap-3">
-                                <i class="bi bi-info-circle text-primary-500 mt-0.5"></i>
+                            <div class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                <i class="bi bi-info-circle mt-0.5 text-primary-500"></i>
                                 <p class="text-xs leading-relaxed text-slate-500">
                                     Warna status (hadir, izin, alpa) tetap menggunakan warna semantik agar mudah dibaca.
                                     Ekspor PDF dan Excel tidak terpengaruh tema.
@@ -1550,7 +1552,7 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         
                         <!-- Unduh Data Backup -->
-                        <x-ui.card title="Ekspor &amp; Cadangan Database" icon="bi-cloud-arrow-down" tone="blue" subtitle="Unduh snapshot database sistem secara instan" bodyClass="p-6 space-y-4">
+                        <x-ui.card title="Ekspor & Cadangan Database" icon="bi-cloud-arrow-down" tone="blue" subtitle="Unduh snapshot database sistem secara instan" bodyClass="p-6 space-y-4">
                             <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200/80 hover:border-slate-300 transition-colors">
                                 <div>
                                     <div class="font-bold text-slate-800 text-sm flex items-center gap-2">

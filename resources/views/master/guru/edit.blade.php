@@ -44,7 +44,7 @@
     }
 @endphp
 
-<div class="fade-in-up space-y-4 px-4 pt-6 md:px-6"
+<div class="fade-in-up space-y-4 p-4 md:p-6"
     x-data="guruEdit"
     data-token="{{ csrf_token() }}"
     data-id-guru="{{ (int) $id_active }}"

@@ -19,301 +19,294 @@ $guruNonaktif = $totalGuru - $guruAktif;
     <x-ui.page-header
         :title="$judul ?? 'Data Guru'"
         icon="bi-person-video3"
+        tone="blue"
+        subtitle="Kelola data master guru aktif beserta penugasan mapel dan ekstra."
         :crumbs="['Data Umum', $judul ?? 'Guru']" />
 </div>
 
 <!-- Main Content Area -->
 <div class="mt-4 space-y-6 px-4 pb-6 md:px-6" x-data="dataTable({ perPage: 10, sort: 1 })">
 
-    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-        <!-- Card Header Toolbar -->
-        <div class="px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-50/50">
-            <div>
-                <h4 class="font-bold text-slate-800 flex items-center gap-2 mb-0.5">
-                    <i class="bi bi-person-lines-fill text-blue-600"></i>
-                    Daftar Guru
-                </h4>
-                <p class="text-xs text-slate-500 mb-0">Kelola profil guru, jabatan, serta mata pelajaran yang diampu</p>
-                <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">
-                        <i class="bi bi-people-fill text-slate-400"></i> Total <span class="text-slate-800">{{ $totalGuru }}</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-100">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif <span>{{ $guruAktif }}</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold border border-rose-100">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Nonaktif <span>{{ $guruNonaktif }}</span>
-                    </span>
-                </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="relative w-full sm:w-auto">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
-                        <i class="bi bi-search"></i>
-                    </span>
-                    <input type="search" id="filterGuruInput" x-ref="search" x-model="query" placeholder="Cari nama, NIP, atau jabatan..."
-                        aria-label="Cari guru"
-                        class="w-full sm:w-64 pl-8 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-hidden">
-                    <button type="button" id="clearGuruSearch" x-show="query.length > 0" x-cloak
-                        class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
-                        aria-label="Hapus pencarian" @click="query = ''; $refs.search?.focus()">
-                        <i class="bi bi-x-circle-fill text-xs"></i>
-                    </button>
-                </div>
-                <select id="filterStatus" x-model="filters.status" aria-label="Filter status guru"
-                    class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden font-medium text-slate-700">
-                    <option value="">Semua Status</option>
-                    <option value="1">Aktif</option>
-                    <option value="0">Nonaktif</option>
-                </select>
-                <button type="button" onclick="window.location.reload()"
-                    class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs">
-                    <i class="bi bi-arrow-repeat"></i> Reload
+    <x-ui.card title="Daftar Guru" icon="bi-person-lines-fill" tone="blue"
+        subtitle="Kelola profil guru, jabatan, serta mata pelajaran yang diampu"
+        bodyClass="p-0">
+        <x-slot:meta>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                <i class="bi bi-people-fill text-slate-400"></i> Total <span class="text-slate-800">{{ $totalGuru }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-100">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif <span>{{ $guruAktif }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold border border-rose-100">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Nonaktif <span>{{ $guruNonaktif }}</span>
+            </span>
+        </x-slot:meta>
+
+        <x-slot:actions>
+            <div class="relative w-full sm:w-auto">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input type="search" id="filterGuruInput" x-ref="search" x-model="query" placeholder="Cari nama, NIP, atau jabatan..."
+                    aria-label="Cari guru"
+                    class="w-full sm:w-64 pl-8 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all outline-hidden">
+                <button type="button" id="clearGuruSearch" x-show="query.length > 0" x-cloak
+                    class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
+                    aria-label="Hapus pencarian" @click="query = ''; $refs.search?.focus()">
+                    <i class="bi bi-x-circle-fill text-xs"></i>
                 </button>
-                <?php if ($isAdmin): ?>
-                    <a href="{{ url('dataguru/add') }}"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-xs shadow-blue-500/20">
-                        <i class="bi bi-plus-lg"></i> Tambah / Import
-                    </a>
-                    <button type="button" id="btn-scan-nfc-guru" onclick="openNfcGuruModal()"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors shadow-xs shadow-emerald-500/20">
-                        <i class="bi bi-broadcast"></i> Scan NFC Guru
-                    </button>
-                <?php endif; ?>
             </div>
-        </div>
-
-        <div class="p-6">
-            <?php if ($totalGuru > 0): ?>
-                <x-ui.table id="tableGuru" class="min-w-[980px]">
-                    <x-slot:head>
-                        <th class="w-14 px-3 py-3 text-center">No</th>
-                        <th scope="col" class="cursor-pointer select-none px-4 py-3" @click="sortBy(1)">
-                            Nama Guru <span class="text-blue-600" x-text="indicator(1)"></span>
-                        </th>
-                        <th class="px-4 py-3">NIP / RFID</th>
-                        <th class="px-4 py-3">Jabatan</th>
-                        <th class="px-4 py-3">Mapel &amp; Ekstra</th>
-                        <th class="w-28 px-3 py-3 text-center">Status</th>
-                        <th class="w-40 px-3 py-3 text-center">Aksi</th>
-                    </x-slot:head>
-                            <?php $no = 1; foreach ($gurus as $guru):
-                                $mapels_guru = $guru->mapel_kelas ?? [];
-                                $ekstras_guru = $guru->ekstra_kelas ?? [];
-                                $isActive = (string) ($guru->active ?? '') === '1';
-
-                                $mapelNama = [];
-                                foreach ($mapels_guru as $m) {
-                                    $mapelNama[] = $m->nama_mapel ?? '-';
-                                }
-                                $ekstraNama = [];
-                                foreach ($ekstras_guru as $e) {
-                                    $ekstraNama[] = $e->nama_ekstra ?? '-';
-                                }
-
-                                $foto = $guru->foto && file_exists(public_path() . '/' . $guru->foto)
-                                    ? url($guru->foto)
-                                    : asset('assets/img/guru.png');
-
-                                $jk = match (strtoupper((string) ($guru->jenis_kelamin ?? ''))) {
-                                    'L' => 'Laki-laki',
-                                    'P' => 'Perempuan',
-                                    default => '',
-                                };
-                                ?>
-                                <tr data-status="{{ $isActive ? '1' : '0' }}">
-                                    <td class="text-center font-bold text-slate-400" data-rownum data-order="{{ $no }}">{{ $no++ }}</td>
-
-                                    <td data-order="{{ $guru->nama_guru }}">
-                                        <div class="flex items-center gap-3 min-w-[230px]">
-                                            <div class="relative shrink-0">
-                                                <img src="{{ $foto }}" alt="{{ $guru->nama_guru }}"
-                                                    class="w-10 h-10 rounded-full object-cover border-2 {{ $isActive ? 'border-emerald-400' : 'border-rose-300' }} shadow-xs">
-                                                <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }} border-2 border-white"></span>
-                                            </div>
-                                            <div class="min-w-0">
-                                                <div class="font-bold text-slate-800 text-sm truncate max-w-[220px]"
-                                                    title="{{ $guru->nama_guru }}">{{ $guru->nama_guru }}</div>
-                                                <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                                                    <i class="bi bi-person-vcard"></i>
-                                                    <span>{!! !empty($guru->kode_guru) ? 'Kode: ' . e($guru->kode_guru) : 'Kode belum diisi' !!}</span>
-                                                    <?php if ($jk !== ''): ?>
-                                                        <span class="text-slate-300">•</span>
-                                                        <span>{{ $jk }}</span>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <?php if (!empty($guru->nip)): ?>
-                                            <span class="font-mono text-xs font-semibold text-slate-700">{{ $guru->nip }}</span>
-                                        <?php else: ?>
-                                            <span class="text-xs text-slate-400 italic">Belum diisi</span>
-                                        <?php endif; ?>
-                                        <?php
-                                        $rfidGuru = trim((string)($guru->nomor_rfid ?? ''));
-                                        ?>
-                                        <div class="mt-1">
-                                            <?php if ($rfidGuru !== ''): ?>
-                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">
-                                                    <i class="bi bi-credit-card-2-front"></i>
-                                                    {{ $rfidGuru }}
-                                                </span>
-                                            <?php elseif ($isAdmin): ?>
-                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 border border-slate-200 text-[10px] font-medium cursor-pointer hover:bg-emerald-50 hover:text-emerald-600 btn-tap-nfc-guru-row"
-                                                    data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
-                                                    @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
-                                                    title="Klik untuk tap kartu NFC guru ini">
-                                                    <i class="bi bi-broadcast"></i> Belum ada RFID
-                                                </span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <?php if (!empty($guru->level)): ?>
-                                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-semibold whitespace-nowrap">
-                                                <i class="bi bi-briefcase-fill text-[10px]"></i>{{ $guru->level }}
-                                            </span>
-                                            <?php if (!empty($guru->nama_kelas)): ?>
-                                                <div class="mt-1 text-[11px] text-slate-500 font-medium">Kelas {{ $guru->nama_kelas }}</div>
-                                            <?php endif; ?>
-                                        <?php else: ?>
-                                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-medium whitespace-nowrap">
-                                                <i class="bi bi-book text-[10px]"></i>Guru Mata Pelajaran
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-
-                                    <td>
-                                        <?php if (!empty($mapels_guru) || !empty($ekstras_guru)): ?>
-                                            <div class="flex flex-wrap items-center gap-1 max-w-[250px]">
-                                                <?php foreach (array_slice($mapels_guru, 0, 2) as $mapel):
-                                                    $klsList = [];
-                                                    foreach (($mapel->kelas_mapel ?? []) as $kls_mpl) {
-                                                        $klsId = $kls_mpl->id_kelas ?? $kls_mpl->kelas ?? null;
-                                                        if ($klsId && isset($kelass[$klsId])) {
-                                                            $klsList[] = $kelass[$klsId];
-                                                        }
-                                                    }
-                                                    $title = ($mapel->nama_mapel ?? '-') . (!empty($klsList) ? ' (' . implode(', ', $klsList) . ')' : '');
-                                                    ?>
-                                                    <span class="inline-flex items-center px-2 py-1 rounded-lg bg-blue-50/80 text-blue-700 border border-blue-100 text-[11px] font-medium"
-                                                        title="{{ $title }}">
-                                                        <i class="bi bi-book text-[10px] mr-1"></i>
-                                                        <span class="truncate max-w-[110px]">{{ $mapel->nama_mapel ?? '-' }}</span>
-                                                        <?php if (!empty($klsList)): ?>
-                                                            <span class="ml-1 text-[10px] font-bold text-blue-500">[{{ count($klsList) }}]</span>
-                                                        <?php endif; ?>
-                                                    </span>
-                                                <?php endforeach; ?>
-
-                                                <?php if (count($mapels_guru) > 2): ?>
-                                                    <span class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
-                                                        title="{{ implode(', ', $mapelNama) }}">
-                                                        +{{ count($mapels_guru) - 2 }} mapel
-                                                    </span>
-                                                <?php endif; ?>
-
-                                                <?php if (!empty($ekstras_guru)): ?>
-                                                    <span class="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50/80 text-amber-700 border border-amber-100 text-[11px] font-medium"
-                                                        title="{{ implode(', ', $ekstraNama) }}">
-                                                        <i class="bi bi-star text-[10px] mr-1"></i>{{ count($ekstras_guru) }} ekstra
-                                                    </span>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php else: ?>
-                                            <span class="text-xs text-slate-400 italic">Belum ada</span>
-                                        <?php endif; ?>
-                                    </td>
-
-                                    <td class="text-center">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap {{ $isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-100' }}">
-                                            <span class="w-1.5 h-1.5 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
-                                            {{ $isActive ? 'Aktif' : 'Nonaktif' }}
-                                        </span>
-                                    </td>
-
-                                    <td class="text-center">
-                                        <div class="inline-flex items-center justify-center gap-1">
-                                            <a href="{{ url('dataguru/detail/' . $guru->id_guru) }}"
-                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
-                                                title="Lihat detail guru">
-                                                <i class="bi bi-eye text-xs"></i>
-                                            </a>
-                                            <?php if ($isAdmin): ?>
-                                                <a href="{{ url('dataguru/edit/' . $guru->id_guru) }}"
-                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100 transition-colors"
-                                                    title="Ubah profil & data pribadi">
-                                                    <i class="bi bi-person-gear text-xs"></i>
-                                                </a>
-                                                <a href="{{ url('dataguru/editJabatan/' . $guru->id_guru) }}"
-                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 hover:bg-amber-100 transition-colors"
-                                                    title="Atur wali kelas & mapel diampu">
-                                                    <i class="bi bi-briefcase text-xs"></i>
-                                                </a>
-                                                <button type="button"
-                                                    class="btn-tap-nfc-guru-row inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 transition-colors"
-                                                    data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
-                                                    @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
-                                                    title="Tap kartu NFC untuk guru ini">
-                                                    <i class="bi bi-broadcast text-xs"></i>
-                                                </button>
-                                                <button type="button"
-                                                    onclick="hapus('{{ (int) $guru->id_guru }}', this)"
-                                                    data-nama="{{ $guru->nama_guru }}"
-                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 transition-colors"
-                                                    title="Hapus data guru">
-                                                    <i class="bi bi-trash3 text-xs"></i>
-                                                </button>
-                                            <?php endif; ?>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                </x-ui.table>
-
-                {{-- Ringkasan + paginasi (Alpine, pengganti DataTables). --}}
-                <div class="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 text-xs sm:flex-row sm:items-center sm:justify-between">
-                    <p class="font-medium text-slate-500">
-                        Menampilkan
-                        <span class="font-bold text-slate-700" x-text="from"></span>–<span class="font-bold text-slate-700" x-text="to"></span>
-                        dari <span class="font-bold text-slate-700" x-text="total"></span> guru
-                    </p>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" @click="prev()" :disabled="page <= 1"
-                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
-                            <i class="bi bi-chevron-left"></i> Sebelumnya
-                        </button>
-                        <span class="px-1 font-bold text-slate-600" x-text="page + ' / ' + pages"></span>
-                        <button type="button" @click="next()" :disabled="page >= pages"
-                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
-                            Berikutnya <i class="bi bi-chevron-right"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <p x-show="total === 0" x-cloak class="py-8 text-center text-sm text-slate-400">
-                    Tidak ada guru yang cocok dengan pencarian atau filter.
-                </p>
-            <?php else: ?>
-                <div class="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center text-2xl">
-                        <i class="bi bi-people"></i>
-                    </div>
-                    <h5 class="font-bold text-slate-700 mb-1">Belum Ada Data Guru</h5>
-                    <p class="text-sm text-slate-400 max-w-sm mx-auto mb-4">
-                        Belum ada guru yang terdaftar. Tambahkan guru secara manual atau import dari format Excel.
-                    </p>
-                    <a href="{{ url('dataguru/add') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700 shadow-xs shadow-blue-500/20">
-                        <i class="bi bi-plus-lg"></i> Tambah / Import Guru
-                    </a>
-                </div>
+            <select id="filterStatus" x-model="filters.status" aria-label="Filter status guru"
+                class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden font-medium text-slate-700">
+                <option value="">Semua Status</option>
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+            </select>
+            <button type="button" onclick="window.location.reload()"
+                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs">
+                <i class="bi bi-arrow-repeat"></i> Reload
+            </button>
+            <?php if ($isAdmin): ?>
+                <a href="{{ url('dataguru/add') }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-xs shadow-blue-500/20">
+                    <i class="bi bi-plus-lg"></i> Tambah / Import
+                </a>
+                <button type="button" id="btn-scan-nfc-guru" onclick="openNfcGuruModal()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors shadow-xs shadow-emerald-500/20">
+                    <i class="bi bi-broadcast"></i> Scan NFC Guru
+                </button>
             <?php endif; ?>
-        </div>
-    </div>
+        </x-slot:actions>
+
+        <?php if ($totalGuru > 0): ?>
+            <x-ui.table id="tableGuru" class="min-w-[980px]">
+                <x-slot:head>
+                    <th class="w-14 px-3 py-3 text-center">No</th>
+                    <th scope="col" class="cursor-pointer select-none px-4 py-3" @click="sortBy(1)">
+                        Nama Guru <span class="text-blue-600" x-text="indicator(1)"></span>
+                    </th>
+                    <th class="px-4 py-3">NIP / RFID</th>
+                    <th class="px-4 py-3">Jabatan</th>
+                    <th class="px-4 py-3">Mapel &amp; Ekstra</th>
+                    <th class="w-28 px-3 py-3 text-center">Status</th>
+                    <th class="w-40 px-3 py-3 text-center">Aksi</th>
+                </x-slot:head>
+                <?php $no = 1; foreach ($gurus as $guru):
+                    $mapels_guru = $guru->mapel_kelas ?? [];
+                    $ekstras_guru = $guru->ekstra_kelas ?? [];
+                    $isActive = (string) ($guru->active ?? '') === '1';
+
+                    $mapelNama = [];
+                    foreach ($mapels_guru as $m) {
+                        $mapelNama[] = $m->nama_mapel ?? '-';
+                    }
+                    $ekstraNama = [];
+                    foreach ($ekstras_guru as $e) {
+                        $ekstraNama[] = $e->nama_ekstra ?? '-';
+                    }
+
+                    $foto = $guru->foto && file_exists(public_path() . '/' . $guru->foto)
+                        ? url($guru->foto)
+                        : asset('assets/img/guru.png');
+
+                    $jk = match (strtoupper((string) ($guru->jenis_kelamin ?? ''))) {
+                        'L' => 'Laki-laki',
+                        'P' => 'Perempuan',
+                        default => '',
+                    };
+                    ?>
+                    <tr data-status="{{ $isActive ? '1' : '0' }}">
+                        <td class="text-center font-bold text-slate-400" data-rownum data-order="{{ $no }}">{{ $no++ }}</td>
+
+                        <td data-order="{{ $guru->nama_guru }}">
+                            <div class="flex items-center gap-3 min-w-[230px]">
+                                <div class="relative shrink-0">
+                                    <img src="{{ $foto }}" alt="{{ $guru->nama_guru }}"
+                                        class="w-10 h-10 rounded-full object-cover border-2 {{ $isActive ? 'border-emerald-400' : 'border-rose-300' }} shadow-xs">
+                                    <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }} border-2 border-white"></span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-800 text-sm truncate max-w-[220px]"
+                                        title="{{ $guru->nama_guru }}">{{ $guru->nama_guru }}</div>
+                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                                        <i class="bi bi-person-vcard"></i>
+                                        <span>{!! !empty($guru->kode_guru) ? 'Kode: ' . e($guru->kode_guru) : 'Kode belum diisi' !!}</span>
+                                        <?php if ($jk !== ''): ?>
+                                            <span class="text-slate-300">•</span>
+                                            <span>{{ $jk }}</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            <?php if (!empty($guru->nip)): ?>
+                                <span class="font-mono text-xs font-semibold text-slate-700">{{ $guru->nip }}</span>
+                            <?php else: ?>
+                                <span class="text-xs text-slate-400 italic">Belum diisi</span>
+                            <?php endif; ?>
+                            <?php
+                            $rfidGuru = trim((string)($guru->nomor_rfid ?? ''));
+                            ?>
+                            <div class="mt-1">
+                                <?php if ($rfidGuru !== ''): ?>
+                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">
+                                        <i class="bi bi-credit-card-2-front"></i>
+                                        {{ $rfidGuru }}
+                                    </span>
+                                <?php elseif ($isAdmin): ?>
+                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 border border-slate-200 text-[10px] font-medium cursor-pointer hover:bg-emerald-50 hover:text-emerald-600 btn-tap-nfc-guru-row"
+                                        data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
+                                        @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
+                                        title="Klik untuk tap kartu NFC guru ini">
+                                        <i class="bi bi-broadcast"></i> Belum ada RFID
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+
+                        <td>
+                            <?php if (!empty($guru->level)): ?>
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-semibold whitespace-nowrap">
+                                    <i class="bi bi-briefcase-fill text-[10px]"></i>{{ $guru->level }}
+                                </span>
+                                <?php if (!empty($guru->nama_kelas)): ?>
+                                    <div class="mt-1 text-[11px] text-slate-500 font-medium">Kelas {{ $guru->nama_kelas }}</div>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-medium whitespace-nowrap">
+                                    <i class="bi bi-book text-[10px]"></i>Guru Mata Pelajaran
+                                </span>
+                            <?php endif; ?>
+                        </td>
+
+                        <td>
+                            <?php if (!empty($mapels_guru) || !empty($ekstras_guru)): ?>
+                                <div class="flex flex-wrap items-center gap-1 max-w-[250px]">
+                                    <?php foreach (array_slice($mapels_guru, 0, 2) as $mapel):
+                                        $klsList = [];
+                                        foreach (($mapel->kelas_mapel ?? []) as $kls_mpl) {
+                                            $klsId = $kls_mpl->id_kelas ?? $kls_mpl->kelas ?? null;
+                                            if ($klsId && isset($kelass[$klsId])) {
+                                                $klsList[] = $kelass[$klsId];
+                                            }
+                                        }
+                                        $title = ($mapel->nama_mapel ?? '-') . (!empty($klsList) ? ' (' . implode(', ', $klsList) . ')' : '');
+                                        ?>
+                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-blue-50/80 text-blue-700 border border-blue-100 text-[11px] font-medium"
+                                            title="{{ $title }}">
+                                            <i class="bi bi-book text-[10px] mr-1"></i>
+                                            <span class="truncate max-w-[110px]">{{ $mapel->nama_mapel ?? '-' }}</span>
+                                            <?php if (!empty($klsList)): ?>
+                                                <span class="ml-1 text-[10px] font-bold text-blue-500">[{{ count($klsList) }}]</span>
+                                            <?php endif; ?>
+                                        </span>
+                                    <?php endforeach; ?>
+
+                                    <?php if (count($mapels_guru) > 2): ?>
+                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
+                                            title="{{ implode(', ', $mapelNama) }}">
+                                            +{{ count($mapels_guru) - 2 }} mapel
+                                        </span>
+                                    <?php endif; ?>
+
+                                    <?php if (!empty($ekstras_guru)): ?>
+                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50/80 text-amber-700 border border-amber-100 text-[11px] font-medium"
+                                            title="{{ implode(', ', $ekstraNama) }}">
+                                            <i class="bi bi-star text-[10px] mr-1"></i>{{ count($ekstras_guru) }} ekstra
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            <?php else: ?>
+                                <span class="text-xs text-slate-400 italic">Belum ada</span>
+                            <?php endif; ?>
+                        </td>
+
+                        <td class="text-center">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap {{ $isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-100' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
+                                {{ $isActive ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            <div class="inline-flex items-center justify-center gap-1">
+                                <a href="{{ url('dataguru/detail/' . $guru->id_guru) }}"
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
+                                    title="Lihat detail guru">
+                                    <i class="bi bi-eye text-xs"></i>
+                                </a>
+                                <?php if ($isAdmin): ?>
+                                    <a href="{{ url('dataguru/edit/' . $guru->id_guru) }}"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100 transition-colors"
+                                        title="Ubah profil & data pribadi">
+                                        <i class="bi bi-person-gear text-xs"></i>
+                                    </a>
+                                    <a href="{{ url('dataguru/editJabatan/' . $guru->id_guru) }}"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 hover:bg-amber-100 transition-colors"
+                                        title="Atur wali kelas & mapel diampu">
+                                        <i class="bi bi-briefcase text-xs"></i>
+                                    </a>
+                                    <button type="button"
+                                        class="btn-tap-nfc-guru-row inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 transition-colors"
+                                        data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
+                                        @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
+                                        title="Tap kartu NFC untuk guru ini">
+                                        <i class="bi bi-broadcast text-xs"></i>
+                                    </button>
+                                    <button type="button"
+                                        onclick="hapus('{{ (int) $guru->id_guru }}', this)"
+                                        data-nama="{{ $guru->nama_guru }}"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 transition-colors"
+                                        title="Hapus data guru">
+                                        <i class="bi bi-trash3 text-xs"></i>
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </x-ui.table>
+
+            {{-- Ringkasan + paginasi (Alpine, pengganti DataTables). --}}
+            <div class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 text-xs sm:flex-row sm:items-center sm:justify-between">
+                <p class="font-medium text-slate-500">
+                    Menampilkan
+                    <span class="font-bold text-slate-700" x-text="from"></span>–<span class="font-bold text-slate-700" x-text="to"></span>
+                    dari <span class="font-bold text-slate-700" x-text="total"></span> guru
+                </p>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" @click="prev()" :disabled="page <= 1"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        <i class="bi bi-chevron-left"></i> Sebelumnya
+                    </button>
+                    <span class="px-1 font-bold text-slate-600" x-text="page + ' / ' + pages"></span>
+                    <button type="button" @click="next()" :disabled="page >= pages"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        Berikutnya <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <p x-show="total === 0" x-cloak class="py-8 text-center text-sm text-slate-400">
+                Tidak ada guru yang cocok dengan pencarian atau filter.
+            </p>
+        <?php else: ?>
+            <div class="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center text-2xl">
+                    <i class="bi bi-people"></i>
+                </div>
+                <h5 class="font-bold text-slate-700 mb-1">Belum Ada Data Guru</h5>
+                <p class="text-sm text-slate-400 max-w-sm mx-auto mb-4">
+                    Belum ada guru yang terdaftar. Tambahkan guru secara manual atau import dari format Excel.
+                </p>
+                <a href="{{ url('dataguru/add') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700 shadow-xs shadow-blue-500/20">
+                    <i class="bi bi-plus-lg"></i> Tambah / Import Guru
+                </a>
+            </div>
+        <?php endif; ?>
+    </x-ui.card>
 </div>
 
 {{-- ─── MODAL REGISTRASI CEPAT NFC GURU ─── --}}

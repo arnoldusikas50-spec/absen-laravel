@@ -79,15 +79,15 @@
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
         @php
             $ringkasan = [
-                ['Total', 'bi-cash-coin', 'border-l-slate-400', 'bg-slate-100 text-slate-600', 'text-slate-900', $totalNominal, count($payments).' transaksi'],
-                ['Tunai', 'bi-cash-stack', 'border-l-emerald-500', 'bg-emerald-50 text-emerald-600', 'text-emerald-600', $totalTunai, null],
-                ['Poin', 'bi-stars', 'border-l-violet-500', 'bg-violet-50 text-violet-600', 'text-violet-600', $totalPoin, null],
-                ['Saldo', 'bi-wallet2', 'border-l-sky-500', 'bg-sky-50 text-sky-600', 'text-sky-600', $totalSaldo ?? 0, null],
+                ['Total', 'bi-cash-coin', 'bg-slate-100 text-slate-600', 'text-slate-900', $totalNominal, count($payments).' transaksi'],
+                ['Tunai', 'bi-cash-stack', 'bg-emerald-50 text-emerald-600', 'text-emerald-600', $totalTunai, null],
+                ['Poin', 'bi-stars', 'bg-violet-50 text-violet-600', 'text-violet-600', $totalPoin, null],
+                ['Saldo', 'bi-wallet2', 'bg-sky-50 text-sky-600', 'text-sky-600', $totalSaldo ?? 0, null],
             ];
         @endphp
 
-        @foreach ($ringkasan as [$label, $ikon, $aksen, $warnaIkon, $warnaAngka, $nilai, $catatan])
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 {{ $aksen }} border-l-4 bg-white p-4 shadow-xs">
+        @foreach ($ringkasan as [$label, $ikon, $warnaIkon, $warnaAngka, $nilai, $catatan])
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {{ $warnaIkon }} text-lg">
                     <i class="bi {{ $ikon }}"></i>
                 </div>

@@ -106,7 +106,7 @@ $cronUrl   = url('cron/dapodik_sync?key=' . (env('CRON_SECRET_KEY') ?? ''));
             ['label' => 'Mata Pelajaran', 'dapo' => $stats['mapel_dapo'] ?? 0, 'total' => $stats['total_mapel'] ?? 0, 'perc' => $percMapel, 'icon' => 'bi-book', 'bar' => 'bg-amber-500', 'text' => 'text-amber-700', 'soft' => 'bg-amber-50 text-amber-600'],
         ];
         foreach ($statCards as $c): ?>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 border-l-4 {{ str_replace(['bg-blue-500','bg-emerald-500','bg-cyan-500','bg-amber-500'], ['border-l-blue-500','border-l-emerald-500','border-l-cyan-500','border-l-amber-500'], $c['bar']) }}">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl {{ $c['soft'] }} flex items-center justify-center text-xl shrink-0"><i class="bi {{ $c['icon'] }}"></i></div>
                 <div class="flex-1 min-w-0">

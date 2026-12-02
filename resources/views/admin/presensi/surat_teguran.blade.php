@@ -71,22 +71,22 @@
         [
             'label' => 'Surat Aktif', 'nilai' => $jumlahAktif, 'satuan' => 'surat',
             'ikon' => 'bi-envelope-check', 'ket' => 'Berlaku pada periode ini',
-            'aksen' => 'border-l-blue-500', 'ikonKelas' => 'bg-blue-50 text-blue-600',
+'ikonKelas' => 'bg-blue-50 text-blue-600',
         ],
         [
             'label' => 'Dibatalkan', 'nilai' => $jumlahBatal, 'satuan' => 'surat',
             'ikon' => 'bi-envelope-slash', 'ket' => 'Arsip, tidak berlaku',
-            'aksen' => 'border-l-slate-400', 'ikonKelas' => 'bg-slate-100 text-slate-500',
+'ikonKelas' => 'bg-slate-100 text-slate-500',
         ],
         [
             'label' => 'Sudah Dibaca Guru', 'nilai' => $jumlahDibaca, 'satuan' => 'surat',
             'ikon' => 'bi-check2-circle', 'ket' => 'Dikonfirmasi oleh guru',
-            'aksen' => 'border-l-emerald-500', 'ikonKelas' => 'bg-emerald-50 text-emerald-600',
+'ikonKelas' => 'bg-emerald-50 text-emerald-600',
         ],
         [
             'label' => 'Ambang', 'nilai' => implode('/', $ambang), 'satuan' => 'hari alpha',
             'ikon' => 'bi-sliders', 'ket' => 'Tingkat surat yang tersedia',
-            'aksen' => 'border-l-amber-500', 'ikonKelas' => 'bg-amber-50 text-amber-600',
+'ikonKelas' => 'bg-amber-50 text-amber-600',
         ],
     ];
 
@@ -170,7 +170,7 @@
     {{-- Ringkasan periode --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($kpi as $item)
-            <x-ui.card body-class="p-4" class="h-full border-l-4 {{ $item['aksen'] }}">
+            <x-ui.card body-class="p-4" class="h-full">
                 <div class="flex items-center gap-3">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl {{ $item['ikonKelas'] }}">
                         <i class="bi {{ $item['ikon'] }}"></i>

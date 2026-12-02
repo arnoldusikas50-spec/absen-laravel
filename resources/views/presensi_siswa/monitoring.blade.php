@@ -107,7 +107,7 @@
     {{-- Statistik --}}
     <div x-show="sudahMuatt" x-cloak class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-7">
         <template x-for="kartu in kartuStatistik" :key="kartu.key">
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 bg-white p-4 shadow-xs" :class="kartu.border">
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg" :class="kartu.iconBg">
                     <i class="bi" :class="kartu.icon"></i>
                 </div>
@@ -242,13 +242,13 @@ document.addEventListener('alpine:init', () => {
         ],
 
         kartuStatistik: [
-            { key: 'total', label: 'Total', icon: 'bi-people-fill', border: 'border-l-slate-400', iconBg: 'bg-slate-100 text-slate-600', teks: 'text-slate-900' },
-            { key: 'hadir', label: 'Hadir', icon: 'bi-check-circle-fill', border: 'border-l-emerald-500', iconBg: 'bg-emerald-50 text-emerald-600', teks: 'text-emerald-600' },
-            { key: 'sakit', label: 'Sakit', icon: 'bi-thermometer-half', border: 'border-l-yellow-500', iconBg: 'bg-yellow-50 text-yellow-600', teks: 'text-yellow-600' },
-            { key: 'izin', label: 'Izin', icon: 'bi-envelope-open', border: 'border-l-sky-500', iconBg: 'bg-sky-50 text-sky-600', teks: 'text-sky-600' },
-            { key: 'alpa', label: 'Alpa', icon: 'bi-x-circle-fill', border: 'border-l-red-500', iconBg: 'bg-red-50 text-red-600', teks: 'text-red-600' },
-            { key: 'bdr', label: 'BDR', icon: 'bi-house-door-fill', border: 'border-l-teal-500', iconBg: 'bg-teal-50 text-teal-600', teks: 'text-teal-600' },
-            { key: 'tanpa', label: 'Belum', icon: 'bi-dash-circle', border: 'border-l-slate-300', iconBg: 'bg-slate-100 text-slate-500', teks: 'text-slate-500' },
+            { key: 'total', label: 'Total', icon: 'bi-people-fill', iconBg: 'bg-slate-100 text-slate-600', teks: 'text-slate-900' },
+            { key: 'hadir', label: 'Hadir', icon: 'bi-check-circle-fill', iconBg: 'bg-emerald-50 text-emerald-600', teks: 'text-emerald-600' },
+            { key: 'sakit', label: 'Sakit', icon: 'bi-thermometer-half', iconBg: 'bg-yellow-50 text-yellow-600', teks: 'text-yellow-600' },
+            { key: 'izin', label: 'Izin', icon: 'bi-envelope-open', iconBg: 'bg-sky-50 text-sky-600', teks: 'text-sky-600' },
+            { key: 'alpa', label: 'Alpa', icon: 'bi-x-circle-fill', iconBg: 'bg-red-50 text-red-600', teks: 'text-red-600' },
+            { key: 'bdr', label: 'BDR', icon: 'bi-house-door-fill', iconBg: 'bg-teal-50 text-teal-600', teks: 'text-teal-600' },
+            { key: 'tanpa', label: 'Belum', icon: 'bi-dash-circle', iconBg: 'bg-slate-100 text-slate-500', teks: 'text-slate-500' },
         ],
 
         get namaKelas() {

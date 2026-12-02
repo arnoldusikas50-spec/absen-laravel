@@ -264,7 +264,7 @@
     <div x-show="tab === 'kalender'" class="mt-5">
 
         <div class="mb-5 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg text-blue-600">
                     <i class="bi bi-journal-text"></i>
                 </div>
@@ -273,7 +273,7 @@
                     <p class="mt-0.5 text-2xl font-extrabold leading-none text-slate-900" x-text="kpi.eventBulan"></p>
                 </div>
             </div>
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 border-l-red-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-lg text-red-500">
                     <i class="bi bi-calendar-x"></i>
                 </div>
@@ -282,7 +282,7 @@
                     <p class="mt-0.5 text-2xl font-extrabold leading-none text-red-500" x-text="kpi.liburBulan"></p>
                 </div>
             </div>
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-600">
                     <i class="bi bi-calendar2-check"></i>
                 </div>
@@ -294,7 +294,7 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 border-l-amber-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-lg text-amber-500">
                     <i class="bi bi-calendar2-range"></i>
                 </div>
@@ -465,7 +465,7 @@
         </div>
 
         <div class="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
-            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xl text-blue-600">
                     <i class="bi bi-calendar2-check"></i>
                 </div>
@@ -476,7 +476,7 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 border-l-4 border-l-red-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-xl text-red-500">
                     <i class="bi bi-calendar2-day"></i>
                 </div>
@@ -487,7 +487,7 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 border-l-4 border-l-amber-500 bg-white p-4 shadow-xs">
+            <div class="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xl text-amber-500">
                     <i class="bi bi-calendar2-range"></i>
                 </div>

@@ -60,22 +60,22 @@
         [
             'label' => 'Menunggu', 'nilai' => $stats['pending'] ?? 0, 'satuan' => 'pengajuan',
             'ikon' => 'bi-hourglass-split', 'ket' => 'Perlu persetujuan admin',
-            'aksen' => 'border-l-amber-500', 'ikonKelas' => 'bg-amber-50 text-amber-600',
+            'ikonKelas' => 'bg-amber-50 text-amber-600',
         ],
         [
             'label' => 'Disetujui Hari Ini', 'nilai' => $stats['approved_today'] ?? 0, 'satuan' => 'wajah',
             'ikon' => 'bi-check-circle', 'ket' => 'Descriptor wajah diperbarui',
-            'aksen' => 'border-l-emerald-500', 'ikonKelas' => 'bg-emerald-50 text-emerald-600',
+            'ikonKelas' => 'bg-emerald-50 text-emerald-600',
         ],
         [
             'label' => 'Belum Punya Wajah', 'nilai' => $stats['belum_wajah'] ?? 0, 'satuan' => 'guru',
             'ikon' => 'bi-person-badge', 'ket' => 'Belum registrasi biometrik',
-            'aksen' => 'border-l-blue-500', 'ikonKelas' => 'bg-blue-50 text-blue-600',
+            'ikonKelas' => 'bg-blue-50 text-blue-600',
         ],
         [
             'label' => 'Total Guru Aktif', 'nilai' => $stats['total_guru'] ?? 0, 'satuan' => 'orang',
             'ikon' => 'bi-people', 'ket' => 'Guru aktif terdaftar',
-            'aksen' => 'border-l-indigo-500', 'ikonKelas' => 'bg-indigo-50 text-indigo-600',
+            'ikonKelas' => 'bg-indigo-50 text-indigo-600',
         ],
     ];
 
@@ -92,7 +92,7 @@
     ];
 @endphp
 
-<div class="space-y-4" x-data="pendingWajah(@js($config))">
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6" x-data="pendingWajah(@js($config))">
 
     <x-ui.page-header title="{{ $judul ?? 'Pengajuan Registrasi Ulang Wajah' }}" icon="bi-camera-fill" tone="blue"
         subtitle="Persetujuan perubahan data wajah guru sebelum diterapkan ke verifikasi absensi."
@@ -108,7 +108,7 @@
     {{-- KPI ringkas --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($kpi as $item)
-            <x-ui.card body-class="p-4" class="border-l-4 {{ $item['aksen'] }}">
+            <x-ui.card body-class="p-4">
                 <div class="flex items-center gap-3">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl {{ $item['ikonKelas'] }}">
                         <i class="bi {{ $item['ikon'] }}"></i>
@@ -116,7 +116,7 @@
                     <div class="min-w-0 flex-1">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $item['label'] }}</p>
                         <div class="mt-0.5 flex items-baseline gap-2">
-                            <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format($item['nilai']) }}</p>
+                            <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format($item['nilai'], 0, ',', '.') }}</p>
                             <span class="text-[10px] font-semibold text-slate-400">{{ $item['satuan'] }}</span>
                         </div>
                         <p class="mt-0.5 text-[11px] text-slate-400">{{ $item['ket'] }}</p>
@@ -166,7 +166,7 @@
         </x-slot:toolbar>
 
         {{-- ══════════ TAB MENUNGGU ══════════ --}}
-        <div x-show="tab === 'pending'" role="tabpanel" aria-label="Pengajuan menunggu" class="max-h-[62vh] overflow-auto" tabindex="0">
+        <div x-show="tab === 'pending'" x-cloak role="tabpanel" aria-label="Pengajuan menunggu" class="max-h-[62vh] overflow-auto" tabindex="0">
             <table class="w-full text-[13px]">
                 <thead class="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>

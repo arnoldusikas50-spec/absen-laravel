@@ -182,7 +182,7 @@
 
     <!-- 5 Summary Metric Cards -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-500 bg-white p-4 shadow-xs">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg text-blue-600">
                     <i class="bi bi-people-fill"></i>
@@ -197,7 +197,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-slate-600 bg-white p-4 shadow-xs">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg text-slate-700">
                     <i class="bi bi-receipt-cutoff"></i>
@@ -210,7 +210,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-4 shadow-xs">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-600">
                     <i class="bi bi-cash-stack"></i>
@@ -226,7 +226,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-violet-500 bg-white p-4 shadow-xs">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-lg text-violet-600">
                     <i class="bi bi-stars"></i>
@@ -239,7 +239,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-rose-500 bg-white p-4 shadow-xs">
+        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-lg text-rose-500">
                     <i class="bi bi-hourglass-split"></i>

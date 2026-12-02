@@ -131,7 +131,7 @@
 
 <div class="fade-in-up space-y-5 px-4 pb-6 pt-4 md:px-6 md:pt-6" x-data="permitsPage(@js($config))">
 
-    <x-ui.page-header title="Kelola &amp; Verifikasi Izin / Cuti" icon="bi-file-earmark-medical-fill" tone="blue"
+    <x-ui.page-header title="Kelola & Verifikasi Izin / Cuti" icon="bi-file-earmark-medical-fill" tone="blue"
         subtitle="Verifikasi pengajuan izin, sakit, cuti, dan dinas luar guru."
         :crumbs="['Presensi', 'Izin & Cuti']">
         <x-slot:actions>
@@ -146,7 +146,7 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    <x-ui.card title="Daftar Pengajuan Izin &amp; Cuti" icon="bi-clipboard2-check" bodyClass="p-0">
+    <x-ui.card title="Daftar Pengajuan Izin & Cuti" icon="bi-clipboard2-check" bodyClass="p-0">
         <x-slot:actions>
             <form method="get" class="flex flex-wrap items-center gap-2">
                 <select name="bulan" @change="$el.form.submit()" aria-label="Filter bulan"

@@ -70,22 +70,22 @@
         [
             'kode' => '', 'label' => 'Total Guru Direkap', 'nilai' => $totalDirekap, 'tambahan' => null,
             'ket' => 'dari '.$totalGuru.' guru aktif', 'ikon' => 'bi-people-fill',
-            'ikonKelas' => 'bg-blue-50 text-blue-600', 'aksen' => 'border-l-blue-500',
+            'ikonKelas' => 'bg-blue-50 text-blue-600',
         ],
         [
             'kode' => 'layak', 'label' => 'Layak', 'nilai' => (int) ($summary['layak'] ?? 0), 'tambahan' => $pct($summary['layak'] ?? 0).'%',
             'ket' => 'Kehadiran ≥ '.$minFmt.'%', 'ikon' => 'bi-check-circle-fill',
-            'ikonKelas' => 'bg-emerald-50 text-emerald-600', 'aksen' => 'border-l-emerald-500',
+            'ikonKelas' => 'bg-emerald-50 text-emerald-600',
         ],
         [
             'kode' => 'perhatian', 'label' => 'Perhatian', 'nilai' => (int) ($summary['perhatian'] ?? 0), 'tambahan' => $pct($summary['perhatian'] ?? 0).'%',
             'ket' => 'Kehadiran '.$lowFmt.'–'.$minFmt.'%', 'ikon' => 'bi-exclamation-triangle-fill',
-            'ikonKelas' => 'bg-amber-50 text-amber-600', 'aksen' => 'border-l-amber-500',
+            'ikonKelas' => 'bg-amber-50 text-amber-600',
         ],
         [
             'kode' => 'tidak_layak', 'label' => 'Tidak Layak', 'nilai' => (int) ($summary['tidak_layak'] ?? 0), 'tambahan' => $pct($summary['tidak_layak'] ?? 0).'%',
             'ket' => 'Kehadiran < '.$lowFmt.'%', 'ikon' => 'bi-x-octagon-fill',
-            'ikonKelas' => 'bg-rose-50 text-rose-600', 'aksen' => 'border-l-rose-500',
+            'ikonKelas' => 'bg-rose-50 text-rose-600',
         ],
     ];
 
@@ -207,7 +207,7 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($kpi as $item)
             <x-ui.card body-class="p-4" role="button" tabindex="0"
-                class="cursor-pointer border-l-4 {{ $item['aksen'] }} transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                class="cursor-pointer transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                 x-bind:class="status === '{{ $item['kode'] }}' ? 'ring-2 ring-blue-500/30' : ''"
                 x-bind:aria-pressed="status === '{{ $item['kode'] }}' ? 'true' : 'false'"
                 x-on:click="setFilter('{{ $item['kode'] }}')"

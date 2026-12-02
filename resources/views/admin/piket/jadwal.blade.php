@@ -8,9 +8,9 @@ $piketTanggal = $piket_tanggal_label ?? date('d M Y');
 $piketHariLabel = $piket_hari_label ?? ($hari_ini_indo ?? '');
 
 $miniStats = [
-    ['label' => 'Tamu', 'value' => $stats_hari_ini['tamu'] ?? 0, 'icon' => 'bi-people-fill', 'soft' => 'bg-emerald-50 text-emerald-600', 'num' => 'text-emerald-600', 'bar' => 'border-l-emerald-500'],
-    ['label' => 'Kejadian', 'value' => $stats_hari_ini['kejadian'] ?? 0, 'icon' => 'bi-exclamation-triangle-fill', 'soft' => 'bg-amber-50 text-amber-500', 'num' => 'text-amber-500', 'bar' => 'border-l-amber-500'],
-    ['label' => 'Absen Siswa', 'value' => $stats_hari_ini['siswa_absen'] ?? 0, 'icon' => 'bi-person-x-fill', 'soft' => 'bg-rose-50 text-rose-500', 'num' => 'text-rose-500', 'bar' => 'border-l-rose-500'],
+    ['label' => 'Tamu', 'value' => $stats_hari_ini['tamu'] ?? 0, 'icon' => 'bi-people-fill', 'soft' => 'bg-emerald-50 text-emerald-600', 'num' => 'text-emerald-600'],
+    ['label' => 'Kejadian', 'value' => $stats_hari_ini['kejadian'] ?? 0, 'icon' => 'bi-exclamation-triangle-fill', 'soft' => 'bg-amber-50 text-amber-500', 'num' => 'text-amber-500'],
+    ['label' => 'Absen Siswa', 'value' => $stats_hari_ini['siswa_absen'] ?? 0, 'icon' => 'bi-person-x-fill', 'soft' => 'bg-rose-50 text-rose-500', 'num' => 'text-rose-500'],
 ];
 
 $pageConfig = [
@@ -56,7 +56,7 @@ $pageConfig = [
 
         <!-- Petugas hari ini + statistik -->
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-5">
-            <div class="rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-500 bg-white p-5 shadow-xs xl:col-span-2">
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs xl:col-span-2">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                         Petugas Piket {{ $isHariSekolah ? 'Hari Ini' : 'Hari Sekolah Berikutnya' }}
@@ -93,7 +93,7 @@ $pageConfig = [
             </div>
 
             @foreach ($miniStats as $stat)
-                <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 border-l-4 bg-white p-4 shadow-xs {{ $stat['bar'] }}">
+                <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
                     <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg {{ $stat['soft'] }}">
                         <i class="bi {{ $stat['icon'] }}"></i>
                     </div>

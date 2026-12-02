@@ -91,28 +91,28 @@
         [
             'label' => 'Menunggu (Pending)', 'kunci' => 'pending', 'nilai' => $stats['pending'] ?? 0,
             'ikon' => 'bi-hourglass-split', 'ket' => 'Permintaan dinas luar baru', 'catatan' => 'Perlu Respon',
-            'aksen' => 'border-l-amber-500', 'ikonKelas' => 'bg-amber-50 text-amber-600',
+'ikonKelas' => 'bg-amber-50 text-amber-600',
             'badgeKelas' => 'bg-amber-50 text-amber-700',
             'sorot' => ($stats['pending'] ?? 0) > 0 ? 'ring-1 ring-amber-200' : '',
         ],
         [
             'label' => 'Disetujui (Bulan Ini)', 'kunci' => 'approved', 'nilai' => $stats['approved'] ?? 0,
             'ikon' => 'bi-check2-circle', 'ket' => 'Poin kehadiran diberikan', 'catatan' => 'Tervalidasi',
-            'aksen' => 'border-l-emerald-500', 'ikonKelas' => 'bg-emerald-50 text-emerald-600',
+'ikonKelas' => 'bg-emerald-50 text-emerald-600',
             'badgeKelas' => 'bg-emerald-50 text-emerald-700',
             'sorot' => '',
         ],
         [
             'label' => 'Ditolak (Bulan Ini)', 'kunci' => 'rejected', 'nilai' => $stats['rejected'] ?? 0,
             'ikon' => 'bi-x-circle', 'ket' => 'Dianggap tidak sah / ditolak', 'catatan' => 'Ditolak',
-            'aksen' => 'border-l-rose-500', 'ikonKelas' => 'bg-rose-50 text-rose-600',
+'ikonKelas' => 'bg-rose-50 text-rose-600',
             'badgeKelas' => 'bg-rose-50 text-rose-700',
             'sorot' => '',
         ],
         [
             'label' => 'Total Pengajuan', 'kunci' => 'total', 'nilai' => $stats['total'] ?? 0,
             'ikon' => 'bi-collection', 'ket' => 'Antrean + diproses bulan ini', 'catatan' => $labelBulanIni,
-            'aksen' => 'border-l-sky-500', 'ikonKelas' => 'bg-sky-50 text-sky-600',
+'ikonKelas' => 'bg-sky-50 text-sky-600',
             'badgeKelas' => 'bg-sky-50 text-sky-700',
             'sorot' => '',
         ],
@@ -149,7 +149,7 @@
     {{-- KPI ringkas --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($kpi as $item)
-            <x-ui.card body-class="p-4" class="border-l-4 {{ $item['aksen'] }} {{ $item['sorot'] }}">
+            <x-ui.card body-class="p-4" class="{{ $item['sorot'] }}">
                 <div class="flex items-center gap-3">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl {{ $item['ikonKelas'] }}">
                         <i class="bi {{ $item['ikon'] }}"></i>

@@ -23,7 +23,7 @@
     };
 @endphp
 
-<div class="space-y-4"
+<div class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6"
      x-data="rewardPage({
         csrf: @js(csrf_token()),
         tahun: @js($currentYear),
@@ -43,7 +43,7 @@
      })">
 
     <x-ui.page-header
-        title="Kelola Reward &amp; Poin Kedisiplinan Guru"
+        title="Kelola Reward & Poin Kedisiplinan Guru"
         icon="bi-gift-fill"
         tone="amber"
         subtitle="Katalog penukaran, persetujuan klaim voucher, dan manajemen saldo poin guru."
@@ -78,26 +78,46 @@
 
     <!-- Statistik -->
     <div class="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Total Katalog</div>
-            <div class="text-2xl font-extrabold tabular-nums text-slate-900">{{ count($rewards) }}</div>
-            <div class="text-[11px] text-slate-400">{{ $aktifCount }} aktif &middot; {{ $voucherCount }} voucher</div>
-        </div>
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Klaim Menunggu</div>
-            <div class="text-2xl font-extrabold tabular-nums text-amber-600">{{ $pendingCount }}</div>
-            <div class="text-[11px] text-slate-400">Perlu persetujuan admin</div>
-        </div>
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Saldo Beredar</div>
-            <div class="text-2xl font-extrabold tabular-nums text-emerald-600">{{ number_format((float) ($stats['total_poin_beredar'] ?? 0)) }}</div>
-            <div class="text-[11px] text-slate-400">Akumulasi poin positif guru</div>
-        </div>
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Tier Disiplin</div>
-            <div class="text-2xl font-extrabold tabular-nums text-blue-700">{{ count($tiers) }}</div>
-            <div class="text-[11px] text-slate-400">Jenjang poin kinerja {{ $currentYear }}</div>
-        </div>
+        <x-ui.card body-class="p-4">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xl text-blue-600"><i class="bi bi-grid-fill"></i></span>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Katalog</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format(count($rewards), 0, ',', '.') }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">{{ $aktifCount }} aktif &middot; {{ $voucherCount }} voucher</p>
+                </div>
+            </div>
+        </x-ui.card>
+        <x-ui.card body-class="p-4">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xl text-amber-600"><i class="bi bi-hourglass-split"></i></span>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Klaim Menunggu</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-amber-600">{{ number_format($pendingCount, 0, ',', '.') }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">Perlu persetujuan admin</p>
+                </div>
+            </div>
+        </x-ui.card>
+        <x-ui.card body-class="p-4">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl text-emerald-600"><i class="bi bi-cash-coin"></i></span>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saldo Beredar</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-emerald-600">{{ number_format((float) ($stats['total_poin_beredar'] ?? 0), 0, ',', '.') }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">Akumulasi poin positif guru</p>
+                </div>
+            </div>
+        </x-ui.card>
+        <x-ui.card body-class="p-4">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-xl text-violet-600"><i class="bi bi-award-fill"></i></span>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tier Disiplin</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-blue-700">{{ number_format(count($tiers), 0, ',', '.') }}</p>
+                    <p class="mt-0.5 text-[11px] text-slate-400">Jenjang poin kinerja {{ $currentYear }}</p>
+                </div>
+            </div>
+        </x-ui.card>
     </div>
 
     <!-- Kartu utama: tab -->
@@ -303,7 +323,7 @@
                                                     <i class="bi bi-gift-fill"></i>{{ $p->reward_nama ?? 'Reward dihapus' }}
                                                 </span>
                                             </td>
-                                            <td class="px-3 py-2.5 text-center font-bold tabular-nums text-amber-600">{{ number_format((int) $p->poin_digunakan) }} pts</td>
+                                            <td class="px-3 py-2.5 text-center font-bold tabular-nums text-amber-600">{{ number_format((int) $p->poin_digunakan, 0, ',', '.') }} pts</td>
                                             <td class="px-3 py-2.5 text-right font-bold tabular-nums text-emerald-600">{{ isset($p->nominal) && (float) $p->nominal > 0 ? 'Rp ' . number_format((float) $p->nominal, 0, ',', '.') : '–' }}</td>
                                             <td class="whitespace-nowrap px-3 py-2.5 text-center">
                                                 <button type="button" @click="approve({{ (int) $p->id }})"
@@ -384,7 +404,7 @@
                                                 <div class="text-[11px] text-slate-400">NIP: {{ $ar->nip ?? '-' }}</div>
                                             </td>
                                             <td class="px-3 py-2.5">{{ $ar->reward_nama ?? 'Reward dihapus' }}</td>
-                                            <td class="px-3 py-2.5 text-center font-bold tabular-nums text-amber-600">{{ number_format((int) $ar->poin_digunakan) }}</td>
+                                            <td class="px-3 py-2.5 text-center font-bold tabular-nums text-amber-600">{{ number_format((int) $ar->poin_digunakan, 0, ',', '.') }}</td>
                                             <td class="px-3 py-2.5 text-right font-bold tabular-nums text-emerald-600">{{ isset($ar->nominal) && (float) $ar->nominal > 0 ? 'Rp ' . number_format((float) $ar->nominal, 0, ',', '.') : '–' }}</td>
                                             <td class="px-3 py-2.5 text-center">
                                                 <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold {{ $statusBadge((string) ($ar->status ?? '')) }}">{{ $ar->status }}</span>
@@ -424,7 +444,7 @@
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700"><i class="bi bi-trophy-fill"></i></span>
                     <div class="min-w-0">
                         <div class="text-[11px] font-bold uppercase text-slate-400">Poin Kinerja {{ $currentYear }}</div>
-                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['poin_tahunan_total'] ?? 0)) }} pts</div>
+                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['poin_tahunan_total'] ?? 0), 0, ',', '.') }} pts</div>
                         <div class="text-[11px] text-slate-400">Neto seluruh guru, termasuk penalti</div>
                     </div>
                 </div>
@@ -432,7 +452,7 @@
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i class="bi bi-bar-chart-fill"></i></span>
                     <div class="min-w-0">
                         <div class="text-[11px] font-bold uppercase text-slate-400">Rata-rata Guru</div>
-                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['poin_tahunan_avg'] ?? 0), 1) }} pts</div>
+                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['poin_tahunan_avg'] ?? 0), 1, ',', '.') }} pts</div>
                         <div class="text-[11px] text-slate-400">Per guru aktif</div>
                     </div>
                 </div>
@@ -440,7 +460,7 @@
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><i class="bi bi-cash-coin"></i></span>
                     <div class="min-w-0">
                         <div class="text-[11px] font-bold uppercase text-slate-400">Saldo Beredar</div>
-                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['total_poin_beredar'] ?? 0)) }} pts</div>
+                        <div class="font-bold tabular-nums text-slate-800">{{ number_format((float) ($stats['total_poin_beredar'] ?? 0), 0, ',', '.') }} pts</div>
                         <div class="text-[11px] text-slate-400">Akumulasi saldo positif</div>
                     </div>
                 </div>
@@ -501,12 +521,12 @@
                                     </td>
                                     <td class="px-3 py-2.5 text-center">
                                         <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums {{ (float) $t->poin_tahunan > 0 ? 'bg-blue-50 text-blue-700' : ((float) $t->poin_tahunan < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500') }}">
-                                            {{ (float) $t->poin_tahunan > 0 ? '+' . number_format((float) $t->poin_tahunan, 1) : number_format((float) $t->poin_tahunan, 1) }} pts
+                                            {{ (float) $t->poin_tahunan > 0 ? '+' . number_format((float) $t->poin_tahunan, 1, ',', '.') : number_format((float) $t->poin_tahunan, 1, ',', '.') }} pts
                                         </span>
                                     </td>
                                     <td class="px-3 py-2.5 text-center" data-order="{{ (int) $t->saldo }}">
                                         <span class="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums {{ $saldoClass }}">
-                                            <i class="bi bi-star-fill text-amber-500"></i>{{ (int) $t->saldo > 0 ? '+' . number_format((int) $t->saldo) : number_format((int) $t->saldo) }} pts
+                                            <i class="bi bi-star-fill text-amber-500"></i>{{ (int) $t->saldo > 0 ? '+' . number_format((int) $t->saldo, 0, ',', '.') : number_format((int) $t->saldo, 0, ',', '.') }} pts
                                         </span>
                                     </td>
                                     <td class="whitespace-nowrap px-3 py-2.5 text-center">
@@ -563,14 +583,14 @@
                         @php $tc = $tier->warna ?: '#64748b'; @endphp
                         <div class="flex shrink-0 items-center gap-2">
                             <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
-                                 title="{{ $tier->nama_tier }}: {{ number_format((int) $tier->poin_min) }}–{{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max) : '∞') }}">
+                                 title="{{ $tier->nama_tier }}: {{ number_format((int) $tier->poin_min, 0, ',', '.') }}–{{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max, 0, ',', '.') : '∞') }}">
                                 <span class="flex h-9 w-9 items-center justify-center rounded-[10px] text-lg"
                                       style="background:{{ $tc }}20;color:{{ $tc }};border:1px solid {{ $tc }}50">
                                     <i class="bi {{ $tier->badge ?: 'bi-star-fill' }}"></i>
                                 </span>
                                 <div>
                                     <div class="text-[13px] font-bold text-slate-800">{{ $tier->nama_tier }}</div>
-                                    <div class="text-[11px] tabular-nums text-slate-400">{{ number_format((int) $tier->poin_min) }}–{{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max) : '∞') }}</div>
+                                    <div class="text-[11px] tabular-nums text-slate-400">{{ number_format((int) $tier->poin_min, 0, ',', '.') }}–{{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max, 0, ',', '.') : '∞') }}</div>
                                 </div>
                             </div>
                             @if (! $loop->last)
@@ -606,7 +626,7 @@
                                     <td class="px-3 py-2.5 font-bold text-slate-800">{{ $tier->nama_tier }}</td>
                                     <td class="px-3 py-2.5 text-center">
                                         <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-blue-700">
-                                            {{ number_format((int) $tier->poin_min) }} s/d {{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max) . ' pts' : '∞') }}
+                                            {{ number_format((int) $tier->poin_min, 0, ',', '.') }} s/d {{ ((int) $tier->poin_max > 0 ? number_format((int) $tier->poin_max, 0, ',', '.') . ' pts' : '∞') }}
                                         </span>
                                     </td>
                                     <td class="px-3 py-2.5 text-center">
