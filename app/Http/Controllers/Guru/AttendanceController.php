@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
-use App\Support\SchemaForge;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\RememberLogin;
@@ -37,6 +36,7 @@ use App\Services\OpenWAService;
 use App\Services\RekapPdfService;
 use App\Services\SuratTeguranService;
 use App\Services\WajibJurnalPulangService;
+use App\Support\SchemaForge;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -7183,6 +7183,15 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Data tidak lengkap');
             }
 
+            // Alasan koreksi wajib bermakna — "a"/"." tidak bisa ditelusuri
+            // admin saat memutuskan, dan sering jadi pengajuan iseng.
+            if (mb_strlen(trim((string) $reason)) < 5) {
+                return $this->respond(false, 'Alasan koreksi minimal 5 karakter.');
+            }
+            if (mb_strlen(trim((string) $reason)) > 1000) {
+                return $this->respond(false, 'Alasan koreksi maksimal 1000 karakter.');
+            }
+
             $userId = auth()->id();
 
             // Whitelist field: hanya jam masuk/pulang yang bisa dikoreksi.
@@ -7192,14 +7201,20 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Field koreksi tidak didukung. Hanya jam masuk / jam pulang.');
             }
 
-            // Validasi format jam HH:MM / HH:MM:SS
-            $timeOnly = $newValue;
-            if (strlen($newValue) > 8) {
-                $parts = explode(' ', $newValue);
+            // Validasi format jam HH:MM / HH:MM:SS — ambil token terakhir
+            // supaya input "YYYY-MM-DD HH:MM" ikut terbaca, tapi tanggalnya
+            // tidak dipercaya (disimpan ulang mengikuti tanggal absensi).
+            $timeOnly = trim((string) $newValue);
+            if (strlen($timeOnly) > 8) {
+                $parts = explode(' ', $timeOnly);
                 $timeOnly = end($parts);
             }
             if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $timeOnly)) {
                 return $this->respond(false, 'Format jam tidak valid. Gunakan HH:MM (00:00–23:59).');
+            }
+            // Normalisasi ke HH:MM:SS supaya nilai tersimpan seragam.
+            if (strlen($timeOnly) === 5) {
+                $timeOnly .= ':00';
             }
 
             // --- LIMIT CHECK (rentang tanggal eksplisit, hanya pending+approved yang makan kuota) ---
@@ -7261,21 +7276,43 @@ class AttendanceController extends BaseController
             // Get old value
             $oldValue = $attendance->{$fieldName} ?? null;
 
-            // Format new value based on field type
-            $formattedNewValue = $newValue;
-            if ($fieldName === 'jam_masuk' || $fieldName === 'jam_pulang') {
-                // Ensure time format is HH:MM:SS
-                if (strlen($newValue) === 5) {
-                    // If user sent HH:MM (from time input), add :00
-                    $formattedNewValue = $newValue.':00';
-                }
-                // If it's a full datetime field (from old value), preserve date
-                if ($oldValue && strlen($oldValue) > 8) {
-                    // Old value is datetime (2026-01-10 07:30:00)
-                    $date = substr($oldValue, 0, 10);
-                    $formattedNewValue = $date.' '.$formattedNewValue;
+            // Tolak pengajuan yang tidak mengubah apa pun — hanya membuang
+            // kuota harian/bulanan dan antrean admin.
+            $oldTime = $oldValue ? date('H:i:s', strtotime((string) $oldValue)) : null;
+            if ($oldTime !== null && $oldTime === $timeOnly) {
+                return $this->respond(false, 'Jam baru sama dengan jam yang tercatat saat ini.');
+            }
+
+            // Baris status resmi (dinas/izin/WFH/alpha) tidak bisa dikoreksi
+            // mandiri — admin menolaknya otomatis saat approval, jadi lebih
+            // baik ditolak di sini sebelum masuk antrean.
+            if ($this->barisAbsensiTerlindungi($attendance->toArray())) {
+                return $this->respond(false, 'Absensi ini berstatus izin/dinas/WFH sehingga tidak bisa dikoreksi mandiri. Hubungi admin bila perlu.');
+            }
+
+            // Konsistensi jam: pulang tidak boleh mendahului masuk pada
+            // tanggal yang sama (dua arah, memakai pasangan kolom lawannya).
+            if ($tglAbsen > date('Y-m-d')) {
+                return $this->respond(false, 'Tanggal absensi tidak boleh di masa depan.');
+            }
+            $pasangan = $fieldName === 'jam_masuk' ? 'jam_pulang' : 'jam_masuk';
+            $pasanganValue = $attendance->{$pasangan} ?? null;
+            if ($pasanganValue) {
+                $pasanganTime = date('H:i:s', strtotime((string) $pasanganValue));
+                $newTs = strtotime($tglAbsen.' '.$timeOnly);
+                $pasanganTs = strtotime($tglAbsen.' '.$pasanganTime);
+                $invalid = ($fieldName === 'jam_pulang' && $newTs <= $pasanganTs)
+                    || ($fieldName === 'jam_masuk' && $newTs >= $pasanganTs);
+                if ($invalid) {
+                    return $this->respond(false, 'Jam '.$fieldName.' tidak boleh melampaui jam '.str_replace('_', ' ', $pasangan).'.');
                 }
             }
+
+            // Simpan selalu sebagai datetime mengikuti tanggal absensi —
+            // admin menormalkan ulang dari tgl saat approval.
+            $formattedNewValue = $tglAbsen !== ''
+                ? $tglAbsen.' '.$timeOnly
+                : $timeOnly;
 
             // Create correction request
             $correctionModel = new AttendanceCorrectionModel;
@@ -7586,13 +7623,33 @@ class AttendanceController extends BaseController
 
         $correctionModel = new AttendanceCorrectionModel;
         $corrections = $correctionModel
-            ->select('absensi_koreksi.*', 'a.tgl')
-            ->join('absensi_harian as a', 'a.id', '=', 'absensi_koreksi.attendance_id')
+            ->select('absensi_koreksi.*', 'a.tgl', 'a.jam_masuk', 'a.jam_pulang', 'a.status_masuk')
+            ->leftJoin('absensi_harian as a', 'a.id', '=', 'absensi_koreksi.attendance_id')
             ->where('absensi_koreksi.user_id', auth()->id())
             ->orderBy('absensi_koreksi.created_at', 'DESC')
             ->get();
 
         return $this->respond(true, 'Data koreksi', $corrections);
+    }
+
+    /**
+     * Status absensi yang tidak bisa dikoreksi mandiri — daftar yang sama
+     * dengan penjaga di PresensiAdminController::approveKoreksi (baris
+     * dinas/izin/WFH/alpha adalah status resmi, bukan salah catat jam).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function barisAbsensiTerlindungi(array $row): bool
+    {
+        $statusMasuk = strtoupper((string) ($row['status_masuk'] ?? ''));
+        $statusPulang = strtoupper((string) ($row['status_pulang'] ?? ''));
+        $isWfh = ! empty($row['is_wfh']) || $statusMasuk === 'WFH' || $statusPulang === 'WFH';
+        $isLeave = in_array($statusMasuk, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true)
+            || in_array($statusPulang, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true);
+
+        return $isWfh || $isLeave
+            || in_array($statusMasuk, ['ALPHA', 'ALPA'], true)
+            || in_array($statusPulang, ['ALPHA', 'ALPA'], true);
     }
 
     /**
@@ -7610,28 +7667,41 @@ class AttendanceController extends BaseController
             ->limit(30)
             ->get();
 
-        // Check for existing corrections
+        // Peta koreksi aktif per (absensi, field). Hanya pending/approved yang
+        // menutup field — rejected tidak memblokir pengajuan ulang. Dulu semua
+        // status dihitung dan properti dinamis dipasang pada model Eloquent
+        // (tidak ikut terserialisasi ke JSON), sehingga status "Sudah
+        // Dikoreksi" tidak pernah sampai ke UI.
+        $koreksiPerField = [];
         $db = DB::connection();
-        // Check if table exists first to avoid error during migration/setup
         if (Schema::hasTable('absensi_koreksi')) {
             $corrections = $db->table('absensi_koreksi')
-                ->select('attendance_id')
+                ->select('attendance_id', 'field_name', 'status')
                 ->where('user_id', auth()->id())
-                ->get()->map(fn ($r) => (array) $r)->all();
+                ->whereIn('status', ['pending', 'approved'])
+                ->get();
 
-            $attendanceIdsWithCorrection = array_column($corrections, 'attendance_id');
-
-            foreach ($records as &$rec) {
-                // If return type is object
-                if (is_object($rec)) {
-                    $rec->has_correction = in_array($rec->id, $attendanceIdsWithCorrection);
-                } else {
-                    $rec['has_correction'] = in_array($rec['id'], $attendanceIdsWithCorrection);
-                }
+            foreach ($corrections as $corr) {
+                $koreksiPerField[(int) $corr->attendance_id][(string) $corr->field_name] = (string) $corr->status;
             }
         }
 
-        return $this->respond(true, 'Data absensi', $records);
+        $data = [];
+        foreach ($records as $rec) {
+            $row = $rec->toArray();
+            // Sama seperti history(): pakai nilai mentah agar jam tidak
+            // bergeser zona waktu dan fmtJam menerima "YYYY-MM-DD HH:MM:SS".
+            $row['tgl'] = $rec->getRawOriginal('tgl');
+            $row['jam_masuk'] = $rec->getRawOriginal('jam_masuk');
+            $row['jam_pulang'] = $rec->getRawOriginal('jam_pulang');
+            $fields = $koreksiPerField[(int) $rec->id] ?? [];
+            $row['koreksi_fields'] = array_keys($fields);
+            $row['koreksi_status'] = $fields;
+            $row['bisa_dikoreksi'] = ! $this->barisAbsensiTerlindungi($row);
+            $data[] = $row;
+        }
+
+        return $this->respond(true, 'Data absensi', $data);
     }
     // ==========================================
     // MIKROTIK INTEGRATION HOOKS

@@ -25,6 +25,7 @@ const AbsensiApp = (function () {
     let state = {
         izinKuota: null,
         isModelLoaded: false,
+        koreksiRecords: {},
     };
 
     // Safe URL builder to prevent double or missing slashes
@@ -238,6 +239,15 @@ const AbsensiApp = (function () {
         onDelegated('click', '[data-muat-koreksi]', function (e) {
             e.preventDefault();
             loadKoreksiData();
+        });
+
+        // Form koreksi: ganti tanggal/field → render ulang opsi jenis dan
+        // kotak "Nilai tercatat".
+        onDelegated('change', '#koreksiAttendanceId', function () {
+            perbaruiFormKoreksi();
+        });
+        onDelegated('change', '#formKoreksi [name="field_name"]', function () {
+            perbaruiFormKoreksi();
         });
     }
 
@@ -594,12 +604,73 @@ const AbsensiApp = (function () {
             (kosong ? '' : ' <button type="button" class="font-bold text-blue-600 underline" data-muat-koreksi>Coba lagi</button>');
     }
 
+    function labelFieldKoreksi(f) {
+        return f === 'jam_masuk' ? 'masuk' : 'pulang';
+    }
+
+    /**
+     * Status koreksi per field untuk baris absensi terpilih, atau null bila
+     * belum ada pilihan. Dipakai untuk men-disable opsi "Jenis Koreksi" dan
+     * menampilkan nilai lama.
+     */
+    function koreksiTerpilih() {
+        const sel = $id('koreksiAttendanceId');
+        const fieldSel = document.querySelector('#formKoreksi [name="field_name"]');
+        if (!sel || !sel.value || !fieldSel || !fieldSel.value) return null;
+        const rec = state.koreksiRecords[sel.value];
+        if (!rec) return null;
+        return { rec: rec, field: fieldSel.value };
+    }
+
+    /**
+     * Render ulang opsi "Jenis Koreksi" (disable field yang sudah punya
+     * koreksi pending/approved) dan kotak "Nilai saat ini".
+     */
+    function perbaruiFormKoreksi() {
+        const fieldSel = document.querySelector('#formKoreksi [name="field_name"]');
+        const info = $id('koreksiNilaiLama');
+        const terpilih = koreksiTerpilih();
+
+        if (fieldSel) {
+            const fields = terpilih
+                ? (Array.isArray(terpilih.rec.koreksi_fields) ? terpilih.rec.koreksi_fields : [])
+                : [];
+            Array.prototype.forEach.call(fieldSel.options, function (opt) {
+                const f = opt.value;
+                const sudah = fields.indexOf(f) !== -1;
+                opt.disabled = sudah;
+                opt.textContent = (f === 'jam_masuk' ? 'Jam Masuk' : 'Jam Pulang')
+                    + (sudah ? ' (sudah dikoreksi)' : '');
+            });
+            // Bila field terpilih sekarang disabled, pindah ke yang masih bisa.
+            if (fieldSel.selectedOptions.length && fieldSel.selectedOptions[0].disabled) {
+                const next = Array.prototype.find.call(fieldSel.options, function (o) { return !o.disabled && o.value; });
+                if (next) fieldSel.value = next.value;
+            }
+        }
+
+        if (!info) return;
+        if (!terpilih) {
+            info.classList.add('hidden');
+            info.innerHTML = '';
+            return;
+        }
+        const nilaiLama = terpilih.field === 'jam_masuk' ? terpilih.rec.jam_masuk : terpilih.rec.jam_pulang;
+        const sudah = (terpilih.rec.koreksi_fields || []).indexOf(terpilih.field) !== -1;
+        info.classList.remove('hidden');
+        info.innerHTML =
+            '<i class="bi bi-clock-history me-1 opacity-60"></i>' +
+            'Nilai tercatat: <b>' + escHtml(fmtJam(nilaiLama)) + '</b>' +
+            (sudah ? ' <span class="text-amber-600">— field ini sudah punya koreksi aktif</span>' : '');
+    }
+
     function muatTanggalKoreksi() {
         const sel = $id('koreksiAttendanceId');
         if (!sel) return;
         sel.disabled = true;
         sel.innerHTML = '<option value="">Memuat data...</option>';
         koreksiPesanMuat('', true);
+        state.koreksiRecords = {};
 
         const gagal = function () {
             sel.disabled = true;
@@ -617,26 +688,42 @@ const AbsensiApp = (function () {
             // dipakai bila nilai server belum tersedia.
             const today = config.hariIni || new Date().toLocaleDateString('en-CA');
             let options = '<option value="">-- Pilih Tanggal --</option>';
+            let adaYangBisa = false;
+
             res.data.forEach(r => {
-                let label = `${r.tgl} - Masuk: ${fmtJam(r.jam_masuk)}`;
-                let disabled = '';
+                state.koreksiRecords[r.id] = r;
 
-                if (r.tgl === today) {
-                    label += ' ℹ️ Hari Ini';
+                // Cast 'date' bisa terserialisasi sebagai ISO datetime —
+                // pangkas ke YYYY-MM-DD untuk label & pembanding "Hari Ini".
+                const tgl = String(r.tgl || '').substr(0, 10);
+                const fields = Array.isArray(r.koreksi_fields) ? r.koreksi_fields : [];
+                const terlindungi = r.bisa_dikoreksi === false;
+                const semuaTerpakai = fields.indexOf('jam_masuk') !== -1
+                    && fields.indexOf('jam_pulang') !== -1;
+                const disabled = terlindungi || semuaTerpakai;
+                if (!disabled) adaYangBisa = true;
+
+                let label = fmtTglShort(tgl)
+                    + ' • Masuk ' + fmtJam(r.jam_masuk)
+                    + ' • Pulang ' + fmtJam(r.jam_pulang);
+                if (tgl === today) label += ' (Hari Ini)';
+                if (terlindungi) {
+                    label += ' — Izin/Dinas, tidak bisa dikoreksi';
+                } else if (fields.length) {
+                    label += ' (' + fields.map(labelFieldKoreksi).join(' & ') + ' sudah dikoreksi)';
                 }
 
-                if (r.has_correction) {
-                    label += ' (Sudah Dikoreksi)';
-                    disabled = 'disabled';
-                }
-
-                options += `<option value="${r.id}" ${disabled}>${label}</option>`;
+                options += '<option value="' + r.id + '"' + (disabled ? ' disabled' : '') + '>'
+                    + escHtml(label) + '</option>';
             });
             sel.disabled = false;
             sel.innerHTML = options;
+            perbaruiFormKoreksi();
 
             if (!res.data.length) {
                 koreksiPesanMuat('Belum ada absensi yang bisa dikoreksi.', true);
+            } else if (!adaYangBisa) {
+                koreksiPesanMuat('Semua absensi 30 hari terakhir sudah dikoreksi atau berstatus izin/dinas.', true);
             }
         }).catch(gagal);
     }
@@ -661,8 +748,11 @@ const AbsensiApp = (function () {
                         statusLabel = 'Ditolak';
                     }
 
-                    const tglParsed = new Date(c.tgl).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+                    const tglParsed = c.tgl ? fmtTglShort(String(c.tgl).substr(0, 10)) : '—';
                     const fieldLabel = c.field_name === 'jam_masuk' ? 'Jam Masuk' : 'Jam Pulang';
+                    const diprosesPada = (c.status !== 'pending' && c.processed_at)
+                        ? fmtTglShort(String(c.processed_at).substr(0, 10))
+                        : '';
 
                     html += `
                     <div class="activity-card m3-card-elevated mb-3 shadow-none border-0" style="background: var(--m3-surface);">
@@ -682,6 +772,14 @@ const AbsensiApp = (function () {
                             <div class="text-slate-400 text-[11px] leading-snug" style="overflow-wrap: anywhere;">
                                 <i class="bi bi-chat-left-text me-1 opacity-50"></i> "${escHtml(c.reason)}"
                             </div>
+                            ${c.admin_note ? `
+                            <div class="mt-1.5 text-[11px] leading-snug ${c.status === 'rejected' ? 'text-red-500' : 'text-slate-400'}" style="overflow-wrap: anywhere;">
+                                <i class="bi bi-info-circle me-1 opacity-60"></i>${escHtml(c.admin_note)}
+                            </div>` : ''}
+                            ${diprosesPada ? `
+                            <div class="mt-1 text-[10.5px] text-slate-400">
+                                <i class="bi bi-check2-circle me-1 opacity-50"></i>Diproses ${diprosesPada}
+                            </div>` : ''}
                         </div>
                     </div>`;
                 });
@@ -725,13 +823,30 @@ const AbsensiApp = (function () {
         const fieldName = form.querySelector('[name="field_name"]')?.value;
         const newValue = form.querySelector('[name="new_value"]')?.value;
         const reason = form.querySelector('[name="reason"]')?.value;
+        const btn = $id('btnSubmitKoreksi');
 
         if (!attendanceId || !fieldName || !newValue || !reason) {
             showAlert('error', 'Error', 'Semua field harus diisi');
             return;
         }
+        if (reason.trim().length < 5) {
+            showAlert('warning', 'Alasan Terlalu Singkat', 'Jelaskan alasan koreksi minimal 5 karakter agar admin bisa menilai.');
+            return;
+        }
+
+        // Cegah nilai yang sama dengan data tercatat — server juga menolak,
+        // tapi lebih baik tidak usah menunggu respon.
+        const terpilih = koreksiTerpilih();
+        if (terpilih && terpilih.field === fieldName) {
+            const nilaiLama = terpilih.field === 'jam_masuk' ? terpilih.rec.jam_masuk : terpilih.rec.jam_pulang;
+            if (fmtJam(nilaiLama) === fmtJam(newValue)) {
+                showAlert('warning', 'Tidak Ada Perubahan', 'Jam baru sama dengan jam yang tercatat saat ini.');
+                return;
+            }
+        }
 
         showLoading('Mengirim...');
+        if (btn) btn.disabled = true;
 
         const data = {
             attendance_id: attendanceId,
@@ -741,14 +856,24 @@ const AbsensiApp = (function () {
         };
         data[config.csrfName] = config.csrfToken;
 
-        postForm(apiUrl(config.endpoints.koreksi), data).done(function (res) {
-            if (res.status) {
+        const selesai = function () { if (btn) btn.disabled = false; };
+
+        postForm(apiUrl(config.endpoints.koreksi), data).then(function (res) {
+            selesai();
+            if (res && res.status) {
                 showAlert('success', 'Berhasil', res.message);
                 form.reset();
                 loadKoreksiData();
             } else {
-                showAlert('error', 'Gagal', res.message);
+                showAlert('error', 'Gagal', (res && res.message) || 'Pengajuan gagal dikirim.');
             }
+        }).catch(function (err) {
+            // Dulu request gagal (jaringan/500) membuat dialog loading
+            // Swal tidak pernah tertutup dan guru tidak tahu apa-apa.
+            selesai();
+            const pesan = (err && err.responseJSON && err.responseJSON.message)
+                || (err && err.status ? 'Server merespons ' + err.status : 'Koneksi bermasalah. Periksa internet lalu coba lagi.');
+            showAlert('error', 'Gagal Mengirim', pesan);
         });
     }
 
