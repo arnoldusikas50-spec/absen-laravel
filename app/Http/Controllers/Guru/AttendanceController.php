@@ -7316,7 +7316,7 @@ class AttendanceController extends BaseController
 
             // Create correction request
             $correctionModel = new AttendanceCorrectionModel;
-            $correctionModel->newQuery()->insert([
+            $correctionData = [
                 'attendance_id' => $attendanceId,
                 'user_id' => auth()->id(),
                 'field_name' => $fieldName,
@@ -7324,7 +7324,11 @@ class AttendanceController extends BaseController
                 'new_value' => $formattedNewValue,
                 'reason' => $reason,
                 'status' => 'pending',
-            ]);
+            ];
+            if (Schema::hasColumn('absensi_koreksi', 'requested_by')) {
+                $correctionData['requested_by'] = $userId;
+            }
+            $correctionModel->newQuery()->insert($correctionData);
 
             // Kabari grup agar admin tahu ada koreksi yang perlu diperiksa.
             // Best-effort: kegagalan Telegram tidak boleh membatalkan pengajuan.

@@ -61,6 +61,18 @@ class KartuSiswaFormatter
     }
 
     /**
+     * Gabungan NIS dan NISN untuk baris "NIS/NISN" (mis. "1234 / 0102178203").
+     */
+    public static function nisNisn(object $siswa): string
+    {
+        $nis = trim((string) ($siswa->nis ?? ''));
+        $nisn = trim((string) ($siswa->nisn ?? ''));
+        $bagian = array_values(array_filter([$nis, $nisn], static fn (string $v): bool => $v !== ''));
+
+        return $bagian === [] ? '-' : implode(' / ', $bagian);
+    }
+
+    /**
      * Label + nomor identitas untuk daftar/dropdown siswa.
      *
      * @return array{0: string, 1: string} [label, nilai]

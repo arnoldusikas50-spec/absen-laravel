@@ -725,8 +725,8 @@
             margin-top: 6px;
         }
         .dp-photo-box {
-            width: 76px;
-            height: 82px;
+            width: 63px;
+            height: 84px;
             background: #e23434;
             border-radius: 9px;
             overflow: hidden;
@@ -1020,8 +1020,8 @@
             flex-direction: column;
             align-items: center;
             gap: 1px;
-            margin-top: auto;
-            padding-top: 4px;
+            margin-top: 4px;
+            padding-top: 2px;
         }
         .dp-barcode-svg {
             width: 150px;
@@ -1046,7 +1046,8 @@
             font-size: 6.5px;
             color: #334155;
             line-height: 1.3;
-            margin-top: 6px;
+            margin: auto 0;
+            padding: 4px 0;
         }
         .dp-sign-date {
             position: relative;
@@ -1065,12 +1066,12 @@
         }
         .dp-sign-stamp {
             position: absolute;
-            left: 18%;
-            top: 52%;
-            width: 36px;
-            height: 36px;
+            left: 50%;
+            top: 40%;
+            width: 48px;
+            height: 48px;
             object-fit: contain;
-            opacity: 0.45;
+            opacity: 0.48;
             pointer-events: none;
             transform: translate(-50%, -50%);
             z-index: 1;
@@ -1078,7 +1079,7 @@
         .dp-sign-role {
             font-weight: 700;
             color: #334155;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
         }
         .dp-sign-name {
             font-size: 7.5px;
@@ -1209,7 +1210,7 @@
             .dp-wave-top { top: 17mm !important; height: 9.5mm !important; }
             .dp-wave-top-back { top: 9.5mm !important; height: 3.6mm !important; }
             .dp-photo-wrap { margin-top: 1.6mm !important; }
-            .dp-photo-box { width: 20mm !important; height: 21.5mm !important; border-radius: 2.4mm !important; border-width: 0.8mm !important; }
+            .dp-photo-box { width: 16.8mm !important; height: 22.4mm !important; border-radius: 2.4mm !important; border-width: 0.8mm !important; }
             .dp-name-badge { font-size: 7.5pt !important; margin: 1.6mm 3.2mm 0 3.2mm !important; padding: 1.2mm 2.4mm !important; border-radius: 1.8mm !important; line-height: 1.2 !important; -webkit-line-clamp: 2 !important; }
             .dp-meta-table { font-size: 7.2pt !important; margin: 1mm auto 0 auto !important; width: auto !important; max-width: 47mm !important; }
             .dp-meta-table .dp-meta-lbl { width: auto !important; padding-right: 1mm !important; }
@@ -1235,12 +1236,12 @@
             .dp-rules-list { gap: 0.4mm !important; }
             .dp-rule-item { font-size: 6pt !important; line-height: 1.25 !important; }
             .dp-rule-num { width: 3.1mm !important; font-size: 6pt !important; }
-            .dp-sign { font-size: 4.8pt !important; margin-top: 1.5mm !important; }
-            .dp-sign-role { margin-bottom: 3.2mm !important; }
+            .dp-sign { font-size: 4.8pt !important; margin: auto 0 !important; padding: 1mm 0 !important; }
+            .dp-sign-role { margin-bottom: 3.7mm !important; }
             .dp-sign-name { font-size: 5.6pt !important; }
             .dp-sign-nip { font-size: 4.5pt !important; }
-            .dp-sign-stamp { width: 9.5mm !important; height: 9.5mm !important; left: 18% !important; top: 52% !important; opacity: 0.45 !important; }
-            .dp-barcode-wrap { padding-top: 1mm !important; }
+            .dp-sign-stamp { width: 12.7mm !important; height: 12.7mm !important; left: 50% !important; top: 40% !important; opacity: 0.48 !important; }
+            .dp-barcode-wrap { margin-top: 1mm !important; padding-top: 0.5mm !important; }
             .dp-barcode-svg { width: 39.7mm !important; height: 4.5mm !important; }
             .dp-barcode-text { font-size: 4.8pt !important; }
             .dp-back-footer-wave-wrap { height: 7.4mm !important; margin-top: 1mm !important; }

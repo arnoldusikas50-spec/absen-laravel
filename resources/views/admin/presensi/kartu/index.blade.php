@@ -665,8 +665,8 @@
         margin-top: 6px;
     }
     .dp-photo-box {
-        width: 76px;
-        height: 82px;
+        width: 63px;
+        height: 84px;
         background: #e23434;
         border-radius: 9px;
         overflow: hidden;
@@ -951,8 +951,8 @@
         flex-direction: column;
         align-items: center;
         gap: 1px;
-        margin-top: auto;
-        padding-top: 4px;
+        margin-top: 4px;
+        padding-top: 2px;
     }
     .dp-barcode-svg {
         width: 150px;
@@ -975,7 +975,8 @@
         font-size: 6.5px;
         color: #334155;
         line-height: 1.3;
-        margin-top: 6px;
+        margin: auto 0;
+        padding: 4px 0;
     }
     .dp-sign-date {
         position: relative;
@@ -994,12 +995,12 @@
     }
     .dp-sign-stamp {
         position: absolute;
-        left: 18%;
-        top: 52%;
-        width: 36px;
-        height: 36px;
+        left: 50%;
+        top: 40%;
+        width: 48px;
+        height: 48px;
         object-fit: contain;
-        opacity: 0.45;
+        opacity: 0.48;
         pointer-events: none;
         transform: translate(-50%, -50%);
         z-index: 1;
@@ -1007,7 +1008,7 @@
     .dp-sign-role {
         font-weight: 700;
         color: #334155;
-        margin-bottom: 12px;
+        margin-bottom: 14px;
     }
     .dp-sign-name {
         font-size: 7.5px;

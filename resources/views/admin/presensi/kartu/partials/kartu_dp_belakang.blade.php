@@ -10,6 +10,10 @@
 // pembatas dan ombak bawah disembunyikan; tabel, tata tertib & barcode tetap.
 $isLaki = ($s->jenis_kelamin ?? 'L') === 'L';
 $ttlClean = \App\Services\KartuSiswaFormatter::ttl($s);
+$nisVal = trim((string) ($s->nis ?? ''));
+$nisnVal = trim((string) ($s->nisn ?? ''));
+$nisNisnParts = array_values(array_filter([$nisVal, $nisnVal], static fn (string $v): bool => $v !== ''));
+$nisNisnClean = $nisNisnParts === [] ? '-' : implode(' / ', $nisNisnParts);
 $barcodeVal = $s->qr_value;
 $kartuTemplate = ($template ?? 'vektor') === 'png' ? 'png' : 'vektor';
 ?>
@@ -54,7 +58,7 @@ $kartuTemplate = ($template ?? 'vektor') === 'png' ? 'png' : 'vektor';
             <tr>
                 <td class="dp-lbl">NIS/NISN</td>
                 <td class="dp-sep">:</td>
-                <td class="dp-val">{{ \App\Services\KartuSiswaFormatter::nomorSiswa($s) }}</td>
+                <td class="dp-val">{{ $nisNisnClean }}</td>
             </tr>
         </table>
 
