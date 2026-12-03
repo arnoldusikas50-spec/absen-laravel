@@ -53,14 +53,9 @@ $alamatSekolah = trim(implode(', ', array_filter([
     <!-- Data Ringkas -->
     <table class="dp-meta-table">
         <tr>
-            <td class="dp-meta-lbl">NIS/NISN</td>
+            <td class="dp-meta-lbl">NISN</td>
             <td class="dp-meta-sep">:</td>
-            <td class="dp-meta-val">{{ ($s->nis ? $s->nis . ' / ' : '') . ($s->nisn ?: '-') }}</td>
-        </tr>
-        <tr>
-            <td class="dp-meta-lbl">Kelas</td>
-            <td class="dp-meta-sep">:</td>
-            <td class="dp-meta-val">{{ $s->nama_kelas }}</td>
+            <td class="dp-meta-val">{{ \App\Services\KartuSiswaFormatter::nomorSiswa($s) }}</td>
         </tr>
     </table>
 

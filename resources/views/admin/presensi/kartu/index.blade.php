@@ -596,24 +596,24 @@
         z-index: 1;
         pointer-events: none;
     }
-    /* Sisi belakang: ombak pendek menempel di bawah header (46px),
+    /* Sisi belakang: ombak pendek menempel di bawah header (42px),
        menjorok di belakang header agar tidak menabrak tabel data */
     .dp-wave-top-back {
-        top: 40px;
+        top: 36px;
         height: 13px;
     }
     /* Kop rata tengah: logo, dinas, nama sekolah, alamat */
     .dp-kop {
         position: relative;
         z-index: 2;
-        margin: 2px 12px 0 12px;
+        margin: 8px 12px 0 12px;
         text-align: center;
         flex-shrink: 0;
     }
     .dp-kop-logo {
-        width: 32px;
-        height: 32px;
-        margin: 0 auto 3px auto;
+        width: 30px;
+        height: 30px;
+        margin: 0 auto 2px auto;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -632,15 +632,13 @@
         line-height: 1.1;
     }
     .dp-kop-school {
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 900;
         color: #16325c;
         text-transform: uppercase;
-        margin: 2px 0 0 0;
+        margin: 2px auto 0 auto;
         line-height: 1.15;
-        max-width: 190px;
-        margin-left: auto;
-        margin-right: auto;
+        max-width: 184px;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
@@ -653,7 +651,7 @@
         color: #1f3c66;
         margin: 2px auto 0 auto;
         line-height: 1.25;
-        max-width: 190px;
+        max-width: 184px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -664,11 +662,11 @@
         z-index: 2;
         display: flex;
         justify-content: center;
-        margin-top: 3px;
+        margin-top: 6px;
     }
     .dp-photo-box {
-        width: 82px;
-        height: 84px;
+        width: 76px;
+        height: 82px;
         background: #e23434;
         border-radius: 9px;
         overflow: hidden;
@@ -686,13 +684,13 @@
     .dp-name-badge {
         position: relative;
         z-index: 2;
-        margin: 4px 12px 0 12px;
+        margin: 6px 12px 0 12px;
         background: linear-gradient(135deg, #0f3593 0%, #1e56c8 100%);
         color: #ffffff;
-        font-size: 10.5px;
+        font-size: 10px;
         font-weight: 900;
         text-transform: uppercase;
-        padding: 5px 8px;
+        padding: 4.5px 8px;
         border-radius: 7px;
         text-align: center;
         word-break: break-word;
@@ -707,10 +705,10 @@
     .dp-meta-table {
         position: relative;
         z-index: 2;
-        margin: 3px auto 0 auto;
-        width: 180px;
+        margin: 4px auto 0 auto;
+        width: auto;
+        max-width: 180px;
         border-collapse: collapse;
-        table-layout: fixed;
         font-size: 9.5px;
         line-height: 1.25;
     }
@@ -719,18 +717,20 @@
         vertical-align: middle;
     }
     .dp-meta-table .dp-meta-lbl {
-        width: 46px;
+        width: auto;
+        padding-right: 4px;
         font-weight: 800;
         color: #123a75;
+        white-space: nowrap;
     }
     .dp-meta-table .dp-meta-sep {
-        width: 9px;
+        width: auto;
+        padding-right: 4px;
         font-weight: 800;
         color: #123a75;
         text-align: center;
     }
     .dp-meta-table .dp-meta-val {
-        padding-left: 2px;
         font-weight: 800;
         color: #123a75;
         white-space: nowrap;
@@ -740,10 +740,10 @@
     .dp-qr-section {
         position: relative;
         z-index: 2;
-        margin: auto 12px 7px 12px;
+        margin: auto 12px 10px 12px;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
     }
     .dp-qr-card {
         background: #ffffff;
@@ -767,16 +767,16 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 27px;
-        height: 27px;
+        width: 24px;
+        height: 24px;
         padding: 2px;
         background: #ffffff;
         border-radius: 4px;
         object-fit: contain;
     }
     .dp-qr-box {
-        width: 80px;
-        height: 80px;
+        width: 74px;
+        height: 74px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -788,13 +788,13 @@
     }
     .dp-qr-divider {
         width: 2.5px;
-        height: 72px;
+        height: 64px;
         background: #1e56c8;
         border-radius: 2px;
         flex-shrink: 0;
     }
     .dp-qr-desc {
-        font-size: 9px;
+        font-size: 8.5px;
         font-weight: 900;
         color: #1e56c8;
         text-transform: uppercase;
@@ -816,7 +816,7 @@
         flex-direction: column;
     }
     .dp-back-header {
-        height: 46px;
+        height: 42px;
         background: linear-gradient(135deg, #0b3d91 0%, #1450b4 55%, #1e56c8 100%);
         display: flex;
         align-items: center;
@@ -868,11 +868,11 @@
         line-height: 1.25;
     }
     .dp-info-table td {
-        padding: 1px 0;
+        padding: 1.5px 0;
         vertical-align: top;
     }
     .dp-info-table .dp-lbl {
-        width: 44px;
+        width: 50px;
         font-size: 8.5px;
         font-weight: 800;
         color: #123a75;
@@ -968,12 +968,66 @@
         color: #123a75;
         margin-top: -1px;
     }
+    .dp-sign {
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        font-size: 6.5px;
+        color: #334155;
+        line-height: 1.3;
+        margin-top: 6px;
+    }
+    .dp-sign-date {
+        position: relative;
+        z-index: 2;
+    }
+    .dp-sign-area {
+        position: relative;
+        z-index: 2;
+        display: inline-block;
+        margin-top: 1px;
+        padding: 0 8px;
+    }
+    .dp-sign-area > div {
+        position: relative;
+        z-index: 2;
+    }
+    .dp-sign-stamp {
+        position: absolute;
+        left: 18%;
+        top: 52%;
+        width: 36px;
+        height: 36px;
+        object-fit: contain;
+        opacity: 0.45;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        z-index: 1;
+    }
+    .dp-sign-role {
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 12px;
+    }
+    .dp-sign-name {
+        font-size: 7.5px;
+        font-weight: 800;
+        color: #0f172a;
+        text-decoration: underline;
+        text-decoration-thickness: 0.4px;
+        text-underline-offset: 1.5px;
+    }
+    .dp-sign-nip {
+        font-size: 6px;
+        color: #475569;
+        margin-top: 1px;
+    }
     .dp-back-footer-wave-wrap {
         position: relative;
         z-index: 2;
         width: 100%;
         height: 28px;
-        margin-top: 5px;
+        margin-top: 4px;
         flex-shrink: 0;
     }
     .dp-back-footer-wave {
@@ -986,8 +1040,9 @@
         bottom: 5px;
         left: 0;
         width: 100%;
+        padding: 0 8px;
         font-family: Georgia, "Times New Roman", serif;
-        font-size: 9.5px;
+        font-size: 8.5px;
         font-style: italic;
         font-weight: 700;
         color: #ffffff;

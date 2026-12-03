@@ -54,12 +54,7 @@ $kartuTemplate = ($template ?? 'vektor') === 'png' ? 'png' : 'vektor';
             <tr>
                 <td class="dp-lbl">NIS/NISN</td>
                 <td class="dp-sep">:</td>
-                <td class="dp-val">{{ ($s->nis ? $s->nis . ' / ' : '') . ($s->nisn ?: '-') }}</td>
-            </tr>
-            <tr>
-                <td class="dp-lbl">Kelas</td>
-                <td class="dp-sep">:</td>
-                <td class="dp-val">{{ $s->nama_kelas }}</td>
+                <td class="dp-val">{{ \App\Services\KartuSiswaFormatter::nomorSiswa($s) }}</td>
             </tr>
         </table>
 
@@ -86,6 +81,19 @@ $kartuTemplate = ($template ?? 'vektor') === 'png' ? 'png' : 'vektor';
                     <span class="dp-rule-num">4.</span>
                     <span class="dp-rule-text">Kartu tidak boleh dipindahtangankan.</span>
                 </div>
+            </div>
+        </div>
+
+        <!-- Pengesahan Kepala Sekolah (tata tengah khas kartu portrait) -->
+        <div class="dp-sign">
+            <div class="dp-sign-date">{{ $setting->kota ?? 'Kupang' }}, {{ date('Y') }}</div>
+            <div class="dp-sign-area">
+                @if (!empty($stampel_url))
+                    <img class="dp-sign-stamp" src="{{ $stampel_url }}" alt="Cap Sekolah">
+                @endif
+                <div class="dp-sign-role">Kepala Sekolah,</div>
+                <div class="dp-sign-name">{{ $setting->kepsek ?? 'Kepala Sekolah' }}</div>
+                <div class="dp-sign-nip">NIP. {{ $setting->nip ?? '-' }}</div>
             </div>
         </div>
 
