@@ -147,16 +147,21 @@ class RewardController extends BaseController
                 if ($cek !== null) {
                     throw new \DomainException($cek);
                 }
-                // Create redemption record as CLAIMED
-                $redemptionId = (new RewardRedemptionModel)->insert([
+                // Create redemption record as CLAIMED.
+                // insertGetId (bukan insert) — insert() hanya mengembalikan
+                // bool, sehingga reward_redemption_id pembayaran dulu tertulis
+                // "1" dan kena UNIQUE(uniq_pembayaran_voucher_redemption).
+                $redemptionId = (new RewardRedemptionModel)->newQuery()->insertGetId([
                     'user_id' => $user->id,
                     'reward_id' => $rewardId,
                     'poin_digunakan' => $reward->poin_dibutuhkan,
                     'status' => 'CLAIMED',
                     'keterangan' => 'Diterapkan langsung untuk pemotongan denda',
                     'claimed_at' => date('Y-m-d H:i:s'),
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
                 ]);
-                if ($redemptionId === false) {
+                if ($redemptionId <= 0) {
                     $this->tulisGagal('klaim voucher user#'.$user->id.' reward#'.$rewardId);
                 }
 
@@ -195,6 +200,8 @@ class RewardController extends BaseController
                     'reward_id' => $rewardId,
                     'poin_digunakan' => $reward->poin_dibutuhkan,
                     'status' => 'PENDING',
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
                 ]);
                 if ($klaimBaru === false) {
                     $this->tulisGagal('pengajuan klaim user#'.$user->id.' reward#'.$rewardId);
@@ -278,16 +285,20 @@ class RewardController extends BaseController
                 throw new \DomainException('Stok voucher habis / diproses user lain. Muat ulang halaman.');
             }
 
-            // Create redemption record as CLAIMED
-            $redemptionId = (new RewardRedemptionModel)->insert([
+            // Create redemption record as CLAIMED — insertGetId agar
+            // reward_redemption_id pembayaran menunjuk baris yang benar
+            // (insert() hanya bool; dulu tertulis 1 → duplicate key).
+            $redemptionId = (new RewardRedemptionModel)->newQuery()->insertGetId([
                 'user_id' => $user->id,
                 'reward_id' => $rewardId,
                 'poin_digunakan' => $reward->poin_dibutuhkan,
                 'status' => 'CLAIMED',
                 'keterangan' => 'Diterapkan langsung untuk pemotongan denda',
                 'claimed_at' => date('Y-m-d H:i:s'),
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s'),
             ]);
-            if ($redemptionId === false) {
+            if ($redemptionId <= 0) {
                 $this->tulisGagal('klaim voucher user#'.$user->id.' reward#'.$rewardId);
             }
 
