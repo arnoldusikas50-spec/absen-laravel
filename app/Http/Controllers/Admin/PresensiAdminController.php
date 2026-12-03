@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Api\TelegramBotController;
 use App\Http\Controllers\BaseController;
 use App\Http\Controllers\CronJobController;
-use App\Support\SchemaForge;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\SuratNomor;
@@ -34,6 +33,7 @@ use App\Services\OpenWAService;
 use App\Services\RekapPdfService;
 use App\Services\SuratPanggilanService;
 use App\Services\SuratTeguranService;
+use App\Support\SchemaForge;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -1656,8 +1656,7 @@ class PresensiAdminController extends BaseController
         return $this->response
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="'.$filename.'.pdf"')
-            ->body($output)
-            ->statusCode(200);
+            ->body($output);
     }
 
     /**
@@ -10064,8 +10063,7 @@ class PresensiAdminController extends BaseController
         return $this->response
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'attachment; filename="'.$filename.'"')
-            ->body($dompdf->output())
-            ->statusCode(200);
+            ->body($dompdf->output());
     }
 
     /**
