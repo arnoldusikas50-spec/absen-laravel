@@ -94,6 +94,23 @@
             <span class="step-dot bg-amber-400" id="gps-dot"></span>
             <span class="font-bold text-slate-700" id="gps-text">Menunggu kunci GPS...</span>
         </div>
+
+        <?php if ($mode === 'checkout'): ?>
+        <!-- Opsi izin pulang awal: server menahan denda sampai admin memutuskan. -->
+        <div class="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="izinPulangAwalCheck" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                Izin pulang awal (sakit / berhalangan)
+            </label>
+            <input type="text" id="izinPulangKeterangan" maxlength="200" autocomplete="off"
+                placeholder="Alasan — wajib diisi, mis. sakit perut"
+                class="mt-2 hidden w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-amber-500 focus:ring-amber-500">
+            <p class="mt-1.5 text-[10px] leading-snug text-slate-400">
+                Denda pulang awal tidak langsung dibebaskan — menunggu verifikasi admin.
+            </p>
+        </div>
+        <?php endif; ?>
+
         <button type="button" id="btnAbsen" class="mt-4 w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-sm font-extrabold transition-all shadow-lg shadow-blue-500/25 btn-scan" {{ $mode === 'done' ? 'disabled' : '' }}>
             <i class="bi {{ $mode === 'done' ? 'bi-check-circle-fill' : 'bi-check-circle-fill' }}"></i>
             <span id="btnText">{{ $mode === 'checkout' ? 'Absen Pulang' : ($mode === 'done' ? 'Sudah Absen Pulang' : 'Absen Sekarang') }}</span>
@@ -268,6 +285,14 @@
         refreshGps();
         setInterval(refreshGps, 30000);
 
+        // ── Opsi izin pulang awal (mode checkout saja) ──
+        const izinCb = $('#izinPulangAwalCheck'), izinKet = $('#izinPulangKeterangan');
+        if (izinCb && izinKet) {
+            izinCb.addEventListener('change', function () {
+                izinKet.classList.toggle('hidden', !izinCb.checked);
+            });
+        }
+
         // ── Absen masuk / pulang ──
         function postForm(url, data) {
             const body = new URLSearchParams();
@@ -303,6 +328,16 @@
                 lng: gpsFix.lng,
                 accuracy: gpsFix.accuracy
             };
+            if (MODE === 'checkout' && izinCb && izinCb.checked) {
+                const alasan = String((izinKet && izinKet.value) || '').trim();
+                if (alasan === '') {
+                    setBusy(false);
+                    resultBox(false, 'Izin pulang awal wajib diisi alasannya (sakit / berhalangan).');
+                    return;
+                }
+                payload.izin_pulang_awal = '1';
+                payload.keterangan = alasan;
+            }
             payload[CSRF_NAME] = CSRF_HASH;
 
             const endpoint = MODE === 'checkout' ? CHECKOUT_URL : CHECKIN_URL;

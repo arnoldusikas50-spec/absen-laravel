@@ -1573,7 +1573,8 @@ class AttendanceController extends BaseController
                 (int) $isMockLocation,
                 $this->request->input('keterangan'),
                 $setting,
-                $isDinas ? 'Absen Pulang (Dinas)' : ($isWfh ? 'Absen Pulang (WFH)' : 'Absen Pulang')
+                $isDinas ? 'Absen Pulang (Dinas)' : ($isWfh ? 'Absen Pulang (WFH)' : 'Absen Pulang'),
+                $isEarly
             );
 
             if (! $checkoutResult['ok']) {
@@ -1594,9 +1595,15 @@ class AttendanceController extends BaseController
             }
             $msg .= $mockWarning;
 
-            // Add Motivation if Early
-            if (! $isWfh && ($statusPulang === 'EARLY' || $pulangCepatMenit > 0)) {
+            $izinPulangPending = ! empty($checkoutResult['izin_pulang_pending']);
+
+            // Add Motivation if Early — bukan untuk klaim izin yang masih
+            // menunggu verifikasi admin (alasan belum tentu disetujui).
+            if (! $isWfh && ! $izinPulangPending && ($statusPulang === 'EARLY' || $pulangCepatMenit > 0)) {
                 $msg .= "\n\n".$this->getRandomMotivation();
+            }
+            if ($izinPulangPending) {
+                $msg .= "\n\nIzin pulang awal (sakit/berhalangan) tercatat dan menunggu verifikasi admin.";
             }
 
             // Siapkan informasi panggilan & suara ucapan pulang (Text-to-Speech)
@@ -1637,8 +1644,10 @@ class AttendanceController extends BaseController
                 $namaBersih = mb_convert_case($namaBersih, MB_CASE_TITLE, 'UTF-8');
             }
             $panggilanLengkap = $namaDepan !== '' ? "$sapaan $namaDepan" : $sapaan;
-            if (! $isWfh && ($statusPulang === 'EARLY' || $pulangCepatMenit > 0)) {
+            if (! $isWfh && ! $izinPulangPending && ($statusPulang === 'EARLY' || $pulangCepatMenit > 0)) {
                 $voiceText = "Perhatian $panggilanLengkap. Presensi pulang berhasil, Anda pulang ".(int) $pulangCepatMenit.' menit lebih awal. Hati-hati di jalan .';
+            } elseif ($izinPulangPending) {
+                $voiceText = "Terima kasih $panggilanLengkap. Presensi pulang berhasil. Izin pulang awal Anda menunggu verifikasi. Hati-hati di jalan .";
             } else {
                 $voiceText = "Terima kasih $panggilanLengkap. Presensi pulang berhasil. Hati-hati di jalan .";
             }
@@ -1663,6 +1672,7 @@ class AttendanceController extends BaseController
                 'nama_depan' => $namaDepan,
                 'sapaan' => $sapaan,
                 'voice_text' => $voiceText,
+                'izin_pulang_pending' => $izinPulangPending,
             ]);
         } catch (\Throwable $e) {
             Log::error('Check-out Error: '.$e->getMessage().' | Line: '.$e->getLine());
@@ -1789,7 +1799,8 @@ class AttendanceController extends BaseController
         int $isMockLocation,
         ?string $keterangan,
         $setting,
-        string $auditNote
+        string $auditNote,
+        bool $izinPulangAwal = false
     ): array {
         $db = DB::connection();
 
@@ -1802,6 +1813,7 @@ class AttendanceController extends BaseController
         $pulangAkhirMenit = 0;
         $pulangCepatMenit = 0;
         $keteranganDendaUpdate = null;
+        $izinPulangPending = false;
 
         if ($isDinas) {
             // Dinas: tidak dinilai cepat/lamban, status mengikuti check-in.
@@ -1818,10 +1830,20 @@ class AttendanceController extends BaseController
                 $statusPulang = 'WFH';
             } else {
                 $statusPulang = 'EARLY';
-                $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-                $earlyPoints = -1 * $calc['points'];
-                $earlyDenda = $calc['denda'];
-                $keteranganDendaUpdate = $calc['keterangan'];
+                if ($izinPulangAwal) {
+                    // Izin pulang awal (sakit/berhalangan): alasan self-declared
+                    // belum tentu sah, jadi penalti TIDAK langsung dibebaskan —
+                    // dicatat 'pending' dan baru diputuskan admin
+                    // (approveIzinPulang / rejectIzinPulang). Sampai diputuskan,
+                    // semua jalur hitung ulang juga menahan denda untuk status
+                    // pending/approved (lihat guard izin_pulang_status).
+                    $izinPulangPending = true;
+                } else {
+                    $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
+                    $earlyPoints = -1 * $calc['points'];
+                    $earlyDenda = $calc['denda'];
+                    $keteranganDendaUpdate = $calc['keterangan'];
+                }
             }
         } else {
             $statusPulang = $isWfh ? 'WFH' : 'ONTIME';
@@ -1892,6 +1914,16 @@ class AttendanceController extends BaseController
             if (Schema::hasColumn('absensi_harian', 'pulang_akhir_menit')) {
                 $updateData['pulang_akhir_menit'] = $pulangAkhirMenit;
             }
+            if (Schema::hasColumn('absensi_harian', 'izin_pulang_status')) {
+                // Hanya klaim yang benar-benar pulang awal yang menjadi
+                // 'pending'; checkout tepat waktu/waktu melewati batas
+                // membersihkan sisa flag agar tidak ada pengajuan yatim.
+                $updateData['izin_pulang_status'] = $izinPulangPending ? 'pending' : null;
+                $updateData['izin_pulang_keterangan'] = $izinPulangPending
+                    ? mb_substr(trim((string) ($keterangan ?? '')), 0, 500)
+                    : null;
+                $updateData['izin_pulang_decided_at'] = null;
+            }
             if (Schema::hasColumn('absensi_harian', 'gps_accuracy')) {
                 $updateData['gps_accuracy'] = $accuracy > 0 ? $accuracy : null;
             }
@@ -1952,6 +1984,7 @@ class AttendanceController extends BaseController
             'pulang_cepat_menit' => (int) $pulangCepatMenit,
             'total_denda' => (float) $totalDenda,
             'existing_denda' => $existingDenda,
+            'izin_pulang_pending' => $izinPulangPending,
         ];
     }
 
@@ -4301,7 +4334,8 @@ class AttendanceController extends BaseController
             $isMockLocation,
             $keterangan !== '' ? $keterangan : null,
             $setting,
-            $isDinas ? 'Absen Pulang QR (Dinas)' : ($isWfh ? 'Absen Pulang QR (WFH)' : 'Absen Pulang QR')
+            $isDinas ? 'Absen Pulang QR (Dinas)' : ($isWfh ? 'Absen Pulang QR (WFH)' : 'Absen Pulang QR'),
+            $isEarly
         );
 
         if (! $checkoutResult['ok']) {
@@ -4343,14 +4377,19 @@ class AttendanceController extends BaseController
             $msg = 'Absen Pulang WFH via QR berhasil: '.($qr->nama_acara ?? 'acara');
         }
         $msg .= $mockWarning;
-        if (! $isWfh && ($checkoutResult['status_pulang'] === 'EARLY' || (int) $checkoutResult['pulang_cepat_menit'] > 0)) {
+        $izinPulangPendingQr = ! empty($checkoutResult['izin_pulang_pending']);
+        if (! $isWfh && ! $izinPulangPendingQr && ($checkoutResult['status_pulang'] === 'EARLY' || (int) $checkoutResult['pulang_cepat_menit'] > 0)) {
             $msg .= "\n\n".$this->getRandomMotivation();
+        }
+        if ($izinPulangPendingQr) {
+            $msg .= "\n\nIzin pulang awal (sakit/berhalangan) tercatat dan menunggu verifikasi admin.";
         }
 
         return $this->respond(true, $msg, [
             'qr_event' => $qr->nama_acara ?? '',
             'status_pulang' => $checkoutResult['status_pulang'],
             'pulang_cepat_menit' => (int) $checkoutResult['pulang_cepat_menit'],
+            'izin_pulang_pending' => $izinPulangPendingQr,
         ]);
     }
 
@@ -7394,6 +7433,11 @@ class AttendanceController extends BaseController
             'denda' => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0, 'after' => 'status_masuk'],
             'keterangan_denda' => ['type' => 'TEXT', 'null' => true, 'after' => 'denda'],
             'points' => ['type' => 'INT', 'default' => 0, 'after' => 'keterangan_denda'],
+            // Izin pulang awal: klaim pending/approved menahan penalti
+            // pulang awal di semua jalur hitung (lihat storeCheckout).
+            'izin_pulang_status' => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
+            'izin_pulang_keterangan' => ['type' => 'VARCHAR', 'constraint' => 500, 'null' => true],
+            'izin_pulang_decided_at' => ['type' => 'DATETIME', 'null' => true],
         ];
 
         // Ensure id_guru column allows NULL / default 0

@@ -2565,6 +2565,25 @@
                         </span>
                     </label>
                 </div>
+                <div class="mt-1.5 pt-1.5 border-t border-slate-200" id="izinPulangContainer">
+                    <label class="{{ $modeRow }}" for="izinPulangAwalCheck">
+                        <input type="checkbox" id="izinPulangAwalCheck" class="peer sr-only">
+                        <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
+                        <span class="{{ $modeIcon }} bg-rose-100 text-rose-700"><i class="bi bi-box-arrow-right"></i></span>
+                        <span class="flex-1 min-w-0 text-left">
+                            <span class="{{ $modeTitle }}">Pulang Awal</span>
+                            <span class="{{ $modeSub }}">Sakit / berhalangan — perlu verifikasi admin</span>
+                        </span>
+                    </label>
+                    <div id="izinPulangKetContainer" class="hidden px-0.5 pt-2.5 pb-0.5">
+                        <label for="izinPulangKeterangan" class="block mb-1.5 text-[11px] font-extrabold text-slate-700">
+                            Alasan <span class="text-amber-700">(wajib)</span>
+                        </label>
+                        <input type="text" id="izinPulangKeterangan" maxlength="200" autocomplete="off"
+                               placeholder="mis. Sakit, harus meninggalkan sekolah lebih awal"
+                               class="w-full px-3 py-2.5 text-[13px] rounded-xl border border-slate-200 bg-slate-50 text-slate-900">
+                    </div>
+                </div>
                 <div id="dinasKetContainer" class="hidden px-0.5 pt-2.5 pb-0.5">
                     <label for="dinasKeterangan" class="block mb-1.5 text-[11px] font-extrabold text-slate-700">
                         Alasan tugas luar <span class="text-amber-700">(wajib)</span>
@@ -4348,6 +4367,17 @@
             return { is_dinas: isDinas ? 1 : 0, is_wfh: isWfh ? 1 : 0, keterangan: ket };
         }
 
+        // Mode pulang: hanya opsi izin pulang awal (sakit/berhalangan).
+        // Server menahan denda sampai admin memutuskan — bukan pembebasan
+        // langsung, karena alasan masih self-declared.
+        function modePulangDipilih() {
+            const el = $('izinPulangAwalCheck'), ketEl = $('izinPulangKeterangan');
+            const aktif = !!(el && el.checked);
+            const ket = aktif ? String((ketEl && ketEl.value) || '').trim().slice(0, 200) : '';
+
+            return { is_dinas: 0, is_wfh: 0, keterangan: ket, izin_pulang_awal: aktif ? 1 : 0 };
+        }
+
         (function bindModeAbsen() {
             const dinasEl = $('dinasCheck'), wfhEl = $('wfhCheck'), ketWrap = $('dinasKetContainer'), ketEl = $('dinasKeterangan');
             if (!dinasEl || !wfhEl) return;
@@ -4362,6 +4392,16 @@
             };
             dinasEl.addEventListener('change', sync);
             wfhEl.addEventListener('change', sync);
+            sync();
+        })();
+
+        (function bindIzinPulang() {
+            const cb = $('izinPulangAwalCheck'), wrap = $('izinPulangKetContainer');
+            if (!cb) return;
+            const sync = function () {
+                if (wrap) wrap.classList.toggle('hidden', !cb.checked);
+            };
+            cb.addEventListener('change', sync);
             sync();
         })();
 
@@ -4390,9 +4430,12 @@
             // Pulang TIDAK mengambil mode dari client: server membaca status
             // dinas/WFH dari record check-in (Attendance::checkOut), jadi flag
             // di sini hanya akan menimpa keterangan pulang dengan alasan dinas.
-            const mode = (S.target === 'MASUK') ? modeAbsenDipilih() : { is_dinas: 0, is_wfh: 0, keterangan: '' };
+            const mode = (S.target === 'MASUK') ? modeAbsenDipilih() : modePulangDipilih();
             if (mode.is_dinas && mode.keterangan === '') {
                 throw { code: 'INPUT', msg: 'Mode dinas wajib diisi alasannya. Buka "Opsi dinas / WFH" lalu isi Keterangan.' };
+            }
+            if (mode.izin_pulang_awal && mode.keterangan === '') {
+                throw { code: 'INPUT', msg: 'Izin pulang awal wajib diisi alasannya (sakit / berhalangan). Buka "Opsi dinas / WFH" lalu isi Alasan.' };
             }
 
             const data = {
@@ -4400,6 +4443,9 @@
                 is_dinas: mode.is_dinas, is_wfh: mode.is_wfh,
                 accuracy: S.acc, confirm: 0, keterangan: mode.keterangan
             };
+            if (mode.izin_pulang_awal) {
+                data.izin_pulang_awal = 1;
+            }
             if (S.descriptor) data.face_descriptor = JSON.stringify(S.descriptor);
             data[CSRF_NAME] = CSRF_HASH;
 

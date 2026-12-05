@@ -100,6 +100,7 @@ if ($userRole == '1') {
                     'icon' => 'bi-envelope-paper-fill',
                     'sub' => [
                         ['name' => 'Izin / Cuti',     'link' => 'admin/presensi/izin',    'icon' => 'bi-envelope-paper-fill'],
+                        ['name' => 'Izin Pulang Awal', 'link' => 'admin/presensi/izin-pulang', 'icon' => 'bi-box-arrow-right'],
                         ['name' => 'Dinas Luar',      'link' => 'admin/presensi/dinas',   'icon' => 'bi-briefcase-fill'],
                         ['name' => 'Lembur',          'link' => 'admin/presensi/lembur',  'icon' => 'bi-clock-fill'],
                     ],
@@ -323,6 +324,9 @@ if ($userRole == '1') {
         if (\Illuminate\Support\Facades\Schema::hasTable('absensi_harian')) {
             $badgePending['dinas'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'DINAS_PENDING')->count();
             $badgePending['verifikasi'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'PENDING_VERIFICATION')->count();
+            $badgePending['izin_pulang'] = \Illuminate\Support\Facades\Schema::hasColumn('absensi_harian', 'izin_pulang_status')
+                ? (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('izin_pulang_status', 'pending')->count()
+                : 0;
         }
         if (\Illuminate\Support\Facades\Schema::hasTable('presensi_lembur')) {
             $badgePending['lembur'] = (int) \Illuminate\Support\Facades\DB::table('presensi_lembur')->where('status', 'PENDING')->count();
@@ -339,6 +343,7 @@ if ($userRole == '1') {
 }
 $badgeByLink = [
     'admin/presensi/izin' => $badgePending['izin'],
+    'admin/presensi/izin-pulang' => $badgePending['izin_pulang'] ?? 0,
     'admin/presensi/dinas' => $badgePending['dinas'],
     'admin/presensi/lembur' => $badgePending['lembur'],
     'admin/presensi/koreksi' => $badgePending['koreksi'],

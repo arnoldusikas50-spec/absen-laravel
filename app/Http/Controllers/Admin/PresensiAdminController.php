@@ -2215,7 +2215,7 @@ class PresensiAdminController extends BaseController
             $pulangKeteranganDenda = null;
             $statusPulang = is_array($att) ? $att['status_pulang'] : $att->status_pulang;
             $pulangCepatMenit = is_array($att) ? ($att['pulang_cepat_menit'] ?? 0) : ($att->pulang_cepat_menit ?? 0);
-            if ($statusPulang === 'EARLY') {
+            if ($statusPulang === 'EARLY' && ! $this->izinPulangMenahanPenalti($att)) {
                 $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $absenSet, 'Pulang Awal');
                 $pulangPoints = -1 * $calcOut['points'];
                 $pulangDenda = $calcOut['denda'];
@@ -2243,10 +2243,13 @@ class PresensiAdminController extends BaseController
                 $diff = $thresholdPulang - $correctionParamsTime;
                 $updateData['pulang_cepat_menit'] = ceil($diff / 60);
                 $updateData['pulang_akhir_menit'] = 0;
-                $calc = $this->calculateProgressivePenalty($updateData['pulang_cepat_menit'], $absenSet, 'Pulang Awal');
-                $pulangPoints = -1 * $calc['points'];
-                $pulangDenda = $calc['denda'];
-                $pulangKeteranganDenda = $calc['keterangan'];
+                // Izin pulang awal pending/approved menahan penalti.
+                if (! $this->izinPulangMenahanPenalti($att)) {
+                    $calc = $this->calculateProgressivePenalty($updateData['pulang_cepat_menit'], $absenSet, 'Pulang Awal');
+                    $pulangPoints = -1 * $calc['points'];
+                    $pulangDenda = $calc['denda'];
+                    $pulangKeteranganDenda = $calc['keterangan'];
+                }
             } else {
                 $updateData['status_pulang'] = 'ONTIME';
                 $updateData['pulang_cepat_menit'] = 0;
@@ -2260,6 +2263,11 @@ class PresensiAdminController extends BaseController
                 }
             }
             $updateData['pulang_akhir_menit'] = $pulangAkhirMenit;
+
+            // Koreksi yang mengubah hasil menjadi bukan pulang awal membuat
+            // klaim izin 'pending' tidak relevan — bersihkan agar tidak
+            // menggantung di halaman verifikasi.
+            $updateData = $this->clearIzinPulangPendingYatim($updateData, $att);
 
             // Calculate Masuk Points (Keep existing status)
             $masukPoints = 0;
@@ -3327,6 +3335,7 @@ class PresensiAdminController extends BaseController
 
         $penaltySvc = new AttendancePenaltyService;
         $adaKolomPenalti = Schema::hasColumn('absensi_harian', 'pulang_tidak_tercatat');
+        $punyaIzinPulang = Schema::hasColumn('absensi_harian', 'izin_pulang_status');
         $updatedCount = 0;
         $dipertahankan = 0;
         $lewatiRusak = 0;
@@ -3431,10 +3440,14 @@ class PresensiAdminController extends BaseController
                         $pulangCepatMenit = (int) ceil(($thresholdPulang - $pulangTime) / 60);
                         $update['pulang_cepat_menit'] = $pulangCepatMenit;
                         $update['pulang_akhir_menit'] = 0;
-                        $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-                        $pulangPoints = -1 * $calcOut['points'];
-                        $pulangDenda = $calcOut['denda'];
-                        $pulangKetDenda = $calcOut['keterangan'];
+                        // Klaim izin pulang awal (pending/approved) menahan
+                        // penalti; 'rejected' dihitung seperti biasa.
+                        if (! $this->izinPulangMenahanPenalti($r)) {
+                            $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
+                            $pulangPoints = -1 * $calcOut['points'];
+                            $pulangDenda = $calcOut['denda'];
+                            $pulangKetDenda = $calcOut['keterangan'];
+                        }
                     } else {
                         $update['status_pulang'] = 'ONTIME';
                         $update['pulang_cepat_menit'] = 0;
@@ -3482,6 +3495,7 @@ class PresensiAdminController extends BaseController
                     $update['denda'] = $effectiveDenda;
                 }
 
+                $update = $this->clearIzinPulangPendingYatim($update, $r, $punyaIzinPulang);
                 $db->table('absensi_harian')->where('id', $r->id)->update($update);
                 $updatedCount++;
             }
@@ -5237,6 +5251,7 @@ class PresensiAdminController extends BaseController
             $update['status_pulang'] = 'ONTIME';
             $update['pulang_cepat_menit'] = 0;
             $update['pulang_akhir_menit'] = 0;
+            $update = $this->clearIzinPulangPendingYatim($update, $existing);
 
             return;
         }
@@ -5246,10 +5261,13 @@ class PresensiAdminController extends BaseController
             $diff = $threshold - $pulangTime;
             $pulangCepatMenit = (int) ceil($diff / 60);
             $update['pulang_cepat_menit'] = $pulangCepatMenit;
-            $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-            $earlyPoints = -1 * $calc['points'];
-            $earlyDenda = $calc['denda'];
-            $keteranganDendaUpdate = $calc['keterangan'];
+            // Izin pulang awal pending/approved menahan penalti.
+            if (! $this->izinPulangMenahanPenalti($existing)) {
+                $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
+                $earlyPoints = -1 * $calc['points'];
+                $earlyDenda = $calc['denda'];
+                $keteranganDendaUpdate = $calc['keterangan'];
+            }
 
             // Hitung ulang porsi masuk dari jam efektif agar koreksi pulang tidak
             // menumpuk denda/poin pulang yang lama (existing + delta = double).
@@ -5299,6 +5317,8 @@ class PresensiAdminController extends BaseController
                 }
             }
         }
+
+        $update = $this->clearIzinPulangPendingYatim($update, $existing);
     }
 
     /**
@@ -5448,6 +5468,71 @@ class PresensiAdminController extends BaseController
     }
 
     /**
+     * True bila baris absensi membawa klaim izin pulang awal yang masih
+     * menahan penalti pulang awal: 'pending' (menunggu keputusan admin)
+     * atau 'approved' (disetujui). 'rejected'/NULL dihitung normal.
+     *
+     * Dipakai semua jalur yang menghitung ulang denda/poin pulang awal
+     * (recalculateCheckout, doRecalculateDate, hitung ulang bulanan,
+     * approveKoreksi, absen manual) supaya status excuse tidak dihitung
+     * dua kali atau menembus penahanan saat pending.
+     */
+    private function izinPulangMenahanPenalti($row): bool
+    {
+        if (! is_object($row)) {
+            return false;
+        }
+        $st = strtolower(trim((string) ($row->izin_pulang_status ?? '')));
+
+        return in_array($st, ['pending', 'approved'], true);
+    }
+
+    /**
+     * Angkat klaim izin pulang awal 'pending' yang tidak lagi relevan karena
+     * hasil hitung ulang menyatakan baris bukan pulang awal (jam dikoreksi
+     * atau jadwal berubah). Tanpa ini klaimnya menggantung di halaman
+     * verifikasi: approve/reject menolak baris non-EARLY, jadi tidak ada
+     * jalan membersihkannya.
+     *
+     * Hanya 'pending' yang dibersihkan — keputusan approved/rejected
+     * dibiarkan sebagai histori. $update tanpa key 'status_pulang' berarti
+     * jalur tidak menilai ulang pulang, jadi klaim tidak disentuh.
+     *
+     * @param  array<string,mixed>  $update
+     * @param  object|array<string,mixed>|null  $row
+     * @return array<string,mixed>
+     */
+    private function clearIzinPulangPendingYatim(array $update, $row, ?bool $punyaKolom = null): array
+    {
+        if (! array_key_exists('status_pulang', $update)) {
+            return $update;
+        }
+        if (($update['status_pulang'] ?? null) === 'EARLY' && (int) ($update['pulang_cepat_menit'] ?? 0) > 0) {
+            return $update;
+        }
+        if ($row === null) {
+            return $update;
+        }
+        $stLama = is_array($row)
+            ? strtolower(trim((string) ($row['izin_pulang_status'] ?? '')))
+            : strtolower(trim((string) ($row->izin_pulang_status ?? '')));
+        if ($stLama !== 'pending') {
+            return $update;
+        }
+        $punyaKolom ??= Schema::hasTable('absensi_harian')
+            && Schema::hasColumn('absensi_harian', 'izin_pulang_status');
+        if (! $punyaKolom) {
+            return $update;
+        }
+
+        $update['izin_pulang_status'] = null;
+        $update['izin_pulang_keterangan'] = null;
+        $update['izin_pulang_decided_at'] = null;
+
+        return $update;
+    }
+
+    /**
      * Process Manual Check-In
      */
     public function processManualCheckin()
@@ -5575,10 +5660,13 @@ class PresensiAdminController extends BaseController
                 $earlyKet = null;
                 if ($pulangTs < $thPulang) {
                     $pulangCepat = (int) ceil(($thPulang - $pulangTs) / 60);
-                    $calcP = $this->calculateProgressivePenalty($pulangCepat, $setting, 'Pulang Awal');
-                    $points += -1 * $calcP['points'];
-                    $denda += (float) $calcP['denda'];
-                    $earlyKet = $calcP['keterangan'];
+                    // Izin pulang awal pending/approved menahan penalti.
+                    if (! $this->izinPulangMenahanPenalti($existing)) {
+                        $calcP = $this->calculateProgressivePenalty($pulangCepat, $setting, 'Pulang Awal');
+                        $points += -1 * $calcP['points'];
+                        $denda += (float) $calcP['denda'];
+                        $earlyKet = $calcP['keterangan'];
+                    }
                 } elseif ($pulangTs > $thPulang) {
                     $akhirMenit = (int) floor(($pulangTs - $thPulang) / 60);
                     if ($akhirMenit >= 60) {
@@ -5892,10 +5980,13 @@ class PresensiAdminController extends BaseController
             $statusPulang = 'EARLY';
             $diff = $threshold - $pulangTime;
             $pulangCepatMenit = (int) ceil($diff / 60);
-            $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-            $earlyPoints = -1 * $calc['points'];
-            $earlyDenda = $calc['denda'];
-            $keteranganDendaUpdate = $calc['keterangan'];
+            // Izin pulang awal pending/approved menahan penalti.
+            if (! $this->izinPulangMenahanPenalti($existing)) {
+                $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
+                $earlyPoints = -1 * $calc['points'];
+                $earlyDenda = $calc['denda'];
+                $keteranganDendaUpdate = $calc['keterangan'];
+            }
         } elseif ($pulangTime > $threshold) {
             // Kanonik: reward lembur hanya untuk kelebihan >= 60 menit, dikurangi 60.
             $diffMenit = (int) floor(($pulangTime - $threshold) / 60);
@@ -5985,6 +6076,7 @@ class PresensiAdminController extends BaseController
                 unset($updateData['denda'], $updateData['keterangan_denda']);
             }
 
+            $updateData = $this->clearIzinPulangPendingYatim($updateData, $existing);
             $db->table('absensi_harian')
                 ->where('id', $existing->id)
                 ->update($updateData);
@@ -7921,6 +8013,302 @@ class PresensiAdminController extends BaseController
         }
     }
 
+    /**
+     * Daftar klaim izin pulang awal (sakit/berhalangan) yang menunggu
+     * keputusan admin, plus riwayat keputusan terbaru.
+     *
+     * Guru mengajukan lewat flag izin_pulang_awal saat absen pulang; status
+     * pulang tetap 'EARLY' sebagai fakta dan penalti ditahan selama
+     * 'pending'. Halaman ini tempat admin memutuskan.
+     */
+    public function izinPulangPending()
+    {
+        if (! $this->isAdmin()) {
+            return redirect()->to('auth')->with('error', 'Akses ditolak');
+        }
+
+        $this->patchAbsensiHarianTable();
+
+        $db = DB::connection();
+        $punyaKolom = Schema::hasColumn('absensi_harian', 'izin_pulang_status');
+
+        $pending = collect();
+        $history = collect();
+        if ($punyaKolom) {
+            $base = $db->table('absensi_harian as a')
+                ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+                ->leftJoin('master_guru as g', 'g.id_user', '=', 'a.user_id')
+                ->select(
+                    'a.id', 'a.user_id', 'a.tgl', 'a.jam_masuk', 'a.jam_pulang',
+                    'a.status_masuk', 'a.status_pulang', 'a.pulang_cepat_menit',
+                    'a.points', 'a.denda', 'a.keterangan',
+                    'a.izin_pulang_status', 'a.izin_pulang_keterangan',
+                    'a.izin_pulang_decided_at', 'a.updated_at',
+                    'g.nama_guru', 'u.username'
+                );
+
+            $pending = (clone $base)
+                ->where('a.izin_pulang_status', 'pending')
+                ->orderBy('a.tgl', 'DESC')->orderBy('a.id', 'DESC')
+                ->limit(200)->get();
+
+            $history = (clone $base)
+                ->whereIn('a.izin_pulang_status', ['approved', 'rejected'])
+                ->orderBy('a.izin_pulang_decided_at', 'DESC')
+                ->orderBy('a.id', 'DESC')->limit(100)->get();
+        }
+
+        $setting = $this->getSettingRow();
+        if (! $setting) {
+            $setting = (object) ['logo_kiri' => null, 'nama_aplikasi' => 'absensi by ikasmedia'];
+        }
+
+        return view('admin.presensi.izin_pulang', [
+            'title' => 'Verifikasi Izin Pulang Awal',
+            'judul' => 'Izin Pulang Awal',
+            'setting' => $setting,
+            'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
+            'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
+            'user' => $this->getUser(),
+            'pending' => $pending,
+            'history' => $history,
+        ]);
+    }
+
+    /**
+     * Setujui klaim izin pulang awal: penalti pulang awal yang ditahan
+     * selama 'pending' menjadi batal secara permanen.
+     */
+    public function approveIzinPulang($id)
+    {
+        if (! $this->isAdmin()) {
+            return $this->respond(false, 'Akses ditolak', null, null, 403);
+        }
+
+        $this->patchAbsensiHarianTable();
+        $db = DB::connection();
+        if (! Schema::hasColumn('absensi_harian', 'izin_pulang_status')) {
+            return $this->respond(false, 'Fitur izin pulang awal belum tersedia di database ini');
+        }
+
+        $id = (int) $id;
+        $row = $db->table('absensi_harian')->where('id', $id)->first();
+        if (! $row) {
+            return $this->respond(false, 'Data tidak ditemukan');
+        }
+        if (strtolower((string) ($row->izin_pulang_status ?? '')) !== 'pending') {
+            return $this->respond(false, 'Pengajuan sudah diproses sebelumnya');
+        }
+        // Keputusan hanya masuk akal selama baris masih tercatat pulang awal;
+        // bila jam sudah dikoreksi jadi tepat waktu, klaimnya tidak relevan.
+        if (strtoupper((string) ($row->status_pulang ?? '')) !== 'EARLY'
+            || (int) ($row->pulang_cepat_menit ?? 0) <= 0) {
+            return $this->respond(false, 'Baris ini bukan lagi pencatatan pulang awal. Muat ulang halaman.');
+        }
+
+        DB::beginTransaction();
+        try {
+            // Guard atomik: hanya transisi pending → approved yang boleh lolos,
+            // dua admin yang klik bersamaan tidak menimpa keputusan satu sama lain.
+            $affected = $db->table('absensi_harian')
+                ->where('id', $id)
+                ->where('izin_pulang_status', 'pending')
+                ->update([
+                    'izin_pulang_status' => 'approved',
+                    'izin_pulang_decided_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            if ($affected === 0) {
+                throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
+            }
+
+            try {
+                (new AuditLogModel)->log('absensi_harian', $id, 'UPDATE', (int) $row->user_id, $this->getUserId(),
+                    ['izin_pulang_status' => 'pending'],
+                    ['izin_pulang_status' => 'approved', 'izin_pulang_decided_at' => date('Y-m-d H:i:s')],
+                    'Izin Pulang Awal Disetujui');
+            } catch (\Throwable $ex) {
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            try {
+                DB::rollBack();
+            } catch (\Throwable $e2) {
+            }
+            Log::error('Approve izin pulang awal gagal: '.$e->getMessage());
+
+            return $this->respond(false, 'Gagal menyetujui izin pulang awal — periksa log aplikasi.', null, null, 500);
+        }
+
+        try {
+            (new NotificationService)->notifyUser(
+                (int) $row->user_id,
+                'Izin pulang awal tanggal '.date('d/m/Y', strtotime((string) $row->tgl))
+                    .' disetujui. Denda pulang awal dibebaskan.'
+            );
+        } catch (\Throwable $ex) {
+            Log::error('Notifikasi approve izin pulang awal gagal: '.$ex->getMessage());
+        }
+
+        return $this->respond(true, 'Izin pulang awal disetujui. Denda pulang awal dibebaskan.');
+    }
+
+    /**
+     * Tolak klaim izin pulang awal: penalti pulang awal yang ditahan selama
+     * 'pending' langsung diterapkan (denda + poin negatif, cap bulanan).
+     */
+    public function rejectIzinPulang($id)
+    {
+        if (! $this->isAdmin()) {
+            return $this->respond(false, 'Akses ditolak', null, null, 403);
+        }
+
+        $this->patchAbsensiHarianTable();
+        $db = DB::connection();
+        if (! Schema::hasColumn('absensi_harian', 'izin_pulang_status')) {
+            return $this->respond(false, 'Fitur izin pulang awal belum tersedia di database ini');
+        }
+
+        $id = (int) $id;
+        $row = $db->table('absensi_harian')->where('id', $id)->first();
+        if (! $row) {
+            return $this->respond(false, 'Data tidak ditemukan');
+        }
+        if (strtolower((string) ($row->izin_pulang_status ?? '')) !== 'pending') {
+            return $this->respond(false, 'Pengajuan sudah diproses sebelumnya');
+        }
+        if (strtoupper((string) ($row->status_pulang ?? '')) !== 'EARLY'
+            || (int) ($row->pulang_cepat_menit ?? 0) <= 0) {
+            return $this->respond(false, 'Baris ini bukan lagi pencatatan pulang awal. Muat ulang halaman.');
+        }
+
+        $alasan = mb_substr(trim((string) ($this->request->input('alasan') ?? '')), 0, 500);
+        $tanggal = substr((string) $row->tgl, 0, 10);
+        $userId = (int) $row->user_id;
+
+        $setting = (new AttendanceSettingModel)->first();
+
+        // Pulang cepat menit: pakai nilai tersimpan; fallback hitung ulang dari
+        // jam_pulang + jadwal efektif bila kolomnya kosong/rusak.
+        $pulangCepat = (int) ($row->pulang_cepat_menit ?? 0);
+        if ($pulangCepat <= 0) {
+            $jamPulangTs = AttendancePolicy::pickTime($row->jam_pulang ?? null);
+            if ($jamPulangTs !== null && $setting) {
+                $dayOfWeek = (int) date('N', strtotime($tanggal));
+                $jadwal = Schema::hasTable('absensi_jadwal_kerja')
+                    ? $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first()
+                    : null;
+                $sched = (new ShiftModel)->getScheduleForUser($userId, $dayOfWeek, $jadwal, $setting);
+                $threshold = strtotime($tanggal.' '.$sched['jam_pulang']);
+                $pulangTime = strtotime($tanggal.' '.$jamPulangTs);
+                if ($threshold !== false && $pulangTime !== false && $pulangTime < $threshold) {
+                    $pulangCepat = (int) ceil(($threshold - $pulangTime) / 60);
+                }
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            $affected = $db->table('absensi_harian')
+                ->where('id', $id)
+                ->where('izin_pulang_status', 'pending')
+                ->update([
+                    'izin_pulang_status' => 'rejected',
+                    'izin_pulang_decided_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            if ($affected === 0) {
+                throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
+            }
+
+            $penaltiKet = null;
+            $totalPoints = (int) ($row->points ?? 0);
+            $totalDenda = (float) ($row->denda ?? 0);
+
+            if ($pulangCepat > 0 && $setting) {
+                $calc = $this->calculateProgressivePenalty($pulangCepat, $setting, 'Pulang Awal');
+                $totalPoints -= (int) $calc['points'];
+                $totalDenda += (float) $calc['denda'];
+                $penaltiKet = $calc['keterangan'];
+
+                // Cap denda bulanan (baris sendiri dikecualikan, lock aktif).
+                $capped = (new AttendancePenaltyService)->applyMonthlyCap(
+                    $userId, $tanggal, (float) $totalDenda, $setting, $id, true
+                );
+                if ($capped['capped']) {
+                    $totalDenda = $capped['total'];
+                    $capNote = '(dibatasi cap bulanan Rp '.number_format($totalDenda, 0, ',', '.').')';
+                    $penaltiKet = trim(($penaltiKet ?? '').' '.$capNote);
+                }
+            }
+
+            // Keterangan denda lama (porsi telat masuk dll.) dipertahankan,
+            // porsi pulang awal yang tadinya ditahan ditambahkan di belakang.
+            $kets = array_values(array_filter([
+                trim((string) ($row->keterangan_denda ?? '')),
+                $penaltiKet,
+                $alasan !== '' ? 'Izin pulang awal ditolak: '.$alasan : null,
+            ]));
+
+            $db->table('absensi_harian')->where('id', $id)->update([
+                'points' => $totalPoints,
+                'denda' => $totalDenda,
+                'keterangan_denda' => $kets ? implode('; ', $kets) : null,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            (new PoinHistoryModel)->syncAttendancePoint($id);
+
+            try {
+                (new AttendancePenaltyService)->syncSuratTeguranOnAttendanceChange(
+                    $userId,
+                    (int) date('n', strtotime($tanggal)),
+                    (int) date('Y', strtotime($tanggal)),
+                    $setting
+                );
+            } catch (\Throwable $ex) {
+            }
+
+            try {
+                (new AuditLogModel)->log('absensi_harian', $id, 'UPDATE', $userId, $this->getUserId(),
+                    ['izin_pulang_status' => 'pending'],
+                    [
+                        'izin_pulang_status' => 'rejected',
+                        'izin_pulang_decided_at' => date('Y-m-d H:i:s'),
+                        'points' => $totalPoints,
+                        'denda' => $totalDenda,
+                        'alasan' => $alasan !== '' ? $alasan : null,
+                    ],
+                    'Izin Pulang Awal Ditolak');
+            } catch (\Throwable $ex) {
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            try {
+                DB::rollBack();
+            } catch (\Throwable $e2) {
+            }
+            Log::error('Reject izin pulang awal gagal: '.$e->getMessage());
+
+            return $this->respond(false, 'Gagal menolak izin pulang awal — periksa log aplikasi.', null, null, 500);
+        }
+
+        try {
+            (new NotificationService)->notifyUser(
+                $userId,
+                'Izin pulang awal tanggal '.date('d/m/Y', strtotime($tanggal))
+                    .' ditolak. Denda pulang awal Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.')
+                    .' dikenakan'.($alasan !== '' ? ' ('.$alasan.')' : '').'.'
+            );
+        } catch (\Throwable $ex) {
+            Log::error('Notifikasi reject izin pulang awal gagal: '.$ex->getMessage());
+        }
+
+        return $this->respond(true, 'Izin pulang awal ditolak. Denda & poin pulang awal diterapkan.');
+    }
+
     private function patchAbsensiHarianTable()
     {
         $db = DB::connection();
@@ -8035,6 +8423,31 @@ class PresensiAdminController extends BaseController
                     'default' => 0,
                     'null' => true,
                     'after' => 'keterangan_denda',
+                ],
+            ]);
+        }
+
+        // Izin pulang awal (sakit/berhalangan): klaim guru ditahan sebagai
+        // 'pending' sampai admin approve/reject. Selama pending/approved
+        // penalti pulang awal tidak dihitung oleh jalur mana pun.
+        if (! Schema::hasColumn('absensi_harian', 'izin_pulang_status')) {
+            $forge->addColumn('absensi_harian', [
+                'izin_pulang_status' => [
+                    'type' => 'VARCHAR',
+                    'constraint' => 20,
+                    'null' => true,
+                    'after' => 'poin_penalti_pulang',
+                ],
+                'izin_pulang_keterangan' => [
+                    'type' => 'VARCHAR',
+                    'constraint' => 500,
+                    'null' => true,
+                    'after' => 'izin_pulang_status',
+                ],
+                'izin_pulang_decided_at' => [
+                    'type' => 'DATETIME',
+                    'null' => true,
+                    'after' => 'izin_pulang_keterangan',
                 ],
             ]);
         }
@@ -8912,6 +9325,7 @@ class PresensiAdminController extends BaseController
         $shiftModel = new ShiftModel;
         $penaltyService = new AttendancePenaltyService;
         $adaKolomPenalti = Schema::hasColumn('absensi_harian', 'pulang_tidak_tercatat');
+        $punyaIzinPulang = Schema::hasColumn('absensi_harian', 'izin_pulang_status');
 
         // Load work schedules
         $jadwalKerja = [];
@@ -9080,10 +9494,13 @@ class PresensiAdminController extends BaseController
                     $pulangCepatMenit = (int) ceil(($thresholdPulang - $pulangTime) / 60);
                     $update['pulang_cepat_menit'] = $pulangCepatMenit;
                     $update['pulang_akhir_menit'] = 0;
-                    $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-                    $pulangPoints = -1 * $calcOut['points'];
-                    $pulangDenda = $calcOut['denda'];
-                    $pulangKetDenda = $calcOut['keterangan'];
+                    // Izin pulang awal pending/approved menahan penalti.
+                    if (! $this->izinPulangMenahanPenalti($r)) {
+                        $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
+                        $pulangPoints = -1 * $calcOut['points'];
+                        $pulangDenda = $calcOut['denda'];
+                        $pulangKetDenda = $calcOut['keterangan'];
+                    }
                 } else {
                     $update['status_pulang'] = 'ONTIME';
                     $update['pulang_cepat_menit'] = 0;
@@ -9131,10 +9548,12 @@ class PresensiAdminController extends BaseController
                 }
             }
 
+            $update = $this->clearIzinPulangPendingYatim($update, $r, $punyaIzinPulang);
+
             // Write-guard idempotensi: tulis hanya bila ada yang berubah agar
             // tekan ulang tidak mengaduk data & hitungan "dievaluasi" jujur.
             $needsWrite = false;
-            foreach (['status_masuk', 'telat_menit', 'datang_awal_menit', 'status_pulang', 'pulang_cepat_menit', 'pulang_akhir_menit', 'points', 'denda', 'keterangan_denda'] as $col) {
+            foreach (['status_masuk', 'telat_menit', 'datang_awal_menit', 'status_pulang', 'pulang_cepat_menit', 'pulang_akhir_menit', 'points', 'denda', 'keterangan_denda', 'izin_pulang_status', 'izin_pulang_keterangan', 'izin_pulang_decided_at'] as $col) {
                 if (! array_key_exists($col, $update)) {
                     continue;
                 }

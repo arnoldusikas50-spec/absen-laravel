@@ -174,6 +174,9 @@ Route::post('admin/presensi/izin/reject/{id}', [PresensiAdminController::class, 
 Route::post('admin/presensi/izin/save-manual', [PresensiAdminController::class, 'saveManualPermit'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin.save-manual.save_manual_permit');
 Route::post('admin/presensi/izin/delete/{id}', [PresensiAdminController::class, 'deletePermit'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin.delete.delete_permit');
 Route::get('admin/presensi/izin/pending', [PresensiAdminController::class, 'pendingPermits'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin.pending.pending_permits');
+Route::get('admin/presensi/izin-pulang', [PresensiAdminController::class, 'izinPulangPending'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin-pulang.pending');
+Route::post('admin/presensi/izin-pulang/approve/{id}', [PresensiAdminController::class, 'approveIzinPulang'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin-pulang.approve');
+Route::post('admin/presensi/izin-pulang/reject/{id}', [PresensiAdminController::class, 'rejectIzinPulang'])->middleware(['auth', 'role:admin'])->name('admin.presensi.izin-pulang.reject');
 Route::get('admin/presensi/dinas', [PresensiAdminController::class, 'pendingDinas'])->middleware(['auth', 'role:admin'])->name('admin.presensi.dinas.pending_dinas');
 Route::get('admin/presensi/qr', [PresensiAdminController::class, 'qrList'])->middleware(['auth', 'role:admin'])->name('admin.presensi.qr.qr_list');
 Route::post('admin/presensi/qr/generate', [PresensiAdminController::class, 'qrGenerate'])->middleware(['auth', 'role:admin'])->name('admin.presensi.qr.generate.qr_generate');
