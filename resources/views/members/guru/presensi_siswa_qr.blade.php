@@ -671,20 +671,42 @@ $csrfHash  = csrf_token();
         </div>
 
         <form id="form-manual-input" onsubmit="handleManualSubmit(event)">
-            <div class="mb-4">
-                <label class="{{ $labelForm }}">NIS/NISN/NIP/NUPTK <span class="text-rose-500">*</span></label>
-                <div class="relative">
-                    <i class="bi bi-upc-scan absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input type="text" id="manual-nis-input" class="m3-input pl-9 text-base font-bold tracking-wider"
-                        placeholder="Contoh: 12345" autocomplete="off" required>
+            <div class="mb-3.5">
+                <label class="{{ $labelForm }}">Sumber Input</label>
+                <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Sumber Input Presensi">
+                    <button type="button" id="btn-toggle-manual-mobile"
+                        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all cursor-pointer border-0"
+                        title="Input manual NIS, NISN, NIP, NUPTK, atau kode QR">
+                        <i class="bi bi-upc-scan"></i>
+                        <span>NIS / QR</span>
+                    </button>
                     <button type="button" id="btn-toggle-rfid-mobile"
-                        class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 transition-all"
-                        title="Mode RFID (kirim sebagai rfid_value)">RFID</button>
+                        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all cursor-pointer border-0"
+                        title="Mode RFID (kirim sebagai rfid_value)">
+                        <i class="bi bi-credit-card-2-front"></i>
+                        <span>RFID</span>
+                    </button>
                     <button type="button" id="btn-toggle-fp-mobile"
-                        class="absolute right-48 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 transition-all"
-                        title="Mode Fingerprint (kirim sebagai fingerprint_uid)">FP</button>
+                        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all cursor-pointer border-0"
+                        title="Mode Fingerprint (kirim sebagai fingerprint_uid)">
+                        <i class="bi bi-fingerprint"></i>
+                        <span>Sidik Jari</span>
+                    </button>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-1 mb-0">Satu nomor untuk semua perangkat: NIS, nomor QR/barcode kartu, atau UID kartu RFID semuanya diterima. Aktifkan RFID untuk reader kartu, FP untuk mesin sidik jari.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="manual-nis-input" class="{{ $labelForm }}">
+                    <span id="manual-input-label">NIS / NISN / NIP / NUPTK</span> <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                    <i id="manual-input-icon" class="bi bi-upc-scan absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                    <input type="text" id="manual-nis-input" class="m3-input pl-10 pr-3 text-base font-bold tracking-wider"
+                        placeholder="Contoh: 12345" autocomplete="off" inputmode="text" required>
+                </div>
+                <p id="manual-input-hint" class="text-[11px] text-slate-400 mt-1.5 mb-0 leading-relaxed">
+                    Masukkan NIS, NISN, NIP, NUPTK, atau nomor QR/barcode kartu.
+                </p>
             </div>
 
             <div class="mb-4">
@@ -2303,6 +2325,11 @@ $csrfHash  = csrf_token();
     // ── Manual Input Modal ─────────────────────────────
     window.openManualModal = function () {
         $('#manual-nis-input').value = '';
+        const targetRadio = mode === 'keluar' ? $('#mm-keluar') : $('#mm-masuk');
+        if (targetRadio && !targetRadio.disabled) {
+            targetRadio.checked = true;
+        }
+        updateRfidModeMobileUI();
         twModalShow('#modal-manual-input');
         setTimeout(() => $('#manual-nis-input').focus(), 250);
     };
@@ -2422,34 +2449,68 @@ $csrfHash  = csrf_token();
     // ── RFID / FP MODE UI (Mobile Manual) ──────────────
     let fpMode = localStorage.getItem('presensi_qr_fp') === '1';
     function updateRfidModeMobileUI() {
+        const btnManual = $('#btn-toggle-manual-mobile');
         const btnRfid = $('#btn-toggle-rfid-mobile');
         const btnFp = $('#btn-toggle-fp-mobile');
-        btnRfid.classList.toggle('bg-emerald-500', rfidMode);
-        btnRfid.classList.toggle('text-white', rfidMode);
-        btnRfid.classList.toggle('border-emerald-400', rfidMode);
-        btnRfid.classList.toggle('bg-slate-100', !rfidMode);
-        btnRfid.classList.toggle('text-slate-600', !rfidMode);
-        btnRfid.classList.toggle('border-slate-300', !rfidMode);
-        btnFp.classList.toggle('bg-purple-500', fpMode);
-        btnFp.classList.toggle('text-white', fpMode);
-        btnFp.classList.toggle('border-purple-400', fpMode);
-        btnFp.classList.toggle('bg-slate-100', !fpMode);
-        btnFp.classList.toggle('text-slate-600', !fpMode);
-        btnFp.classList.toggle('border-slate-300', !fpMode);
+        const inputEl = $('#manual-nis-input');
+        const labelEl = $('#manual-input-label');
+        const iconEl = $('#manual-input-icon');
+        const hintEl = $('#manual-input-hint');
+
+        const isManual = !rfidMode && !fpMode;
+
+        const setActive = (btn, active, activeClasses) => {
+            if (!btn) return;
+            btn.className = 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all cursor-pointer border-0 ' +
+                (active ? activeClasses : 'bg-transparent text-slate-500 hover:text-slate-700');
+        };
+
+        setActive(btnManual, isManual, 'bg-white text-slate-800 shadow-xs');
+        setActive(btnRfid, rfidMode, 'bg-emerald-600 text-white shadow-xs');
+        setActive(btnFp, fpMode, 'bg-purple-600 text-white shadow-xs');
+
+        if (rfidMode) {
+            if (labelEl) labelEl.textContent = 'UID Kartu RFID';
+            if (inputEl) inputEl.placeholder = 'Tempelkan atau ketik UID RFID...';
+            if (iconEl) iconEl.className = 'bi bi-credit-card-2-front absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-500 text-sm pointer-events-none';
+            if (hintEl) hintEl.textContent = 'Tempelkan kartu pada reader RFID atau ketik UID kartu secara manual.';
+        } else if (fpMode) {
+            if (labelEl) labelEl.textContent = 'UID Mesin Sidik Jari (FP)';
+            if (inputEl) inputEl.placeholder = 'Masukkan UID Fingerprint...';
+            if (iconEl) iconEl.className = 'bi bi-fingerprint absolute left-3.5 top-1/2 -translate-y-1/2 text-purple-500 text-sm pointer-events-none';
+            if (hintEl) hintEl.textContent = 'Masukkan ID/UID pengguna dari mesin sidik jari.';
+        } else {
+            if (labelEl) labelEl.textContent = 'NIS / NISN / NIP / NUPTK';
+            if (inputEl) inputEl.placeholder = 'Contoh: 12345';
+            if (iconEl) iconEl.className = 'bi bi-upc-scan absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none';
+            if (hintEl) hintEl.textContent = 'Masukkan NIS, NISN, NIP, NUPTK, atau nomor QR/barcode kartu.';
+        }
+    }
+    if ($('#btn-toggle-manual-mobile')) {
+        $('#btn-toggle-manual-mobile').addEventListener('click', function () {
+            rfidMode = false;
+            fpMode = false;
+            localStorage.setItem('presensi_qr_rfid', '0');
+            localStorage.setItem('presensi_qr_fp', '0');
+            updateRfidModeMobileUI();
+            $('#manual-nis-input').focus();
+        });
     }
     $('#btn-toggle-rfid-mobile').addEventListener('click', function () {
         rfidMode = !rfidMode;
         fpMode = false; // saling eksklusif
         localStorage.setItem('presensi_qr_rfid', rfidMode ? '1' : '0');
-        localStorage.setItem('presensi_qr_fp', fpMode ? '1' : '0');
+        localStorage.setItem('presensi_qr_fp', '0');
         updateRfidModeMobileUI();
+        $('#manual-nis-input').focus();
     });
     $('#btn-toggle-fp-mobile').addEventListener('click', function () {
         fpMode = !fpMode;
         rfidMode = false; // saling eksklusif
-        localStorage.setItem('presensi_qr_rfid', rfidMode ? '1' : '0');
+        localStorage.setItem('presensi_qr_rfid', '0');
         localStorage.setItem('presensi_qr_fp', fpMode ? '1' : '0');
         updateRfidModeMobileUI();
+        $('#manual-nis-input').focus();
     });
     updateRfidModeMobileUI();
 

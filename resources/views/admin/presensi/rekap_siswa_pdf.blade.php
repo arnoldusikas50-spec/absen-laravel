@@ -47,6 +47,7 @@
         .bg-teal   { background-color: #ccfbf1; }
         .bg-green  { background-color: #dcfce7; }
         .bg-yellow { background-color: #fef9c3; }
+        .bg-orange { background-color: #ffedd5; }
         .bg-blue   { background-color: #e0f2fe; }
 
         .header {
@@ -191,7 +192,7 @@
                 <th rowspan="2" style="width: 50px;">NIS</th>
                 <th rowspan="2" style="width: 130px; text-align:left; padding-left:3px;">Nama Siswa</th>
                 <th colspan="{{ $daysInMonth }}">Tanggal &mdash; {{ $namaBulan[$bulanInt] }} {{ $tahun }}</th>
-                <th colspan="8">Total</th>
+                <th colspan="9">Total</th>
             </tr>
             <tr>
                 <?php for ($d = 1; $d <= $daysInMonth; $d++):
@@ -208,6 +209,7 @@
                 <th style="width: 18px;" title="Sakit">S</th>
                 <th style="width: 18px;" title="Izin">I</th>
                 <th style="width: 18px;" title="Alpa">A</th>
+                <th style="width: 18px;" title="Bolos">B</th>
                 <th style="width: 18px;" title="Belajar dari Rumah">R</th>
                 <th style="width: 26px;" title="Persentase">%</th>
                 <th style="width: 52px; font-size:7px;" title="Total denda alpha &amp; bolos, sudah dipotong batas denda siswa per bulan">Denda</th>
@@ -216,12 +218,12 @@
         <tbody>
             <?php
             $no = 1;
-            $grandH = $grandTL = $grandS = $grandI = $grandA = $grandB = $grandBLuarJadwal = 0;
+            $grandH = $grandTL = $grandS = $grandI = $grandA = $grandBolos = $grandB = $grandBLuarJadwal = 0;
             $grandEfektif = 0;
             $grandDenda = 0.0;
 
             foreach ($students as $siswa):
-                $cntH = $cntTL = $cntS = $cntI = $cntA = $cntB = 0;
+                $cntH = $cntTL = $cntS = $cntI = $cntA = $cntBolos = $cntB = 0;
                 $cntBLuarJadwal = 0;
                 $cntBdrHadir = 0;
                 $kelasSiswaId     = (int) ($siswa->id_kelas ?? 0);
@@ -279,16 +281,28 @@
                         case 'present':
                             $cntH++;
                             if ($isBdrJadwal) $cntBdrHadir++;
-                            $bg  = 'bg-green';
-                            $val = 'H';
+                            if (attendance_rekap_is_bolos($rec, $cell, $dateStr)) {
+                                $cntBolos++;
+                                $bg  = 'bg-orange';
+                                $val = 'B';
+                            } else {
+                                $bg  = 'bg-green';
+                                $val = 'H';
+                            }
                             break;
 
                         case 'late':
                             $cntH++;
                             $cntTL++;
                             if ($isBdrJadwal) $cntBdrHadir++;
-                            $bg  = 'bg-yellow';
-                            $val = 'TL';
+                            if (attendance_rekap_is_bolos($rec, $cell, $dateStr)) {
+                                $cntBolos++;
+                                $bg  = 'bg-orange';
+                                $val = 'B';
+                            } else {
+                                $bg  = 'bg-yellow';
+                                $val = 'TL';
+                            }
                             break;
 
                         case 'sakit':
@@ -345,6 +359,7 @@
                 $grandS  += $cntS;
                 $grandI  += $cntI;
                 $grandA  += $cntA;
+                $grandBolos += $cntBolos;
                 $grandB  += $cntB;
                 $grandBLuarJadwal += $cntBLuarJadwal;
                 $grandEfektif += $efektifSiswa;
@@ -357,6 +372,7 @@
                 <td class="bg-yellow">{{ $cntS }}</td>
                 <td class="bg-blue">{{ $cntI }}</td>
                 <td class="bg-red text-bold">{{ $cntA }}</td>
+                <td class="bg-orange text-bold">{{ $cntBolos }}</td>
                 <td class="bg-teal text-bold">{{ $cntB }}</td>
                 <td class="text-bold">{{ $persen }}%</td>
                 <td class="text-bold" style="font-size:7px;">{{ $dendaNetto > 0 ? 'Rp ' . number_format($dendaNetto, 0, ',', '.') : '-' }}</td>
@@ -374,6 +390,7 @@
                 <td class="bg-yellow">{{ $grandS }}</td>
                 <td class="bg-blue">{{ $grandI }}</td>
                 <td class="bg-red">{{ $grandA }}</td>
+                <td class="bg-orange">{{ $grandBolos }}</td>
                 <td class="bg-teal">{{ $grandB }}</td>
                 <?php
                 $grandPersen = $grandEfektif > 0 ? round(($grandH / $grandEfektif) * 100, 1) : 0;
@@ -383,6 +400,11 @@
             </tr>
         </tfoot>
     </table>
+
+    <div style="margin-top: 5px; font-size: 7.5px; color: #444;">
+        <strong>Keterangan:</strong>
+        H = Hadir &bull; TL = Terlambat &bull; S = Sakit &bull; I = Izin &bull; A = Alpa &bull; B = Bolos (tanpa absen pulang) &bull; R = BDR &bull; L = Libur Nasional
+    </div>
 
     <!-- ─── Tanda Tangan ─── -->
     <table class="ttd-table">

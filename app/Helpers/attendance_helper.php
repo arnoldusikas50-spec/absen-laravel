@@ -403,6 +403,34 @@ if (! function_exists('attendance_rekap_day_cell')) {
     }
 }
 
+if (! function_exists('attendance_rekap_is_bolos')) {
+    /**
+     * Tentukan apakah sel rekap harian siswa terhitung bolos:
+     * hadir fisik (present/late dengan jam masuk terisi), tidak ada jam keluar,
+     * dan hari tersebut sudah tertutup (tanggal lewat, atau hari ini sudah ditandai pulang_tidak_tercatat).
+     */
+    function attendance_rekap_is_bolos(?object $rec, array $cell, string $dateStr, ?string $today = null): bool
+    {
+        $state = $cell['state'] ?? '';
+        if ($state !== 'present' && $state !== 'late') {
+            return false;
+        }
+        if (($cell['time_in'] ?? '') === '' || ($cell['time_out'] ?? '') !== '') {
+            return false;
+        }
+
+        $today ??= date('Y-m-d');
+        if ($dateStr < $today) {
+            return true;
+        }
+        if ($dateStr > $today) {
+            return false;
+        }
+
+        return (int) ($rec->pulang_tidak_tercatat ?? 0) === 1;
+    }
+}
+
 if (! function_exists('distance_meter')) {
     /**
      * Hitung jarak dalam meter antara dua titik koordinat (Haversine).

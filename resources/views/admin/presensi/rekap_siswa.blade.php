@@ -140,6 +140,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                     ['bg-yellow-50 border border-yellow-200', 'S', 'text-yellow-600', 'Sakit'],
                     ['bg-blue-50 border border-blue-200', 'I', 'text-blue-600', 'Izin'],
                     ['bg-red-50 border border-red-200', '✕', 'text-red-500', 'Alpa / Tanpa Keterangan'],
+                    ['bg-orange-50 border border-orange-200', 'B', 'text-orange-600', 'Bolos (Masuk tanpa absen pulang)'],
                     ['bg-teal-50 border border-teal-200', 'R', 'text-teal-600', 'BDR / Belajar dari Rumah'],
                     ['bg-slate-100 border border-slate-200', '—', 'text-slate-400', 'Libur / Akhir Pekan'],
                 ];
@@ -177,6 +178,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                             <th scope="col" class="{{ $kepalaWarna }} bg-yellow-50 py-2 text-yellow-700" title="Sakit">S</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-blue-50 py-2 text-blue-700" title="Izin">I</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-red-50 py-2 text-red-600" title="Alpa">A</th>
+                            <th scope="col" class="{{ $kepalaWarna }} bg-orange-50 py-2 text-orange-700" title="Bolos (masuk tanpa absen pulang)">B</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-teal-50 py-2 text-teal-700" title="Belajar dari Rumah">R</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-indigo-50 py-2 text-indigo-700" title="Persentase Kehadiran">%</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-rose-50 py-2 text-rose-700" title="Total denda alpha &amp; bolos (sudah dipotong batas denda siswa per bulan)">Denda</th>
@@ -204,12 +206,12 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                     <tbody class="[&>tr:hover>td]:bg-slate-50">
                     <?php
                     $no = 1;
-                    $grandH = $grandTL = $grandS = $grandI = $grandA = $grandB = $grandBLuarJadwal = 0;
+                    $grandH = $grandTL = $grandS = $grandI = $grandA = $grandBolos = $grandB = $grandBLuarJadwal = 0;
                     $grandEfektif = 0;
                     $grandDenda = 0.0;
 
                     foreach ($students as $siswa):
-                        $cntH = $cntTL = $cntS = $cntI = $cntA = $cntB = 0;
+                        $cntH = $cntTL = $cntS = $cntI = $cntA = $cntBolos = $cntB = 0;
                         $cntBLuarJadwal = 0;
                         $cntBdrHadir = 0;
                         // Setiap siswa memakai jadwal BDR dan hari efektif kelasnya sendiri,
@@ -277,12 +279,16 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                                 case 'late':
                                     $cntH++;
                                     if ($state === 'late') $cntTL++;
+                                    $isBolos = attendance_rekap_is_bolos($rec, $cell, $dateStr);
+                                    if ($isBolos) $cntBolos++;
 
                                     // Hadir fisik di hari BDR tetap dihitung; hari itu masuk
                                     // kembali ke pembagi persen.
                                     if ($isBdrJadwal) $cntBdrHadir++;
 
-                                    $bgClass = $state === 'late' ? 'bg-amber-50' : 'bg-emerald-50';
+                                    $bgClass = $isBolos
+                                        ? 'bg-orange-50'
+                                        : ($state === 'late' ? 'bg-amber-50' : 'bg-emerald-50');
 
                                     $inT  = $cell['time_in'] !== ''  ? substr($cell['time_in'], 0, 5) : 'H';
                                     $outT = $cell['time_out'] !== '' ? substr($cell['time_out'], 0, 5) : '';
@@ -293,12 +299,14 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                                     // Jam masuk & pulang ditumpuk dua baris; lebar kolom
                                     // 64px membuat dua jam (07:08 + 14:13) tetap lega
                                     // tanpa saling menimpa.
-                                    $judulJam = 'Masuk ' . $inT . ($outT !== '' ? ' · Pulang ' . $outT : '');
+                                    $judulJam = 'Masuk ' . $inT . ($isBolos ? ' · Bolos (tanpa absen pulang)' : ($outT !== '' ? ' · Pulang ' . $outT : ''));
 
                                     if ($cell['time_in'] !== '') {
                                         $cellInner = '<div class="px-0.5 py-0.5 text-center text-[0.66rem] leading-[1.2] tabular-nums print:px-0 print:text-[0.5rem] print:leading-[1.1]" title="' . $judulJam . '">
                                             <div class="mb-px border-b border-slate-200 pb-px font-bold ' . $inColor . '">' . $inT . '</div>';
-                                        if ($outT !== '') {
+                                        if ($isBolos) {
+                                            $cellInner .= '<div class="font-extrabold text-orange-600">B</div>';
+                                        } elseif ($outT !== '') {
                                             $cellInner .= '<div class="' . $outColor . '">' . $outT . '</div>';
                                         }
                                         $cellInner .= '</div>';
@@ -370,6 +378,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                         $grandS  += $cntS;
                         $grandI  += $cntI;
                         $grandA  += $cntA;
+                        $grandBolos += $cntBolos;
                         $grandEfektif += $efektifSiswa;
                         // Netto sudah dipotong plafon bulanan per siswa (SiswaDendaService),
                         // jadi jumlah baris bawah adalah total tagihan periode ini.
@@ -384,6 +393,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                         <td class="{{ $selRingkas }} bg-yellow-50 text-yellow-700">{{ $cntS }}</td>
                         <td class="{{ $selRingkas }} bg-blue-50 text-blue-700">{{ $cntI }}</td>
                         <td class="{{ $selRingkas }} bg-red-50 text-red-600">{{ $cntA }}</td>
+                        <td class="{{ $selRingkas }} bg-orange-50 text-orange-700">{{ $cntBolos }}</td>
                         <td class="{{ $selRingkas }} bg-teal-50 text-teal-700">{{ $cntB }}</td>
                         <td class="{{ $selPersen }} bg-indigo-50 text-indigo-700">{{ $persen }}%</td>
                         <td class="{{ $selDenda }} bg-rose-50 text-rose-700"
@@ -404,6 +414,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                             <td class="{{ $selRingkas }} bg-yellow-100 text-yellow-800">{{ $grandS }}</td>
                             <td class="{{ $selRingkas }} bg-blue-100 text-blue-800">{{ $grandI }}</td>
                             <td class="{{ $selRingkas }} bg-red-100 text-red-800">{{ $grandA }}</td>
+                            <td class="{{ $selRingkas }} bg-orange-100 text-orange-800">{{ $grandBolos }}</td>
                             <td class="{{ $selRingkas }} bg-teal-100 text-teal-800">{{ $grandB }}</td>
                             <?php
                             $grandPersen = $grandEfektif > 0 ? round(($grandH / $grandEfektif) * 100, 1) : 0;
@@ -422,7 +433,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
             <div class="flex flex-col gap-2 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
                 <span class="print:hidden">
                     <i class="bi bi-info-circle mr-1"></i>
-                    H=Hadir &nbsp;&middot;&nbsp; TL=Terlambat &nbsp;&middot;&nbsp; S=Sakit &nbsp;&middot;&nbsp; I=Izin &nbsp;&middot;&nbsp; A=Alpa / Tanpa Keterangan &nbsp;&middot;&nbsp; R=BDR (belajar dari rumah)
+                    H=Hadir &nbsp;&middot;&nbsp; TL=Terlambat &nbsp;&middot;&nbsp; S=Sakit &nbsp;&middot;&nbsp; I=Izin &nbsp;&middot;&nbsp; A=Alpa / Tanpa Keterangan &nbsp;&middot;&nbsp; B=Bolos (tanpa absen pulang) &nbsp;&middot;&nbsp; R=BDR (belajar dari rumah)
                 </span>
                 <?php
                 // Tarif aktif ditampilkan supaya angka kolom Denda bisa dibaca tanpa
