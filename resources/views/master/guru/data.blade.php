@@ -57,22 +57,22 @@ $guruNonaktif = $totalGuru - $guruAktif;
                 </button>
             </div>
             <select id="filterStatus" x-model="filters.status" aria-label="Filter status guru"
-                class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden font-medium text-slate-700">
+                class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-hidden font-medium text-slate-700 cursor-pointer">
                 <option value="">Semua Status</option>
                 <option value="1">Aktif</option>
                 <option value="0">Nonaktif</option>
             </select>
             <button type="button" onclick="window.location.reload()"
-                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs">
+                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs cursor-pointer">
                 <i class="bi bi-arrow-repeat"></i> Reload
             </button>
             <?php if ($isAdmin): ?>
                 <a href="{{ url('dataguru/add') }}"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-xs shadow-blue-500/20">
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-xs shadow-blue-500/20 no-underline">
                     <i class="bi bi-plus-lg"></i> Tambah / Import
                 </a>
                 <button type="button" id="btn-scan-nfc-guru" onclick="openNfcGuruModal()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors shadow-xs shadow-emerald-500/20">
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors shadow-xs shadow-emerald-500/20 cursor-pointer">
                     <i class="bi bi-broadcast"></i> Scan NFC Guru
                 </button>
             <?php endif; ?>
@@ -115,75 +115,87 @@ $guruNonaktif = $totalGuru - $guruAktif;
                         default => '',
                     };
                     ?>
-                    <tr data-status="{{ $isActive ? '1' : '0' }}">
-                        <td class="text-center font-bold text-slate-400" data-rownum data-order="{{ $no }}">{{ $no++ }}</td>
+                    <tr data-status="{{ $isActive ? '1' : '0' }}" class="hover:bg-slate-50/70 transition-colors">
+                        <td class="px-3 py-3.5 text-center font-bold text-slate-400 text-xs" data-rownum data-order="{{ $no }}">{{ $no++ }}</td>
 
-                        <td data-order="{{ $guru->nama_guru }}">
-                            <div class="flex items-center gap-3 min-w-[230px]">
+                        <td class="px-4 py-3.5" data-order="{{ $guru->nama_guru }}">
+                            <div class="flex items-center gap-3 min-w-[240px]">
                                 <div class="relative shrink-0">
                                     <img src="{{ $foto }}" alt="{{ $guru->nama_guru }}"
                                         class="w-10 h-10 rounded-full object-cover border-2 {{ $isActive ? 'border-emerald-400' : 'border-rose-300' }} shadow-xs">
                                     <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }} border-2 border-white"></span>
                                 </div>
                                 <div class="min-w-0">
-                                    <div class="font-bold text-slate-800 text-sm truncate max-w-[220px]"
+                                    <div class="font-bold text-slate-800 text-[13px] leading-snug truncate max-w-[260px]"
                                         title="{{ $guru->nama_guru }}">{{ $guru->nama_guru }}</div>
-                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                                        <i class="bi bi-person-vcard"></i>
-                                        <span>{!! !empty($guru->kode_guru) ? 'Kode: ' . e($guru->kode_guru) : 'Kode belum diisi' !!}</span>
+                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                                        <?php if (!empty($guru->kode_guru)): ?>
+                                            <span class="inline-flex items-center gap-1 text-slate-500">
+                                                <i class="bi bi-person-vcard"></i>
+                                                Kode: {{ $guru->kode_guru }}
+                                            </span>
+                                            <?php if ($jk !== ''): ?>
+                                                <span class="text-slate-300">&bull;</span>
+                                            <?php endif; ?>
+                                        <?php endif; ?>
                                         <?php if ($jk !== ''): ?>
-                                            <span class="text-slate-300">•</span>
                                             <span>{{ $jk }}</span>
+                                        <?php elseif (empty($guru->kode_guru)): ?>
+                                            <span class="italic">Kode belum diisi</span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
                         </td>
 
-                        <td>
+                        <td class="px-4 py-3.5 whitespace-nowrap">
                             <?php if (!empty($guru->nip)): ?>
                                 <span class="font-mono text-xs font-semibold text-slate-700">{{ $guru->nip }}</span>
                             <?php else: ?>
-                                <span class="text-xs text-slate-400 italic">Belum diisi</span>
+                                <span class="text-xs text-slate-400 italic">NIP belum diisi</span>
                             <?php endif; ?>
                             <?php
                             $rfidGuru = trim((string)($guru->nomor_rfid ?? ''));
                             ?>
                             <div class="mt-1">
                                 <?php if ($rfidGuru !== ''): ?>
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold">
                                         <i class="bi bi-credit-card-2-front"></i>
                                         {{ $rfidGuru }}
                                     </span>
                                 <?php elseif ($isAdmin): ?>
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 border border-slate-200 text-[10px] font-medium cursor-pointer hover:bg-emerald-50 hover:text-emerald-600 btn-tap-nfc-guru-row"
+                                    <button type="button"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-transparent text-slate-400 border border-dashed border-slate-200 text-[10px] font-medium cursor-pointer hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600 transition-colors btn-tap-nfc-guru-row"
                                         data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
                                         @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
                                         title="Klik untuk tap kartu NFC guru ini">
-                                        <i class="bi bi-broadcast"></i> Belum ada RFID
-                                    </span>
+                                        <i class="bi bi-broadcast"></i> Tap NFC
+                                    </button>
                                 <?php endif; ?>
                             </div>
                         </td>
 
-                        <td>
+                        <td class="px-4 py-3.5 whitespace-nowrap">
                             <?php if (!empty($guru->level)): ?>
-                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-semibold whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-semibold">
                                     <i class="bi bi-briefcase-fill text-[10px]"></i>{{ $guru->level }}
                                 </span>
                                 <?php if (!empty($guru->nama_kelas)): ?>
-                                    <div class="mt-1 text-[11px] text-slate-500 font-medium">Kelas {{ $guru->nama_kelas }}</div>
+                                    <div class="mt-1 text-[11px] text-slate-500 font-medium flex items-center gap-1">
+                                        <i class="bi bi-door-open text-[10px] text-slate-400"></i>
+                                        Kelas {{ $guru->nama_kelas }}
+                                    </div>
                                 <?php endif; ?>
                             <?php else: ?>
-                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-medium whitespace-nowrap">
-                                    <i class="bi bi-book text-[10px]"></i>Guru Mata Pelajaran
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200/80 text-[11px] font-medium">
+                                    <i class="bi bi-book text-[10px] text-slate-400"></i>Guru Mata Pelajaran
                                 </span>
                             <?php endif; ?>
                         </td>
 
-                        <td>
+                        <td class="px-4 py-3.5">
                             <?php if (!empty($mapels_guru) || !empty($ekstras_guru)): ?>
-                                <div class="flex flex-wrap items-center gap-1 max-w-[250px]">
+                                <div class="flex flex-wrap items-center gap-1.5 max-w-[290px]">
                                     <?php foreach (array_slice($mapels_guru, 0, 2) as $mapel):
                                         $klsList = [];
                                         foreach (($mapel->kelas_mapel ?? []) as $kls_mpl) {
@@ -194,10 +206,10 @@ $guruNonaktif = $totalGuru - $guruAktif;
                                         }
                                         $title = ($mapel->nama_mapel ?? '-') . (!empty($klsList) ? ' (' . implode(', ', $klsList) . ')' : '');
                                         ?>
-                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-blue-50/80 text-blue-700 border border-blue-100 text-[11px] font-medium"
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-blue-50/80 text-blue-700 border border-blue-100 text-[11px] font-medium"
                                             title="{{ $title }}">
-                                            <i class="bi bi-book text-[10px] mr-1"></i>
-                                            <span class="truncate max-w-[110px]">{{ $mapel->nama_mapel ?? '-' }}</span>
+                                            <i class="bi bi-book text-[10px] mr-1 shrink-0"></i>
+                                            <span class="truncate max-w-[140px]">{{ $mapel->nama_mapel ?? '-' }}</span>
                                             <?php if (!empty($klsList)): ?>
                                                 <span class="ml-1 text-[10px] font-bold text-blue-500">[{{ count($klsList) }}]</span>
                                             <?php endif; ?>
@@ -205,14 +217,14 @@ $guruNonaktif = $totalGuru - $guruAktif;
                                     <?php endforeach; ?>
 
                                     <?php if (count($mapels_guru) > 2): ?>
-                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
                                             title="{{ implode(', ', $mapelNama) }}">
                                             +{{ count($mapels_guru) - 2 }} mapel
                                         </span>
                                     <?php endif; ?>
 
                                     <?php if (!empty($ekstras_guru)): ?>
-                                        <span class="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50/80 text-amber-700 border border-amber-100 text-[11px] font-medium"
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-50/80 text-amber-700 border border-amber-100 text-[11px] font-medium"
                                             title="{{ implode(', ', $ekstraNama) }}">
                                             <i class="bi bi-star text-[10px] mr-1"></i>{{ count($ekstras_guru) }} ekstra
                                         </span>
@@ -223,15 +235,15 @@ $guruNonaktif = $totalGuru - $guruAktif;
                             <?php endif; ?>
                         </td>
 
-                        <td class="text-center">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap {{ $isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-100' }}">
+                        <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wide {{ $isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-rose-50 text-rose-700 border-rose-200/80' }}">
                                 <span class="w-1.5 h-1.5 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
                                 {{ $isActive ? 'Aktif' : 'Nonaktif' }}
                             </span>
                         </td>
 
-                        <td class="text-center">
-                            <div class="inline-flex items-center justify-center gap-1">
+                        <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center justify-center gap-1.5">
                                 <a href="{{ url('dataguru/detail/' . $guru->id_guru) }}"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
                                     title="Lihat detail guru">
@@ -249,7 +261,7 @@ $guruNonaktif = $totalGuru - $guruAktif;
                                         <i class="bi bi-briefcase text-xs"></i>
                                     </a>
                                     <button type="button"
-                                        class="btn-tap-nfc-guru-row inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 transition-colors"
+                                        class="btn-tap-nfc-guru-row inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 transition-colors cursor-pointer"
                                         data-id="{{ $guru->id_guru }}" data-nama="{{ $guru->nama_guru }}"
                                         @click="window.openNfcSingleGuru($el.dataset.id, $el.dataset.nama)"
                                         title="Tap kartu NFC untuk guru ini">
@@ -258,7 +270,7 @@ $guruNonaktif = $totalGuru - $guruAktif;
                                     <button type="button"
                                         onclick="hapus('{{ (int) $guru->id_guru }}', this)"
                                         data-nama="{{ $guru->nama_guru }}"
-                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 transition-colors"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 transition-colors cursor-pointer"
                                         title="Hapus data guru">
                                         <i class="bi bi-trash3 text-xs"></i>
                                     </button>
