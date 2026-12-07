@@ -11,6 +11,7 @@ use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
+use App\Services\IzinPulangService;
 use App\Services\NotificationService;
 use App\Services\SiswaPoinService;
 use Dompdf\Dompdf;
@@ -174,6 +175,7 @@ class PiketController extends BaseController
 
         // Stats
         $data['stats'] = $this->piketModel->getStats($tanggal);
+        $data['stat_izin_pulang'] = (new IzinPulangService)->countPending();
 
         // Ringkasan monitoring KBM (slot vs jurnal vs scan guru) — angka
         // mengikuti halaman input_laporan agar dashboard tak beda tafsir.
@@ -2754,6 +2756,71 @@ class PiketController extends BaseController
 
         return redirect()->to(url('guru/piket/laporan').'?tanggal='.urlencode($tanggal).'&kelas='.$filterKelas.'&mapel='.$filterMapel)
             ->with('success', $message);
+    }
+
+    // --- IZIN PULANG AWAL GURU (PETUGAS PIKET) ---
+
+    public function izinPulang()
+    {
+        if (! $this->initUser()) {
+            return redirect()->to('auth');
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        $izinData = (new IzinPulangService)->listData();
+        $data = $this->getCommonData('Izin Pulang Awal');
+        $data['pending'] = $izinData['pending'];
+        $data['history'] = $izinData['history'];
+        $data['current_user_id'] = (int) ($this->user->id ?? 0);
+        $data['is_admin_piket'] = $this->inGroup('admin');
+
+        return view('members.guru.piket_izin_pulang_mobile', $data);
+    }
+
+    public function approveIzinPulang($id)
+    {
+        if (! $this->initUser()) {
+            return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login ulang.']);
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        $result = (new IzinPulangService)->approve(
+            (int) $id,
+            (int) ($this->user->id ?? 0),
+            $this->inGroup('admin')
+        );
+
+        return $this->response->statusCode($result['code'])->json([
+            'status' => $result['status'],
+            'message' => $result['message'],
+        ]);
+    }
+
+    public function rejectIzinPulang($id)
+    {
+        if (! $this->initUser()) {
+            return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login ulang.']);
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        $alasan = (string) ($this->request->input('alasan') ?? '');
+        $result = (new IzinPulangService)->reject(
+            (int) $id,
+            (int) ($this->user->id ?? 0),
+            $alasan,
+            $this->inGroup('admin')
+        );
+
+        return $this->response->statusCode($result['code'])->json([
+            'status' => $result['status'],
+            'message' => $result['message'],
+        ]);
     }
 
     protected function getTpSmt(): object

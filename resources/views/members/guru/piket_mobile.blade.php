@@ -129,6 +129,7 @@ $statJurnal   = (int)($stats['jurnal'] ?? 0);
 $statKejadian = (int)($stats['kejadian'] ?? 0);
 $statTamu     = (int)($stats['tamu'] ?? 0);
 $statSiswaAbsen = (int)($stats['siswa_absen'] ?? 0);
+$statIzinPulang = (int)($stat_izin_pulang ?? 0);
 
 /* ── Ringkasan monitoring KBM (selaras halaman input_laporan) ── */
 $mon = is_array($monitoring ?? null) ? $monitoring : [];
@@ -417,6 +418,23 @@ $jurnalList = array_slice($jurnal_terbaru ?? [], 0, 3);
         </a>
         <?php endforeach; ?>
     </div>
+    <!-- Izin Pulang Awal: aksi full-width -->
+    <a href="{{ url('guru/piket/izin-pulang') }}"
+        class="action-card relative flex items-center gap-3 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3 no-underline hover:border-amber-200">
+        <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+            <i class="bi bi-box-arrow-right text-amber-600 text-base"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="text-slate-800 text-[13px] font-extrabold m-0 leading-tight">Izin Pulang Awal</p>
+            <p class="text-slate-500 text-[11px] m-0 mt-0.5 truncate">Setujui / tolak pengajuan pulang awal guru</p>
+        </div>
+        <?php if ($statIzinPulang > 0): ?>
+        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold flex-shrink-0">
+            {{ $statIzinPulang > 99 ? '99+' : $statIzinPulang }} menunggu
+        </span>
+        <?php endif; ?>
+        <i class="bi bi-chevron-right text-slate-300 flex-shrink-0"></i>
+    </a>
     <!-- Rekap: aksi full-width -->
     <a href="{{ url('guru/piket/laporan') }}"
         class="action-card flex items-center gap-3 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3 no-underline hover:border-teal-200">

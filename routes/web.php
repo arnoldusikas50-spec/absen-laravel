@@ -605,6 +605,9 @@ Route::post('guru/piket/kirim_rekap', [App\Http\Controllers\Guru\PiketController
 Route::get('guru/piket/input_laporan', [App\Http\Controllers\Guru\PiketController::class, 'inputLaporan'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.input_laporan');
 Route::post('guru/piket/save_laporan_guru', [App\Http\Controllers\Guru\PiketController::class, 'saveLaporanGuru'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.save_laporan_guru');
 Route::post('guru/piket/validasi_jurnal', [App\Http\Controllers\Guru\PiketController::class, 'validasiJurnal'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.validasi_jurnal');
+Route::get('guru/piket/izin-pulang', [App\Http\Controllers\Guru\PiketController::class, 'izinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang');
+Route::post('guru/piket/izin-pulang/approve/{id}', [App\Http\Controllers\Guru\PiketController::class, 'approveIzinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang.approve');
+Route::post('guru/piket/izin-pulang/reject/{id}', [App\Http\Controllers\Guru\PiketController::class, 'rejectIzinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang.reject');
 Route::get('guru/jurnal', [JurnalController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.index');
 Route::get('guru/jurnal/create', [JurnalController::class, 'form'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.create.form');
 Route::get('guru/jurnal/edit/{id}', [JurnalController::class, 'form'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.edit.form');
