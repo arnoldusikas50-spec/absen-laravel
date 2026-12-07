@@ -159,6 +159,7 @@
         .gkop-header {
             position: relative;
             z-index: 1;
+            width: 100%;
             text-align: center;
             flex-shrink: 0;
         }
@@ -304,7 +305,7 @@
         /* Sisi belakang: latar & layout */
         .id-card-guru-back {
             background: linear-gradient(165deg, #f5fbff 0%, #e8f2fc 55%, #d8eafa 100%);
-            padding: 1mm 3.5mm 10mm 3.5mm;
+            padding: 2.5mm 3.5mm 8mm 3.5mm;
         }
 
         /* Sisi belakang: garis ganda biru di bawah kop */
@@ -329,25 +330,25 @@
             width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
-            font-size: 6.8pt;
-            line-height: 1.3;
-            margin-top: 0.6mm;
+            font-size: 6.6pt;
+            line-height: 1.35;
+            margin-top: 2mm;
         }
         .gback-table td {
-            padding: 0.15mm 0;
+            padding: 0.35mm 0;
             vertical-align: top;
         }
         .gback-table .lbl {
-            width: 16mm;
-            font-weight: 800;
-            color: #16325c;
+            width: 15.5mm;
+            font-weight: 700;
+            color: #334e7b;
             white-space: nowrap;
         }
         .gback-table .sep {
             width: 2.5mm;
             text-align: center;
-            font-weight: 800;
-            color: #16325c;
+            font-weight: 700;
+            color: #334e7b;
         }
         .gback-table .val {
             padding-left: 0.6mm;
@@ -355,12 +356,18 @@
             color: #16325c;
             word-break: break-word;
         }
+        .gback-table .gback-alamat {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
         .gback-qr {
             position: relative;
             z-index: 1;
             display: flex;
             justify-content: center;
-            margin-top: 0.4mm;
+            margin-top: 2mm;
         }
         .gback-qr-wrap {
             position: relative;
@@ -373,16 +380,16 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 8.5mm;
-            height: 8.5mm;
-            padding: 0.6mm;
+            width: 7.5mm;
+            height: 7.5mm;
+            padding: 0.5mm;
             background: #ffffff;
             border-radius: 1.2mm;
             object-fit: contain;
         }
         .gback-qr-box {
-            width: 27mm;
-            height: 27mm;
+            width: 25.5mm;
+            height: 25.5mm;
             background: #ffffff;
             border: 0.7mm solid #2f80ed;
             border-radius: 2.5mm;

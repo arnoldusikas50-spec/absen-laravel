@@ -37,7 +37,7 @@ $nipGuru = trim((string) ($g->nip ?: ($g->kode_guru ?: '-')));
     <!-- Pil judul kartu dengan garis di kedua sisi -->
     <div class="gpill-row">
         <span class="gpill-line"></span>
-        <span class="gpill">ID CARD GURU</span>
+        <span class="gpill">{{ $g->kartu_kategori ?? 'GURU' }}</span>
         <span class="gpill-line"></span>
     </div>
 

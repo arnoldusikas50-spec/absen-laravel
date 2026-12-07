@@ -64,7 +64,7 @@
        KARTU GURU BELAKANG (preview)
     ═══════════════════════════════════════════════════════════════════ */
     .id-card-guru-back {
-        padding: 4px 14px 36px 14px;
+        padding: 10px 14px 34px 14px;
     }
     /* Dekorasi bersama dua sisi: lingkaran biru kiri atas & ombak bawah */
     .gdeco-circle {
@@ -89,6 +89,7 @@
     .gkop-header {
         position: relative;
         z-index: 1;
+        width: 100%;
         text-align: center;
         flex-shrink: 0;
     }
@@ -189,25 +190,25 @@
         width: 100%;
         border-collapse: collapse;
         table-layout: fixed;
-        font-size: 10px;
-        line-height: 1.3;
-        margin-top: 2px;
+        font-size: 9.5px;
+        line-height: 1.35;
+        margin-top: 8px;
     }
     .gback-table td {
-        padding: 1px 0;
+        padding: 1.5px 0;
         vertical-align: top;
     }
     .gback-table .lbl {
-        width: 64px;
-        font-weight: 800;
-        color: #16325c;
+        width: 62px;
+        font-weight: 700;
+        color: #334e7b;
         white-space: nowrap;
     }
     .gback-table .sep {
-        width: 12px;
+        width: 10px;
         text-align: center;
-        font-weight: 800;
-        color: #16325c;
+        font-weight: 700;
+        color: #334e7b;
     }
     .gback-table .val {
         padding-left: 2px;
@@ -215,12 +216,18 @@
         color: #16325c;
         word-break: break-word;
     }
+    .gback-table .gback-alamat {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
     .gback-qr {
         position: relative;
         z-index: 1;
         display: flex;
         justify-content: center;
-        margin-top: 2px;
+        margin-top: 8px;
     }
     .gback-qr-wrap {
         position: relative;
@@ -233,16 +240,16 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 34px;
-        height: 34px;
+        width: 30px;
+        height: 30px;
         padding: 2px;
         background: #ffffff;
         border-radius: 5px;
         object-fit: contain;
     }
     .gback-qr-box {
-        width: 112px;
-        height: 112px;
+        width: 104px;
+        height: 104px;
         background: #ffffff;
         border: 3px solid #2f80ed;
         border-radius: 10px;
@@ -250,6 +257,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        box-shadow: 0 4px 10px rgba(30, 86, 200, 0.12);
     }
     .gback-qr-box canvas,
     .gback-qr-box img {
@@ -268,7 +276,7 @@
         color: #1e56c8;
         text-align: center;
         line-height: 1.25;
-        margin: 1px 0 0 0;
+        margin: 6px 0 0 0;
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -284,12 +292,13 @@
         z-index: 1;
         width: 104px;
         height: 124px;
-        margin: 8px auto 0 auto;
+        margin: 10px auto 0 auto;
         background: #d92b2b;
         border: 3px solid #2f7dd1;
         border-radius: 9px;
         overflow: hidden;
         flex-shrink: 0;
+        box-shadow: 0 4px 10px rgba(30, 86, 200, 0.16);
     }
     .gfront-photo img {
         width: 100%;

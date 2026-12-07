@@ -28,7 +28,7 @@ class KartuGuruController extends BaseController
     private const KOLOM_KARTU = [
         'id_guru', 'id_user', 'nama_guru', 'nip', 'kode_guru', 'nuptk', 'jenis_ptk',
         'tgs_tambahan', 'status_pegawai', 'jenis_kelamin', 'foto', 'username',
-        'tempat_lahir', 'tgl_lahir', 'pendidikan', 'nomor_rfid',
+        'tempat_lahir', 'tgl_lahir', 'alamat_jalan', 'kecamatan', 'kabupaten', 'nomor_rfid',
     ];
 
     /**
@@ -101,17 +101,22 @@ class KartuGuruController extends BaseController
             }
         }
 
+        $tpSmt = $this->getTpSmt();
+        $tp = $tpSmt->tp;
+        $smt = $tpSmt->smt;
+
+        $levelMap = self::levelByGuruMap($tp, $smt);
+
         // Format data guru (QR value & photo)
         foreach ($guruList as $g) {
             $g->qr_value = self::nomorKartuGuru($g);
             $g->foto_url = self::resolveFotoUrl($g->foto, $g->nama_guru);
             $g->jabatan = ! empty($g->tgs_tambahan) ? $g->tgs_tambahan : (! empty($g->jenis_ptk) ? $g->jenis_ptk : 'Guru / Tenaga Pendidik');
+            $g->level_jabatan = $levelMap[(int) ($g->id_guru ?? 0)] ?? '';
+            $g->kartu_kategori = self::kategoriKartu($g);
         }
 
         $setting = $this->getSettingRow();
-        $tpSmt = $this->getTpSmt();
-        $tp = $tpSmt->tp;
-        $smt = $tpSmt->smt;
 
         // Admin mengelola semua kartu lewat menu admin; guru hanya kartunya
         // sendiri lewat menu "Kartu QR Saya" (route role:guru).
@@ -198,16 +203,21 @@ class KartuGuruController extends BaseController
             $catatan = 'Daftar kartu guru gagal dibaca dari basis data — periksa log aplikasi.';
         }
 
+        $tpSmt = $this->getTpSmt();
+        $tp = $tpSmt->tp;
+        $smt = $tpSmt->smt;
+
+        $levelMap = self::levelByGuruMap($tp, $smt);
+
         foreach ($guruList as $g) {
             $g->qr_value = self::nomorKartuGuru($g);
             $g->foto_url = self::resolveFotoUrl($g->foto, $g->nama_guru);
             $g->jabatan = ! empty($g->tgs_tambahan) ? $g->tgs_tambahan : (! empty($g->jenis_ptk) ? $g->jenis_ptk : 'Guru / Tenaga Pendidik');
+            $g->level_jabatan = $levelMap[(int) ($g->id_guru ?? 0)] ?? '';
+            $g->kartu_kategori = self::kategoriKartu($g);
         }
 
         $setting = $this->getSettingRow();
-        $tpSmt = $this->getTpSmt();
-        $tp = $tpSmt->tp;
-        $smt = $tpSmt->smt;
 
         $judulCetak = 'Semua Guru / GTK';
         if ($idGuru > 0 && count($guruList) === 1) {
@@ -245,6 +255,71 @@ class KartuGuruController extends BaseController
         ];
 
         return view('admin.presensi.kartu.guru_cetak', $data);
+    }
+
+    /**
+     * Peta id_guru => nama level jabatan (dari jabatan_guru + level_guru) pada TP/SMT aktif.
+     *
+     * @return array<int, string>
+     */
+    private static function levelByGuruMap(?object $tp, ?object $smt): array
+    {
+        if (! $tp || ! $smt || ! Schema::hasTable('jabatan_guru') || ! Schema::hasTable('level_guru')) {
+            return [];
+        }
+
+        try {
+            $rows = DB::table('jabatan_guru as jg')
+                ->join('level_guru as lg', 'lg.id_level', '=', 'jg.id_level')
+                ->where('jg.id_tp', $tp->id_tp)
+                ->where('jg.id_smt', $smt->id_smt)
+                ->select('jg.id_guru', 'lg.level')
+                ->get();
+
+            $map = [];
+            foreach ($rows as $row) {
+                $map[(int) $row->id_guru] = (string) ($row->level ?? '');
+            }
+
+            return $map;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Tentukan label kategori kartu: GURU atau PEGAWAI berdasarkan jabatan, jenis_ptk, atau status_pegawai.
+     */
+    private static function kategoriKartu(object $g): string
+    {
+        $level = strtolower(trim((string) ($g->level_jabatan ?? '')));
+        $jenis = strtolower(trim((string) ($g->jenis_ptk ?? '')));
+        $status = strtolower(trim((string) ($g->status_pegawai ?? '')));
+        $tugas = strtolower(trim((string) ($g->tgs_tambahan ?? '')));
+
+        $kataPegawai = [
+            'pegawai', 'tendik', 'tata usaha', 'administrasi', 'perpustakaan',
+            'pustakawan', 'laboran', 'operator', 'satpam', 'penjaga',
+            'kebersihan', 'pesuruh', 'staf', 'staff', 'karyawan', 'tenaga honor',
+            'tenaga kependidikan', 'tu ', ' tu',
+        ];
+        foreach ($kataPegawai as $kata) {
+            if (str_contains($level, $kata)) {
+                return 'PEGAWAI';
+            }
+        }
+
+        if (str_contains($jenis, 'guru') || str_contains($jenis, 'pendidik')) {
+            return 'GURU';
+        }
+
+        foreach ($kataPegawai as $kata) {
+            if (str_contains($jenis, $kata) || str_contains($status, $kata) || str_contains($tugas, $kata)) {
+                return 'PEGAWAI';
+            }
+        }
+
+        return 'GURU';
     }
 
     /**

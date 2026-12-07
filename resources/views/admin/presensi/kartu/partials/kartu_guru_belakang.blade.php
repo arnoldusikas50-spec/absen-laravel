@@ -10,7 +10,11 @@ $alamatSekolah = trim(implode(', ', array_filter([
 ])));
 $nipGuru = trim((string) ($g->nip ?: ($g->kode_guru ?: '-')));
 $ttlGuru = trim(($g->tempat_lahir ?? '') . ($g->tgl_lahir ? ', ' . date('d-m-Y', strtotime($g->tgl_lahir)) : ''));
-$pendidikanGuru = trim((string) ($g->pendidikan ?? ''));
+$alamatGuru = trim(implode(', ', array_filter([
+    trim((string) ($g->alamat_jalan ?? '')),
+    trim((string) ($g->kecamatan ?? '')),
+    trim((string) ($g->kabupaten ?? '')),
+])));
 ?>
 <div class="id-card-portrait id-card-guru-back">
     <!-- Dekorasi: lingkaran biru kiri atas -->
@@ -34,9 +38,6 @@ $pendidikanGuru = trim((string) ($g->pendidikan ?? ''));
         <h4 class="gkop-school">{{ $setting->sekolah ?? 'SEKOLAH' }}</h4>
         <p class="gkop-address">{{ $alamatSekolah ?: ($setting->kota ?? '') }}</p>
     </div>
-
-    <!-- Garis ganda biru -->
-    <div class="gback-divider"><span></span><span></span></div>
 
     <!-- Pil judul sisi belakang -->
     <div class="gpill-row">
@@ -63,9 +64,9 @@ $pendidikanGuru = trim((string) ($g->pendidikan ?? ''));
             <td class="val">{{ $ttlGuru ?: '-' }}</td>
         </tr>
         <tr>
-            <td class="lbl">Pendidikan</td>
+            <td class="lbl">Alamat</td>
             <td class="sep">:</td>
-            <td class="val">{{ $pendidikanGuru ?: '-' }}</td>
+            <td class="val gback-alamat" title="{{ $alamatGuru ?: '-' }}">{{ $alamatGuru ?: '-' }}</td>
         </tr>
     </table>
 
