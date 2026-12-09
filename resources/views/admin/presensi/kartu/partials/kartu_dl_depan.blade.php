@@ -14,6 +14,7 @@ $ttlClean = \App\Services\KartuSiswaFormatter::ttl($s);
         </div>
         <div class="dl-header-titles">
             <div class="dl-header-title">{{ $setting->sekolah ?? 'SMA NEGERI 2 AMFOANG TIMUR' }}</div>
+            <div class="dl-header-subtitle">Kartu Siswa</div>
         </div>
         <svg class="dl-header-wave" viewBox="0 0 324 44" preserveAspectRatio="none">
             <path d="M0,0 L324,0 L324,20 Q260,44 180,28 Q100,12 0,30 Z" fill="rgba(255,255,255,0.10)" />

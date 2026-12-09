@@ -71,6 +71,7 @@ if ($userRole == '1') {
                         ['name' => 'Input Presensi Rombel', 'link' => 'presensisiswa',              'icon' => 'bi-person-lines-fill'],
                         ['name' => 'Jadwal BDR (Belajar dari Rumah)', 'link' => 'admin/bdr',          'icon' => 'bi-house-door'],
                         ['name' => 'Cetak Kartu QR Siswa', 'link' => 'admin/presensi/siswa/kartu', 'icon' => 'bi-card-heading'],
+                        ['name' => 'Kartu Anggota OSIS', 'link' => 'admin/osis', 'icon' => 'bi-card-id'],
                     ],
                 ],
                 [

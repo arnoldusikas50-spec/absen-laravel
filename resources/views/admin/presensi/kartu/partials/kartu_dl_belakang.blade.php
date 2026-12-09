@@ -23,7 +23,7 @@ $tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
                 <tr>
                     <td class="b-lbl">NAMA</td>
                     <td class="b-sep">:</td>
-                    <td class="b-val" title="{{ $s->nama }}">{{ $s->nama }}</td>
+                    <td class="b-val ttl-wrap" title="{{ $s->nama }}">{{ $s->nama }}</td>
                 </tr>
                 <tr>
                     <td class="b-lbl">JK</td>

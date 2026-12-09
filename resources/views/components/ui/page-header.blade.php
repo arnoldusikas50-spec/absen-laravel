@@ -18,8 +18,8 @@
     $trail = collect($crumbs)->filter(fn ($crumb) => filled($crumb))->values();
 @endphp
 
-<div {{ $attributes->merge(['class' => 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between']) }}>
-    <div class="flex min-w-0 items-center gap-3">
+<div {{ $attributes->merge(['class' => 'flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between']) }}>
+    <div class="flex min-w-0 flex-1 items-center gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs {{ $tones[$tone] ?? $tones['blue'] }}">
             <i class="bi {{ $icon }} text-xl"></i>
         </span>

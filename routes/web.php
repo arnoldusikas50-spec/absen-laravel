@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\KalenderController;
 use App\Http\Controllers\Admin\KartuGuruController;
 use App\Http\Controllers\Admin\KartuSiswaController;
 use App\Http\Controllers\Admin\LemburController;
+use App\Http\Controllers\Admin\OsisController;
 use App\Http\Controllers\Admin\PiketController;
 use App\Http\Controllers\Admin\PoinSiswaController;
 use App\Http\Controllers\Admin\PresensiAdminController;
@@ -323,6 +324,23 @@ Route::get('admin/presensi/guru/kartu', [KartuGuruController::class, 'index'])->
 Route::get('admin/presensi/guru/kartu/cetak', [KartuGuruController::class, 'cetak'])->middleware(['auth', 'role:admin'])->name('admin.presensi.guru.kartu.cetak');
 Route::get('guru/kartu-saya', [KartuGuruController::class, 'index'])->middleware(['auth', 'role:guru'])->name('guru.kartu-saya.index');
 Route::get('guru/kartu-saya/cetak', [KartuGuruController::class, 'cetak'])->middleware(['auth', 'role:guru'])->name('guru.kartu-saya.cetak');
+
+// ── OSIS: Kartu Anggota OSIS ───────────────────────────────────
+Route::get('admin/osis', [OsisController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.osis.index');
+Route::get('admin/osis/anggota/create', [OsisController::class, 'createAnggota'])->middleware(['auth', 'role:admin'])->name('admin.osis.anggota.create');
+Route::post('admin/osis/anggota', [OsisController::class, 'storeAnggota'])->middleware(['auth', 'role:admin'])->name('admin.osis.anggota.store');
+Route::get('admin/osis/anggota/{id}/edit', [OsisController::class, 'editAnggota'])->middleware(['auth', 'role:admin'])->name('admin.osis.anggota.edit');
+Route::put('admin/osis/anggota/{id}', [OsisController::class, 'updateAnggota'])->middleware(['auth', 'role:admin'])->name('admin.osis.anggota.update');
+Route::delete('admin/osis/anggota/{id}', [OsisController::class, 'deleteAnggota'])->middleware(['auth', 'role:admin'])->name('admin.osis.anggota.destroy');
+Route::get('admin/osis/jabatan', [OsisController::class, 'jabatan'])->middleware(['auth', 'role:admin'])->name('admin.osis.jabatan');
+Route::post('admin/osis/jabatan', [OsisController::class, 'storeJabatan'])->middleware(['auth', 'role:admin'])->name('admin.osis.jabatan.store');
+Route::put('admin/osis/jabatan/{id}', [OsisController::class, 'updateJabatan'])->middleware(['auth', 'role:admin'])->name('admin.osis.jabatan.update');
+Route::delete('admin/osis/jabatan/{id}', [OsisController::class, 'deleteJabatan'])->middleware(['auth', 'role:admin'])->name('admin.osis.jabatan.destroy');
+Route::get('admin/osis/periode', [OsisController::class, 'periode'])->middleware(['auth', 'role:admin'])->name('admin.osis.periode');
+Route::post('admin/osis/periode', [OsisController::class, 'storePeriode'])->middleware(['auth', 'role:admin'])->name('admin.osis.periode.store');
+Route::put('admin/osis/periode/{id}', [OsisController::class, 'updatePeriode'])->middleware(['auth', 'role:admin'])->name('admin.osis.periode.update');
+Route::delete('admin/osis/periode/{id}', [OsisController::class, 'deletePeriode'])->middleware(['auth', 'role:admin'])->name('admin.osis.periode.destroy');
+Route::get('admin/osis/cetak', [OsisController::class, 'cetak'])->middleware(['auth', 'role:admin'])->name('admin.osis.cetak');
 Route::get('datakelas', [DatakelasController::class, 'index'])->middleware(['auth', 'role:admin'])->name('datakelas.index');
 Route::get('datakelas/detail/{id}', [DatakelasController::class, 'detail'])->middleware(['auth', 'role:admin'])->name('datakelas.detail');
 Route::get('datakelas/add', [DatakelasController::class, 'add'])->middleware(['auth', 'role:admin'])->name('datakelas.add');

@@ -60,6 +60,7 @@
         min-width: 0;
         position: relative;
         z-index: 2;
+        transform: translateY(-3px);
     }
     .dl-header-title {
         font-size: 8.4pt;
@@ -74,12 +75,23 @@
         text-overflow: ellipsis;
         text-shadow: 0 1px 3px rgba(0,0,0,0.45);
     }
+    .dl-header-subtitle {
+        font-size: 6pt;
+        font-weight: 800;
+        color: #fbbf24;
+        text-transform: uppercase;
+        letter-spacing: 2.4px;
+        line-height: 1.2;
+        margin-top: 2px;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        white-space: nowrap;
+    }
     .dl-header-wave {
         position: absolute;
         bottom: 0;
         left: 0;
         width: 100%;
-        height: 100%;
+        height: 34%;
         pointer-events: none;
         z-index: 1;
     }
@@ -90,8 +102,8 @@
         z-index: 2;
         flex: 1;
         display: flex;
-        padding: 10px 10px 8px 10px;
-        gap: 10px;
+        padding: 8px 10px 6px 10px;
+        gap: 7px;
         align-items: center;
         background: #ffffff;
     }
@@ -120,14 +132,14 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        width: 76px;
+        width: 68px;
         flex-shrink: 0;
         position: relative;
         z-index: 2;
     }
     .dl-photo-frame {
-        width: 68px;
-        height: 86px;
+        width: 60px;
+        height: 80px;
         background: linear-gradient(160deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
         border-radius: 9px;
         overflow: hidden;
@@ -159,15 +171,15 @@
         z-index: 2;
     }
     .dl-name {
-        font-size: 10.5pt;
+        font-size: 9pt;
         font-weight: 900;
         color: #0b3d91;
         text-transform: uppercase;
-        line-height: 1.12;
-        margin: 0 0 4px 0;
+        line-height: 1.08;
+        margin: 0 0 3px 0;
         letter-spacing: 0.2px;
         display: -webkit-box;
-        -webkit-line-clamp: 2;
+        -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
         overflow: hidden;
         text-shadow: 0 1px 0 rgba(255,255,255,0.8);
@@ -179,7 +191,7 @@
         gap: 0;
         height: 3px;
         width: 46px;
-        margin-bottom: 7px;
+        margin-bottom: 5px;
         border-radius: 2px;
         overflow: hidden;
     }
@@ -196,13 +208,13 @@
     .dl-info-list {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 1px;
     }
     .dl-info-row {
         display: flex;
         align-items: flex-start;
         font-size: 6.5pt;
-        line-height: 1.45;
+        line-height: 1.3;
     }
     .dl-info-label {
         width: 44px;
@@ -231,13 +243,13 @@
 
     /* QR Column */
     .dl-qr-col {
-        width: 84px;
+        width: 80px;
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 5px;
+        gap: 4px;
         position: relative;
         z-index: 2;
     }
@@ -245,7 +257,7 @@
         background: #ffffff;
         border: 1.5px solid #bfdbfe;
         border-radius: 10px;
-        padding: 5px;
+        padding: 3px;
         box-shadow: 0 3px 10px rgba(37,99,235,0.14);
         display: flex;
         align-items: center;
@@ -253,8 +265,8 @@
         position: relative;
     }
     .dl-qr-box {
-        width: 70px;
-        height: 70px;
+        width: 60px;
+        height: 60px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -269,11 +281,11 @@
     .dl-scan-btn {
         background: linear-gradient(90deg, #0b3d91 0%, #1257c4 100%);
         color: #ffffff;
-        font-size: 5.4pt;
+        font-size: 4.6pt;
         font-weight: 900;
         text-transform: uppercase;
         letter-spacing: 0.3px;
-        padding: 4px 9px;
+        padding: 3px 6px;
         border-radius: 999px;
         text-align: center;
         white-space: nowrap;
@@ -288,7 +300,7 @@
         background: #ffffff;
     }
     .dl-back-header {
-        height: 30px;
+        height: 28px;
         background: linear-gradient(90deg, #0b3d91 0%, #1257c4 45%, #1e7ae0 100%);
         display: flex;
         align-items: center;
@@ -311,12 +323,12 @@
         z-index: 2;
         flex: 1;
         display: flex;
-        padding: 7px 10px 5px 10px;
-        gap: 9px;
+        padding: 6px 10px 4px 10px;
+        gap: 8px;
         background: #ffffff;
     }
     .dl-back-col-left {
-        width: 136px;
+        width: 148px;
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
@@ -345,7 +357,7 @@
         padding: 2px 7px;
         border-radius: 999px;
         width: max-content;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
     }
     .dl-back-section-title.light {
         background: #dbeafe;
@@ -365,17 +377,17 @@
     .dl-back-rules-box {
         border: 1px solid #dbe3f0;
         border-radius: 6px;
-        padding: 4px 6px 5px 6px;
+        padding: 3px 6px 4px 6px;
         background: #f8fbff;
     }
     .dl-back-table {
         width: 100%;
         border-collapse: collapse;
         font-size: 6.2pt;
-        line-height: 1.35;
+        line-height: 1.28;
     }
     .dl-back-table td {
-        padding: 1.2px 0;
+        padding: 0.6px 0;
         vertical-align: top;
     }
     .dl-back-table .b-lbl {
@@ -409,14 +421,14 @@
     .dl-back-rules {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 1px;
     }
     .dl-rule-item {
         display: flex;
         align-items: flex-start;
         font-size: 5pt;
         color: #334155;
-        line-height: 1.35;
+        line-height: 1.28;
         font-weight: 700;
     }
     .dl-rule-num {
@@ -441,7 +453,7 @@
         font-size: 5pt;
         color: #334155;
         line-height: 1.25;
-        margin-top: 4px;
+        margin-top: 3px;
         position: relative;
         z-index: 2;
     }
@@ -450,7 +462,7 @@
     }
     .dl-sign-role {
         font-weight: 700;
-        margin-bottom: 10px;
+        margin-bottom: 7px;
     }
     .dl-sign-name {
         font-weight: 900;
@@ -496,11 +508,11 @@
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        margin-top: 3px;
+        margin-top: 2px;
     }
     .dl-barcode-box svg, .barcode-svg {
         width: 95px;
-        height: 20px;
+        height: 14px;
     }
     .dl-barcode-text {
         font-size: 5pt;
@@ -512,7 +524,7 @@
     }
     .dl-back-footer {
         position: relative;
-        height: 22px;
+        height: 19px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -539,3 +551,4 @@
         letter-spacing: 0.3px;
         text-shadow: 0 1px 2px rgba(0,0,0,0.4);
         padding: 0 10px;
+    }

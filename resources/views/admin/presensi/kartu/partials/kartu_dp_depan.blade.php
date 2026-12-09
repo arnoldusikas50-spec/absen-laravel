@@ -36,6 +36,7 @@ $alamatSekolah = trim(implode(', ', array_filter([
         <p class="dp-kop-dinas">DINAS PENDIDIKAN</p>
         <h4 class="dp-kop-school" title="{{ $setting->sekolah ?? 'SEKOLAH' }}">{{ $setting->sekolah ?? 'SEKOLAH' }}</h4>
         <p class="dp-kop-address" title="{{ $alamatSekolah }}">{{ $alamatSekolah }}</p>
+        <p class="dp-kop-subtitle">Kartu Siswa</p>
     </div>
     @endif
 

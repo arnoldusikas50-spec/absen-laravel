@@ -143,6 +143,7 @@
             min-width: 0;
             position: relative;
             z-index: 2;
+            transform: translateY(-3px);
         }
         .dl-header-title {
             font-size: 8.4pt;
@@ -157,12 +158,23 @@
             text-overflow: ellipsis;
             text-shadow: 0 1px 3px rgba(0,0,0,0.45);
         }
+        .dl-header-subtitle {
+            font-size: 6pt;
+            font-weight: 800;
+            color: #fbbf24;
+            text-transform: uppercase;
+            letter-spacing: 2.4px;
+            line-height: 1.2;
+            margin-top: 2px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+            white-space: nowrap;
+        }
         .dl-header-wave {
             position: absolute;
             bottom: 0;
             left: 0;
             width: 100%;
-            height: 100%;
+            height: 34%;
             pointer-events: none;
             z-index: 1;
         }
@@ -173,8 +185,8 @@
             z-index: 2;
             flex: 1;
             display: flex;
-            padding: 10px 10px 8px 10px;
-            gap: 10px;
+            padding: 8px 10px 6px 10px;
+            gap: 7px;
             align-items: center;
             background: #ffffff;
         }
@@ -203,14 +215,14 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            width: 76px;
+            width: 68px;
             flex-shrink: 0;
             position: relative;
             z-index: 2;
         }
         .dl-photo-frame {
-            width: 68px;
-            height: 86px;
+            width: 60px;
+            height: 80px;
             background: linear-gradient(160deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
             border-radius: 9px;
             overflow: hidden;
@@ -242,15 +254,15 @@
             z-index: 2;
         }
         .dl-name {
-            font-size: 10.5pt;
+            font-size: 9pt;
             font-weight: 900;
             color: #0b3d91;
             text-transform: uppercase;
-            line-height: 1.12;
-            margin: 0 0 4px 0;
+            line-height: 1.08;
+            margin: 0 0 3px 0;
             letter-spacing: 0.2px;
             display: -webkit-box;
-            -webkit-line-clamp: 2;
+            -webkit-line-clamp: 3;
             -webkit-box-orient: vertical;
             overflow: hidden;
             text-shadow: 0 1px 0 rgba(255,255,255,0.8);
@@ -262,7 +274,7 @@
             gap: 0;
             height: 3px;
             width: 46px;
-            margin-bottom: 7px;
+            margin-bottom: 5px;
             border-radius: 2px;
             overflow: hidden;
         }
@@ -279,13 +291,13 @@
         .dl-info-list {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 1px;
         }
         .dl-info-row {
             display: flex;
             align-items: flex-start;
             font-size: 6.5pt;
-            line-height: 1.45;
+            line-height: 1.3;
         }
         .dl-info-label {
             width: 44px;
@@ -314,13 +326,13 @@
 
         /* QR Column */
         .dl-qr-col {
-            width: 84px;
+            width: 80px;
             flex-shrink: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 5px;
+            gap: 4px;
             position: relative;
             z-index: 2;
         }
@@ -328,7 +340,7 @@
             background: #ffffff;
             border: 1.5px solid #bfdbfe;
             border-radius: 10px;
-            padding: 5px;
+            padding: 3px;
             box-shadow: 0 3px 10px rgba(37,99,235,0.14);
             display: flex;
             align-items: center;
@@ -336,8 +348,8 @@
             position: relative;
         }
         .dl-qr-box {
-            width: 70px;
-            height: 70px;
+            width: 60px;
+            height: 60px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -352,11 +364,11 @@
         .dl-scan-btn {
             background: linear-gradient(90deg, #0b3d91 0%, #1257c4 100%);
             color: #ffffff;
-            font-size: 5.4pt;
+            font-size: 4.6pt;
             font-weight: 900;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            padding: 4px 9px;
+            padding: 3px 6px;
             border-radius: 999px;
             text-align: center;
             white-space: nowrap;
@@ -371,7 +383,7 @@
             background: #ffffff;
         }
         .dl-back-header {
-            height: 30px;
+            height: 28px;
             background: linear-gradient(90deg, #0b3d91 0%, #1257c4 45%, #1e7ae0 100%);
             display: flex;
             align-items: center;
@@ -394,12 +406,12 @@
             z-index: 2;
             flex: 1;
             display: flex;
-            padding: 7px 10px 5px 10px;
-            gap: 9px;
+            padding: 6px 10px 4px 10px;
+            gap: 8px;
             background: #ffffff;
         }
         .dl-back-col-left {
-            width: 136px;
+            width: 148px;
             flex-shrink: 0;
             display: flex;
             flex-direction: column;
@@ -428,7 +440,7 @@
             padding: 2px 7px;
             border-radius: 999px;
             width: max-content;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
         .dl-back-section-title.light {
             background: #dbeafe;
@@ -448,17 +460,17 @@
         .dl-back-rules-box {
             border: 1px solid #dbe3f0;
             border-radius: 6px;
-            padding: 4px 6px 5px 6px;
+            padding: 3px 6px 4px 6px;
             background: #f8fbff;
         }
         .dl-back-table {
             width: 100%;
             border-collapse: collapse;
             font-size: 6.2pt;
-            line-height: 1.35;
+            line-height: 1.28;
         }
         .dl-back-table td {
-            padding: 1.2px 0;
+            padding: 0.6px 0;
             vertical-align: top;
         }
         .dl-back-table .b-lbl {
@@ -492,14 +504,14 @@
         .dl-back-rules {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 1px;
         }
         .dl-rule-item {
             display: flex;
             align-items: flex-start;
             font-size: 5pt;
             color: #334155;
-            line-height: 1.35;
+            line-height: 1.28;
             font-weight: 700;
         }
         .dl-rule-num {
@@ -524,7 +536,7 @@
             font-size: 5pt;
             color: #334155;
             line-height: 1.25;
-            margin-top: 4px;
+            margin-top: 3px;
             position: relative;
             z-index: 2;
         }
@@ -533,7 +545,7 @@
         }
         .dl-sign-role {
             font-weight: 700;
-            margin-bottom: 10px;
+            margin-bottom: 7px;
         }
         .dl-sign-name {
             font-weight: 900;
@@ -579,11 +591,11 @@
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            margin-top: 3px;
+            margin-top: 2px;
         }
         .dl-barcode-box svg, .barcode-svg {
             width: 95px;
-            height: 20px;
+            height: 14px;
         }
         .dl-barcode-text {
             font-size: 5pt;
@@ -595,7 +607,7 @@
         }
         .dl-back-footer {
             position: relative;
-            height: 22px;
+            height: 19px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -685,10 +697,10 @@
             z-index: 1;
             pointer-events: none;
         }
-        /* Sisi belakang: ombak pendek menempel di bawah header (42px),
+        /* Sisi belakang: ombak pendek menempel di bawah header (38px),
            menjorok di belakang header agar tidak menabrak tabel data */
         .dp-wave-top-back {
-            top: 36px;
+            top: 32px;
             height: 13px;
         }
         /* Kop rata tengah: logo, dinas, nama sekolah, alamat */
@@ -741,10 +753,20 @@
             margin: 2px auto 0 auto;
             line-height: 1.25;
             max-width: 184px;
-            white-space: nowrap;
             overflow: hidden;
-            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
             letter-spacing: -0.1px;
+        }
+        .dp-kop-subtitle {
+            font-size: 8px;
+            font-weight: 800;
+            color: #b45309;
+            letter-spacing: 1.4px;
+            margin: 3px auto 0 auto;
+            text-transform: uppercase;
+            white-space: nowrap;
         }
 
         .dp-photo-wrap {
@@ -756,7 +778,7 @@
         }
         .dp-photo-box {
             width: 63px;
-            height: 84px;
+            height: 72px;
             background: #e23434;
             border-radius: 9px;
             overflow: hidden;
@@ -911,7 +933,7 @@
             flex-direction: column;
         }
         .dp-back-header {
-            height: 42px;
+            height: 38px;
             background: linear-gradient(135deg, #0b3d91 0%, #1450b4 55%, #1e56c8 100%);
             display: flex;
             align-items: center;
@@ -933,7 +955,7 @@
             z-index: 2;
             flex: 1;
             min-height: 0;
-            padding: 6px 12px 0 12px;
+            padding: 5px 12px 0 12px;
             display: flex;
             flex-direction: column;
         }
@@ -961,10 +983,10 @@
             border-collapse: collapse;
             table-layout: fixed;
             font-size: 8.5px;
-            line-height: 1.25;
+            line-height: 1.2;
         }
         .dp-info-table td {
-            padding: 1.5px 0;
+            padding: 1px 0;
             vertical-align: top;
         }
         .dp-info-table .dp-lbl {
@@ -995,13 +1017,13 @@
             height: 2px;
             background: #1e56c8;
             border-radius: 1px;
-            margin: 4px 0 0 0;
+            margin: 3px 0 0 0;
         }
 
         .dp-rules-section {
             position: relative;
             z-index: 2;
-            margin-top: 5px;
+            margin-top: 4px;
             text-align: center;
         }
         .dp-rules-pill {
@@ -1014,7 +1036,7 @@
             padding: 2px 12px;
             border-radius: 9999px;
             display: inline-block;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
             box-shadow: 0 2px 6px rgba(15,53,147,0.3);
         }
         .dp-rules-list {
@@ -1050,8 +1072,8 @@
             flex-direction: column;
             align-items: center;
             gap: 1px;
-            margin-top: 4px;
-            padding-top: 2px;
+            margin-top: 3px;
+            padding-top: 1px;
         }
         .dp-barcode-svg {
             width: 150px;
@@ -1077,7 +1099,7 @@
             color: #334155;
             line-height: 1.3;
             margin: auto 0;
-            padding: 4px 0;
+            padding: 1px 0;
         }
         .dp-sign-date {
             position: relative;
@@ -1109,7 +1131,7 @@
         .dp-sign-role {
             font-weight: 700;
             color: #334155;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
         .dp-sign-name {
             font-size: 7.5px;
@@ -1186,42 +1208,43 @@
             .dl-header { height: 11.5mm !important; padding: 0 2.5mm !important; }
             .dl-header-logo { width: 8mm !important; height: 8mm !important; }
             .dl-header-title { font-size: 7.4pt !important; }
-            .dl-body { padding: 2mm 2.5mm 1.5mm 2.5mm !important; gap: 2.5mm !important; }
+            .dl-header-subtitle { font-size: 5pt !important; margin-top: 0.4mm !important; letter-spacing: 0.7mm !important; }
+            .dl-body { padding: 1.8mm 2.5mm 1.2mm 2.5mm !important; gap: 2mm !important; }
             .dl-body-wave-top { height: 4.5mm !important; }
             .dl-body-wave-bottom { height: 5mm !important; }
-            .dl-photo-col { width: 19mm !important; }
-            .dl-photo-frame { width: 17mm !important; height: 21.5mm !important; }
-            .dl-name { font-size: 8.6pt !important; }
-            .dl-divider { height: 0.7mm !important; width: 11mm !important; margin-bottom: 1.7mm !important; }
-            .dl-info-row { font-size: 5.5pt !important; line-height: 1.35 !important; }
+            .dl-photo-col { width: 18mm !important; }
+            .dl-photo-frame { width: 16mm !important; height: 19.5mm !important; }
+            .dl-name { font-size: 7.4pt !important; }
+            .dl-divider { height: 0.7mm !important; width: 11mm !important; margin-bottom: 1.3mm !important; }
+            .dl-info-row { font-size: 5.5pt !important; line-height: 1.28 !important; }
             .dl-info-label { width: 11mm !important; font-size: 5pt !important; }
-            .dl-qr-col { width: 22mm !important; gap: 1mm !important; }
-            .dl-qr-card { padding: 1mm !important; }
-            .dl-qr-box { width: 18.5mm !important; height: 18.5mm !important; }
-            .dl-scan-btn { font-size: 4.5pt !important; padding: 0.9mm 2mm !important; }
+            .dl-qr-col { width: 21mm !important; gap: 0.8mm !important; }
+            .dl-qr-card { padding: 0.7mm !important; }
+            .dl-qr-box { width: 16mm !important; height: 16mm !important; }
+            .dl-scan-btn { font-size: 4.2pt !important; padding: 0.7mm 1.6mm !important; }
 
-            .dl-back-header { height: 8mm !important; }
+            .dl-back-header { height: 7.5mm !important; }
             .dl-back-title { font-size: 7.4pt !important; }
-            .dl-back-body { padding: 1.8mm 2.5mm 1.5mm 2.5mm !important; gap: 2.5mm !important; }
-            .dl-back-col-left { width: 36mm !important; }
-            .dl-back-section-title { font-size: 5pt !important; padding: 0.5mm 1.8mm !important; margin-bottom: 1mm !important; }
+            .dl-back-body { padding: 1.6mm 2.5mm 1.2mm 2.5mm !important; gap: 2.2mm !important; }
+            .dl-back-col-left { width: 38mm !important; }
+            .dl-back-section-title { font-size: 5pt !important; padding: 0.5mm 1.8mm !important; margin-bottom: 0.8mm !important; }
             .dl-back-section-title.dark { padding: 0.7mm 1.8mm !important; margin-bottom: 0 !important; }
-            .dl-back-rules-box { border-radius: 1.5mm !important; padding: 1mm 1.5mm 1.2mm 1.5mm !important; }
-            .dl-back-table { font-size: 5pt !important; line-height: 1.3 !important; }
+            .dl-back-rules-box { border-radius: 1.5mm !important; padding: 0.8mm 1.5mm 1mm 1.5mm !important; }
+            .dl-back-table { font-size: 5pt !important; line-height: 1.24 !important; }
             .dl-back-table .b-lbl { width: 10mm !important; font-size: 4.6pt !important; }
             .dl-back-table .b-val { max-width: 22mm !important; }
-            .dl-rule-item { font-size: 4.3pt !important; line-height: 1.3 !important; }
+            .dl-rule-item { font-size: 4.3pt !important; line-height: 1.24 !important; }
             .dl-rule-num { width: 3.5mm !important; height: 3.5mm !important; font-size: 4.3pt !important; margin-right: 1mm !important; }
-            .dl-back-sign { font-size: 4.2pt !important; margin-top: 1mm !important; }
-            .dl-sign-role { margin-bottom: 3mm !important; }
+            .dl-back-sign { font-size: 4.2pt !important; margin-top: 0.8mm !important; }
+            .dl-sign-role { margin-bottom: 2.4mm !important; }
             .dl-sign-name { font-size: 4.6pt !important; }
             .dl-sign-nip { font-size: 3.8pt !important; }
             .dl-back-stamp { width: 16mm !important; height: 16mm !important; left: 62% !important; top: 78% !important; opacity: 0.75 !important; }
             .dl-back-stamp-fallback { width: 14mm !important; height: 14mm !important; left: 62% !important; top: 78% !important; }
-            .dl-barcode-box { margin-top: 1mm !important; }
-            .dl-barcode-box svg { width: 25mm !important; height: 5mm !important; }
+            .dl-barcode-box { margin-top: 0.8mm !important; }
+            .dl-barcode-box svg { width: 25mm !important; height: 4mm !important; }
             .dl-barcode-text { font-size: 4.2pt !important; }
-            .dl-back-footer { height: 5.5mm !important; }
+            .dl-back-footer { height: 5mm !important; }
             .dl-footer-motto { font-size: 5pt !important; }
 
             .duplex-row {
@@ -1247,11 +1270,12 @@
             .dp-kop-logo { width: 7.5mm !important; height: 7.5mm !important; margin-bottom: 0.5mm !important; }
             .dp-kop-dinas { font-size: 5.6pt !important; }
             .dp-kop-school { font-size: 6.6pt !important; line-height: 1.15 !important; margin-top: 0.3mm !important; max-width: 47mm !important; }
-            .dp-kop-address { font-size: 4.6pt !important; margin-top: 0.3mm !important; max-width: 47mm !important; }
+            .dp-kop-address { font-size: 4.6pt !important; margin-top: 0.3mm !important; max-width: 47mm !important; white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; line-height: 1.25 !important; }
             .dp-wave-top { top: 17mm !important; height: 9.5mm !important; }
-            .dp-wave-top-back { top: 9.5mm !important; height: 3.6mm !important; }
+            .dp-wave-top-back { top: 8.7mm !important; height: 3.2mm !important; }
             .dp-photo-wrap { margin-top: 1.6mm !important; }
-            .dp-photo-box { width: 16.8mm !important; height: 22.4mm !important; border-radius: 2.4mm !important; border-width: 0.8mm !important; }
+            .dp-photo-box { width: 16.8mm !important; height: 20mm !important; border-radius: 2.4mm !important; border-width: 0.8mm !important; }
+            .dp-kop-subtitle { font-size: 5.6pt !important; margin-top: 0.6mm !important; letter-spacing: 0.5mm !important; }
             .dp-name-badge { font-size: 7.5pt !important; margin: 1.6mm 3.2mm 0 3.2mm !important; padding: 1.2mm 2.4mm !important; border-radius: 1.8mm !important; line-height: 1.2 !important; -webkit-line-clamp: 2 !important; }
             .dp-meta-table { font-size: 7.2pt !important; margin: 1mm auto 0 auto !important; width: auto !important; max-width: 47mm !important; }
             .dp-meta-table .dp-meta-lbl { width: auto !important; padding-right: 1mm !important; }
@@ -1264,25 +1288,25 @@
             .dp-qr-desc { font-size: 6.5pt !important; }
             .dp-wave-bottom { width: 31.7mm !important; height: 11.1mm !important; }
 
-            .dp-back-header { height: 11.2mm !important; }
+            .dp-back-header { height: 10.2mm !important; }
             .dp-back-title { font-size: 10pt !important; }
-            .dp-back-body { padding: 1.6mm 3.2mm 0 3.2mm !important; }
-            .dp-info-table { font-size: 6.6pt !important; line-height: 1.28 !important; }
-            .dp-info-table td { padding: 0.4mm 0 !important; }
+            .dp-back-body { padding: 1.4mm 3.2mm 0 3.2mm !important; }
+            .dp-info-table { font-size: 6.6pt !important; line-height: 1.22 !important; }
+            .dp-info-table td { padding: 0.3mm 0 !important; }
             .dp-info-table .dp-lbl { width: 14.5mm !important; font-size: 6.6pt !important; }
             .dp-info-table .dp-sep { width: 2.6mm !important; }
-            .dp-info-divider { height: 0.55mm !important; margin-top: 1.3mm !important; }
-            .dp-rules-section { margin-top: 1.4mm !important; }
-            .dp-rules-pill { font-size: 6.4pt !important; padding: 0.7mm 3.4mm !important; margin-bottom: 0.9mm !important; }
+            .dp-info-divider { height: 0.55mm !important; margin-top: 1mm !important; }
+            .dp-rules-section { margin-top: 1.1mm !important; }
+            .dp-rules-pill { font-size: 6.4pt !important; padding: 0.7mm 3.4mm !important; margin-bottom: 0.7mm !important; }
             .dp-rules-list { gap: 0.4mm !important; }
             .dp-rule-item { font-size: 6pt !important; line-height: 1.25 !important; }
             .dp-rule-num { width: 3.1mm !important; font-size: 6pt !important; }
-            .dp-sign { font-size: 4.8pt !important; margin: auto 0 !important; padding: 1mm 0 !important; }
-            .dp-sign-role { margin-bottom: 3.7mm !important; }
+            .dp-sign { font-size: 4.8pt !important; margin: auto 0 !important; padding: 0.5mm 0 !important; }
+            .dp-sign-role { margin-bottom: 3.3mm !important; }
             .dp-sign-name { font-size: 5.6pt !important; }
             .dp-sign-nip { font-size: 4.5pt !important; }
             .dp-sign-stamp { width: 12.7mm !important; height: 12.7mm !important; left: 50% !important; top: 40% !important; opacity: 0.48 !important; }
-            .dp-barcode-wrap { margin-top: 1mm !important; padding-top: 0.5mm !important; }
+            .dp-barcode-wrap { margin-top: 0.6mm !important; padding-top: 0.3mm !important; }
             .dp-barcode-svg { width: 39.7mm !important; height: 4.5mm !important; }
             .dp-barcode-text { font-size: 4.8pt !important; }
             .dp-back-footer-wave-wrap { height: 7.4mm !important; margin-top: 1mm !important; }

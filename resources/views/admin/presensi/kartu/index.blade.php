@@ -109,10 +109,10 @@
         z-index: 1;
         pointer-events: none;
     }
-    /* Sisi belakang: ombak pendek menempel di bawah header (42px),
+    /* Sisi belakang: ombak pendek menempel di bawah header (38px),
        menjorok di belakang header agar tidak menabrak tabel data */
     .dp-wave-top-back {
-        top: 36px;
+        top: 32px;
         height: 13px;
     }
     /* Kop rata tengah: logo, dinas, nama sekolah, alamat */
@@ -165,10 +165,20 @@
         margin: 2px auto 0 auto;
         line-height: 1.25;
         max-width: 184px;
-        white-space: nowrap;
         overflow: hidden;
-        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
         letter-spacing: -0.1px;
+    }
+    .dp-kop-subtitle {
+        font-size: 8px;
+        font-weight: 800;
+        color: #b45309;
+        letter-spacing: 1.4px;
+        margin: 3px auto 0 auto;
+        text-transform: uppercase;
+        white-space: nowrap;
     }
     .dp-photo-wrap {
         position: relative;
@@ -179,7 +189,7 @@
     }
     .dp-photo-box {
         width: 63px;
-        height: 84px;
+        height: 72px;
         background: #e23434;
         border-radius: 9px;
         overflow: hidden;
@@ -329,7 +339,7 @@
         flex-direction: column;
     }
     .dp-back-header {
-        height: 42px;
+        height: 38px;
         background: linear-gradient(135deg, #0b3d91 0%, #1450b4 55%, #1e56c8 100%);
         display: flex;
         align-items: center;
@@ -351,7 +361,7 @@
         z-index: 2;
         flex: 1;
         min-height: 0;
-        padding: 6px 12px 0 12px;
+        padding: 5px 12px 0 12px;
         display: flex;
         flex-direction: column;
     }
@@ -378,10 +388,10 @@
         border-collapse: collapse;
         table-layout: fixed;
         font-size: 8.5px;
-        line-height: 1.25;
+        line-height: 1.2;
     }
     .dp-info-table td {
-        padding: 1.5px 0;
+        padding: 1px 0;
         vertical-align: top;
     }
     .dp-info-table .dp-lbl {
@@ -411,12 +421,12 @@
         height: 2px;
         background: #1e56c8;
         border-radius: 1px;
-        margin-top: 4px;
+        margin-top: 3px;
     }
     .dp-rules-section {
         position: relative;
         z-index: 2;
-        margin-top: 5px;
+        margin-top: 4px;
         text-align: center;
     }
     .dp-rules-pill {
@@ -429,7 +439,7 @@
         padding: 2px 12px;
         border-radius: 9999px;
         display: inline-block;
-        margin-bottom: 3px;
+        margin-bottom: 2px;
         box-shadow: 0 2px 6px rgba(15,53,147,0.3);
     }
     .dp-rules-list {
@@ -464,8 +474,8 @@
         flex-direction: column;
         align-items: center;
         gap: 1px;
-        margin-top: 4px;
-        padding-top: 2px;
+        margin-top: 3px;
+        padding-top: 1px;
     }
     .dp-barcode-svg {
         width: 150px;
@@ -489,7 +499,7 @@
         color: #334155;
         line-height: 1.3;
         margin: auto 0;
-        padding: 4px 0;
+        padding: 1px 0;
     }
     .dp-sign-date {
         position: relative;
@@ -521,7 +531,7 @@
     .dp-sign-role {
         font-weight: 700;
         color: #334155;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
     }
     .dp-sign-name {
         font-size: 7.5px;
@@ -852,7 +862,7 @@
     @else
         @if ($desainAktif === 'duplex')
             {{-- 1. DUPLEX LANDSCAPE PREVIEW (8.56 × 5.4 cm) --}}
-            <div id="cardGrid" x-ref="grid" class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div id="cardGrid" x-ref="grid" class="grid grid-cols-1 gap-4">
                 @foreach ($siswa_list as $s)
                     <div class="student-card-item card-preview rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs"
                          x-show="matches($el)"
@@ -884,7 +894,7 @@
                             </a>
                         </div>
                         <!-- Front & Back side-by-side: 100% Identik dengan Tampilan Cetak -->
-                        <div class="flex flex-wrap items-center justify-center gap-4">
+                        <div class="flex flex-wrap items-center justify-center gap-4 xl:flex-nowrap">
                             <div class="card-stage">
                                 <span class="card-stage-label"><i class="bi bi-credit-card-2-front"></i> Sisi Depan</span>
                                 @include('admin.presensi.kartu.partials.kartu_dl_depan')
