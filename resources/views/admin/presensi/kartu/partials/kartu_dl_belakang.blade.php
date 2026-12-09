@@ -4,25 +4,24 @@ $isLaki = ($s->jenis_kelamin ?? 'L') === 'L';
 $nisnClean = \App\Services\KartuSiswaFormatter::nomorSiswa($s);
 $ttlClean = \App\Services\KartuSiswaFormatter::ttl($s);
 $barcodeVal = $s->qr_value;
+$tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
 ?>
 <div class="card-dl card-dl-back">
     <!-- Header Back -->
-    <div class="dl-back-header-bar">
-        <h4 class="dl-back-title">DATA PESERTA DIDIK</h4>
+    <div class="dl-back-header">
+        <div class="dl-back-title">DATA PESERTA DIDIK</div>
     </div>
 
-    <!-- Watermark logo transparan -->
-    <div class="dl-back-watermark">
-        <img src="{{ $logo_url }}" alt="Watermark" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
-    </div>
-
+    <!-- Body -->
     <div class="dl-back-body">
-        <!-- Left Column: Data Siswa + Barcode -->
+        <!-- Kolom Kiri: Identitas Siswa + Barcode -->
         <div class="dl-back-col-left">
-            <div class="dl-back-sublabel">Identitas Siswa</div>
+            <div class="dl-back-section-title light">
+                <i class="bi bi-person-fill"></i> IDENTITAS SISWA
+            </div>
             <table class="dl-back-table">
                 <tr>
-                    <td class="b-lbl">Nama</td>
+                    <td class="b-lbl">NAMA</td>
                     <td class="b-sep">:</td>
                     <td class="b-val" title="{{ $s->nama }}">{{ $s->nama }}</td>
                 </tr>
@@ -42,38 +41,39 @@ $barcodeVal = $s->qr_value;
                     <td class="b-val">{{ $nisnClean }}</td>
                 </tr>
                 <tr>
-                    <td class="b-lbl">Kelas</td>
+                    <td class="b-lbl">ALAMAT</td>
                     <td class="b-sep">:</td>
-                    <td class="b-val">{{ $s->nama_kelas }}</td>
+                    <td class="b-val ttl-wrap" title="{{ $s->alamat ?? '-' }}">{{ $s->alamat ?? '-' }}</td>
                 </tr>
             </table>
 
-            <!-- Barcode di bawah tabel -->
             <div class="dl-barcode-box">
                 <svg class="barcode-svg" data-barcode="{{ $barcodeVal }}"></svg>
                 <span class="dl-barcode-text">{{ $barcodeVal }}</span>
             </div>
         </div>
 
-        <!-- Right Column: Tata Tertib & Pengesahan Kepala Sekolah -->
+        <!-- Kolom Kanan: Tata Tertib + Pengesahan -->
         <div class="dl-back-col-right">
             <div class="dl-back-rules-box">
-                <div class="dl-back-pill">TATA TERTIB SISWA</div>
-                <div class="dl-rules-list">
+                <div class="dl-back-section-title dark">
+                    TATA TERTIB SISWA
+                </div>
+                <div class="dl-back-rules">
                     <div class="dl-rule-item">
-                        <span class="dl-rule-num">1.</span>
+                        <span class="dl-rule-num">1</span>
                         <span class="dl-rule-text">Wajib membawa kartu saat KBM & presensi.</span>
                     </div>
                     <div class="dl-rule-item">
-                        <span class="dl-rule-num">2.</span>
-                        <span class="dl-rule-text">Merupakan identitas resmi siswa di sekolah.</span>
+                        <span class="dl-rule-num">2</span>
+                        <span class="dl-rule-text">Menjepitkan identitas resmi siswa di sekolah.</span>
                     </div>
                     <div class="dl-rule-item">
-                        <span class="dl-rule-num">3.</span>
+                        <span class="dl-rule-num">3</span>
                         <span class="dl-rule-text">Jika kartu hilang, segera lapor ke sekolah.</span>
                     </div>
                     <div class="dl-rule-item">
-                        <span class="dl-rule-num">4.</span>
+                        <span class="dl-rule-num">4</span>
                         <span class="dl-rule-text">Kartu tidak boleh dipindahtangankan.</span>
                     </div>
                 </div>
@@ -81,21 +81,31 @@ $barcodeVal = $s->qr_value;
 
             <!-- Pengesahan Kepala Sekolah -->
             <div class="dl-back-sign">
-                <div>{{ $setting->kota ?? 'Kupang' }}, {{ date('Y') }}</div>
-                <div class="sign-stamp-area">
-                @if (!empty($stampel_url))
-                    <img class="sign-stamp" src="{{ $stampel_url }}" alt="Cap Sekolah">
-                @endif
-                    <div style="font-weight:700;">Kepala Sekolah,</div>
-                    <div class="dl-sign-name" style="margin-top:10px;">{{ $setting->kepsek ?? 'Kepala Sekolah' }}</div>
-                    <div>NIP. {{ $setting->nip ?? '-' }}</div>
+                <div class="dl-sign-meta">
+                    {{ $setting->kota ?? 'Kupang' }}, {{ $tglPengesahan }}
                 </div>
+                <div class="dl-sign-role">Kepala Sekolah,</div>
+                <div class="dl-sign-name">{{ $setting->kepsek ?? 'Kepala Sekolah' }}</div>
+                <div class="dl-sign-nip">NIP. {{ $setting->nip ?? '-' }}</div>
             </div>
         </div>
+
+        <!-- Cap/Stempel sekolah -->
+        @if (!empty($stampel_url))
+            <img class="dl-back-stamp" src="{{ $stampel_url }}" alt="Cap Sekolah">
+        @else
+            <div class="dl-back-stamp-fallback">
+                <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
+            </div>
+        @endif
     </div>
 
-    <!-- Footer Card: Motto Sekolah -->
+    <!-- Footer dengan ombak dan motto -->
     <div class="dl-back-footer">
-        <span class="dl-motto">Belajar, Berprestasi, Berakhlak Mulia</span>
+        <svg class="dl-footer-wave" viewBox="0 0 324 22" preserveAspectRatio="none">
+            <path d="M0,22 Q90,2 170,12 Q250,22 324,4 L324,22 Z" fill="#0c4a9c" />
+            <path d="M0,22 Q100,8 180,16 Q260,22 324,8 L324,22 Z" fill="#fbbf24" />
+        </svg>
+        <div class="dl-footer-motto">Belajar, Berprestasi, Berakhlak Mulia</div>
     </div>
 </div>
