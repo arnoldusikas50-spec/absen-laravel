@@ -159,7 +159,7 @@
                 <select name="tahun" @change="$el.form.submit()" aria-label="Filter tahun"
                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-200">
                     <option value="all" {{ $tahun === 'all' ? 'selected' : '' }}>Semua</option>
-                    @for ($y = date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                    @for ($y = date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                         <option value="{{ $y }}" {{ (string) $tahun === (string) $y ? 'selected' : '' }}>{{ $y }}</option>
                     @endfor
                 </select>

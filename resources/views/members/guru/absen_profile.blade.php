@@ -716,7 +716,7 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
         const st = $('#tg-test-status');
         const tgField = $('#formEditProfile').querySelector('input[name="telegram_id"]');
         const raw = ((tgField ? tgField.value : '') || '').replace(/[\s@]/g, '').trim();
-        const saved = {!! json_script((string) ($guru->telegram_id ?? '')) !!};
+        const saved = {!! \Illuminate\Support\Js::from((string) ($guru->telegram_id ?? '')) !!};
 
         if (raw !== '' && raw !== saved) {
             st.textContent = 'Simpan profil dulu';
@@ -771,7 +771,7 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
         const st = $('#wa-test-status');
         const waField = $('#formEditProfile').querySelector('input[name="wa_number"]');
         const raw = ((waField ? waField.value : '') || '').replace(/\D/g, '');
-        const saved = {!! json_script((string) ($waNotifNumber ?? '')) !!};
+        const saved = {!! \Illuminate\Support\Js::from((string) ($waNotifNumber ?? '')) !!};
 
         if (raw !== saved) {
             st.textContent = 'Simpan profil dulu';

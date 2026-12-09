@@ -6,7 +6,7 @@
 $namaSekolah = $setting->nama_sekolah ?? $setting->sekolah ?? 'SEKOLAH';
 $namaKepsek  = $setting->kepsek ?? '';
 $nipKepsek   = $setting->nip ?? '';
-$namaBulan   = buat_tanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10)));
+$namaBulan   = \App\Support\Attendance\IndonesianDate::buatTanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10)));
 $smtLabel    = trim((string) ($smt_active->smt ?? '')) ?: '-';
 $tpLabel     = trim((string) ($tp_active->tahun ?? '')) ?: '-';
 
@@ -14,7 +14,7 @@ $kopBase64  = \App\Libraries\CetakGambar::dataUri($setting->kopsekolah ?? '');
 $logoBase64 = \App\Libraries\CetakGambar::dataUri($setting->logo_kiri ?? '');
 $ttdBase64  = \App\Libraries\CetakGambar::dataUri($setting->tanda_tangan ?? '');
 $belum      = max(0, $total_guru - $guru_mengisi);
-$tanggalCetak = buat_tanggal(date('d F Y'));
+$tanggalCetak = \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y'));
 ?>
 <!DOCTYPE html>
 <html lang="id">

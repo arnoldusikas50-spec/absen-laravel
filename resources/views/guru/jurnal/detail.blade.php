@@ -44,7 +44,7 @@
         <div class="flex items-center justify-between gap-2">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded-lg text-[11px] font-bold">
                 <i class="bi bi-calendar3 text-[10px]"></i>
-                <span>{{ buat_tanggal(date('l, d F Y', strtotime($jurnal->tanggal))) }}</span>
+                <span>{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($jurnal->tanggal))) }}</span>
             </span>
             <span class="inline-flex items-center px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-[10px] font-extrabold uppercase tracking-wider">
                 Jam {{ $jurnal->jam_ke }}

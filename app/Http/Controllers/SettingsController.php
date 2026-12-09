@@ -9,6 +9,7 @@ use App\Models\AttendanceLocationModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\LogModel;
 use App\Services\OpenWAService;
+use App\Support\ByteSize;
 use App\Support\SchemaForge;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -171,7 +172,7 @@ class SettingsController extends BaseController
             $list[] = [
                 'nama' => $info['filename'] ?? $filename,
                 'type' => $info['extension'] ?? '',
-                'size' => number_to_size($bytes, 2),
+                'size' => ByteSize::format($bytes, 2),
                 'size_bytes' => $bytes,
                 'tgl' => $mtime,
                 'src' => $filename,
@@ -188,7 +189,7 @@ class SettingsController extends BaseController
             'file' => $fileCount,
             'arsip' => $arsipCount,
             'total_bytes' => $totalBytes,
-            'total_size' => count($list) > 0 ? number_to_size($totalBytes, 2) : '0 KB',
+            'total_size' => count($list) > 0 ? ByteSize::format($totalBytes, 2) : '0 KB',
             'last' => $lastBackup,
         ];
 
@@ -862,7 +863,7 @@ class SettingsController extends BaseController
             ]);
         }
 
-        $this->catatLog(3, 'Backup database: '.$hasil['file'].' ('.number_to_size($hasil['size'], 2).')');
+        $this->catatLog(3, 'Backup database: '.$hasil['file'].' ('.ByteSize::format($hasil['size'], 2).')');
 
         return $this->response->json([
             'status' => true,
@@ -1127,7 +1128,7 @@ class SettingsController extends BaseController
             ]);
         }
 
-        $this->catatLog(3, 'Backup file uploads: '.$filename.' ('.$dimasukkan.' file, '.number_to_size(filesize($filepath), 2).')');
+        $this->catatLog(3, 'Backup file uploads: '.$filename.' ('.$dimasukkan.' file, '.ByteSize::format(filesize($filepath), 2).')');
 
         return $this->response->json([
             'status' => true,

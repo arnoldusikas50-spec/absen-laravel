@@ -24,9 +24,11 @@ class RejectIzinPulangRequest extends FormRequest
             return false;
         }
 
-        // Sama dengan BaseController::isAdmin(): nama grup admin atau id grup 1.
-        return strtolower((string) ($user->role_name ?? '')) === 'admin'
-            || (int) ($user->role ?? 0) === 1;
+        // Sama dengan BaseController::isAdmin(): nama grup admin adalah
+        // penentu bila diketahui; id grup 1 hanya fallback bila nama kosong.
+        $roleName = strtolower(trim((string) ($user->role_name ?? '')));
+
+        return $roleName !== '' ? $roleName === 'admin' : (int) ($user->role ?? 0) === 1;
     }
 
     /**

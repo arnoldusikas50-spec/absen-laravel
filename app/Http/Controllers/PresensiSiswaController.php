@@ -11,6 +11,7 @@ use App\Services\PresensiBdrService;
 use App\Services\PresensiSiswaSyncService;
 use App\Services\SiswaDendaService;
 use App\Services\SiswaPoinService;
+use App\Support\Attendance\Workday;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1115,7 +1116,7 @@ class PresensiSiswaController extends BaseController
         if (! $this->kelasAllowed($idKelas)) {
             return $this->response->json(['status' => false, 'message' => 'Anda tidak memiliki akses ke kelas ini']);
         }
-        if ($bulan < 1 || $bulan > 12 || $tahun < attendance_tahun_tertua() || $tahun > $curYear + 1) {
+        if ($bulan < 1 || $bulan > 12 || $tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
             return $this->response->json(['status' => false, 'message' => 'Periode tidak valid']);
         }
 

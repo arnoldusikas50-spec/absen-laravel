@@ -1001,25 +1001,25 @@ $csrfHash  = csrf_token();
     const MODE_TAB = {
         masukOpen:  {{ !empty($modeTab['masuk_open']) ? 'true' : 'false' }},
         pulangOpen: {{ !empty($modeTab['pulang_open']) ? 'true' : 'false' }},
-        masukMsg:   {!! json_script($modeTab['masuk_msg'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        pulangMsg:  {!! json_script($modeTab['pulang_msg'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        jamMasuk:   {!! json_script($modeTab['jam_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        bukaMasuk:  {!! json_script($modeTab['buka_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        tutupMasuk: {!! json_script($modeTab['tutup_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        jamPulang:  {!! json_script($modeTab['jam_pulang'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        bukaPulang: {!! json_script($modeTab['buka_pulang'] ?? ($modeTab['jam_pulang'] ?? ''), JSON_UNESCAPED_UNICODE) !!},
+        masukMsg:   {!! \Illuminate\Support\Js::from($modeTab['masuk_msg'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        pulangMsg:  {!! \Illuminate\Support\Js::from($modeTab['pulang_msg'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        jamMasuk:   {!! \Illuminate\Support\Js::from($modeTab['jam_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        bukaMasuk:  {!! \Illuminate\Support\Js::from($modeTab['buka_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        tutupMasuk: {!! \Illuminate\Support\Js::from($modeTab['tutup_masuk'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        jamPulang:  {!! \Illuminate\Support\Js::from($modeTab['jam_pulang'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        bukaPulang: {!! \Illuminate\Support\Js::from($modeTab['buka_pulang'] ?? ($modeTab['jam_pulang'] ?? ''), JSON_UNESCAPED_UNICODE) !!},
         qrAktif:    {{ !empty($modeTab['qr_aktif']) ? 'true' : 'false' }},
-        qrMulai:    {!! json_script($modeTab['qr_mulai'] ?? '', JSON_UNESCAPED_UNICODE) !!},
-        qrSelesai:  {!! json_script($modeTab['qr_selesai'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        qrMulai:    {!! \Illuminate\Support\Js::from($modeTab['qr_mulai'] ?? '', JSON_UNESCAPED_UNICODE) !!},
+        qrSelesai:  {!! \Illuminate\Support\Js::from($modeTab['qr_selesai'] ?? '', JSON_UNESCAPED_UNICODE) !!},
     };
-    let mode           = {!! json_script($defMode ?? 'masuk') !!}; // 'masuk' | 'keluar', bawaan mengikuti jadwal
+    let mode           = {!! \Illuminate\Support\Js::from($defMode ?? 'masuk') !!}; // 'masuk' | 'keluar', bawaan mengikuti jadwal
     let isScanning     = false;
     let lastQrValue    = '';
     let debounceTimer  = null;
     const DEBOUNCE_MS  = 2500;
     let selectedKelas  = {{ (int)$selectedKelas }};
     let allHistoryRows = [];
-    const FOTO_CADANGAN = {!! json_script(\App\Services\AvatarService::cadangan(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const FOTO_CADANGAN = {!! \Illuminate\Support\Js::from(\App\Services\AvatarService::cadangan(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
 
     // ── GPS perangkat untuk geofence server ───
     let kioskLoc = { lat: null, lng: null, accuracy: null };

@@ -137,7 +137,7 @@ class DendaGuruController extends BaseController
 
         try {
             $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
-            if (! empty($ranking)) {
+            if ($ranking->isNotEmpty()) {
                 $userIds = array_map(static fn ($r) => (int) ($r->user_id ?? 0), $ranking);
                 $userIds = array_values(array_filter(array_unique($userIds)));
 
@@ -581,7 +581,7 @@ class DendaGuruController extends BaseController
         $potonganReward = 0.0;
         if (Schema::hasTable('reward_redemptions') && Schema::hasTable('rewards')) {
             try {
-                $userIdQuery = isset($targetUserId) ? (int) $targetUserId : (int) $userId;
+                $userIdQuery = (int) $userId;
                 $hasNominal = Schema::hasColumn('rewards', 'nominal');
                 $nominalCol = $hasNominal ? 'COALESCE(r.nominal, 0)' : '0';
 
@@ -602,14 +602,12 @@ class DendaGuruController extends BaseController
 
                 foreach ($rewardRedemptions as $rr) {
                     $potonganReward += (float) $rr->nominal;
-                    if (isset($items)) {
-                        $items[] = [
-                            'tgl' => substr($rr->created_at, 0, 10),
-                            'jenis' => 'Potongan Reward',
-                            'nominal' => (-1) * abs((float) $rr->nominal),
-                            'keterangan' => 'Reward: '.$rr->keterangan,
-                        ];
-                    }
+                    $items[] = [
+                        'tgl' => substr($rr->created_at, 0, 10),
+                        'jenis' => 'Potongan Reward',
+                        'nominal' => (-1) * abs((float) $rr->nominal),
+                        'keterangan' => 'Reward: '.$rr->keterangan,
+                    ];
                 }
             } catch (\Throwable $e) {
             }
@@ -677,9 +675,9 @@ class DendaGuruController extends BaseController
             $setting = $this->getDefaultSettings();
         }
 
+        $penaltyYtd = new AttendancePenaltyService;
         if (Schema::hasTable('absensi_harian')) {
             // Estimasi kanonik: hanya tanggal bolong (recorded-aware, tanpa hari ini).
-            $penaltyYtd = new AttendancePenaltyService;
             $missYtd = $penaltyYtd->missingAlphaFines((int) $targetUserId, $startDate, $endDate, $setting, false);
             $totalAlphaProg = (float) ($missYtd['total'] ?? 0);
             $totalYtd += $totalAlphaProg;

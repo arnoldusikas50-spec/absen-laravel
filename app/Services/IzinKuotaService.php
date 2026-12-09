@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AttendanceSettingModel;
+use App\Support\Attendance\Workday;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Yang dikumpulkan di sini:
  *  - normalisasi jenis (pola 'izin'/'ijin'/'IJIN'/'Ijin'_amount legacy)
- *  - hitung hari kerja efektif memakai attendance_count_effective_days()
+ *  - hitung hari kerja efektif memakai \App\Support\Attendance\Workday::countEffectiveDays()
  *  - batas per pengajuan dipisah dari batas kumulatif tahunan
  *  - rentang lintas tahun dipecah per tahun kalender, bukan seluruhnya
  *    dibebankan ke tahun mulai
@@ -101,7 +102,7 @@ class IzinKuotaService
     /** Cache hari libur nasional per rentang tanggal. */
     private array $cacheNasional = [];
 
-    public function __construct($db = null, $setting = null)
+    public function __construct($setting = null)
     {
         $this->setting = $setting;
     }
@@ -161,7 +162,7 @@ class IzinKuotaService
         $hariLibur = AttendancePolicy::hariLiburMingguan();
 
         // Jadwal per hari disimpan apa adanya (object), bukan boolean:
-        // attendance_is_weekly_holiday() membaca $row->is_libur dari
+        // \App\Support\Attendance\Workday::isWeeklyHoliday() membaca $row->is_libur dari
         // object/array; di-cast jadi bool akan membuat setiap hari libur
         // jadwal diam-diam terbaca sebagai hari kerja.
         $jadwal = AttendancePolicy::jadwalKerja();
@@ -245,7 +246,7 @@ class IzinKuotaService
             return max(0, $selisih);
         }
 
-        return attendance_count_effective_days(
+        return Workday::countEffectiveDays(
             $start,
             $end,
             $ctx['hariLibur'],

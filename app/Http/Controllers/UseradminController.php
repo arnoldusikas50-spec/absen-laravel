@@ -462,9 +462,6 @@ class UseradminController extends BaseController
             }
             $renamed = (bool) ($hasilRename['changed'] ?? false);
             if ($renamed) {
-                if ((int) auth()->id() === (int) $user->id) {
-                    session()->put('username', $newUsername);
-                }
                 $msg = $wantPassword ? 'Password & username berhasil diubah' : 'Username berhasil diubah';
             }
         }

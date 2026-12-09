@@ -367,7 +367,7 @@
         <?php if ($lastDate !== $j->tanggal): $lastDate = $j->tanggal; ?>
         <div class="flex items-center gap-2 pt-1">
             <span class="text-[11px] font-extrabold text-slate-500">
-                {{ buat_tanggal(date('l, d F Y', strtotime($j->tanggal))) }}
+                {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($j->tanggal))) }}
             </span>
             <?php if ($j->tanggal === date('Y-m-d')): ?>
             <span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[9px] font-extrabold uppercase tracking-wide">Hari ini</span>

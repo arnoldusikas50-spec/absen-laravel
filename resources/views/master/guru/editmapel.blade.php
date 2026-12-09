@@ -206,11 +206,11 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('editJabatan', () => {
-            const kelassRaw = {!! json_script($kelass) !!};
-            const mapelsRaw = {!! json_script($mapels) !!};
-            const ekskulRaw = {!! json_script($ekskul) !!};
-            const initialMapels = Array.isArray({!! json_script($guru->mapel_kelas) !!}) ? {!! json_script($guru->mapel_kelas) !!} : [];
-            const initialEkstras = Array.isArray({!! json_script($guru->ekstra_kelas) !!}) ? {!! json_script($guru->ekstra_kelas) !!} : [];
+            const kelassRaw = {!! \Illuminate\Support\Js::from($kelass) !!};
+            const mapelsRaw = {!! \Illuminate\Support\Js::from($mapels) !!};
+            const ekskulRaw = {!! \Illuminate\Support\Js::from($ekskul) !!};
+            const initialMapels = Array.isArray({!! \Illuminate\Support\Js::from($guru->mapel_kelas) !!}) ? {!! \Illuminate\Support\Js::from($guru->mapel_kelas) !!} : [];
+            const initialEkstras = Array.isArray({!! \Illuminate\Support\Js::from($guru->ekstra_kelas) !!}) ? {!! \Illuminate\Support\Js::from($guru->ekstra_kelas) !!} : [];
 
             // Key objek angka selalu dienumerasi naik oleh JavaScript, sehingga urutan
             // nama kelas dari server harus dipulihkan secara eksplisit.

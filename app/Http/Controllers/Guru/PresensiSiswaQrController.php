@@ -14,6 +14,7 @@ use App\Services\AvatarService;
 use App\Services\GuruTerawalService;
 use App\Services\PresensiSiswaSyncService;
 use App\Services\WajibJurnalPulangService;
+use App\Support\Geo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -700,7 +701,7 @@ class PresensiSiswaQrController extends BaseController
                 return redirect()->to('auth')->with('error', $auth['message']);
             }
             $target = ($this->inGroup('guru') || (string) auth()->user()?->role === '2') ? 'presensi' : 'dashboard';
-            $this->session->flash('error', $auth['message']);
+            session()->flash('error', $auth['message']);
 
             return redirect()->to($target)->with('error', $auth['message']);
         }
@@ -1655,7 +1656,7 @@ class PresensiSiswaQrController extends BaseController
                 if ($radius <= 0) {
                     continue;
                 }
-                $dist = distance_meter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
+                $dist = Geo::distanceMeter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
                 if ($dist <= $radius && ($best === null || $dist < $best['jarak'])) {
                     $best = ['lokasi_id' => (int) $loc->id, 'jarak' => $dist];
                 }

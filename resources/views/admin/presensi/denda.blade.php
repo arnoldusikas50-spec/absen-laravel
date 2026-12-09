@@ -130,7 +130,7 @@
     $totalTerkumpul = $totalBayarTunaiAll + $totalPotonganPoinAll + $totalPotonganSaldoAll;
     $persenLunas = $totalDendaKotorAll > 0 ? round(($totalTerkumpul / $totalDendaKotorAll) * 100) : 0;
     $baseAlphaAdmin = (float)($absenSetting->denda_alpha_per_hari ?? 5000);
-    $periodeLabel = buat_tanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun)));
+    $periodeLabel = \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun)));
 
     $chips = [
         ['key' => 'all', 'label' => 'Semua', 'count' => $totalGuru],
@@ -280,12 +280,12 @@
                     <select name="bulan" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-blue-400 focus:outline-none">
                         @for ($m = 1; $m <= 12; $m++)
                             <option value="{{ $m }}" {{ $m == $bulan ? 'selected' : '' }}>
-                                {{ buat_tanggal(date('F', mktime(0, 0, 0, $m, 1))) }}
+                                {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F', mktime(0, 0, 0, $m, 1))) }}
                             </option>
                         @endfor
                     </select>
                     <select name="tahun" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-blue-400 focus:outline-none">
-                        @for ($y = date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                        @for ($y = date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                             <option value="{{ $y }}" {{ $y == $tahun ? 'selected' : '' }}>{{ $y }}</option>
                         @endfor
                     </select>

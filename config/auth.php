@@ -41,6 +41,10 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Masa berlaku cookie remember-me bawaan Laravel (recaller),
+            // dalam menit. 43200 = 30 hari — hanya dipakai untuk guru/siswa
+            // (admin tidak pernah diberi remember; ditegakkan middleware).
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 43200),
         ],
     ],
 

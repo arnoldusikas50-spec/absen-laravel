@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Libraries\RememberLogin;
 use App\Models\AuthModel;
 use App\Models\LogModel;
 use App\Models\SettingsModel;
@@ -11,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * Handles user authentication (login, logout, registration)
@@ -38,12 +37,12 @@ class AuthController extends BaseController
     {
         // siswa -> siswa/presensi, guru -> presensi, lainnya -> dashboard).
         if (auth()->check()) {
-            $this->loginGuard((int) auth()->id());
+            $this->loginUser((int) auth()->id());
 
             return redirect()->to($this->determineRedirect(
                 (object) [
                     'role_name' => auth()->user()?->role_name,
-                    'company' => $this->session->get('school_uuid'),
+                    'company' => auth()->user()?->company,
                 ],
                 false
             ));
@@ -100,10 +99,12 @@ class AuthController extends BaseController
                 $username = (string) $this->request->input('username');
                 $password = (string) $this->request->input('password');
 
-                // Check login attempts — hanya dalam jendela 5 menit terakhir
+                // Lockout per-username: 3x gagal dalam 5 menit. Dedup
+                // enforcement sudah di RateLimiter (tabel login_attempts
+                // hanya lagi dipakai sebagai jejak audit untuk daftar user).
                 $detikKunci = 300;
-                $percobaan = $this->cekErrorLogin($username, $detikKunci);
-                if (count($percobaan) >= 3) {
+                $userKey = 'login_user_'.md5(Str::lower($username));
+                if (RateLimiter::tooManyAttempts($userKey, 3)) {
                     $message = 'Anda sudah 3x melakukan percobaan login. Silakan tunggu 5 menit atau hubungi Administrator.';
 
                     return $this->respond(false, $message);
@@ -140,61 +141,30 @@ class AuthController extends BaseController
                         if (Hash::check((string) $password, (string) $user->password)) {
                             $role = $user->role;
 
-                            // Set session data
-                            $idGuru = 0;
-                            try {
-                                $dbConn = DB::connection();
-                                if (Schema::hasTable('master_guru')) {
-                                    $guruRow = $dbConn->table('master_guru')->where('id_user', $user->id)->first();
-                                    if ($guruRow && ! empty($guruRow->id_guru)) {
-                                        $idGuru = (int) $guruRow->id_guru;
-                                    }
-                                }
-                            } catch (\Throwable $e) {
-                            }
+                            // Guard Laravel menangani sesi (regenerate ID anti
+                            // session-fixation), sinkronisasi role lewat model
+                            // User, dan recaller terenkripsi bila $remember.
+                            // Remember-me 30 hari hanya untuk guru & siswa;
+                            // admin dikecualikan demi keamanan.
+                            $remember = in_array($roleName, ['guru', 'siswa'], true);
+                            $this->loginUser((int) $user->id, $remember);
 
-                            // Cegah session fixation: pakai ID sesi baru
-                            // sebelum data login ditulis.
-                            $this->session->regenerate(true);
-
-                            $this->session->set([
-                                'user_id' => $user->id,
-                                'id_guru' => $idGuru,
-                                'username' => $user->username,
-                                'nama' => $user->first_name.($user->last_name ? ' '.$user->last_name : ''),
-                                'email' => $user->email,
-                                'role' => $user->group_id,
-                                'role_name' => $user->role_name,
-                                'foto' => $user->foto,
-                                'school_uuid' => $user->company ?? null,
-                                'is_login' => true,
-                                'login_variant' => $roleName === 'siswa' ? 'siswa' : 'staff',
-                            ]);
-
-                            // Samakan dengan guard 'web' Laravel agar middleware
-                            // bawaan 'auth' dan RoleMiddleware mengenalinya.
-                            $this->loginGuard((int) $user->id);
-
-                            $this->resetErrorLogin($username);
+                            RateLimiter::clear($userKey);
+                            $this->authModel->resetErrorLogin($username);
                             $message = 'Login berhasil';
                             $success = true;
                             $redirectUrl = $this->determineRedirect($user, $cbtOnly);
 
-                            // PWA "tetap login" 30 hari — hanya guru & siswa
-                            // (admin dikecualikan demi keamanan)
-                            if (in_array($roleName, ['guru', 'siswa'], true)) {
-                                RememberLogin::issue((int) $user->id);
-                            }
-
                             // Log with explicit userId since session might not be committed yet
                             $this->saveAuditLog(1, 'Login', (int) $user->id);
                         } else {
-                            // Wrong password
-                            $this->recordErrorLogin([
+                            // Wrong password — catat audit + hit limiter.
+                            $this->authModel->errorLogin([
                                 'ip_address' => $this->request->ip(),
                                 'login' => $username,
                                 'time' => time(),
                             ]);
+                            RateLimiter::hit($userKey, $detikKunci);
                             RateLimiter::hit($ipKey, $detikKunci);
                             $message = 'Username atau Password salah!';
                         }
@@ -267,9 +237,12 @@ class AuthController extends BaseController
      */
     public function logout()
     {
-        RememberLogin::clear();
         $this->saveAuditLog(2, 'Logout');
-        $this->session->destroy();
+        // auth()->logout() me-rotasi remember_token (mencabut recaller di
+        // server) dan menghapus cookie recaller bawaan Laravel.
+        auth()->logout();
+        session()->invalidate();
+        session()->regenerateToken();
 
         return redirect()->to('auth')->with('success', 'Anda telah berhasil keluar.');
     }
@@ -315,68 +288,31 @@ class AuthController extends BaseController
         }
     }
 
-    private function cekErrorLogin(string $username, ?int $dalamDetik = null): array
-    {
-        try {
-            if (! Schema::hasTable('login_attempts')) {
-                return [];
-            }
-            $q = DB::table('login_attempts')->where('login', $username);
-            if ($dalamDetik !== null && $dalamDetik > 0) {
-                $q->where('time', '>=', time() - $dalamDetik);
-            }
-
-            return $q->orderBy('time', 'ASC')->get()->all();
-        } catch (\Throwable $e) {
-            Log::error('[Auth::cekErrorLogin] '.$e->getMessage());
-
-            return [];
-        }
-    }
-
-    private function recordErrorLogin(array $data): bool
-    {
-        try {
-            if (! Schema::hasTable('login_attempts')) {
-                return false;
-            }
-
-            return DB::table('login_attempts')->insert($data);
-        } catch (\Throwable $e) {
-            return false;
-        }
-    }
-
-    private function resetErrorLogin(string $username): bool
-    {
-        try {
-            if (! Schema::hasTable('login_attempts')) {
-                return false;
-            }
-
-            return (bool) DB::table('login_attempts')->where('login', $username)->delete();
-        } catch (\Throwable $e) {
-            return false;
-        }
-    }
-
     /**
-     * Masukkan user ke guard 'web' Laravel (dipakai middleware 'auth' dan
-     * RoleMiddleware). Dipanggil setelah login sukses dan saat halaman /auth
-     * yang hanya mengisi session, bukan guard).
+     * Masukkan user ke guard 'web' Laravel. Dipanggil setelah login sukses,
+     * dari halaman /auth yang sudah login, dan oleh RememberLogin bawaan
+     * (recaller cookie). $remember mengaktifkan cookie "ingat saya" 30 hari.
      */
-    private function loginGuard(int $userId): void
+    private function loginUser(int $userId, bool $remember = false): void
     {
         if ($userId <= 0 || auth()->check()) {
             return;
         }
         try {
-            $user = User::query()->where('id', $userId)->first();
-            if ($user) {
-                auth()->login($user);
+            $user = User::query()->find($userId);
+            if (! $user) {
+                return;
+            }
+            // auth()->login() me-regenerate ID sesi (anti session-fixation),
+            // menulis password_hash_web untuk invalidasi ganti password, dan
+            // mengantre recaller terenkripsi bila $remember aktif.
+            auth()->login($user, $remember);
+            if ($remember) {
+                DB::table('users')->where('id', $userId)
+                    ->update(['remember_issued_at' => time()]);
             }
         } catch (\Throwable $e) {
-            Log::error('[Auth::loginGuard] '.$e->getMessage());
+            Log::error('[Auth::loginUser] '.$e->getMessage());
         }
     }
 }

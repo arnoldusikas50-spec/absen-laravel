@@ -8,12 +8,12 @@
 $namaSekolah = $setting->nama_sekolah ?? $setting->sekolah ?? 'SEKOLAH';
 $namaKepsek  = $setting->kepsek ?? '';
 $nipKepsek   = $setting->nip ?? '';
-$namaBulan   = buat_tanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10)));
+$namaBulan   = \App\Support\Attendance\IndonesianDate::buatTanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10)));
 $smtLabel    = trim((string) ($smt_active->smt ?? '')) ?: '-';
 $tpLabel     = trim((string) ($tp_active->tahun ?? '')) ?: '-';
 $namaKelas   = trim((string) ($kelas->nama_kelas ?? '')) ?: '-';
 $namaWali    = trim((string) ($kelas->nama_wali ?? ''));
-$tanggalCetak = buat_tanggal(date('d F Y'));
+$tanggalCetak = \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y'));
 
 $guruPilih = '';
 $guruPilihNip = '';

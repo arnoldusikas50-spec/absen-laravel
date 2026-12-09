@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Tabel: master_siswa
  * $table diisi tabel utama yang dipakai model tersebut (master_siswa).
+ *
+ * @phpstan-consistent-constructor
  */
 class MasterModel extends Model
 {

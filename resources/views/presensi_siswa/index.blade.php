@@ -278,7 +278,7 @@
                         <label for="rekap_tahun" class="mb-1 block text-xs font-bold text-slate-700">Tahun</label>
                         <select id="rekap_tahun" x-model="rekapTahun"
                             class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
-                            @for ($y = date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                            @for ($y = date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                                 <option value="{{ $y }}" @selected($y == date('Y'))>{{ $y }}</option>
                             @endfor
                         </select>

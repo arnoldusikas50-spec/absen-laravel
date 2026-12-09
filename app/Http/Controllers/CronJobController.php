@@ -603,7 +603,7 @@ class CronJobController extends BaseController
                 );
 
                 $idGuru = (int) ($guru->id_guru ?? 0);
-                $svcTeguran = new SuratTeguranService($db);
+                $svcTeguran = new SuratTeguranService;
 
                 $sinkron = $svcTeguran->sinkronkan($idGuru, $alphaThisMonth, (string) date('m'), (string) date('Y'));
                 if (count($sinkron['batal']) > 0 || count($sinkron['hidup']) > 0) {
@@ -1088,7 +1088,7 @@ class CronJobController extends BaseController
             ->groupBy('u.id')
             ->get();
 
-        $svc = new SuratTeguranService($db);
+        $svc = new SuratTeguranService;
         $generated = 0;
         $revived = 0;
         $canceled = 0;

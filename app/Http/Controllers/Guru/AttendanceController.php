@@ -20,10 +20,12 @@ use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\AvatarService;
+use App\Services\FaceDescriptorService;
 use App\Services\GuruTerawalService;
 use App\Services\NotificationService;
 use App\Services\SuratTeguranService;
 use App\Services\WajibJurnalPulangService;
+use App\Support\Geo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -95,7 +97,7 @@ class AttendanceController extends BaseController
      */
     private function recordSuratTeguran($db, $userId, $idGuru, $level, $bulan, $tahun)
     {
-        $svc = new SuratTeguranService($db);
+        $svc = new SuratTeguranService;
 
         if (! $svc->tabelAda()) {
             return null;
@@ -259,12 +261,11 @@ class AttendanceController extends BaseController
                     ->first();
                 $storedDescriptor = $storedRow->face_descriptor ?? null;
 
-                if (empty($storedDescriptor)) {
+                $storedArr = FaceDescriptorService::descriptor($storedDescriptor);
+                if ($storedArr === null) {
                     return $this->respond(false, 'Silakan daftarkan wajah terlebih dahulu di menu Profil sebelum absen.');
                 }
-
-                $storedArr = json_decode($storedDescriptor, true);
-                if (! is_array($storedArr) || count($storedArr) !== 128) {
+                if (count($storedArr) !== 128) {
                     return $this->respond(false, 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.');
                 }
 
@@ -372,7 +373,7 @@ class AttendanceController extends BaseController
                     $locLat = (float) $loc->lat;
                     $locLng = (float) $loc->lng;
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
-                    $dist = distance_meter($lat, $lng, $locLat, $locLng);
+                    $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                     if ($dist <= $radius) {
                         $validDistance = $dist;
                         $lokasiId = $loc->id;
@@ -520,7 +521,7 @@ class AttendanceController extends BaseController
                 'jarak_masuk' => (int) round($validDistance === null ? 0 : $validDistance),
                 'foto_masuk' => $fotoPath,
                 'status_masuk' => $statusMasuk,
-                'points' => $points ?? 0,
+                'points' => $points,
                 'denda' => $denda ?? 0,
                 'keterangan_denda' => $keteranganDenda ?? null,
                 'keterangan' => $this->request->input('keterangan'),
@@ -630,7 +631,7 @@ class AttendanceController extends BaseController
 
             // MIKROTIK INTEGRATION: Enable Hotspot User (skip for WFH)
             if (! $isWfh) {
-                $this->enableHotspotUser($userId ?? 0);
+                $this->enableHotspotUser($userId);
             }
 
             $msg = 'Check-in berhasil';
@@ -708,7 +709,7 @@ class AttendanceController extends BaseController
                 try {
                     NotifyLateCheckinJob::send(
                         $namaGuruLengkap !== '' ? $namaGuruLengkap : ('User '.$userId),
-                        substr((string) ($recordedTime ?? date('Y-m-d H:i:s')), 11, 5),
+                        substr((string) $recordedTime, 11, 5),
                         (int) $telatMenit,
                         // Dipakai untuk memberi tahu guru yang telat secara
                         // personal, bukan hanya ke grup.
@@ -957,7 +958,7 @@ class AttendanceController extends BaseController
                     $locLat = (float) $loc->lat;
                     $locLng = (float) $loc->lng;
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
-                    $dist = distance_meter($lat, $lng, $locLat, $locLng);
+                    $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                     if ($dist <= $radius) {
                         $validDistance = $dist;
                         $lokasiId = $loc->id;
@@ -1122,11 +1123,11 @@ class AttendanceController extends BaseController
             ->where('id', auth()->id())
             ->first();
         $storedDescriptor = $storedRow->face_descriptor ?? null;
-        if (empty($storedDescriptor)) {
+        $storedArr = FaceDescriptorService::descriptor($storedDescriptor);
+        if ($storedArr === null) {
             return ['ok' => false, 'message' => 'Silakan daftarkan wajah terlebih dahulu di menu Profil sebelum absen.'];
         }
-        $storedArr = json_decode($storedDescriptor, true);
-        if (! is_array($storedArr) || count($storedArr) !== 128) {
+        if (count($storedArr) !== 128) {
             return ['ok' => false, 'message' => 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.'];
         }
         $distance = $this->euclideanDistance($descriptorArr, $storedArr);
@@ -1384,9 +1385,7 @@ class AttendanceController extends BaseController
                         ->where('ai.status', 'approved')
                         ->whereRaw("'".date('Y-m-d')."' BETWEEN ai.tgl_mulai AND ai.tgl_selesai");
 
-                    if (! empty($existingUserIds)) {
-                        $leavesTodayBuilder->whereNotIn('ai.user_id', $existingUserIds);
-                    }
+                    $leavesTodayBuilder->whereNotIn('ai.user_id', $existingUserIds);
 
                     $leavesToday = $leavesTodayBuilder->limit(5)->get()->all();
                     foreach ($leavesToday as $l) {
@@ -1585,7 +1584,7 @@ class AttendanceController extends BaseController
                 $locationModel = new AttendanceLocationModel;
                 $locations = $locationModel->newQuery()->get();
 
-                if (empty($locations)) {
+                if ($locations->isEmpty()) {
                     $locations = $db->table('absensi_lokasi')->get();
                 }
             }

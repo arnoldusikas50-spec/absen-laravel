@@ -50,7 +50,7 @@ class QrPresensiController extends BaseController
 
         // Hitung peserta (scan masuk) per event dalam 1 query (hindari N+1)
         $pesertaCounts = [];
-        if (Schema::hasTable('absensi_qr_log') && ! empty($events)) {
+        if (Schema::hasTable('absensi_qr_log') && $events->isNotEmpty()) {
             try {
                 $countBuilder = $db->table('absensi_qr_log')
                     ->select('qr_id')->selectRaw('COUNT(*) AS total');

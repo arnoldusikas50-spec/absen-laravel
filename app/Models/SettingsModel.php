@@ -170,4 +170,37 @@ class SettingsModel extends Model
     {
         return (string) json_encode(DB::table($table)->get()->all(), JSON_PRETTY_PRINT);
     }
+
+    /**
+     * Baris pengaturan aplikasi (tabel `setting` hanya punya satu baris).
+     * Dipindah dari helper global \App\Models\SettingsModel::current().
+     */
+    public static function current(): ?self
+    {
+        try {
+            return static::query()->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Tahun pelajaran aktif (dipindah dari helper global \App\Models\SettingsModel::tpAktif()).
+     */
+    public static function tpAktif(): ?int
+    {
+        $setting = static::current();
+
+        return $setting ? (int) $setting->tp_aktif : null;
+    }
+
+    /**
+     * Semester aktif (dipindah dari helper global \App\Models\SettingsModel::smtAktif()).
+     */
+    public static function smtAktif(): ?int
+    {
+        $setting = static::current();
+
+        return $setting ? (int) $setting->smt_aktif : null;
+    }
 }

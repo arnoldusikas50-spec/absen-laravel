@@ -1367,7 +1367,7 @@
                             </div>
                             <div class="grow">
                                 <div class="attendance-card-title">{{ $specialTitle }}</div>
-                                <div class="attendance-card-subtitle">{{ buat_tanggal(date('l, d F Y')) }}</div>
+                                <div class="attendance-card-subtitle">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y')) }}</div>
                             </div>
                             <div class="text-right">
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold" style="background: {{ $specialBg }}; color: {{ $specialColor }}; border: 1px solid {{ $specialBorder }};">
@@ -1469,7 +1469,7 @@
                             </div>
                             <div class="grow">
                                 <div class="attendance-card-title">{{ $entryTitle }}</div>
-                                <div class="attendance-card-subtitle">{{ buat_tanggal(date('l, d F Y', strtotime($attendance->tgl))) }}</div>
+                                <div class="attendance-card-subtitle">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($attendance->tgl))) }}</div>
                             </div>
                             <div class="attendance-time">
                                 <?php // Jam korup ('0000-00-00 ...' / epoch 1970) tidak ditampilkan sebagai jam sah. ?>
@@ -1599,7 +1599,7 @@
                             </div>
                             <div class="grow">
                                 <div class="attendance-card-title">{{ $exitTitle }}</div>
-                                <div class="attendance-card-subtitle">{{ buat_tanggal(date('l, d F Y', strtotime($attendance->tgl))) }}</div>
+                                <div class="attendance-card-subtitle">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($attendance->tgl))) }}</div>
                             </div>
                             <div class="attendance-time">
                                 <?php $tsPulangAman = (!empty($attendance->jam_pulang) && !str_starts_with((string) $attendance->jam_pulang, '0000-00-00')) ? strtotime((string) $attendance->jam_pulang) : 0; ?>
@@ -2708,7 +2708,7 @@
 
         if (!teacherQrGenerated) {
             const qrEl = document.getElementById('modalTeacherQr');
-            const qrText = {!! json_script((string) ($qrTeacherVal ?? '')) !!};
+            const qrText = {!! \Illuminate\Support\Js::from((string) ($qrTeacherVal ?? '')) !!};
             if (qrEl) {
                 if (window.QRCode) {
                     try {
@@ -2754,9 +2754,9 @@
 
     // ── Modal Unduh Rekap Bulanan (PDF) ─────────────────────────
     (function () {
-        const URL_SISWA = {!! json_script(url('guru/presensi-siswa/rekap/pdf')) !!};
-        const URL_GURU  = {!! json_script(url('presensi/rekap-guru/pdf')) !!};
-        const URL_KELAS = {!! json_script(url('guru/presensi-siswa/rekap/kelas')) !!};
+        const URL_SISWA = {!! \Illuminate\Support\Js::from(url('guru/presensi-siswa/rekap/pdf')) !!};
+        const URL_GURU  = {!! \Illuminate\Support\Js::from(url('presensi/rekap-guru/pdf')) !!};
+        const URL_KELAS = {!! \Illuminate\Support\Js::from(url('guru/presensi-siswa/rekap/kelas')) !!};
         let kelasLoaded = false;
 
         function parseMonth() {
@@ -2824,7 +2824,7 @@
     // ── Unduh kartu presensi sebagai gambar (PNG/JPG) ───────────
     // Kartu digambar ulang di <canvas> (bukan screenshot DOM) supaya hasil
     //Always tajam di layar retina dan tidak bergantung html2canvas/CDN.
-    window.TEACHER_CARD = {!! json_script([
+    window.TEACHER_CARD = {!! \Illuminate\Support\Js::from([
         'nama'  => trim((string) ($fullName ?? ($user->nama_guru ?? 'Guru'))),
         'nip'   => (string) $qrTeacherVal,
         'jabatan' => (string) (!empty($user->tgs_tambahan) ? $user->tgs_tambahan : (!empty($user->jenis_ptk) ? $user->jenis_ptk : 'Guru / GTK')),
@@ -3278,7 +3278,7 @@
         const FOTO_WAJIB = {{ isset($setting->foto_wajib) ? (int) $setting->foto_wajib : 0 }};
         const IS_HOLIDAY = {{ ($is_holiday) ? 'true' : 'false' }};
         const HOLIDAY_REASON = @js((string) ($holiday_reason ?? ''));
-        const LOCATIONS = {!! json_script($locations ?? []) !!};
+        const LOCATIONS = {!! \Illuminate\Support\Js::from($locations ?? []) !!};
         const MODEL_LOCAL = '{{ asset('assets/models') }}';
         const TEGURAN_FRASA = 'ya, saya akan meningkatkan disiplin';
 

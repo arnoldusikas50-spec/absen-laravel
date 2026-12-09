@@ -86,7 +86,7 @@ class UsersModel extends Model
         $builder->select('a.id_guru', 'a.nama_guru', 'a.username', 'a.foto', 'c.level', 'e.id', 'e.active');
         $builder->selectRaw('(SELECT COUNT(login) FROM login_attempts WHERE login_attempts.login = a.username) AS reset');
 
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_guru', 'sync_school_uuid')) {
             $builder->where('a.sync_school_uuid', $school_uuid);
         }
@@ -134,7 +134,7 @@ class UsersModel extends Model
         $builder = DB::table('master_kelas');
         $builder->where('id_tp', $tp)->where('id_smt', $smt);
 
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_kelas', 'sync_school_uuid')) {
             $builder->where('sync_school_uuid', $school_uuid);
         }
@@ -145,7 +145,7 @@ class UsersModel extends Model
     public function getMapel()
     {
         $builder = DB::table('master_mapel');
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_mapel', 'sync_school_uuid')) {
             $builder->where('sync_school_uuid', $school_uuid);
         }
@@ -159,7 +159,7 @@ class UsersModel extends Model
         $builder->select('a.id_siswa', 'a.nis', 'a.foto', 'a.nama', 'a.username', 'd.id_kelas', 'f.nama_kelas', 'us.active');
         $builder->selectRaw('(SELECT COUNT(login) FROM login_attempts WHERE login_attempts.login = a.username) AS reset');
 
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_siswa', 'sync_school_uuid')) {
             $builder->where('a.sync_school_uuid', $school_uuid);
         }
@@ -200,7 +200,7 @@ class UsersModel extends Model
     {
         $builder = DB::table('master_siswa as a');
 
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_siswa', 'sync_school_uuid')) {
             $builder->where('a.sync_school_uuid', $school_uuid);
         }
@@ -230,7 +230,7 @@ class UsersModel extends Model
         $builder = DB::table('master_siswa as a');
         $builder->select('a.id_siswa', 'a.nis', 'a.nama', 'a.username', 'c.nama_kelas', 'd.id', 'd.active');
 
-        $school_uuid = session()->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
         if ($school_uuid && Schema::hasColumn('master_siswa', 'sync_school_uuid')) {
             $builder->where('a.sync_school_uuid', $school_uuid);
         }

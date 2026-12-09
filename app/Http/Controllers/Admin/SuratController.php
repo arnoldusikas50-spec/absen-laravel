@@ -141,7 +141,7 @@ class SuratController extends BaseController
             $absenSetting = (new AttendanceSettingModel)->first();
             $penaltySvc = new AttendancePenaltyService;
             $ambangAwal = SuratTeguranLevel::ambang()[0];
-            $svcTeguran = new SuratTeguranService($db);
+            $svcTeguran = new SuratTeguranService;
 
             $kandidat = [];
             foreach ($guruList as $g) {
@@ -720,7 +720,7 @@ class SuratController extends BaseController
         $alpha = (new AttendancePenaltyService)
             ->calculateTeacherMonthlyAlpha($userId, $bulan, $tahun, $absenSetting);
 
-        $svc = new SuratTeguranService($db);
+        $svc = new SuratTeguranService;
         $svc->sinkronkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
 
         $terbit = $svc->terbitkan($idGuru, $alpha, (string) $bulan, (string) $tahun);

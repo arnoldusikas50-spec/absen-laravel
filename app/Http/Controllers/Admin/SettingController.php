@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\PatchAbsensiHarianTable;
 use App\Http\Controllers\Admin\Concerns\PatchAbsensiSettingTable;
+use App\Http\Controllers\Admin\Concerns\RecalculatePresensiHelpers;
 use App\Http\Controllers\BaseController;
 use App\Libraries\SuratNomor;
 use App\Libraries\Theme;
@@ -31,6 +32,7 @@ class SettingController extends BaseController
 {
     use PatchAbsensiHarianTable;
     use PatchAbsensiSettingTable;
+    use RecalculatePresensiHelpers;
 
     protected $attendanceModel;
 

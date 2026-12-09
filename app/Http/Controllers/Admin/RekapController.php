@@ -11,6 +11,7 @@ use App\Models\DashboardModel;
 use App\Services\AttendancePolicy;
 use App\Services\NotificationService;
 use App\Services\RekapPdfService;
+use App\Support\Attendance\Workday;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -466,7 +467,7 @@ class RekapController extends BaseController
         $semester = (int) ($this->request->query('semester') ?? ((date('m') >= 7) ? 1 : 2));
 
         // Validasi + clamp agar tak ada periode mustahil
-        if ($tahun < attendance_tahun_tertua() || $tahun > $curYear + 1) {
+        if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
             $tahun = $curYear;
         }
         if (! in_array($semester, [1, 2], true)) {
@@ -619,7 +620,7 @@ class RekapController extends BaseController
         $tahun = (int) ($this->request->input('tahun') ?: $curYear);
         $semester = (int) ($this->request->input('semester') ?: ((date('m') >= 7) ? 1 : 2));
 
-        if ($tahun < attendance_tahun_tertua() || $tahun > $curYear + 1 || ! in_array($semester, [1, 2], true)) {
+        if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1 || ! in_array($semester, [1, 2], true)) {
             return redirect()
                 ->to(url('admin/presensi/rekap-semester'))
                 ->with('error', 'Parameter tahun/semester tidak valid.');
@@ -666,7 +667,7 @@ class RekapController extends BaseController
         $tahun = (int) ($this->request->query('tahun') ?? date('Y'));
         $semester = (int) ($this->request->query('semester') ?? 1);
         $curYear = (int) date('Y');
-        if ($tahun < attendance_tahun_tertua() || $tahun > $curYear + 1) {
+        if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
             $tahun = $curYear;
         }
         if (! in_array($semester, [1, 2], true)) {
@@ -766,7 +767,7 @@ class RekapController extends BaseController
         $tahun = (int) ($this->request->query('tahun') ?? date('Y'));
         $semester = (int) ($this->request->query('semester') ?? 1);
         $curYear = (int) date('Y');
-        if ($tahun < attendance_tahun_tertua() || $tahun > $curYear + 1) {
+        if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
             $tahun = $curYear;
         }
         if (! in_array($semester, [1, 2], true)) {

@@ -83,7 +83,9 @@ class PresensiModuleExtractionTest extends TestCase
     {
         $this->get('/admin/manual')->assertRedirect('/admin/presensi/manual');
         $this->get('/admin/setting')->assertRedirect('/admin/presensi/setting');
-        $this->get('/admin/backup')->assertRedirect('/admin/presensi/backup');
+        // Alias pendek backup dihapus: endpoint kanonis kini POST-only,
+        // redirect GET tidak lagi berguna.
+        $this->get('/admin/backup')->assertNotFound();
         $this->get('/admin/libur')->assertRedirect('/admin/presensi/libur');
 
         // POST alias pendek sudah dihapus.

@@ -258,7 +258,7 @@ $pageConfig = [
                                         </div>
                                         <div class="min-w-0">
                                             <span class="block font-bold text-slate-800">{{ date('d/m/Y', $tglTime) }}</span>
-                                            <span class="text-xs text-slate-400">{{ buat_tanggal(date('l', $tglTime)) }}</span>
+                                            <span class="text-xs text-slate-400">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l', $tglTime)) }}</span>
                                         </div>
                                     </div>
                                 </td>

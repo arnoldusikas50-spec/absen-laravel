@@ -7,6 +7,7 @@ use App\Models\AuditLogModel;
 use App\Models\DashboardModel;
 use App\Models\LemburModel;
 use App\Models\PoinHistoryModel;
+use App\Support\Attendance\Workday;
 use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -117,7 +118,7 @@ class LemburController extends BaseController
         if ((int) $bulan < 1 || (int) $bulan > 12) {
             $bulan = date('m');
         }
-        if ($tahun < attendance_tahun_tertua() || $tahun > $curYear + 1) {
+        if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
             $tahun = $curYear;
         }
 

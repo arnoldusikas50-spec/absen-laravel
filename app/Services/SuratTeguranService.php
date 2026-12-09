@@ -69,11 +69,6 @@ final class SuratTeguranService
 
     private const TABEL = 'absensi_surat_teguran';
 
-    public function __construct($db = null)
-    {
-        // $db dipertahankan demi kompatibilitas pemanggil lama; tidak dipakai.
-    }
-
     public function tabelAda(): bool
     {
         return Schema::hasTable(self::TABEL);

@@ -99,7 +99,7 @@
     $isLiburMingguan = [];
     for ($d = 1; $d <= $daysInMonth; $d++) {
         $tgl = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
-        $isLiburMingguan[$d] = attendance_is_weekly_holiday(
+        $isLiburMingguan[$d] = \App\Support\Attendance\Workday::isWeeklyHoliday(
             date('D', strtotime($tgl)),
             (int) date('N', strtotime($tgl)),
             $jadwalKerja ?? [],
@@ -167,7 +167,7 @@
                     $isLiburHariIni = !empty($isLiburMingguan[$d]);
                     $rec       = $mapBySiswa[$siswa->id_siswa][$dateStr] ?? null;
 
-                    $cell  = attendance_rekap_day_cell(
+                    $cell  = \App\Support\Attendance\Rekap::dayCell(
                         $rec,
                         $dateStr,
                         $isLiburHariIni,
@@ -175,7 +175,7 @@
                         $isBdrJadwal,
                         $jamBatasMasukPerHari[$d] ?? $jamBatasMasuk,
                         null,
-                        attendance_hari_tercatat($tercatatByKelas ?? [], $dateStr, $kelasSiswaId)
+                        \App\Support\Attendance\Rekap::hariTercatat($tercatatByKelas ?? [], $dateStr, $kelasSiswaId)
                     );
                     $bg  = '';
                     $val = '';

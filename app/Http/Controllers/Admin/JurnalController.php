@@ -9,6 +9,7 @@ use App\Models\JurnalGuruModel;
 use App\Models\PiketModel;
 use App\Services\AttendancePolicy;
 use App\Services\WajibJurnalPulangService;
+use App\Support\Attendance\IndonesianDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -240,8 +241,8 @@ class JurnalController extends BaseController
             : [];
 
         $periodeLabel = $modeBulanan
-            ? buat_tanggal(date('F Y', mktime(0, 0, 0, $p['bulan'], 1, $p['tahun'])))
-            : buat_tanggal(date('l, d F Y', strtotime($p['tanggal'])));
+            ? IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $p['bulan'], 1, $p['tahun'])))
+            : IndonesianDate::buatTanggal(date('l, d F Y', strtotime($p['tanggal'])));
 
         $data = [
             'title' => 'Monitoring Jurnal Mengajar',

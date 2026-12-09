@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
 use App\Http\Controllers\Guru\Concerns\AttendanceSettingsHelper;
-use App\Libraries\RememberLogin;
 use App\Models\AttendanceModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\AuthModel;
@@ -98,45 +97,27 @@ class SesiGuruController extends BaseController
             return $this->respond(false, 'Akses ditolak: Hanya akun Guru atau Admin yang diizinkan.');
         }
 
-        // Identitas guru diambil dari relasi id_user. Pencarian berdasarkan
-        // nama bisa menempelkan sesi ke guru yang salah.
-        $guru = $db->table('master_guru')->where('id_user', $user->id)->first();
-        if (! $guru) {
-            $guru = $db->table('master_guru')->where(function ($q) {
-                $q->where('nip', $username)->orWhere('kode_guru', $username);
-            })->first();
+        // Guard Laravel menangani sesi (regenerate ID anti session-fixation)
+        // dan middleware 'auth'/'role' langsung mengenali user.
+        // Remember-me 30 hari hanya untuk guru; admin dikecualikan.
+        $remember = $groupName === 'guru';
+        auth()->loginUsingId((int) $user->id, $remember);
+        if ($remember) {
+            DB::table('users')->where('id', (int) $user->id)
+                ->update(['remember_issued_at' => time()]);
         }
-
-        // Cegah session fixation.
-        $this->session->regenerate(true);
-
-        $this->session->set([
-            'user_id' => $user->id,
-            'username' => $user->username,
-            'nama' => $user->first_name.($user->last_name ? ' '.$user->last_name : ''),
-            'email' => $user->email,
-            'role' => $user->group_id,
-            'role_name' => $groupName,
-            'foto' => $user->foto,
-            'is_login' => true,
-            'login_variant' => 'staff',
-            'id_guru' => $guru ? $guru->id_guru : 0,
-        ]);
 
         $redirectUrl = $groupName === 'guru' ? url('presensi') : url('dashboard');
-
-        // PWA "tetap login" 30 hari — hanya guru (admin dikecualikan).
-        if ($groupName === 'guru') {
-            RememberLogin::issue((int) $user->id);
-        }
 
         return $this->respond(true, 'Login berhasil', ['redirect' => $redirectUrl]);
     }
 
     public function logoutApp()
     {
-        RememberLogin::clear();
-        session()->flush();
+        $this->saveAuditLog(2, 'Logout');
+        auth()->logout();
+        session()->invalidate();
+        session()->regenerateToken();
 
         return redirect()->to('/');
     }

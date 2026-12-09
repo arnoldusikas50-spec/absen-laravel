@@ -144,7 +144,7 @@ class TeguranController extends BaseController
         // dari sisi guru sebagai pemicu penerbitan: guru yang meminta
         // level lebih rendah dari yang sudah terbit tetap bisa membuat
         // surat baru, dan slot yang sudah dibatalkan bisa diisi lagi.
-        $svcTeguran = new SuratTeguranService($db);
+        $svcTeguran = new SuratTeguranService;
         $svcTeguran->sinkronkan((int) $guru->id_guru, $calcAlpha, (string) $currentMonth, (string) $currentYear);
 
         $existingLetter = $db->table('absensi_surat_teguran')
@@ -215,7 +215,7 @@ class TeguranController extends BaseController
         // diterbitkan/diambil pada cabang di atas. Tanggalnya dipakai untuk
         // nomor surat ({tanggal}) dan tanggal surat — selalu tanggal terbit
         // arsip, bukan tanggal cetak.
-        $barisTerbit = $existingLetter ?? ($baris ?? null);
+        $barisTerbit = $existingLetter ?? $baris;
         $tglTerbitSurat = ! empty($barisTerbit->created_at) ? date('d-m-Y', strtotime($barisTerbit->created_at)) : null;
 
         // Format Number (template dapat dikonfigurasi di /settings)

@@ -293,7 +293,7 @@ class ProfilController extends BaseController
             if ($password !== '') {
                 $userUpdate['password'] = Hash::make($password);
                 // Rotasi ID sesi tanpa menghapus data login (jangan logout paksa).
-                $this->session->regenerate(false);
+                session()->regenerate(false);
             }
 
             $db->table('users')->where('id', $guru->id_user)->update($userUpdate);

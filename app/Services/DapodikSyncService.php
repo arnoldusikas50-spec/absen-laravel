@@ -1062,20 +1062,18 @@ class DapodikSyncService
                     $validKelasIds[(int) ($parts[1] ?? 0)] = true;
                 }
                 $kelasIds = array_keys($validKelasIds);
-                if (! empty($kelasIds)) {
-                    $rows = DB::table('kelas_siswa')
-                        ->where('id_tp', $idTp)
-                        ->where('id_smt', $idSmt)
-                        ->whereIn('id_kelas', $kelasIds)
-                        ->get()->map(fn ($r) => (array) $r)->all();
+                $rows = DB::table('kelas_siswa')
+                    ->where('id_tp', $idTp)
+                    ->where('id_smt', $idSmt)
+                    ->whereIn('id_kelas', $kelasIds)
+                    ->get()->map(fn ($r) => (array) $r)->all();
 
-                    foreach ($rows as $r) {
-                        $k = (int) $r['id_siswa'].'-'.(int) $r['id_kelas'];
-                        if (! isset($validMappings[$k])) {
-                            DB::table('kelas_siswa')
-                                ->where('id_kelas_siswa', $r['id_kelas_siswa'])->delete();
-                            $removed++;
-                        }
+                foreach ($rows as $r) {
+                    $k = (int) $r['id_siswa'].'-'.(int) $r['id_kelas'];
+                    if (! isset($validMappings[$k])) {
+                        DB::table('kelas_siswa')
+                            ->where('id_kelas_siswa', $r['id_kelas_siswa'])->delete();
+                        $removed++;
                     }
                 }
             } catch (\Throwable $e) {

@@ -182,7 +182,7 @@ class RiwayatController extends BaseController
                 $izinBulan = $this->leaveModel
                     ->where('user_id', $userId)
                     ->where('status', 'approved')
-                    ->where(function ($q) {
+                    ->where(function ($q) use ($monthStart, $monthEnd) {
                         $q->whereRaw("tgl_mulai <= '$monthEnd'")->whereRaw("tgl_selesai >= '$monthStart'");
                     })
                     ->get();

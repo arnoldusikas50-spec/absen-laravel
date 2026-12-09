@@ -243,7 +243,7 @@ class DashboardModel extends Model
             ->get()
             ->all();
 
-        return $result ?? [];
+        return $result;
     }
 
     /**

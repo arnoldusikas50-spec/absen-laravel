@@ -80,8 +80,12 @@ class RoleMiddleware
         }
 
         $roleName = strtolower(trim((string) ($user->role_name ?? '')));
-        if ($roleName !== '' && in_array($roleName, $allowed, true)) {
-            return true;
+        if ($roleName !== '') {
+            // Nama grup yang diketahui adalah penentu tunggal. Fallback ke
+            // id numerik di bawah hanya untuk user tanpa nama grup —
+            // bila nama dikenal tetapi tidak diizinkan, JANGAN jatuh ke id
+            // (id grup di database baru/test bisa 1 untuk nama apa pun).
+            return in_array($roleName, $allowed, true);
         }
 
         $groupId = (int) ($user->role ?? 0);

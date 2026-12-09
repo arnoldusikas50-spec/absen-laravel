@@ -238,7 +238,7 @@ class IzinPulangService
                 if ($capped['capped']) {
                     $totalDenda = $capped['total'];
                     $capNote = '(dibatasi cap bulanan Rp '.number_format($totalDenda, 0, ',', '.').')';
-                    $penaltiKet = trim(($penaltiKet ?? '').' '.$capNote);
+                    $penaltiKet = trim($penaltiKet.' '.$capNote);
                 }
             }
 

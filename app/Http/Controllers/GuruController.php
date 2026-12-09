@@ -591,8 +591,7 @@ class GuruController extends BaseController
             abort(403);
         }
 
-        $isAdmin = strtolower((string) ($user->role_name ?? '')) === 'admin'
-            || (int) ($user->role ?? 0) === 1;
+        $isAdmin = $this->isAdmin();
 
         if (! $isAdmin && (int) $user->getAuthIdentifier() !== $userId) {
             abort(403);

@@ -8,7 +8,7 @@ $namaKepsek  = $setting->kepsek ?? '';
 $nipKepsek   = $setting->nip ?? '';
 $smtLabel    = trim((string) ($smt_active->smt ?? '')) ?: '-';
 $tpLabel     = trim((string) ($tp_active->tahun ?? '')) ?: '-';
-$tanggalCetak = buat_tanggal(date('d F Y'));
+$tanggalCetak = \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y'));
 
 $kopBase64  = \App\Libraries\CetakGambar::dataUri($setting->kopsekolah ?? '');
 $logoBase64 = \App\Libraries\CetakGambar::dataUri($setting->logo_kiri ?? '');
@@ -105,9 +105,9 @@ $guruCetak = $is_single ? $jurnal : ($guru ?? null);
 <div class="doc-title">{{ $is_single ? 'Jurnal Mengajar Guru' : 'Rekapitulasi Jurnal Mengajar Bulanan' }}</div>
 <div class="doc-sub">
     <?php if ($is_single): ?>
-        {{ buat_tanggal(date('l, d F Y', strtotime($jurnal->tanggal))) }}
+        {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($jurnal->tanggal))) }}
     <?php else: ?>
-        Bulan {{ buat_tanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10))) }} {{ $tahun }}
+        Bulan {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10))) }} {{ $tahun }}
     <?php endif; ?>
     &middot; Tahun Pelajaran {{ $tpLabel }} &middot; Semester {{ $smtLabel }}
 </div>
@@ -131,7 +131,7 @@ $semuaHadir  = $siswaAbsent === '' || strtolower($siswaAbsent) === 'nihil';
     </tr>
     <tr>
         <th>Hari, Tanggal</th>
-        <td>{{ $hariNama[(int) date('N', strtotime($jurnal->tanggal))] ?? '' }}, {{ buat_tanggal(date('d F Y', strtotime($jurnal->tanggal))) }}</td>
+        <td>{{ $hariNama[(int) date('N', strtotime($jurnal->tanggal))] ?? '' }}, {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y', strtotime($jurnal->tanggal))) }}</td>
     </tr>
     <tr>
         <th>Kelas / Jam Ke</th>
@@ -215,7 +215,7 @@ $semuaHadir  = $siswaAbsent === '' || strtolower($siswaAbsent) === 'nihil';
         </td>
         <td width="45%">
             <span class="section-label">Periode</span>
-            {{ buat_tanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10))) }} {{ $tahun }}<br>
+            {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F', mktime(0, 0, 0, (int) $bulan, 10))) }} {{ $tahun }}<br>
             <span class="muted">Total {{ count($jurnals) }} pertemuan &middot; {{ $smtLabel }} {{ $tpLabel }}</span>
         </td>
     </tr>

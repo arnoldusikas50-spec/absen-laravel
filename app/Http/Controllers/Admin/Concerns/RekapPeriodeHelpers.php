@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin\Concerns;
 
+use App\Services\RekapPdfService;
+
 /**
  * Helper periode rekap bersama modul presensi umum dan denda.
  */

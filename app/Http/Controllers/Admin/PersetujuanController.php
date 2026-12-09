@@ -254,7 +254,7 @@ class PersetujuanController extends BaseController
             // bisa berbeda dari IzinKuotaService, sehingga kuota yang dibaca
             // guru dan baris absensi yang ditulis approve bisa menghitung
             // jumlah hari yang tidak sama.
-            $svcLibur = new IzinKuotaService($db);
+            $svcLibur = new IzinKuotaService;
 
             // Dipakai sync surat teguran setelah commit.
             $globalSetting = $this->getSettingRow();
@@ -503,7 +503,7 @@ class PersetujuanController extends BaseController
             // menagih denda ke guru yang justru sedang menyetujui izin.
             $pernahDisetujui = strtolower(trim((string) ($permit->status ?? ''))) === 'approved';
             $permitStatusReject = $penaltyReject->normalizeIzinStatus((string) ($permit->jenis ?? ''));
-            $svcLiburReject = $pernahDisetujui ? new IzinKuotaService($db) : null;
+            $svcLiburReject = $pernahDisetujui ? new IzinKuotaService : null;
 
             for ($i = $start; $pernahDisetujui && $i <= $end; $i = strtotime('+1 day', $i)) {
                 $date = date('Y-m-d', $i);
@@ -1072,6 +1072,7 @@ class PersetujuanController extends BaseController
             $correctionParamsTime = strtotime($tgl.' '.$timeOnly);
 
             $pulangAkhirMenit = 0;
+            $pulangPoints = 0;
             $pulangDenda = 0;
             $pulangKeteranganDenda = null;
 
@@ -1898,7 +1899,7 @@ class PersetujuanController extends BaseController
                 return $this->respond(false, 'Rentang tanggal bertabrakan dengan pengajuan lain yang masih aktif. Ulangi dengan force=1 bila memang disengaja.', null, null, 409);
             }
 
-            $cekKuota = (new IzinKuotaService($dbCek))->cek($userId, $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
+            $cekKuota = (new IzinKuotaService)->cek($userId, $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
             if (! $cekKuota['ok']) {
                 return $this->respond(
                     false,
@@ -1950,7 +1951,7 @@ class PersetujuanController extends BaseController
                     return $this->respond(false, 'Rentang tanggal bertabrakan dengan pengajuan lain yang masih aktif. Ulangi dengan force=1 bila memang disengaja.', null, null, 409);
                 }
 
-                $cekKuota = (new IzinKuotaService($dbLock))->cek($userId, $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
+                $cekKuota = (new IzinKuotaService)->cek($userId, $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
                 if (! $cekKuota['ok']) {
                     DB::rollBack();
 
@@ -2051,7 +2052,7 @@ class PersetujuanController extends BaseController
             // bisa berbeda darinya sehingga input manual menulis baris
             // absensi pada hari yang guru tidak anggap hari kerja.
             $globalSetting = $this->getSettingRow();
-            $svcLiburManual = new IzinKuotaService($db);
+            $svcLiburManual = new IzinKuotaService;
             $punyaIzinIdManual = Schema::hasColumn('absensi_harian', 'izin_id');
             $isNetralManual = in_array($statusMasuk, ['IJIN', 'IZIN', 'SAKIT', 'CUTI'], true);
             $dilewatiManual = [];
@@ -2156,7 +2157,7 @@ class PersetujuanController extends BaseController
                     'jenis' => $jenis,
                     'tgl_mulai' => $tglMulai,
                     'tgl_selesai' => $tglSelesai,
-                    'hari_dilewati' => $dilewatiManual ?? [],
+                    'hari_dilewati' => $dilewatiManual,
                 ],
                 'Izin dibuat manual oleh admin'.($langsungApprove ? ' + langsung disetujui' : ''));
         } catch (\Throwable $ex) {

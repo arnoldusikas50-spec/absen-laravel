@@ -1560,9 +1560,12 @@
                                     </div>
                                     <p class="text-xs text-slate-400 mb-0 mt-0.5">Skema tabel lengkap dan seluruh data presensi, master, serta pengaturan.</p>
                                 </div>
-                                <a href="{{ url('admin/presensi/backup') }}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors no-underline disabled:cursor-not-allowed disabled:opacity-50 border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 shrink-0 ml-3" target="_blank">
-                                    <i class="bi bi-download mr-1"></i> Unduh SQL
-                                </a>
+                                <form method="POST" action="{{ url('admin/presensi/backup') }}" target="_blank" class="shrink-0 ml-3">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer border border-blue-200 bg-white text-blue-700 hover:bg-blue-50">
+                                        <i class="bi bi-download mr-1"></i> Unduh SQL
+                                    </button>
+                                </form>
                             </div>
 
                             <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200/80 hover:border-slate-300 transition-colors">
@@ -1572,9 +1575,12 @@
                                     </div>
                                     <p class="text-xs text-slate-400 mb-0 mt-0.5">Format data portabel riwayat kehadiran GTK untuk migrasi data.</p>
                                 </div>
-                                <a href="{{ url('admin/presensi/backup-json') }}" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors no-underline disabled:cursor-not-allowed disabled:opacity-50 border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 shrink-0 ml-3" target="_blank">
-                                    <i class="bi bi-download mr-1"></i> Unduh JSON
-                                </a>
+                                <form method="POST" action="{{ url('admin/presensi/backup-json') }}" target="_blank" class="shrink-0 ml-3">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50">
+                                        <i class="bi bi-download mr-1"></i> Unduh JSON
+                                    </button>
+                                </form>
                             </div>
 
                             <div class="flex items-center justify-between p-4 bg-indigo-50/50 rounded-xl border border-indigo-100 hover:border-indigo-200 transition-colors">

@@ -1,0 +1,38 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 1
+    # Scope bertahap: service + job + trait hasil ekstraksi controller.
+    # Controller legacy lain menyusul setelah error di scope ini bersih.
+    paths:
+        - app/Services
+        - app/Jobs
+        - app/Models
+        - app/Http/Controllers/Admin/Concerns
+        - app/Http/Controllers/Guru/Concerns
+        - app/Http/Controllers/Admin/PresensiAdminController.php
+        - app/Http/Controllers/Admin/BackupController.php
+        - app/Http/Controllers/Admin/DendaController.php
+        - app/Http/Controllers/Admin/LiburController.php
+        - app/Http/Controllers/Admin/LokasiController.php
+        - app/Http/Controllers/Admin/ManualController.php
+        - app/Http/Controllers/Admin/NotifikasiController.php
+        - app/Http/Controllers/Admin/PersetujuanController.php
+        - app/Http/Controllers/Admin/QrPresensiController.php
+        - app/Http/Controllers/Admin/RekapController.php
+        - app/Http/Controllers/Admin/SettingController.php
+        - app/Http/Controllers/Admin/ShiftController.php
+        - app/Http/Controllers/Admin/SuratController.php
+        - app/Http/Controllers/Admin/WajahController.php
+        - app/Http/Controllers/Guru/AttendanceController.php
+        - app/Http/Controllers/Guru/DendaGuruController.php
+        - app/Http/Controllers/Guru/GoogleFaceController.php
+        - app/Http/Controllers/Guru/IzinKoreksiController.php
+        - app/Http/Controllers/Guru/KepsekController.php
+        - app/Http/Controllers/Guru/NotifikasiGuruController.php
+        - app/Http/Controllers/Guru/ProfilController.php
+        - app/Http/Controllers/Guru/QrGuruController.php
+        - app/Http/Controllers/Guru/RiwayatController.php
+        - app/Http/Controllers/Guru/SesiGuruController.php
+        - app/Http/Controllers/Guru/TeguranController.php

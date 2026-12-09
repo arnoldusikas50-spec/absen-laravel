@@ -37,6 +37,8 @@ class User extends Authenticatable
         'forgotten_password_time',
         'remember_selector',
         'remember_code',
+        'remember_token',
+        'remember_issued_at',
         'created_on',
         'last_login',
         'active',
@@ -60,6 +62,7 @@ class User extends Authenticatable
         'forgotten_password_code',
         'remember_selector',
         'remember_code',
+        'remember_token',
         'face_descriptor',
     ];
 
@@ -73,6 +76,7 @@ class User extends Authenticatable
             'created_on' => 'integer',
             'last_login' => 'integer',
             'forgotten_password_time' => 'integer',
+            'remember_issued_at' => 'integer',
         ];
     }
 

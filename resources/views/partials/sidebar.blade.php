@@ -257,7 +257,7 @@ if ($userRole == '1') {
     ];
 
     // Kepala sekolah memantau pelaksanaan KBM seluruh guru.
-    if (is_kepsek()) {
+    if (\App\Services\KepsekService::check()) {
         $menus[] = [
             'header' => 'MONITORING KBM',
             'items' => [

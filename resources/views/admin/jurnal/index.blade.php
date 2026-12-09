@@ -19,7 +19,7 @@
         !empty($mode_bulanan) ? ['bulan' => $bulan, 'tahun' => $tahun] : ['tanggal' => $tanggal]
     );
 
-    $periodeLabel = $periode_label ?? buat_tanggal(date('l, d F Y', strtotime($tanggal)));
+    $periodeLabel = $periode_label ?? \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($tanggal)));
 
     $totalSesiView          = (int) ($total_sesi ?? count($jurnals));
     $totalTerjadwalView     = (int) ($total_terjadwal ?? 0);
@@ -751,7 +751,7 @@
                                 @if (!empty($mode_bulanan))
                                     <td class="whitespace-nowrap px-4 py-3 text-center font-bold text-slate-600">
                                         {{ date('d/m/Y', strtotime($j->tanggal)) }}
-                                        <span class="block text-[9px] font-semibold text-slate-400">{{ buat_tanggal(date('D', strtotime($j->tanggal))) }}</span>
+                                        <span class="block text-[9px] font-semibold text-slate-400">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('D', strtotime($j->tanggal))) }}</span>
                                     </td>
                                 @endif
                                 <td class="px-4 py-3">

@@ -106,7 +106,7 @@
         $y1 = date('Y', $ts1);
         $y2 = date('Y', $ts2);
         if ($d1 === $d2 && $m1 === $m2 && $y1 === $y2) {
-            return buat_tanggal(date('l', $ts1)) . ', ' . $d1 . ' ' . $bulanSingkat[$m1] . ' ' . $y1;
+            return \App\Support\Attendance\IndonesianDate::buatTanggal(date('l', $ts1)) . ', ' . $d1 . ' ' . $bulanSingkat[$m1] . ' ' . $y1;
         }
         if ($m1 === $m2 && $y1 === $y2) {
             return $d1 . '–' . $d2 . ' ' . $bulanSingkat[$m1] . ' ' . $y1;
@@ -236,7 +236,7 @@
             <i class="bi {{ $isHariSekolah ? 'bi-check-circle-fill' : 'bi-calendar-x-fill' }}"></i>
             {{ $isHariSekolah ? 'Hari sekolah' : $statusKeterangan }}
         </span>
-        <span class="text-[11px] text-slate-400">{{ buat_tanggal(date('l, j F Y')) }}</span>
+        <span class="text-[11px] text-slate-400">{{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, j F Y')) }}</span>
         @if ($tp_active || $smt_active)
             <span class="text-[11px] text-slate-400">
                 <span class="mx-1 text-slate-300">•</span>

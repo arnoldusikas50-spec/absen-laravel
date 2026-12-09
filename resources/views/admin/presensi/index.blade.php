@@ -12,7 +12,7 @@
     $tanggalLabel = str_replace(
         ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'],
-        buat_tanggal(date('l, d F Y', strtotime($date)))
+        \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y', strtotime($date)))
     );
 
     $hariIcon = $hariStatus === 'aktif' ? 'bi-briefcase-fill' : ($hariStatus === 'libur' ? 'bi-calendar-x' : 'bi-calendar-week');
@@ -20,7 +20,7 @@
 
     $bulanAngka = (int) date('n', strtotime($bulanAwal));
     $bulanTahun = (int) date('Y', strtotime($bulanAwal));
-    $bulanLabel = buat_tanggal(date('F Y', strtotime($bulanAwal)));
+    $bulanLabel = \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', strtotime($bulanAwal)));
     $rekapUrl = url('admin/presensi/rekap?bulan=' . $bulanAngka . '&tahun=' . $bulanTahun);
 
     $pendingItems = [

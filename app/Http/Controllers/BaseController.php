@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuthModel;
+use App\Services\KepsekService;
 use App\Support\RequestValidation;
 use App\Support\ResponseBuilder;
-use App\Support\SessionStore;
+use App\Support\SerializedData;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -21,12 +22,14 @@ use Illuminate\Support\Facades\Validator;
  *
  * Properti yang tersedia:
  *   - $this->request  : Illuminate\Http\Request (current request)
- *   - $this->session  : SessionStore (akses session Laravel)
  *   - $this->response : ResponseBuilder (builder respons JSON/HTML)
  *
  * Helper yang tersedia: isLoggedIn, getUserId, getUserRole, inGroup,
  * isAdmin/isGuru/isKepsek/isSiswa, requireLogin, requireRole,
  * respond, getUser, showError, renderView, maybe_unserialize, getTpSmt.
+ *
+ * @property Request $request Disediakan via __get() agar
+ *                            selalu request aktif (instance controller di-cache router).
  */
 class BaseController extends Controller
 {
@@ -35,9 +38,6 @@ class BaseController extends Controller
      * request sintetis). Bila null, $this->request selalu request aktif.
      */
     protected ?Request $requestOverride = null;
-
-    /** @var SessionStore */
-    protected $session;
 
     /** @var ResponseBuilder */
     protected $response;
@@ -60,7 +60,6 @@ class BaseController extends Controller
         // $this->request tidak di-cache di sini: router meng-cache instance
         // controller, jadi cache request bisa basi pada request berikutnya
         // (mis. dua request dalam satu feature test). Lihat __get().
-        $this->session = new SessionStore;
         $this->response = new ResponseBuilder;
 
         try {
@@ -107,22 +106,43 @@ class BaseController extends Controller
 
     protected function isAdmin(): bool
     {
-        return $this->inGroup('admin') || (int) (auth()->user()?->role ?? 0) === 1;
+        $user = auth()->user();
+        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+
+        if ($roleName !== '') {
+            return $roleName === 'admin';
+        }
+
+        return (int) ($user?->role ?? 0) === 1;
     }
 
     protected function isGuru(): bool
     {
-        return $this->inGroup('guru') || (int) (auth()->user()?->role ?? 0) === 2;
+        $user = auth()->user();
+        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+
+        if ($roleName !== '') {
+            return $roleName === 'guru';
+        }
+
+        return (int) ($user?->role ?? 0) === 2;
     }
 
     protected function isKepsek(): bool
     {
-        return is_kepsek($this->getUserId() ?? 0);
+        return KepsekService::check($this->getUserId() ?? 0);
     }
 
     protected function isSiswa(): bool
     {
-        return $this->inGroup('siswa') || (int) (auth()->user()?->role ?? 0) === 3;
+        $user = auth()->user();
+        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+
+        if ($roleName !== '') {
+            return $roleName === 'siswa';
+        }
+
+        return (int) ($user?->role ?? 0) === 3;
     }
 
     protected function requireLogin()
@@ -148,6 +168,19 @@ class BaseController extends Controller
         $roles = (array) $roles;
         if ($this->inGroup($roles)) {
             return null;
+        }
+        // Nama grup yang diketahui tetapi tidak cocok = langsung ditolak.
+        // Fallback id numerik di bawah hanya untuk user tanpa nama grup,
+        // agar group_id=1 milik grup bernama lain tidak lolos sebagai admin.
+        if (trim((string) (auth()->user()?->role_name ?? '')) !== '') {
+            if ($this->request->ajax() || $this->request->expectsJson()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Akses ditolak.',
+                ], 403);
+            }
+
+            return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
         }
         $idMap = ['admin' => 1, 'guru' => 2, 'siswa' => 3];
         $roleId = (int) (auth()->user()?->role ?? 0);
@@ -219,25 +252,7 @@ class BaseController extends Controller
 
     protected function maybe_unserialize($data)
     {
-        if (empty($data)) {
-            return [];
-        }
-
-        if (is_array($data) || is_object($data)) {
-            return $data;
-        }
-
-        $decoded = json_decode($data);
-        if (json_last_error() === JSON_ERROR_NONE) {
-            return $decoded;
-        }
-
-        $unserialized = @unserialize($data, ['allowed_classes' => false]);
-        if ($unserialized !== false || $data === 'b:0;') {
-            return $unserialized;
-        }
-
-        return $data;
+        return SerializedData::decode($data);
     }
 
     protected function getTpSmt(): object

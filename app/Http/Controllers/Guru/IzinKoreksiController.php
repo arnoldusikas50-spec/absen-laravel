@@ -227,7 +227,7 @@ class IzinKoreksiController extends BaseController
 
         // Satu instance dipakai untuk seluruh perhitungan di method ini
         // (konteks libur cukup dibaca satu kali).
-        $kuota = new IzinKuotaService(DB::connection(), $this->settingModel->first());
+        $kuota = new IzinKuotaService($this->settingModel->first());
 
         // Lampiran: dicek KETERSEDIAANNYA dulu, file-nya belum disentuh.
         $fileBukti = $this->request->file('bukti');
@@ -351,7 +351,7 @@ class IzinKoreksiController extends BaseController
             DB::rollBack();
             // Berkas sudah sempat naik ke disk sebelum insert gagal —
             // bersihkan supaya tidak jadi yatim.
-            if (isset($namaBaru) && $namaBaru !== '' && file_exists(public_path().'/'.'uploads/izin/'.$namaBaru)) {
+            if ($namaBaru !== '' && file_exists(public_path().'/'.'uploads/izin/'.$namaBaru)) {
                 @unlink(public_path().'/'.'uploads/izin/'.$namaBaru);
             }
             Log::error('Leave request gagal: '.$e->getMessage());

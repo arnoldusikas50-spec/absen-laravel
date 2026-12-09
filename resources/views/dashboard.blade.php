@@ -88,7 +88,7 @@ $persenSiswa = min(100, max(0, (float)($sp['persen'] ?? 0)));
 $hariSekolah      = $hari_sekolah ?? ['status' => 'aktif', 'keterangan' => 'Hari kerja sekolah', 'nama_hari' => ''];
 $isHariSekolah    = $is_hari_sekolah ?? true;
 $nextSchoolDay    = $next_school_day ?? null;
-$todayLabel       = $today_label ?? buat_tanggal(date('l, d F Y'));
+$todayLabel       = $today_label ?? \App\Support\Attendance\IndonesianDate::buatTanggal(date('l, d F Y'));
 $isAkhirPekan     = ($hariSekolah['status'] ?? '') === 'akhir_pekan';
 $liburLabel       = $isAkhirPekan ? 'Libur Mingguan' : 'Hari Libur';
 $liburKeterangan  = trim((string)($hariSekolah['keterangan'] ?? '')) ?: $liburLabel;
@@ -272,7 +272,7 @@ if ($isHariSekolah) {
                         <div class="min-w-0">
                             <h2 class="text-sm font-bold text-slate-800 leading-none">Statistik Guru</h2>
                             <p class="text-[11px] text-slate-400 mt-0.5 truncate">
-                                {{ $isHariSekolah ? 'Kehadiran hari ini · ' . buat_tanggal(date('d F Y')) : $todayLabel . ' · ' . $liburLabel }}
+                                {{ $isHariSekolah ? 'Kehadiran hari ini · ' . \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y')) : $todayLabel . ' · ' . $liburLabel }}
                             </p>
                         </div>
                     </div>
@@ -370,7 +370,7 @@ if ($isHariSekolah) {
                         <div class="min-w-0">
                             <h2 class="text-sm font-bold text-slate-800 leading-none">Statistik Siswa</h2>
                             <p class="text-[11px] text-slate-400 mt-0.5 truncate">
-                                {{ $isHariSekolah ? 'Presensi harian · ' . buat_tanggal(date('d F Y')) : $todayLabel . ' · ' . $liburLabel }}
+                                {{ $isHariSekolah ? 'Presensi harian · ' . \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y')) : $todayLabel . ' · ' . $liburLabel }}
                             </p>
                         </div>
                     </div>
@@ -500,7 +500,7 @@ if ($isHariSekolah) {
                             <h2 class="text-sm font-bold text-slate-800 leading-none">{{ $isHariSekolah ? 'Check-in Guru Terbaru' : 'Check-in Guru Terakhir' }}</h2>
                             <p class="text-[11px] text-slate-400 mt-1">
                                 <?php if ($isHariSekolah): ?>
-                                    Absensi masuk hari ini &middot; {{ buat_tanggal(date('d F Y')) }}
+                                    Absensi masuk hari ini &middot; {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('d F Y')) }}
                                 <?php elseif ($checkinDateLabel): ?>
                                     Data terakhir &middot; {{ $checkinDateLabel }}
                                 <?php else: ?>

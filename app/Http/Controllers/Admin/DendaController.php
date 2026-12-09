@@ -1707,7 +1707,7 @@ class DendaController extends BaseController
 
             return $db->table('absensi_pembayaran_denda')
                 ->where('status', '!=', 'batal')
-                ->where(function ($q) {
+                ->where(function ($q) use ($key) {
                     $q->where('idempotency_key', $key)->orWhere('idempotency_key', 'like', $key.':'.'%');
                 })
                 ->count() > 0;

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\Attendance\Rekap;
+use App\Support\Attendance\Workday;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
  * menagih alpha atau bolos siswa. Service ini menutup celah tersebut.
  *
  * SATU SUMBER PENILIAN. Satu hari siswa dinilai oleh
- * attendance_rekap_day_cell() — fungsi yang sama yang mengisi sel tabel rekap
+ * \App\Support\Attendance\Rekap::dayCell() — fungsi yang sama yang mengisi sel tabel rekap
  * HTML, Excel, dan PDF. Denda karenanya tidak bisa berbeda dari kolom Alpha:
  * hari yang di mata rekap masih "belum terjadi", libur, atau BDR tidak pernah
  * tertagih, dan hari yang rekap tandai ✕ karena BARISNYA TIDAK ADA ikut
@@ -176,7 +178,7 @@ class SiswaDendaService
             $this->petaTercatat[$bulanKey] = $this->bangunPetaTercatat($bulanKey);
         }
 
-        return attendance_hari_tercatat($this->petaTercatat[$bulanKey], $tgl, $idKelas);
+        return Rekap::hariTercatat($this->petaTercatat[$bulanKey], $tgl, $idKelas);
     }
 
     /** @return array<int, array<string, bool>> */
@@ -206,7 +208,7 @@ class SiswaDendaService
     {
         $ts = strtotime($tgl);
 
-        return $ts !== false && attendance_is_weekly_holiday(
+        return $ts !== false && Workday::isWeeklyHoliday(
             date('D', $ts),
             (int) date('N', $ts),
             AttendancePolicy::jadwalKerja(),
@@ -248,7 +250,7 @@ class SiswaDendaService
             return null;
         }
 
-        $sel = attendance_rekap_day_cell(
+        $sel = Rekap::dayCell(
             $rec,
             $tgl,
             (bool) ($hari['is_libur_mingguan'] ?? false),
@@ -650,7 +652,7 @@ class SiswaDendaService
      * kolom Denda.
      *
      * Inputnya persis yang dipakai view: daftar siswa, peta presensi, dan peta
-     * BDR per kelas. Karena penilaiannya attendance_rekap_day_cell() juga,
+     * BDR per kelas. Karena penilaiannya \App\Support\Attendance\Rekap::dayCell() juga,
      * kolom Alpha dan kolom Denda tidak bisa berbeda untuk siswa yang sama,
      * dan HTML, Excel, serta PDF membaca hasil fungsi yang sama ini.
      *

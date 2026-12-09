@@ -522,10 +522,6 @@ class UserguruController extends BaseController
             }
             $renamed = (bool) ($hasilRename['changed'] ?? false);
             if ($renamed) {
-                // Sinkronkan sesi bila yang diubah adalah akun sendiri
-                if ((int) auth()->id() === (int) $account->id) {
-                    session()->put('username', $username);
-                }
                 $currentUsername = $username;
             }
             $account = $this->authIsExist($currentUsername);

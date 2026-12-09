@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\BaseController;
 use App\Models\DashboardModel;
 use App\Models\KalenderModel;
+use App\Services\HariLiburService;
 use App\Services\HariSekolahService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -355,127 +355,9 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($this->request->input('id') ?? 0);
-        $isRange = $this->request->input('is_range') === '1';
-        $keterangan = trim((string) ($this->request->input('keterangan') ?? ''));
+        $result = (new HariLiburService)->save($this->request->all());
 
-        if ($keterangan === '') {
-            return $this->respond(false, 'Keterangan hari libur wajib diisi');
-        }
-        $keterangan = mb_substr($keterangan, 0, 255);
-
-        // ── Mode EDIT ─────────────────────────────────────────────────────
-        if ($id > 0) {
-            $existing = $this->db->table('absensi_hari_libur')->where('id', $id)->first();
-            if (! $existing) {
-                return $this->respond(false, 'Data tidak ditemukan');
-            }
-
-            $tanggal = trim((string) $this->request->input('tanggal'));
-            if (! $this->validDate($tanggal)) {
-                return $this->respond(false, 'Format tanggal tidak valid');
-            }
-
-            $conflict = $this->db->table('absensi_hari_libur')
-                ->where('tanggal', $tanggal)
-                ->where('id', '!=', $id)
-                ->count();
-            if ($conflict > 0) {
-                return $this->respond(false, 'Tanggal '.date('d/m/Y', strtotime($tanggal)).' sudah terdaftar sebagai hari libur lain');
-            }
-
-            $this->db->table('absensi_hari_libur')->where('id', $id)->update([
-                'tanggal' => $tanggal,
-                'keterangan' => $keterangan,
-            ]);
-
-            return $this->respond(true, 'Data hari libur berhasil diperbarui');
-        }
-
-        // ── Mode TAMBAH RENTANG ───────────────────────────────────────────
-        if ($isRange) {
-            $tglMulai = trim((string) $this->request->input('tanggal_mulai'));
-            $tglSelesai = trim((string) $this->request->input('tanggal_selesai'));
-
-            if (! $this->validDate($tglMulai) || ! $this->validDate($tglSelesai)) {
-                return $this->respond(false, 'Tanggal mulai dan tanggal selesai harus diisi dengan format yang benar');
-            }
-            if ($tglMulai > $tglSelesai) {
-                return $this->respond(false, 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai');
-            }
-
-            $diffDays = (int) round((strtotime($tglSelesai) - strtotime($tglMulai)) / 86400) + 1;
-            if ($diffDays > 366) {
-                return $this->respond(false, 'Rentang tanggal tidak boleh lebih dari 366 hari sekaligus');
-            }
-
-            $existingRows = $this->db->table('absensi_hari_libur')
-                ->where('tanggal', '>=', $tglMulai)
-                ->where('tanggal', '<=', $tglSelesai)
-                ->get();
-            $existingMap = [];
-            foreach ($existingRows as $row) {
-                $existingMap[$row->tanggal] = $row;
-            }
-
-            $inserted = 0;
-            $updated = 0;
-            $current = strtotime($tglMulai);
-            $endTs = strtotime($tglSelesai);
-
-            DB::beginTransaction();
-            try {
-                while ($current <= $endTs) {
-                    $curDate = date('Y-m-d', $current);
-                    if (isset($existingMap[$curDate])) {
-                        if ($existingMap[$curDate]->keterangan !== $keterangan) {
-                            $this->db->table('absensi_hari_libur')
-                                ->where('id', $existingMap[$curDate]->id)
-                                ->update(['keterangan' => $keterangan]);
-                            $updated++;
-                        }
-                    } else {
-                        $this->db->table('absensi_hari_libur')->insert([
-                            'tanggal' => $curDate,
-                            'keterangan' => $keterangan,
-                        ]);
-                        $inserted++;
-                    }
-                    $current = strtotime('+1 day', $current);
-                }
-                DB::commit();
-            } catch (\Throwable $e) {
-                DB::rollBack();
-                Log::error('Kalender::saveHoliday range: '.$e->getMessage());
-
-                return $this->respond(false, 'Gagal menyimpan rentang libur. Silakan coba lagi.');
-            }
-
-            $msg = 'Rentang '.date('d/m/Y', strtotime($tglMulai)).' – '.date('d/m/Y', strtotime($tglSelesai))
-                ." diproses: {$inserted} hari baru";
-            if ($updated > 0) {
-                $msg .= ", {$updated} keterangan diperbarui";
-            }
-
-            return $this->respond(true, $msg);
-        }
-
-        // ── Mode TAMBAH SATU TANGGAL ─────────────────────────────────────
-        $tanggal = trim((string) $this->request->input('tanggal'));
-        if (! $this->validDate($tanggal)) {
-            return $this->respond(false, 'Format tanggal tidak valid');
-        }
-
-        $row = $this->db->table('absensi_hari_libur')->where('tanggal', $tanggal)->first();
-        if ($row) {
-            $this->db->table('absensi_hari_libur')->where('id', $row->id)->update(['keterangan' => $keterangan]);
-
-            return $this->respond(true, 'Hari libur '.date('d/m/Y', strtotime($tanggal)).' berhasil diperbarui');
-        }
-
-        $this->db->table('absensi_hari_libur')->insert(['tanggal' => $tanggal, 'keterangan' => $keterangan]);
-
-        return $this->respond(true, 'Hari libur '.date('d/m/Y', strtotime($tanggal)).' berhasil disimpan');
+        return $this->respond($result['status'], $result['message']);
     }
 
     public function deleteHoliday()
@@ -484,19 +366,9 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($this->request->input('id') ?? 0);
-        if ($id <= 0) {
-            return $this->respond(false, 'ID tidak valid');
-        }
+        $result = (new HariLiburService)->delete((int) ($this->request->input('id') ?? 0));
 
-        $row = $this->db->table('absensi_hari_libur')->where('id', $id)->first();
-        if (! $row) {
-            return $this->respond(false, 'Data tidak ditemukan');
-        }
-
-        $this->db->table('absensi_hari_libur')->where('id', $id)->delete();
-
-        return $this->respond(true, 'Hari libur '.date('d/m/Y', strtotime($row->tanggal)).' berhasil dihapus');
+        return $this->respond($result['status'], $result['message']);
     }
 
     public function syncHolidays()
@@ -505,108 +377,9 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $year = (int) ($this->request->input('year') ?: date('Y'));
-        if ($year < 2000 || $year > 2100) {
-            return $this->respond(false, 'Tahun tidak valid');
-        }
+        $result = (new HariLiburService)->sync((string) ($this->request->input('year') ?? ''));
 
-        $json = null;
-
-        $apis = [
-            "https://dayoffapi.vercel.app/api?year={$year}",
-            "https://api-harilibur.vercel.app/api?year={$year}",
-        ];
-
-        foreach ($apis as $apiUrl) {
-            try {
-                $response = Http::timeout(10)->get($apiUrl);
-                if ($response->status() === 200) {
-                    $data = json_decode($response->body());
-                    if (is_array($data) && count($data) > 0) {
-                        $json = $data;
-                        break;
-                    }
-                }
-            } catch (\Throwable $e) {
-                Log::warning("Kalender::syncHolidays failed [{$apiUrl}]: ".$e->getMessage());
-            }
-        }
-
-        if (empty($json)) {
-            return $this->respond(
-                false,
-                "Gagal mengambil data hari libur nasional tahun {$year}. Pastikan koneksi internet server aktif dan coba lagi."
-            );
-        }
-
-        $addedCount = 0;
-        $updatedCount = 0;
-        $skippedCount = 0;
-        $diproses = [];
-
-        try {
-            DB::beginTransaction();
-
-            foreach ($json as $holiday) {
-                $tanggal = $holiday->tanggal ?? $holiday->holiday_date ?? null;
-                $keterangan = $holiday->keterangan ?? $holiday->holiday_name ?? null;
-                $isCuti = ! empty($holiday->is_cuti);
-
-                $tglFormatted = $this->normalisasiTanggalApi($tanggal);
-                if ($tglFormatted === null || ! $keterangan) {
-                    $skippedCount++;
-
-                    continue;
-                }
-                if (substr($tglFormatted, 0, 4) !== (string) $year) {
-                    $skippedCount++;
-
-                    continue;
-                }
-                if (isset($diproses[$tglFormatted])) {
-                    $skippedCount++;
-
-                    continue;
-                }
-                $diproses[$tglFormatted] = true;
-
-                $label = $isCuti ? '[Cuti Bersama] '.$keterangan : $keterangan;
-                $label = mb_substr(trim((string) $label), 0, 255);
-
-                $existing = $this->db->table('absensi_hari_libur')
-                    ->where('tanggal', $tglFormatted)
-                    ->first();
-
-                if ($existing) {
-                    if ($existing->keterangan !== $label) {
-                        $this->db->table('absensi_hari_libur')
-                            ->where('id', $existing->id)
-                            ->update(['keterangan' => $label]);
-                        $updatedCount++;
-                    }
-                } else {
-                    $this->db->table('absensi_hari_libur')->insert([
-                        'tanggal' => $tglFormatted,
-                        'keterangan' => $label,
-                    ]);
-                    $addedCount++;
-                }
-            }
-
-            DB::commit();
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error('Kalender::syncHolidays DB error: '.$e->getMessage());
-
-            return $this->respond(false, 'Terjadi kesalahan saat menyimpan ke database. Silakan coba lagi.');
-        }
-
-        $msg = "Sinkronisasi {$year} selesai: {$addedCount} ditambahkan, {$updatedCount} diperbarui";
-        if ($skippedCount > 0) {
-            $msg .= ", {$skippedCount} dilewati";
-        }
-
-        return $this->respond(true, $msg);
+        return $this->respond($result['status'], $result['message']);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

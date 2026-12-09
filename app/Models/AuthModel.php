@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * Tabel: users
@@ -75,7 +77,11 @@ class AuthModel extends Model
             return false;
         }
 
-        return strtolower((string) $user->role_name) === 'admin' || (int) $user->role === 1;
+        $roleName = strtolower(trim((string) ($user->role_name ?? '')));
+
+        // Nama grup yang diketahui adalah penentu; fallback id hanya bila
+        // nama kosong (group_id=1 milik grup bernama lain bukan admin).
+        return $roleName !== '' ? $roleName === 'admin' : (int) $user->role === 1;
     }
 
     /**
@@ -301,40 +307,31 @@ class AuthModel extends Model
     }
 
     /**
-     * Record failed login attempt
+     * Record failed login attempt (jejak audit untuk daftar user;
+     * enforcement lockout ada di RateLimiter, bukan tabel ini).
      */
     public function errorLogin(array $data): bool
     {
-        return DB::table('login_attempts')->insert($data);
-    }
-
-    /**
-     * Percobaan login yang gagal untuk satu username.
-     *
-     * $dalamDetik membatasi ke jendela terkini. Tanpa jendela, seluruh
-     * riwayat ikut dihitung: akun yang pernah gagal 3x seumur hidupnya
-     * langsung terkunci oleh SATU kegagalan terbaru.
-     */
-    public function cekErrorLogin(string $username, ?int $dalamDetik = null): array
-    {
-        $b = DB::table('login_attempts')->where('login', $username);
-        if ($dalamDetik !== null && $dalamDetik > 0) {
-            $b->where('time', '>=', time() - $dalamDetik);
-        }
         try {
-            return $b->orderBy('time', 'ASC')->get()->all();
-        } catch (\Throwable $e) {
-            Log::error('[AuthModel::cekErrorLogin] query gagal: '.$e->getMessage());
+            if (! Schema::hasTable('login_attempts')) {
+                return false;
+            }
 
-            return [];
+            return (bool) DB::table('login_attempts')->insert($data);
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 
     /**
-     * Reset failed login attempts
+     * Reset failed login attempts: membersihkan jejak audit di
+     * login_attempts sekaligus lockout RateLimiter per-username yang
+     * dipakai AuthController saat enforcement throttle.
      */
     public function resetErrorLogin(string $username): bool
     {
+        RateLimiter::clear('login_user_'.md5(Str::lower($username)));
+
         try {
             if (! Schema::hasTable('login_attempts')) {
                 return false;

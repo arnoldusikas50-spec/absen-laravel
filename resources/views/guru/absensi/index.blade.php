@@ -90,7 +90,7 @@ $adaTier = ($d1 > 0 || $d2 > 0 || $d3 > 0);
                         <label for="tahun" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Tahun</label>
                         <select name="tahun" id="tahun"
                             class="h-9 w-[95px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
-                            @for ($y = date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                            @for ($y = date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                                 <option value="{{ $y }}" @selected((int) $tahun === $y)>{{ $y }}</option>
                             @endfor
                         </select>

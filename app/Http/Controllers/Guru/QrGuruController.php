@@ -21,6 +21,7 @@ use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\GuruTerawalService;
 use App\Services\WajibJurnalPulangService;
+use App\Support\Geo;
 use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -346,7 +347,7 @@ class QrGuruController extends BaseController
                 $locLat = (float) $loc->lat;
                 $locLng = (float) $loc->lng;
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
-                $dist = distance_meter($lat, $lng, $locLat, $locLng);
+                $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                 if ($dist <= $radius) {
                     $validDistance = $dist;
                     $lokasiId = $loc->id;
@@ -548,7 +549,7 @@ class QrGuruController extends BaseController
             $validDistance = null;
             $lokasiId = null;
             foreach ($locationRows as $loc) {
-                $dist = distance_meter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
+                $dist = Geo::distanceMeter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                 if ($dist <= $radius) {
                     $validDistance = $dist;
@@ -597,7 +598,7 @@ class QrGuruController extends BaseController
                 'jarak_masuk' => (int) round($validDistance),
                 'foto_masuk' => null,
                 'status_masuk' => $statusMasuk,
-                'points' => $points ?? 0,
+                'points' => $points,
                 'denda' => $denda ?? 0,
                 'keterangan_denda' => $keteranganDenda ?? null,
                 'keterangan' => 'Absen via QR: '.($qr->nama_acara ?? '-'),

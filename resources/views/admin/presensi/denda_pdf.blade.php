@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Rekap Denda Presensi - {{ buat_tanggal(date('F Y', strtotime($tahun . '-' . $bulan . '-01'))) }}</title>
+    <title>Rekap Denda Presensi - {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', strtotime($tahun . '-' . $bulan . '-01'))) }}</title>
     <style>
         body { font-family: sans-serif; font-size: 10px; margin: 0; padding: 10px; }
         .text-center { text-align: center; }
@@ -83,7 +83,7 @@
     
     <div class="text-center">
         <h3 style="font-size: 14px;">REKAPITULASI DENDA PRESENSI GURU</h3>
-        <h4>Bulan: {{ buat_tanggal(date('F Y', strtotime($tahun . '-' . $bulan . '-01'))) }}</h4>
+        <h4>Bulan: {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', strtotime($tahun . '-' . $bulan . '-01'))) }}</h4>
     </div>
 
     <table>

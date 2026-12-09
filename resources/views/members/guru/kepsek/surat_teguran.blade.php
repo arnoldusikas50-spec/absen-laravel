@@ -65,7 +65,7 @@
             <div>
                 <label class="{{ $labelForm }}">Tahun</label>
                 <select name="tahun" class="m3-input" onchange="this.form.submit()">
-                    <?php for ($y = (int)date('Y'); $y >= attendance_tahun_tertua(); $y--): ?>
+                    <?php for ($y = (int)date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--): ?>
                         <option value="{{ $y }}" {{ (int)$y === (int)$tahun ? 'selected' : '' }}>{{ $y }}</option>
                     <?php endfor; ?>
                 </select>

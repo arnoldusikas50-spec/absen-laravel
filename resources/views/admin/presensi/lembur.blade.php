@@ -206,7 +206,7 @@ $pageConfig = [
                         <label for="lembur-tahun" class="sr-only">Tahun</label>
                         <select id="lembur-tahun" name="tahun" @change="$el.form.submit()"
                             class="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
-                            @for ($t = $curYear + 1; $t >= attendance_tahun_tertua(); $t--)
+                            @for ($t = $curYear + 1; $t >= \App\Support\Attendance\Workday::tahunTertua(); $t--)
                                 <option value="{{ $t }}" @selected((int) $tahun === $t)>{{ $t }}</option>
                             @endfor
                         </select>

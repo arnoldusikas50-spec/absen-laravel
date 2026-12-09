@@ -449,7 +449,7 @@ class KepsekController extends BaseController
 
             $hasKeterangan = Schema::hasColumn('absensi_harian', 'keterangan');
             $punyaIzinId = Schema::hasColumn('absensi_harian', 'izin_id');
-            $svcLibur = new IzinKuotaService($db);
+            $svcLibur = new IzinKuotaService;
 
             // Sama seperti approvePermit admin: hari yang sudah berisi scan
             // asli guru tidak ditimpa, dan baris yang ditulis dicap izin_id
@@ -557,7 +557,7 @@ class KepsekController extends BaseController
                         ['status' => (string) ($permit->status ?? '')],
                         [
                             'status' => 'approved',
-                            'hari_dilewati' => $dilewatiKecak ?? [],
+                            'hari_dilewati' => $dilewatiKecak,
                         ],
                         'Izin disetujui kepsek: '.$permit->jenis);
                 } catch (\Throwable $ex) {
@@ -573,7 +573,7 @@ class KepsekController extends BaseController
             // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
             try {
                 $penaltySvc = new AttendancePenaltyService;
-                [$thnPermit, $blnPermit] = $this->tahunBulanIzin($start ?? null, (string) ($permit->tgl_mulai ?? ''));
+                [$thnPermit, $blnPermit] = $this->tahunBulanIzin($start, (string) ($permit->tgl_mulai ?? ''));
                 $penaltySvc->syncSuratTeguranOnAttendanceChange((int) $permit->user_id, $blnPermit, $thnPermit, $globalSetting);
             } catch (\Throwable $ex) {
             }
@@ -691,7 +691,7 @@ class KepsekController extends BaseController
             $svcTolak = new AttendancePenaltyService;
             $mulai = strtotime((string) ($permit->tgl_mulai ?? ''));
             $selesai = strtotime((string) ($permit->tgl_selesai ?? ''));
-            $svcLibur = new IzinKuotaService($db);
+            $svcLibur = new IzinKuotaService;
             $permitStatusTolak = $svcTolak->normalizeIzinStatus((string) ($permit->jenis ?? ''));
             $pernahDisetujuiTolak = strtolower(trim((string) ($permit->status ?? ''))) === 'approved';
             $blnSentuh = [];

@@ -1917,7 +1917,7 @@ class PiketModel extends Model
                 } else {
                     // Tanpa baris formal: butuh sisi masuk (pulang saja tak bisa berdiri sendiri).
                     if ($masuk === null) {
-                        $hasil['dilewati'][] = ['id_siswa' => $idSiswa, 'alasan' => $skipMasuk ?? 'belum ada jam masuk'];
+                        $hasil['dilewati'][] = ['id_siswa' => $idSiswa, 'alasan' => 'belum ada jam masuk'];
 
                         continue;
                     }

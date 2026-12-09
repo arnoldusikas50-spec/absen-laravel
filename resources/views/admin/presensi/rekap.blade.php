@@ -35,7 +35,7 @@
         $ts = mktime(0, 0, 0, $bulanInt, $d, $tahunInt);
         $tanggal = sprintf('%04d-%02d-%02d', $tahunInt, $bulanInt, $d);
         $nasional = isset($holidays[$tanggal]);
-        $mingguan = attendance_is_weekly_holiday(date('D', $ts), (int) date('N', $ts), $jadwalKerja, $hariLiburMingguan);
+        $mingguan = \App\Support\Attendance\Workday::isWeeklyHoliday(date('D', $ts), (int) date('N', $ts), $jadwalKerja, $hariLiburMingguan);
 
         $kalender[] = [
             'tanggal' => $tanggal,
@@ -167,7 +167,7 @@
         $totalPoin = 0;
         $totalDendaHarian = 0;
         foreach ($mapByUser[$guru->id] ?? [] as $tanggal => $baris) {
-            if (attendance_is_holiday_date($tanggal, $jadwalKerja, $hariLiburMingguan, $holidays)) {
+            if (\App\Support\Attendance\Workday::isHolidayDate($tanggal, $jadwalKerja, $hariLiburMingguan, $holidays)) {
                 continue;
             }
             $totalPoin += (int) ($baris->points ?? 0);
@@ -284,7 +284,7 @@
                     <label for="fTahun" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Tahun</label>
                     <select name="tahun" id="fTahun"
                         class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
-                        @for ($y = (int) date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                        @for ($y = (int) date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                             <option value="{{ $y }}" @selected($tahunInt === $y)>{{ $y }}</option>
                         @endfor
                     </select>

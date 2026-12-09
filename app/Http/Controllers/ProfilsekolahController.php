@@ -113,7 +113,7 @@ class ProfilsekolahController extends BaseController
             return $this->respond(false, 'File bukan gambar yang valid');
         }
 
-        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($this->session->get('school_uuid') ?? 'default')) ?: 'default';
+        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) (auth()->user()?->company ?? 'default')) ?: 'default';
         // $logo datang dari segmen URL (:segment) yang masih boleh berisi
         // backslash; di Windows '\' menyelesaikan path, jadi nama field dibersihkan
         // agar file tidak pernah bisa ditulis di luar uploads/settings/.
@@ -277,7 +277,7 @@ class ProfilsekolahController extends BaseController
             return $this->respond(false, 'Tidak ada isian yang terbaca — tidak ada yang disimpan.');
         }
 
-        $school_uuid = $this->session->get('school_uuid');
+        $school_uuid = auth()->user()?->company;
 
         try {
             $existing = $db->table('setting')->limit(1)->first();

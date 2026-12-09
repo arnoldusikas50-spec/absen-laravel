@@ -94,7 +94,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
 
                 <select name="tahun" aria-label="Tahun"
                     class="h-9 w-[95px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none">
-                    @for ($y = date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                    @for ($y = date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                         <option value="{{ $y }}" @selected($y == (int) $tahun)>{{ $y }}</option>
                     @endfor
                 </select>
@@ -192,7 +192,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                                 $dayEn     = date('D', $ts);
                                 // Gabungan dua sumber, sama seperti sel di bawahnya — kalau
                                 // tidak, header dan isi tabel bisa beda pendapat soal hari libur.
-                                $isLibur   = attendance_is_weekly_holiday($dayEn, (int) date('N', $ts), $jadwalKerja ?? [], $hariLiburMingguan ?? []);
+                                $isLibur   = \App\Support\Attendance\Workday::isWeeklyHoliday($dayEn, (int) date('N', $ts), $jadwalKerja ?? [], $hariLiburMingguan ?? []);
                                 $isHoliday = isset($holidays[$dateStr]);
                             ?>
                             <th scope="col" class="{{ $isLibur || $isHoliday ? $kepalaHariOff : $kepalaHari }}"
@@ -244,12 +244,12 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                             $ts        = strtotime($dateStr);
                             $dayEn     = date('D', $ts);
                             $dayNum    = (int) date('N', $ts); // 1=Senin..7=Minggu
-                            $isLiburMingguan = attendance_is_weekly_holiday($dayEn, $dayNum, $jadwalKerja ?? [], $hariLiburMingguan ?? []);
+                            $isLiburMingguan = \App\Support\Attendance\Workday::isWeeklyHoliday($dayEn, $dayNum, $jadwalKerja ?? [], $hariLiburMingguan ?? []);
                             $isHoliday = isset($holidays[$dateStr]);
                             $isBdrJadwal = isset($bdrTanggalSiswa[$dateStr]);
                             $rec       = $mapBySiswa[$siswa->id_siswa][$dateStr] ?? null;
 
-                            $cell  = attendance_rekap_day_cell(
+                            $cell  = \App\Support\Attendance\Rekap::dayCell(
                                 $rec,
                                 $dateStr,
                                 $isLiburMingguan,
@@ -257,7 +257,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                                 $isBdrJadwal,
                                 $jamBatasMasukPerHari[$d] ?? $jamBatasMasuk,
                                 null,
-                                attendance_hari_tercatat($tercatatByKelas ?? [], $dateStr, $kelasSiswaId)
+                                \App\Support\Attendance\Rekap::hariTercatat($tercatatByKelas ?? [], $dateStr, $kelasSiswaId)
                             );
                             $state = $cell['state'];
 
@@ -279,7 +279,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                                 case 'late':
                                     $cntH++;
                                     if ($state === 'late') $cntTL++;
-                                    $isBolos = attendance_rekap_is_bolos($rec, $cell, $dateStr);
+                                    $isBolos = \App\Support\Attendance\Rekap::isBolos($rec, $cell, $dateStr);
                                     if ($isBolos) $cntBolos++;
 
                                     // Hadir fisik di hari BDR tetap dihitung; hari itu masuk

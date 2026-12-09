@@ -88,7 +88,7 @@
         <p style="margin: 0; font-size: 10px;">{{ $setting->alamat_sekolah ?? '' }}</p>
 
         <h4 style="margin-top: 10px;">REKAP PRESENSI HARIAN<br>Periode:
-            {{ buat_tanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}</h4>
+            {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}</h4>
     </div>
 
     <table>
@@ -102,7 +102,7 @@
                 // ── Status libur: satu sumber kebenaran ─────────────────
                 // Libur mingguan dari AttendancePolicy (absensi_setting, nama
                 // hari ternormalisasi) — digabung dengan Status Libur Jadwal
-                // Kerja GTK lewat attendance_is_weekly_holiday() di bawah,
+                // Kerja GTK lewat \App\Support\Attendance\Workday::isWeeklyHoliday() di bawah,
                 // sama seperti Rekap di layar dan PDF.
                 $hariLiburMingguan = \App\Services\AttendancePolicy::hariLiburMingguan();
                 $jadwalKerjaMap = $jadwalKerja ?? [];
@@ -110,7 +110,7 @@
                 $isLiburMingguan = [];
                 foreach (range(1, $daysInMonth) as $d) {
                     $tgl = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
-                    $isLiburMingguan[$d] = attendance_is_weekly_holiday(
+                    $isLiburMingguan[$d] = \App\Support\Attendance\Workday::isWeeklyHoliday(
                         date('D', strtotime($tgl)),
                         (int) date('N', strtotime($tgl)),
                         $jadwalKerjaMap,

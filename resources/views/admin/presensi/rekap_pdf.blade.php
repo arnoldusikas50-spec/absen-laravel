@@ -163,7 +163,7 @@
         <div class="text-center" style="margin-top: 10px;">
             <div class="text-bold" style="font-size: 12px;">REKAP PRESENSI HARIAN</div>
             <div style="font-size: 10px;">Periode:
-                {{ buat_tanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}
+                {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}
             </div>
         </div>
     </div>
@@ -175,7 +175,7 @@
     // Daftar hari libur mingguan diambil dari AttendancePolicy (kolom
     // absensi_setting.hari_libur_mingguan, nama hari ternormalisasi) dan
     // digabung dengan Status Libur Jadwal Kerja GTK lewat
-    // attendance_is_weekly_holiday(), sama seperti Rekap di layar, gate QR,
+    // \App\Support\Attendance\Workday::isWeeklyHoliday(), sama seperti Rekap di layar, gate QR,
     // dan mesin penalty.
     $hariLiburMingguan = \App\Services\AttendancePolicy::hariLiburMingguan();
     $jadwalKerjaMap = $jadwalKerja ?? [];
@@ -186,7 +186,7 @@
     for ($d = 1; $d <= $days; $d++) {
         $tgl = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
         $iso = (int) date('N', strtotime($tgl));
-        $isLiburMingguan[$d] = attendance_is_weekly_holiday(date('D', strtotime($tgl)), $iso, $jadwalKerjaMap, $hariLiburMingguan);
+        $isLiburMingguan[$d] = \App\Support\Attendance\Workday::isWeeklyHoliday(date('D', strtotime($tgl)), $iso, $jadwalKerjaMap, $hariLiburMingguan);
         $labelLibur[$d] = strtoupper($namaHari[$iso] ?? 'LIBUR');
     }
     ?>
@@ -397,7 +397,7 @@
             <div class="text-bold" style="font-size: 13px;">LAMPIRAN KETERANGAN</div>
             <div style="font-size: 10px;">Alasan Dinas, Izin, dan Sakit</div>
             <div style="font-size: 10px;">Periode:
-                {{ buat_tanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}
+                {{ \App\Support\Attendance\IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $bulan, 1, $tahun))) }}
             </div>
         </div>
         <table>

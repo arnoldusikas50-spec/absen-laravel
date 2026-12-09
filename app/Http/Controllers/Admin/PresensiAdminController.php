@@ -9,6 +9,7 @@ use App\Models\DashboardModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
+use App\Support\Attendance\IndonesianDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -159,7 +160,7 @@ class PresensiAdminController extends BaseController
             $absenSetting = $setting;
         }
 
-        $hariSekolah = new HariSekolahService($absenSetting);
+        $hariSekolah = new HariSekolahService;
         $statusHari = $hariSekolah->status($date);
         $isWorkingDay = $statusHari['status'] === HariSekolahService::AKTIF;
         $isHoliday = ! $isWorkingDay;
@@ -435,7 +436,7 @@ class PresensiAdminController extends BaseController
             }
 
             $lateTrend[] = [
-                'month' => buat_tanggal(date('M Y', strtotime($month.'-01'))),
+                'month' => IndonesianDate::buatTanggal(date('M Y', strtotime($month.'-01'))),
                 'total_late' => (int) ($result->total_late ?? 0),
                 'total_menit' => (int) ($result->total_menit ?? 0),
             ];

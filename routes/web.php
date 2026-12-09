@@ -223,8 +223,8 @@ Route::post('admin/poin-siswa/kategori/save', [PoinSiswaController::class, 'save
 Route::post('admin/poin-siswa/kategori/delete', [PoinSiswaController::class, 'deleteKategori'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.kategori.delete.delete_kategori');
 Route::get('admin/poin-siswa/history/{id}', [PoinSiswaController::class, 'getHistory'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.history.get_history');
 Route::post('admin/poin-siswa/sync', [PoinSiswaController::class, 'syncPresensi'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.sync.sync_presensi');
-Route::get('admin/sistem/backup', [BackupController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup.backup_database');
-Route::get('admin/sistem/backup-json', [BackupController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup-json.backup_data_json');
+Route::post('admin/sistem/backup', [BackupController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup.backup_database');
+Route::post('admin/sistem/backup-json', [BackupController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup-json.backup_data_json');
 Route::post('admin/sistem/restore-json', [BackupController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.restore-json.restore_data_json');
 Route::get('auth', [AuthController::class, 'index'])->name('login');
 Route::get('auth/siswa', [AuthController::class, 'siswa'])->name('auth.siswa');
@@ -524,8 +524,8 @@ Route::get('admin/presensi/libur', [LiburController::class, 'holidays'])->middle
 Route::post('admin/presensi/libur/save', [LiburController::class, 'saveHoliday'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.save.save_holiday');
 Route::post('admin/presensi/libur/delete', [LiburController::class, 'deleteHoliday'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.delete.delete_holiday');
 Route::post('admin/presensi/libur/sync', [LiburController::class, 'syncHolidays'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.sync.sync_holidays');
-Route::get('admin/presensi/backup', [BackupController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup.backup_database');
-Route::get('admin/presensi/backup-json', [BackupController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup-json.backup_data_json');
+Route::post('admin/presensi/backup', [BackupController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup.backup_database');
+Route::post('admin/presensi/backup-json', [BackupController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup-json.backup_data_json');
 Route::post('admin/presensi/restore', [BackupController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.restore.restore_data_json');
 Route::get('admin/presensi/denda', [DendaController::class, 'daftarDenda'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.daftar_denda');
 Route::post('admin/presensi/denda/mark-lunas', [DendaController::class, 'markLunas'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.mark-lunas.mark_lunas');
@@ -568,15 +568,13 @@ Route::post('admin/jadwal/delete_mapel', [JadwalController::class, 'delete_mapel
 Route::post('admin/jadwal/delete_jadwal', [JadwalController::class, 'delete_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.delete_jadwal');
 Route::post('admin/jadwal/reformat_jadwal', [JadwalController::class, 'reformat_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.reformat_jadwal');
 Route::post('admin/jadwal/copy_jadwal', [JadwalController::class, 'copy_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.copy_jadwal');
-// Alias pendek lama admin/{manual,lokasi,libur,izin,backup,...} diarahkan
+// Alias pendek lama admin/{manual,lokasi,libur,izin,...} diarahkan
 // ke kanonis admin/presensi/*. Tidak ada view/kode yang memakai alias ini.
 Route::redirect('admin/manual', '/admin/presensi/manual')->name('admin.manual.manual_absen');
 Route::redirect('admin/attendance-status', '/admin/presensi/attendance-status')->name('admin.attendance-status.get_attendance_status');
 Route::redirect('admin/batch-attendance-status', '/admin/presensi/batch-attendance-status')->name('admin.batch-attendance-status.batch_attendance_status');
 Route::redirect('admin/setting', '/admin/presensi/setting')->name('admin.setting');
 Route::redirect('admin/rekap/export', '/admin/presensi/rekap/export')->name('admin.rekap.export.export_rekap');
-Route::redirect('admin/backup', '/admin/presensi/backup')->name('admin.backup.backup_database');
-Route::redirect('admin/backup-json', '/admin/presensi/backup-json')->name('admin.backup-json.backup_data_json');
 Route::redirect('admin/lokasi', '/admin/presensi/lokasi')->name('admin.lokasi.locations');
 Route::redirect('admin/izin', '/admin/presensi/izin')->name('admin.izin.permits');
 Route::redirect('admin/libur', '/admin/presensi/libur')->name('admin.libur.holidays');
@@ -662,8 +660,8 @@ Route::get('cron/dapodik_sync', [CronController::class, 'dapodik_sync'])->middle
 // CATATAN: rute NFC untuk aplikasi Android pindah ke routes/api.php
 
 // CATATAN: rute login bernama 'login' (path /auth) supaya middleware 'auth'
-// bawaan Laravel, RoleMiddleware, dan RestoreRememberLogin menunjuk halaman
-// login yang sama.
+// bawaan Laravel, RoleMiddleware, dan RevalidateAuthenticatedUser menunjuk
+// halaman login yang sama.
 Route::redirect('login', '/auth');
 Route::redirect('presensi/login', '/auth');
 Route::redirect('admin/login', '/auth');

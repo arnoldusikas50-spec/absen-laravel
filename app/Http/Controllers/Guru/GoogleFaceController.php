@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
-use App\Libraries\RememberLogin;
 use App\Models\AttendanceModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\AuthModel;
 use App\Models\LeaveModel;
+use App\Services\FaceDescriptorService;
 use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -196,8 +196,7 @@ class GoogleFaceController extends BaseController
                 return redirect()->to('auth')->with('error', 'Akun Anda ('.e($email).') saat ini dinonaktifkan.');
             }
 
-            // 5. Get Guru Info
-            $guru = $db->table('master_guru')->where('id_user', $user->id)->first();
+            // 5. Resolve role
             $groupName = strtolower(trim((string) ($user->role_name ?? '')));
             if ($groupName === '') {
                 $groupName = ['1' => 'admin', '2' => 'guru', '3' => 'siswa'][(string) $user->group_id] ?? '';
@@ -210,26 +209,14 @@ class GoogleFaceController extends BaseController
                 return redirect()->to('auth')->with('error', 'Akun ini tidak diizinkan login melalui Google.');
             }
 
-            // 6. Login Success — ID sesi baru sebelum data login ditulis.
-            $this->session->regenerate(true);
-
-            $this->session->set([
-                'user_id' => $user->id,
-                'username' => $user->username,
-                'nama' => $user->first_name.($user->last_name ? ' '.$user->last_name : ''),
-                'email' => $user->email ?: $email,
-                'role' => $user->group_id,
-                'role_name' => $groupName,
-                'foto' => $user->foto ?: ($userData['picture'] ?? null),
-                'is_login' => true,
-                'login_variant' => 'staff',
-                'id_guru' => $guru ? $guru->id_guru : 0,
-                'login_provider' => 'google',
-            ]);
-
-            // PWA "tetap login" 30 hari — hanya guru (admin dikecualikan).
-            if ($groupName === 'guru') {
-                RememberLogin::issue((int) $user->id);
+            // 6. Login Success — guard Laravel menangani regenerate ID sesi
+            // (anti session-fixation) dan middleware 'auth'/'role' langsung
+            // mengenali user. Remember-me 30 hari hanya untuk guru.
+            $remember = $groupName === 'guru';
+            auth()->loginUsingId((int) $user->id, $remember);
+            if ($remember) {
+                DB::table('users')->where('id', (int) $user->id)
+                    ->update(['remember_issued_at' => time()]);
             }
 
             if ($groupName === 'admin') {
@@ -289,17 +276,19 @@ class GoogleFaceController extends BaseController
 
             // Pendaftaran pertama (belum punya wajah): langsung aktif agar user baru bisa absen.
             if (! $existingFace) {
+                // Descriptor biometrik disimpan terenkripsi.
+                $encrypted = FaceDescriptorService::encrypt($descriptor);
                 DB::beginTransaction();
                 $db->table('users')
                     ->where('id', $userId)
-                    ->update(['face_descriptor' => $descriptor]);
+                    ->update(['face_descriptor' => $encrypted]);
                 $okUpdate = 1 > 0;
 
                 $okLog = true;
                 if ($okUpdate && Schema::hasTable('face_registration_requests')) {
                     $db->table('face_registration_requests')->insert([
                         'user_id' => $userId,
-                        'face_descriptor' => $descriptor,
+                        'face_descriptor' => $encrypted,
                         'status' => 'approved',
                         'keterangan' => 'Pendaftaran pertama (otomatis)',
                         'created_at' => date('Y-m-d H:i:s'),
@@ -342,7 +331,7 @@ class GoogleFaceController extends BaseController
 
                 $db->table('face_registration_requests')->insert([
                     'user_id' => $userId,
-                    'face_descriptor' => $descriptor,
+                    'face_descriptor' => FaceDescriptorService::encrypt($descriptor),
                     'status' => 'pending',
                     'created_at' => date('Y-m-d H:i:s'),
                     'updated_at' => date('Y-m-d H:i:s'),

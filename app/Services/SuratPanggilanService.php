@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Attendance\Rekap;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
  *     terbit. PDF yang dicetak ulang bertahun-tahun kemudian harus menampilkan
  *     angka yang sama seperti waktu surat dibuat, bukan angka hari ini.
  *
- * Hitungan alpha memakai attendance_rekap_day_cell() — fungsi yang sama yang
+ * Hitungan alpha memakai \App\Support\Attendance\Rekap::dayCell() — fungsi yang sama yang
  * mengisi tabel rekap siswa (`PresensiSiswa::getRekapBulananData()`) dan yang
  * menilai denda siswa (`SiswaDendaService`). Karena satu penilai untuk
  * bertiga, hari libur, hari BDR kelas itu, dan hari yang presensinya belum
@@ -125,7 +126,7 @@ class SuratPanggilanService
      * Satu query untuk seluruh siswa, bukan satu query per siswa — dengan
      * 400 siswa, pendekatan per-siswa berarti 400 query per evaluasi cron.
      *
-     * Penilainya attendance_rekap_day_cell(), fungsi yang sama yang mengisi
+     * Penilainya \App\Support\Attendance\Rekap::dayCell(), fungsi yang sama yang mengisi
      * tabel rekap siswa dan yang menagih denda siswa. Hanya dengan begitu
      * surat tidak bisa memanggil orang tua untuk hari yang di layar sekolah
      * tampil hadir — dan sebaliknya.
@@ -309,7 +310,7 @@ class SuratPanggilanService
 
                 $rec = $tanggalMap[$tgl] ?? null;
 
-                $sel = attendance_rekap_day_cell(
+                $sel = Rekap::dayCell(
                     $rec,
                     $tgl,
                     false,
@@ -317,7 +318,7 @@ class SuratPanggilanService
                     $idKelasSiswa > 0 && isset($bdrKelas[$tgl][$idKelasSiswa]),
                     self::batasMasuk($tgl, $ctx),
                     $hariIni,
-                    attendance_hari_tercatat($tercatat, $tgl, $idKelasSiswa > 0 ? $idKelasSiswa : null)
+                    Rekap::hariTercatat($tercatat, $tgl, $idKelasSiswa > 0 ? $idKelasSiswa : null)
                 );
 
                 if ($sel['state'] === 'no_data') {

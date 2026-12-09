@@ -151,7 +151,7 @@
                 <label for="fTahun" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Tahun</label>
                 <select id="fTahun" name="tahun"
                     class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
-                    @for ($y = (int) date('Y'); $y >= attendance_tahun_tertua(); $y--)
+                    @for ($y = (int) date('Y'); $y >= \App\Support\Attendance\Workday::tahunTertua(); $y--)
                         <option value="{{ $y }}" @selected($y === (int) $tahun)>{{ $y }}</option>
                     @endfor
                 </select>

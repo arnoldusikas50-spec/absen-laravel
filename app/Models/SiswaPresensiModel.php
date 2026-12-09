@@ -247,7 +247,7 @@ class SiswaPresensiModel extends Model
             ->where('ps.id_kelas', $idKelas)
             ->where('ps.tgl', $tgl);
         $this->filterSiswaAktif($b, 'ms');
-        $row = $b->get()->first();
+        $row = $b->first();
 
         return $row ?? (object) [
             'hadir' => 0, 'sakit' => 0, 'izin' => 0,
