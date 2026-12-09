@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, ctype, json, bcmath, sqlite3, pdo_sqlite, zip
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Check code style (Pint)
+        run: vendor/bin/pint --test --format agent app tests config routes database bootstrap/app.php
+
+      - name: Prepare testing environment (SQLite in-memory)
+        run: |
+          cp .env.testing.example .env.testing
+          php artisan key:generate --env=testing --no-interaction
+          php artisan config:clear
+
+      - name: Run tests
+        run: php artisan test --compact
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: npm run build

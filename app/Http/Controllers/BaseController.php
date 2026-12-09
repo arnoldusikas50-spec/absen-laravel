@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuthModel;
 use App\Support\RequestValidation;
 use App\Support\ResponseBuilder;
 use App\Support\SessionStore;
-
-use App\Models\AuthModel;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;

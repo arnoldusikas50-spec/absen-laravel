@@ -57,6 +57,32 @@ Tambahkan satu baris crontab berikut agar scheduler Laravel berjalan:
 
 Semua jadwal cron didefinisikan di `routes/console.php` dengan timezone `Asia/Makassar`.
 
+Endpoint HTTP `/cron/*` hanya untuk pemanggil eksternal dengan header `Authorization: Bearer <CRON_SECRET_KEY>` (bukan `?key=` di URL). Bila `CRON_SECRET_KEY` kosong, semua endpoint HTTP tersebut menolak request.
+
+## Antrian notifikasi
+
+Notifikasi keterlambatan check-in dapat dikirim lewat antrian agar scan presensi tidak menunggu gateway WhatsApp/Telegram:
+
+```bash
+NOTIFICATION_QUEUE_ENABLED=true
+php artisan queue:work
+```
+
+Jalankan `queue:work` sebagai proses latar (supervisor/systemd). Bila flag nonaktif, notifikasi dikirim langsung seperti sebelumnya.
+
+## Menjalankan test
+
+Test **wajib** memakai SQLite in-memory dan tidak pernah boleh menyentuh database sekolah:
+
+```bash
+cp .env.testing.example .env.testing
+php artisan key:generate --env=testing
+php artisan config:clear
+php artisan test
+```
+
+`tests/TestCase.php` akan menggagalkan test bila konfigurasi database bukan `sqlite` `:memory:`.
+
 ## Dokumentasi
 
 Panduan operasional untuk admin, guru, piket, kepala sekolah, dan siswa ada di `docs/PANDUAN-PENGGUNAAN.md`.

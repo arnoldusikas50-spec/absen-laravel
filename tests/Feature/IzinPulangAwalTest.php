@@ -145,6 +145,19 @@ class IzinPulangAwalTest extends TestCase
         $this->assertStringNotContainsString('Pulang Awal', (string) $row->keterangan_denda);
     }
 
+    public function test_reject_dengan_alasan_terlalu_panjang_ditolak_form_request(): void
+    {
+        $id = $this->buatBarisPending();
+
+        $response = $this->actingAs(User::find($this->adminId))
+            ->postJson(route('admin.presensi.izin-pulang.reject', $id), [
+                'alasan' => str_repeat('a', 501),
+            ]);
+
+        $response->assertStatus(422)->assertJson(['status' => false]);
+        $this->assertSame('pending', DB::table('absensi_harian')->where('id', $id)->value('izin_pulang_status'));
+    }
+
     public function test_guru_tidak_bisa_memproses_izin_pulang_awal(): void
     {
         $id = $this->buatBarisPending();

@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaForge;
-
 use App\Models\AttendanceModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\AuditLogModel;
@@ -21,6 +19,7 @@ use App\Services\SiswaDendaService;
 use App\Services\SiswaPoinService;
 use App\Services\SuratPanggilanService;
 use App\Services\SuratTeguranService;
+use App\Support\SchemaForge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;

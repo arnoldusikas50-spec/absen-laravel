@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
+use App\Jobs\NotifyLateCheckinJob;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\RememberLogin;
@@ -1283,7 +1284,7 @@ class AttendanceController extends BaseController
             // Notifikasi keterlambatan ke grup/channel (best-effort, jangan gagalkan check-in)
             if ($isLate) {
                 try {
-                    (new NotificationService)->notifyLateCheckin(
+                    NotifyLateCheckinJob::send(
                         $namaGuruLengkap !== '' ? $namaGuruLengkap : ('User '.$userId),
                         substr((string) ($recordedTime ?? date('Y-m-d H:i:s')), 11, 5),
                         (int) $telatMenit,
@@ -4131,7 +4132,7 @@ class AttendanceController extends BaseController
                 try {
                     $guruQr = $db->table('master_guru')->select('nama_guru')->where('id_user', $userId)->first();
                     $namaQr = $guruQr->nama_guru ?? ('User '.$userId);
-                    (new NotificationService)->notifyLateCheckin(
+                    NotifyLateCheckinJob::send(
                         $namaQr,
                         date('H:i'),
                         (int) $bridge['telat_menit'],

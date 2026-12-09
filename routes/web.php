@@ -46,7 +46,7 @@ Route::get('/', [AuthController::class, 'index'])->name('home');
 Route::get('qr/{any}', [AttendanceController::class, 'qrPage'])->name('qr.qr_page');
 Route::get('healthz', [HealthController::class, 'index'])->name('healthz.index');
 Route::get('presensi/ranking', [AttendanceController::class, 'ranking'])->middleware(['auth', 'role:guru'])->name('presensi.ranking');
-Route::post('presensi/auth', [AttendanceController::class, 'loginAuth'])->name('presensi.auth.login_auth');
+Route::post('presensi/auth', [AttendanceController::class, 'loginAuth'])->middleware('throttle:login')->name('presensi.auth.login_auth');
 Route::get('presensi/logout', [AttendanceController::class, 'logoutApp'])->middleware(['auth'])->name('presensi.logout.logout_app');
 Route::get('presensi/google', [AttendanceController::class, 'google'])->name('presensi.google');
 Route::get('presensi/google-callback', [AttendanceController::class, 'googleCallback'])->name('presensi.google-callback.google_callback');
@@ -214,12 +214,12 @@ Route::post('admin/poin-siswa/kategori/save', [PoinSiswaController::class, 'save
 Route::post('admin/poin-siswa/kategori/delete', [PoinSiswaController::class, 'deleteKategori'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.kategori.delete.delete_kategori');
 Route::get('admin/poin-siswa/history/{id}', [PoinSiswaController::class, 'getHistory'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.history.get_history');
 Route::post('admin/poin-siswa/sync', [PoinSiswaController::class, 'syncPresensi'])->middleware(['auth', 'role:admin'])->name('admin.poin-siswa.sync.sync_presensi');
-Route::get('admin/sistem/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin'])->name('admin.sistem.backup.backup_database');
-Route::get('admin/sistem/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin'])->name('admin.sistem.backup-json.backup_data_json');
-Route::post('admin/sistem/restore-json', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin'])->name('admin.sistem.restore-json.restore_data_json');
+Route::get('admin/sistem/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup.backup_database');
+Route::get('admin/sistem/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.backup-json.backup_data_json');
+Route::post('admin/sistem/restore-json', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.sistem.restore-json.restore_data_json');
 Route::get('auth', [AuthController::class, 'index'])->name('login');
 Route::get('auth/siswa', [AuthController::class, 'siswa'])->name('auth.siswa');
-Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout.2');
 Route::get('dashboard/checkTokenJadwal', [DashboardController::class, 'checkTokenJadwal'])->middleware(['auth', 'role:admin'])->name('dashboard.checkTokenJadwal.check_token_jadwal');
 Route::post('dashboard/gantitahun', [DashboardController::class, 'gantiTahun'])->middleware(['auth', 'role:admin'])->name('dashboard.gantitahun.ganti_tahun');
@@ -306,13 +306,13 @@ Route::get('admin/presensi/kiosk', [PresensiSiswaQrController::class, 'kioskRfid
 
 Route::get('scanner', [PresensiSiswaQrController::class, 'desktop'])->name('scanner.desktop');
 Route::get('scanner/{id}', [PresensiSiswaQrController::class, 'desktop'])->whereNumber('id')->name('scanner.desktop.2');
-Route::post('scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->withoutMiddleware([PreventRequestForgery::class])->name('scanner.scan.scan_qr');
+Route::post('scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware('throttle:scan')->withoutMiddleware([PreventRequestForgery::class])->name('scanner.scan.scan_qr');
 Route::get('scanner/history', [PresensiSiswaQrController::class, 'getHistory'])->name('scanner.history.get_history');
 Route::post('scanner', [PresensiSiswaQrController::class, 'unlockKiosk'])->name('scanner.unlock_kiosk');
 Route::post('scanner/{id}', [PresensiSiswaQrController::class, 'unlockKiosk'])->whereNumber('id')->name('scanner.unlock_kiosk.2');
 Route::get('admin/presensi/siswa/scanner', [PresensiSiswaQrController::class, 'desktop'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.desktop');
 Route::get('admin/presensi/siswa/scanner/{id}', [PresensiSiswaQrController::class, 'desktop'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.desktop.2');
-Route::post('admin/presensi/siswa/scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:admin'])->withoutMiddleware([PreventRequestForgery::class])->name('admin.presensi.siswa.scanner.scan.scan_qr');
+Route::post('admin/presensi/siswa/scanner/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:admin', 'throttle:scan'])->withoutMiddleware([PreventRequestForgery::class])->name('admin.presensi.siswa.scanner.scan.scan_qr');
 Route::get('admin/presensi/siswa/scanner/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.scanner.history.get_history');
 Route::get('admin/presensi/siswa/kartu', [KartuSiswaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.kartu.index');
 Route::get('admin/presensi/siswa/kartu/cetak', [KartuSiswaController::class, 'cetak'])->middleware(['auth', 'role:admin'])->name('admin.presensi.siswa.kartu.cetak');
@@ -375,12 +375,12 @@ Route::post('datatahun/hapussemester', [DatatahunController::class, 'hapusSemest
 Route::get('settings', [SettingsController::class, 'index'])->middleware(['auth', 'role:admin'])->name('settings.index');
 Route::post('settings', [SettingsController::class, 'saveSetting'])->middleware(['auth', 'role:admin'])->name('settings.index.2');
 Route::get('settings/dbManager', [SettingsController::class, 'dbManager'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.db_manager');
-Route::post('settings/dbManager/backupdb', [SettingsController::class, 'backupDb'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.backupdb.backup_db');
-Route::post('settings/dbManager/backupdata', [SettingsController::class, 'backupData'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.backupdata.backup_data');
-Route::post('settings/dbManager/del_backup', [SettingsController::class, 'delBackup'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.del_backup');
-Route::post('settings/dbManager/hapusbackup', [SettingsController::class, 'hapusBackup'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.hapusbackup.hapus_backup');
-Route::post('settings/dbManager/restore', [SettingsController::class, 'restore'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.restore');
-Route::get('settings/dbManager/download', [SettingsController::class, 'downloadBackup'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.download.download_backup');
+Route::post('settings/dbManager/backupdb', [SettingsController::class, 'backupDb'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.backupdb.backup_db');
+Route::post('settings/dbManager/backupdata', [SettingsController::class, 'backupData'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.backupdata.backup_data');
+Route::post('settings/dbManager/del_backup', [SettingsController::class, 'delBackup'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.del_backup');
+Route::post('settings/dbManager/hapusbackup', [SettingsController::class, 'hapusBackup'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.hapusbackup.hapus_backup');
+Route::post('settings/dbManager/restore', [SettingsController::class, 'restore'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.restore');
+Route::get('settings/dbManager/download', [SettingsController::class, 'downloadBackup'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('settings.dbManager.download.download_backup');
 Route::post('settings/uploadFile/{segment}', [SettingsController::class, 'uploadFile'])->middleware(['auth', 'role:admin'])->name('settings.uploadFile.upload_file');
 Route::post('settings/deleteFile', [SettingsController::class, 'deleteFile'])->middleware(['auth', 'role:admin'])->name('settings.deleteFile.delete_file');
 Route::post('settings/saveSetting', [SettingsController::class, 'saveSetting'])->middleware(['auth', 'role:admin'])->name('settings.saveSetting.save_setting');
@@ -514,9 +514,9 @@ Route::get('admin/presensi/libur', [PresensiAdminController::class, 'holidays'])
 Route::post('admin/presensi/libur/save', [PresensiAdminController::class, 'saveHoliday'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.save.save_holiday');
 Route::post('admin/presensi/libur/delete', [PresensiAdminController::class, 'deleteHoliday'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.delete.delete_holiday');
 Route::post('admin/presensi/libur/sync', [PresensiAdminController::class, 'syncHolidays'])->middleware(['auth', 'role:admin'])->name('admin.presensi.libur.sync.sync_holidays');
-Route::get('admin/presensi/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin'])->name('admin.presensi.backup.backup_database');
-Route::get('admin/presensi/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin'])->name('admin.presensi.backup-json.backup_data_json');
-Route::post('admin/presensi/restore', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin'])->name('admin.presensi.restore.restore_data_json');
+Route::get('admin/presensi/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup.backup_database');
+Route::get('admin/presensi/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.backup-json.backup_data_json');
+Route::post('admin/presensi/restore', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.presensi.restore.restore_data_json');
 Route::get('admin/presensi/denda', [PresensiAdminController::class, 'daftarDenda'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.daftar_denda');
 Route::post('admin/presensi/denda/mark-lunas', [PresensiAdminController::class, 'markLunas'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.mark-lunas.mark_lunas');
 Route::post('admin/presensi/denda/batal-lunas', [PresensiAdminController::class, 'batalLunas'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.batal-lunas.batal_lunas');
@@ -535,17 +535,22 @@ Route::post('admin/presensi/whatsapp/verify', [PresensiAdminController::class, '
 Route::get('admin/presensi/notifikasi-status', [PresensiAdminController::class, 'notifikasiStatus'])->middleware(['auth', 'role:admin'])->name('admin.presensi.notifikasi-status.notifikasi_status');
 Route::get('admin/presensi/notif-config', [PresensiAdminController::class, 'notifConfig'])->middleware(['auth', 'role:admin'])->name('admin.presensi.notif-config.notif_config');
 Route::post('admin/presensi/notif-config/save', [PresensiAdminController::class, 'saveNotifConfig'])->middleware(['auth', 'role:admin'])->name('admin.presensi.notif-config.save.save_notif_config');
-Route::get('cron/daily', [CronJobController::class, 'dailyProcess'])->name('cron.daily.daily_process');
-Route::get('cron/mark-alpha', [CronJobController::class, 'markAlpha'])->name('cron.mark-alpha.mark_alpha');
-Route::get('cron/poin-siswa', [CronJobController::class, 'poinSiswa'])->name('cron.poin-siswa.poin_siswa');
-Route::get('cron/rekap-piket', [CronJobController::class, 'rekapPiket'])->name('cron.rekap-piket.rekap_piket');
-Route::get('cron/semester-recap', [CronJobController::class, 'semesterRecap'])->name('cron.semester-recap.semester_recap');
-Route::get('cron/weekly-denda', [CronJobController::class, 'weeklyDendaRecap'])->name('cron.weekly-denda.weekly_denda_recap');
-Route::get('cron/monthly-pdf', [CronJobController::class, 'monthlyPdf'])->name('cron.monthly-pdf.monthly_pdf');
-Route::get('cron/ucapan-pagi', [CronJobController::class, 'ucapanPagi'])->name('cron.ucapan-pagi.ucapan_pagi');
-Route::get('cron/ucapan-sore', [CronJobController::class, 'ucapanSore'])->name('cron.ucapan-sore.ucapan_sore');
-Route::get('cron/apel-kesadaran', [CronJobController::class, 'apelKesadaran'])->name('cron.apel-kesadaran.apel_kesadaran');
-Route::get('cron/ulang-tahun', [CronJobController::class, 'ulangTahun'])->name('cron.ulang-tahun.ulang_tahun');
+// Endpoint HTTP cron hanya untuk server eksternal dengan CRON_SECRET_KEY
+// (fail-closed di CronJobController::validateKey). Jalur utama tetap
+// scheduler Laravel (`cron:run` di routes/console.php).
+Route::middleware('throttle:cron')->prefix('cron')->group(function (): void {
+    Route::get('daily', [CronJobController::class, 'dailyProcess'])->name('cron.daily.daily_process');
+    Route::get('mark-alpha', [CronJobController::class, 'markAlpha'])->name('cron.mark-alpha.mark_alpha');
+    Route::get('poin-siswa', [CronJobController::class, 'poinSiswa'])->name('cron.poin-siswa.poin_siswa');
+    Route::get('rekap-piket', [CronJobController::class, 'rekapPiket'])->name('cron.rekap-piket.rekap_piket');
+    Route::get('semester-recap', [CronJobController::class, 'semesterRecap'])->name('cron.semester-recap.semester_recap');
+    Route::get('weekly-denda', [CronJobController::class, 'weeklyDendaRecap'])->name('cron.weekly-denda.weekly_denda_recap');
+    Route::get('monthly-pdf', [CronJobController::class, 'monthlyPdf'])->name('cron.monthly-pdf.monthly_pdf');
+    Route::get('ucapan-pagi', [CronJobController::class, 'ucapanPagi'])->name('cron.ucapan-pagi.ucapan_pagi');
+    Route::get('ucapan-sore', [CronJobController::class, 'ucapanSore'])->name('cron.ucapan-sore.ucapan_sore');
+    Route::get('apel-kesadaran', [CronJobController::class, 'apelKesadaran'])->name('cron.apel-kesadaran.apel_kesadaran');
+    Route::get('ulang-tahun', [CronJobController::class, 'ulangTahun'])->name('cron.ulang-tahun.ulang_tahun');
+});
 Route::get('admin/jadwal/get_jadwal/{any}', [JadwalController::class, 'get_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.get_jadwal');
 Route::post('admin/jadwal/save_setting', [JadwalController::class, 'save_setting'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.save_setting');
 Route::post('admin/jadwal/save_mapel_slot', [JadwalController::class, 'save_mapel_slot'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.save_mapel_slot');
@@ -562,9 +567,9 @@ Route::get('admin/batch-attendance-status', [PresensiAdminController::class, 'ba
 Route::get('admin/setting', [PresensiAdminController::class, 'setting'])->middleware(['auth', 'role:admin'])->name('admin.setting');
 Route::post('admin/setting/save', [PresensiAdminController::class, 'saveSetting'])->middleware(['auth', 'role:admin'])->name('admin.setting.save.save_setting');
 Route::get('admin/rekap/export', [PresensiAdminController::class, 'exportRekap'])->middleware(['auth', 'role:admin'])->name('admin.rekap.export.export_rekap');
-Route::get('admin/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin'])->name('admin.backup.backup_database');
-Route::get('admin/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin'])->name('admin.backup-json.backup_data_json');
-Route::post('admin/restore', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin'])->name('admin.restore.restore_data_json');
+Route::get('admin/backup', [PresensiAdminController::class, 'backupDatabase'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.backup.backup_database');
+Route::get('admin/backup-json', [PresensiAdminController::class, 'backupDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.backup-json.backup_data_json');
+Route::post('admin/restore', [PresensiAdminController::class, 'restoreDataJson'])->middleware(['auth', 'role:admin', 'throttle:admin-sensitive'])->name('admin.restore.restore_data_json');
 Route::get('admin/lokasi', [PresensiAdminController::class, 'locations'])->middleware(['auth', 'role:admin'])->name('admin.lokasi.locations');
 Route::post('admin/lokasi/save', [PresensiAdminController::class, 'saveLocation'])->middleware(['auth', 'role:admin'])->name('admin.lokasi.save.save_location');
 Route::post('admin/lokasi/utama', [PresensiAdminController::class, 'setLocationUtama'])->middleware(['auth', 'role:admin'])->name('admin.lokasi.utama.set_location_utama');
@@ -593,11 +598,11 @@ Route::post('datajurusan/delete', [DatajurusanController::class, 'delete'])->mid
 Route::get('datajurusan/get_data/{id}', [DatajurusanController::class, 'get_data'])->middleware(['auth', 'role:admin'])->name('datajurusan.get_data');
 Route::get('guru/presensi-siswa', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.index');
 Route::get('guru/presensi-siswa/kelas/{id}', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.kelas.index');
-Route::post('guru/presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([PreventRequestForgery::class])->name('guru.presensi-siswa.scan.scan_qr');
+Route::post('guru/presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin', 'throttle:scan'])->withoutMiddleware([PreventRequestForgery::class])->name('guru.presensi-siswa.scan.scan_qr');
 Route::get('guru/presensi-siswa/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:guru,admin'])->name('guru.presensi-siswa.history.get_history');
 Route::get('presensi-siswa', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.index');
 Route::get('presensi-siswa/kelas/{id}', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.kelas.index');
-Route::post('presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin'])->withoutMiddleware([PreventRequestForgery::class])->name('presensi-siswa.scan.scan_qr');
+Route::post('presensi-siswa/scan', [PresensiSiswaQrController::class, 'scanQr'])->middleware(['auth', 'role:guru,admin', 'throttle:scan'])->withoutMiddleware([PreventRequestForgery::class])->name('presensi-siswa.scan.scan_qr');
 Route::get('presensi-siswa/history', [PresensiSiswaQrController::class, 'getHistory'])->middleware(['auth', 'role:guru,admin'])->name('presensi-siswa.history.get_history');
 Route::get('siswa/presensi', [PresensiController::class, 'index'])->middleware(['auth', 'role:siswa'])->name('siswa.presensi.index');
 Route::get('siswa/presensi/history', [PresensiController::class, 'history'])->middleware(['auth', 'role:siswa'])->name('siswa.presensi.history');
@@ -653,7 +658,7 @@ Route::post('admin/integrasi/dapodik/saveSettings', [DapodikController::class, '
 Route::post('admin/integrasi/dapodik/testConnection', [DapodikController::class, 'testConnection'])->middleware(['auth', 'role:admin'])->name('admin.integrasi.dapodik.testConnection.test_connection');
 Route::post('admin/integrasi/dapodik/syncApi', [DapodikController::class, 'syncApi'])->middleware(['auth', 'role:admin'])->name('admin.integrasi.dapodik.syncApi.sync_api');
 Route::post('admin/integrasi/dapodik/clearLogs', [DapodikController::class, 'clearLogs'])->middleware(['auth', 'role:admin'])->name('admin.integrasi.dapodik.clearLogs.clear_logs');
-Route::get('cron/dapodik_sync', [CronController::class, 'dapodik_sync'])->name('cron.dapodik_sync');
+Route::get('cron/dapodik_sync', [CronController::class, 'dapodik_sync'])->middleware('throttle:cron')->name('cron.dapodik_sync');
 
 // CATATAN: rute NFC untuk aplikasi Android pindah ke routes/api.php
 

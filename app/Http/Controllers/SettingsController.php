@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaForge;
-
 use App\Http\Controllers\Admin\PresensiAdminController;
 use App\Libraries\SuratNomor;
 use App\Libraries\Theme;
@@ -11,6 +9,7 @@ use App\Models\AttendanceLocationModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\LogModel;
 use App\Services\OpenWAService;
+use App\Support\SchemaForge;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

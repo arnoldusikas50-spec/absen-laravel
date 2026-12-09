@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaForge;
-
 use App\Libraries\TelegramLink;
 use App\Libraries\WhatsAppLink;
 use App\Models\DashboardModel;
@@ -13,6 +11,7 @@ use App\Models\JabatanGuruModel;
 use App\Models\LogModel;
 use App\Models\MasterModel;
 use App\Models\UserNotifikasiModel;
+use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;

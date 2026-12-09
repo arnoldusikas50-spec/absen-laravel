@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyLateCheckinJob;
 use App\Models\AttendanceSettingModel;
 use App\Models\NfcScanLogModel;
 use Illuminate\Support\Facades\DB;
@@ -174,7 +175,7 @@ class NfcAttendanceService
         // 8. Kirim notifikasi (jika telat)
         if ($berhasil && ! empty($result['telat_menit']) && $result['telat_menit'] > 0) {
             try {
-                (new NotificationService)->notifyLateCheckin($nama, $jam, $result['telat_menit'], $userId);
+                NotifyLateCheckinJob::send($nama, $jam, (int) $result['telat_menit'], $userId);
             } catch (\Throwable $e) {
                 Log::error('[NfcAttendanceService] Notifikasi gagal: '.$e->getMessage());
             }

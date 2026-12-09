@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\DB;
 
@@ -75,24 +76,74 @@ class User extends Authenticatable
         ];
     }
 
+    /** Hasil accessor role di-memoize per instance: tanpa ini, setiap akses
+     *  `$user->role_name` (middleware, Blade, loop daftar guru) menjalankan
+     *  satu query baru. Ubah grup user hanya berlaku setelah model di-refresh. */
+    private ?int $cachedRoleGroupId = null;
+
+    private bool $roleGroupIdResolved = false;
+
+    private ?string $cachedRoleName = null;
+
+    private bool $roleNameResolved = false;
+
+    /**
+     * Grup user (admin/guru/siswa) via pivot users_groups.
+     * Pakai eager loading `User::with('groups')` untuk daftar user agar
+     * accessor di bawah tidak menembakkan query per baris.
+     */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Group::class,
+            'users_groups',
+            'user_id',
+            'group_id',
+        );
+    }
+
     protected function role(): Attribute
     {
         return Attribute::get(function (): ?int {
-            $groupId = DB::table('users_groups')
-                ->where('user_id', $this->getKey())
-                ->value('group_id');
+            if ($this->relationLoaded('groups')) {
+                $group = $this->groups->first();
 
-            return $groupId === null ? null : (int) $groupId;
+                return $group === null ? null : (int) $group->getKey();
+            }
+
+            if (! $this->roleGroupIdResolved) {
+                $groupId = DB::table('users_groups')
+                    ->where('user_id', $this->getKey())
+                    ->value('group_id');
+
+                $this->cachedRoleGroupId = $groupId === null ? null : (int) $groupId;
+                $this->roleGroupIdResolved = true;
+            }
+
+            return $this->cachedRoleGroupId;
         });
     }
 
     protected function roleName(): Attribute
     {
         return Attribute::get(function (): ?string {
-            return DB::table('groups')
-                ->join('users_groups', 'groups.id', '=', 'users_groups.group_id')
-                ->where('users_groups.user_id', $this->getKey())
-                ->value('groups.name');
+            if ($this->relationLoaded('groups')) {
+                $group = $this->groups->first();
+
+                return $group === null ? null : (string) $group->name;
+            }
+
+            if (! $this->roleNameResolved) {
+                $name = DB::table('groups')
+                    ->join('users_groups', 'groups.id', '=', 'users_groups.group_id')
+                    ->where('users_groups.user_id', $this->getKey())
+                    ->value('groups.name');
+
+                $this->cachedRoleName = $name === null ? null : (string) $name;
+                $this->roleNameResolved = true;
+            }
+
+            return $this->cachedRoleName;
         });
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Api\TelegramBotController;
 use App\Http\Controllers\BaseController;
 use App\Http\Controllers\CronJobController;
+use App\Http\Requests\Admin\RejectIzinPulangRequest;
 use App\Libraries\CetakGambar;
 use App\Libraries\QrToken;
 use App\Libraries\SuratNomor;
@@ -8069,14 +8070,12 @@ class PresensiAdminController extends BaseController
      * Tolak klaim izin pulang awal: penalti pulang awal yang ditahan selama
      * 'pending' langsung diterapkan (denda + poin negatif, cap bulanan).
      */
-    public function rejectIzinPulang($id)
+    public function rejectIzinPulang(RejectIzinPulangRequest $request, $id)
     {
-        if (! $this->isAdmin()) {
-            return $this->respond(false, 'Akses ditolak', null, null, 403);
-        }
-
+        // Otorisasi admin + validasi alasan ditangani RejectIzinPulangRequest
+        // sebelum method ini dipanggil (lihat app/Http/Requests/Admin).
         $this->patchAbsensiHarianTable();
-        $alasan = (string) ($this->request->input('alasan') ?? '');
+        $alasan = (string) ($request->validated()['alasan'] ?? '');
         $result = (new IzinPulangService)->reject((int) $id, (int) $this->getUserId(), $alasan, true);
 
         return $this->respond($result['status'], $result['message'], null, null, $result['code']);
