@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB; // Added for Data Manipulation
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 // For Logging
 
@@ -182,12 +183,12 @@ class GuruController extends BaseController
                 if (! $file->isValid() || false /* was: $file->hasMoved() */) {
                     continue;
                 }
-                $uploadPath = public_path().'/'.'uploads/users/'.$user->id.'/documents/';
-                if (! is_dir($uploadPath)) {
-                    @mkdir($uploadPath, 0775, true);
-                }
                 $newName = $file->hashName();
-                if (! $file->move($uploadPath, $newName)) {
+                // Dokumen pribadi (KTP/KK/sertifikat) ke disk private.
+                // Path logis di database tetap format lama
+                // (uploads/users/{id}/documents/{nama}) agar file lama dan
+                // baru sama-sama terbaca lewat resolveDokumenGuruPath().
+                if (Storage::disk('private')->putFileAs('documents/users/'.$user->id, $file, $newName) === false) {
                     $gagalMove[] = $key;
 
                     continue;
@@ -545,9 +546,8 @@ class GuruController extends BaseController
                 break;
             }
         }
-        $ownDir = realpath(public_path().'/'.'uploads/users/'.$user->id);
-        $target = realpath(public_path().'/'.$src);
-        if ($terdaftar && $ownDir !== false && $target !== false && str_starts_with($target, $ownDir.DIRECTORY_SEPARATOR)) {
+        $target = $this->resolveDokumenGuruPath(is_string($src) ? $src : null, (int) $user->id);
+        if ($terdaftar && $target !== null) {
             @unlink($target);
         }
 
@@ -574,5 +574,40 @@ class GuruController extends BaseController
         $this->updateMasterData('master_guru', ['dokumen' => json_encode($newDokumen)], 'id_guru', $guru->id_guru);
 
         return $this->response->json(['status' => true, 'dokumen' => $newDokumen]);
+    }
+
+    /**
+     * Sajikan dokumen guru (KTP/KK/sertifikat) lewat controller.
+     *
+     * File baru berada di disk private; file lama masih di public uploads
+     * dan kini juga hanya bisa diakses lewat sini. Guru hanya boleh melihat
+     * dokumen miliknya sendiri; admin boleh melihat semua.
+     */
+    public function showDokumen(int $userId, string $filename)
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $isAdmin = strtolower((string) ($user->role_name ?? '')) === 'admin'
+            || (int) ($user->role ?? 0) === 1;
+
+        if (! $isAdmin && (int) $user->getAuthIdentifier() !== $userId) {
+            abort(403);
+        }
+
+        $path = $this->resolveDokumenGuruPath(
+            'uploads/users/'.$userId.'/documents/'.basename($filename),
+        );
+
+        if ($path === null) {
+            abort(404);
+        }
+
+        return response()->file($path, [
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

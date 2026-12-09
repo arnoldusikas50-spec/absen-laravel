@@ -251,11 +251,11 @@
     <x-ui.card body-class="p-0" title="Rekap Kehadiran {{ $labelPeriode }}" icon="bi-table" tone="emerald"
         subtitle="Tabel rekap harian seluruh guru aktif pada periode terpilih.">
         <x-slot:actions>
-            <a href="{{ url('admin/absensi/rekap/export?bulan=' . $bulanInt . '&tahun=' . $tahunInt) }}" target="_blank"
+            <a href="{{ url('admin/presensi/rekap/export?bulan=' . $bulanInt . '&tahun=' . $tahunInt) }}" target="_blank"
                 class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 no-underline transition-colors hover:bg-emerald-100 print:hidden">
                 <i class="bi bi-file-earmark-excel"></i> Excel
             </a>
-            <a href="{{ url('admin/absensi/rekap/pdf?bulan=' . $bulanInt . '&tahun=' . $tahunInt) }}" target="_blank"
+            <a href="{{ url('admin/presensi/rekap/pdf?bulan=' . $bulanInt . '&tahun=' . $tahunInt) }}" target="_blank"
                 class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 no-underline transition-colors hover:bg-rose-100 print:hidden">
                 <i class="bi bi-file-earmark-pdf"></i> PDF
             </a>

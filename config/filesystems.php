@@ -38,6 +38,17 @@ return [
             'report' => false,
         ],
 
+        // Dokumen pribadi guru (KTP/KK/sertifikat): TIDAK boleh disajikan
+        // langsung oleh framework. Penyajian hanya lewat
+        // GuruController@showDokumen yang terautentikasi.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

@@ -19,7 +19,7 @@ if (! function_exists('isActive')) {
         if ($cur === $lnk) {
             return true;
         }
-        if ($lnk === 'settings' && in_array($cur, ['admin/presensi/setting', 'admin/setting', 'setting', 'settings'])) {
+        if ($lnk === 'settings' && in_array($cur, ['admin/presensi/setting', 'setting', 'settings'])) {
             return true;
         }
         if ($lnk === 'dashboard') {

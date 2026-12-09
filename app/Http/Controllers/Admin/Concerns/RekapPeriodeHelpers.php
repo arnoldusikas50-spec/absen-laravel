@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Concerns;
+
+/**
+ * Helper periode rekap bersama modul presensi umum dan denda.
+ */
+trait RekapPeriodeHelpers
+{
+    /**
+     * Periode (bulan, tahun) untuk halaman rekap.
+     *
+     * Tanpa validasi, `?bulan=13` lolos ke MONTH(tgl) sebagai angka liar dan
+     * `sprintf('%04d-%02d-01')` melepas '2026-13-01' yang tidak dapat dibaca
+     * strtotime — rentang tanggal rekap lalu jatuh ke 1970/Januari tahun
+     * berikutnya dan kolom bulanan bergeser. Nilai tidak valid dikembalikan ke
+     * periode berjalan (sama seperti default halaman), bukan ditolak, supaya
+     * tautan lama tetap terbuka.
+     *
+     * @return array{int,int}
+     */
+    private function periodeRekap($bulan, $tahun): array
+    {
+        $b = (int) $bulan;
+        $y = (int) $tahun;
+
+        if ($b < 1 || $b > 12) {
+            $b = (int) date('n');
+        }
+        if ($y < 2000 || $y > (int) date('Y') + 1) {
+            $y = (int) date('Y');
+        }
+
+        return [$b, $y];
+    }
+
+    /**
+     * Terima "9", "09", atau "2026-09" supaya tidak ada yang bisa mengirim
+     * periode di luar 12 bulan dan membuat PDF kosong.
+     */
+    private function normalizeBulan(string $bulan): string
+    {
+        $bulan = trim($bulan);
+
+        if (preg_match('/^\d{4}-\d{1,2}$/', $bulan) === 1) {
+            $bulan = substr($bulan, 5);
+        }
+
+        return str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
+    }
+
+    private function normalizeTahun(string $tahun): string
+    {
+        $tahun = trim($tahun);
+
+        if (preg_match('/^\d{4}-\d{2}$/', $tahun) === 1) {
+            $tahun = substr($tahun, 0, 4);
+        }
+
+        return (string) (int) $tahun;
+    }
+
+    /**
+     * Peta alpha bulanan yang sudah disaring untuk tampilan:
+     * item + total_denda hanya untuk tanggal BOLONG (tanpa baris berdenda),
+     * tanpa hari ini, streak kontinu (pindai mundur 62 hari).
+     * count = semua hari alpha pada bulan itu (tercatat + bolong, tanpa hari ini).
+     *
+     * @return array<int, array{count:int, missing_count:int, total_denda:float, items:array}>
+     */
+    private function filteredAlphaMonthMap(string $startDate, string $endDate, $setting): array
+    {
+        return (new RekapPdfService)->filteredAlphaMonthMap($startDate, $endDate, $setting);
+    }
+
+    private function hapusPdfSementara(string $path): void
+    {
+        if ($path !== '' && is_file($path)) {
+            @unlink($path);
+        }
+    }
+}

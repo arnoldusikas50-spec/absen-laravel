@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -508,11 +509,10 @@ class DataguruController extends BaseController
             $id_user = $existingGuru->id_user;
             $dokumen = json_decode($existingGuru->dokumen ?? '{}', true);
             $docPathRel = 'uploads/users/'.$id_user.'/documents/';
-            $docPathAbs = public_path().'/'.$docPathRel;
-
-            if (! is_dir($docPathAbs)) {
-                mkdir($docPathAbs, 0755, true);
-            }
+            // Fisik: disk private. Path logis di database tetap format lama
+            // agar file lama (public) dan baru (private) sama-sama terbaca
+            // lewat BaseController::resolveDokumenGuruPath().
+            $docDirPrivate = 'documents/users/'.$id_user;
 
             // Validasi dokumen memakai MIME asli (finfo), bukan ekstensi dari
             // klien. Ekstensi file simpan juga diturunkan dari MIME: hashName()
@@ -536,8 +536,9 @@ class DataguruController extends BaseController
             $extKtp = $docExt($fileKtp);
             if ($extKtp !== null) {
                 $newName = 'ktp_'.Str::random(40).'.'.$extKtp;
-                $fileKtp->move($docPathAbs, $newName);
-                $dokumen['ktp'] = $docPathRel.$newName;
+                if (Storage::disk('private')->putFileAs($docDirPrivate, $fileKtp, $newName) !== false) {
+                    $dokumen['ktp'] = $docPathRel.$newName;
+                }
             }
 
             // Upload KK
@@ -545,8 +546,9 @@ class DataguruController extends BaseController
             $extKk = $docExt($fileKk);
             if ($extKk !== null) {
                 $newName = 'kk_'.Str::random(40).'.'.$extKk;
-                $fileKk->move($docPathAbs, $newName);
-                $dokumen['kk'] = $docPathRel.$newName;
+                if (Storage::disk('private')->putFileAs($docDirPrivate, $fileKk, $newName) !== false) {
+                    $dokumen['kk'] = $docPathRel.$newName;
+                }
             }
 
             // Upload Sertifikat (Multiple)
@@ -562,8 +564,9 @@ class DataguruController extends BaseController
                         $extSerti = $docExt($file);
                         if ($extSerti !== null) {
                             $newName = 'sert_'.Str::random(40).'.'.$extSerti;
-                            $file->move($docPathAbs, $newName);
-                            $sertiPaths[] = $docPathRel.$newName;
+                            if (Storage::disk('private')->putFileAs($docDirPrivate, $file, $newName) !== false) {
+                                $sertiPaths[] = $docPathRel.$newName;
+                            }
                         }
                     }
                     $dokumen['sertifikat'] = $sertiPaths;
@@ -1881,7 +1884,10 @@ class DataguruController extends BaseController
         }
 
         $src = $this->request->query('src');
-        $file_name = $this->resolveDeletablePath($src);
+        // Dokumen guru: path logis uploads/users/{id}/documents/{nama};
+        // fisiknya bisa di disk private (baru) atau public_path (lama).
+        $file_name = $this->logicalDokumenGuruPath(is_string($src) ? $src : null)
+            ?? $this->resolveDeletablePath(is_string($src) ? $src : null);
         if ($file_name === null) {
             return $this->response->json(['status' => false, 'message' => 'Path file tidak valid']);
         }
@@ -1912,8 +1918,9 @@ class DataguruController extends BaseController
             }
         }
 
-        if (file_exists(public_path().'/'.$file_name)) {
-            unlink(public_path().'/'.$file_name);
+        $target = $this->resolveDokumenGuruPath($file_name) ?? public_path().'/'.$file_name;
+        if (is_file($target)) {
+            @unlink($target);
             $this->updateMasterData('master_guru', ['dokumen' => json_encode($dokumen)], 'id_guru', $id_guru);
             $this->saveAuditLog(3, 'Menghapus dokumen '.$file_type.' guru: '.$guru->nama_guru);
         }

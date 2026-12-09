@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -605,6 +606,68 @@ class BaseController extends Controller
 
             return false;
         }
+    }
+
+    /**
+     * Normalisasi path logis dokumen guru `uploads/users/{id}/documents/{nama}`
+     * dari nilai kolom dokumen (file lama di public_path maupun file baru di
+     * disk private memakai format logis yang sama). Null bila pola tak cocok.
+     */
+    protected function logicalDokumenGuruPath(?string $src): ?string
+    {
+        if ($src === null || $src === '') {
+            return null;
+        }
+
+        $rel = ltrim(str_replace(url('/'), '', $src), '/');
+
+        if (preg_match('#^https?://#i', $rel) || str_contains($rel, '..')) {
+            return null;
+        }
+
+        if (! preg_match('#^uploads/users/(\d+)/documents/([A-Za-z0-9._-]+)$#', $rel)) {
+            return null;
+        }
+
+        return $rel;
+    }
+
+    /**
+     * Path fisik dokumen guru dari path logisnya: disk private lebih dulu,
+     * lalu file legacy di public_path. Bila $userId diisi, segmen user pada
+     * path logis wajib sama dengan nilai itu.
+     */
+    protected function resolveDokumenGuruPath(?string $src, ?int $userId = null): ?string
+    {
+        $logical = $this->logicalDokumenGuruPath($src);
+
+        if ($logical === null) {
+            return null;
+        }
+
+        preg_match('#^uploads/users/(\d+)/documents/([A-Za-z0-9._-]+)$#', $logical, $m);
+        $ownerId = (int) $m[1];
+        $filename = $m[2];
+
+        if ($userId !== null && $ownerId !== $userId) {
+            return null;
+        }
+
+        $disk = Storage::disk('private');
+        $relativePrivate = 'documents/users/'.$ownerId.'/'.$filename;
+
+        if ($disk->exists($relativePrivate)) {
+            return $disk->path($relativePrivate);
+        }
+
+        $legacyDir = realpath(public_path('uploads/users/'.$ownerId.'/documents'));
+        $legacy = $legacyDir === false ? false : realpath($legacyDir.DIRECTORY_SEPARATOR.$filename);
+
+        if ($legacy !== false && is_file($legacy) && str_starts_with($legacy, $legacyDir.DIRECTORY_SEPARATOR)) {
+            return $legacy;
+        }
+
+        return null;
     }
 
     public function __get($key)

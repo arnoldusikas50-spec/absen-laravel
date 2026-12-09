@@ -433,10 +433,21 @@ document.addEventListener('alpine:init', () => {
 
             const list = Array.isArray(value) ? value : [value];
 
-            return list.map((src) => ({
-                src: String(src),
-                url: this.base + '/' + String(src).replace(/^\/+/, ''),
-            }));
+            return list.map((src) => {
+                const value = String(src);
+                // Dokumen pribadi disajikan lewat endpoint terautentikasi
+                // (file baru di disk private, file lama tetap terbaca di sana),
+                // bukan URL publik langsung.
+                const docMarker = '/documents/';
+                const docIndex = value.indexOf(docMarker);
+
+                return {
+                    src: value,
+                    url: docIndex >= 0
+                        ? this.base + '/guru/dokumen/' + value.slice(docIndex + docMarker.length)
+                        : this.base + '/' + value.replace(/^\/+/, ''),
+                };
+            });
         },
 
         async postJson(url, payload) {
