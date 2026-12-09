@@ -84,7 +84,6 @@
         }
 
         /* ═══════════════════════════════════════════════════════════════════
-                   /* ═══════════════════════════════════════════════════════════════════
            1. DUPLEX LANDSCAPE CARD (85.6 mm × 54 mm ISO ID-1 CR80)
            Screen: 324px × 204px (96 DPI) | Print: 85.6mm × 54mm
         ═══════════════════════════════════════════════════════════════════ */
@@ -121,15 +120,10 @@
         .dl-header-logo {
             width: 32px;
             height: 32px;
-            background: #ffffff;
-            border-radius: 50%;
-            padding: 2px;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.25);
             flex-shrink: 0;
-            border: 1.5px solid #fbbf24;
             position: relative;
             z-index: 2;
         }
@@ -137,6 +131,16 @@
             max-width: 100%;
             max-height: 100%;
             object-fit: contain;
+        }
+        .dl-header-divider {
+            width: 2px;
+            height: 24px;
+            flex-shrink: 0;
+            border-radius: 1px;
+            background: linear-gradient(180deg, #fde68a 0%, #fbbf24 100%);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+            position: relative;
+            z-index: 2;
         }
         .dl-header-titles {
             flex: 1;
@@ -187,7 +191,7 @@
             display: flex;
             padding: 8px 10px 6px 10px;
             gap: 7px;
-            align-items: center;
+            align-items: flex-start;
             background: #ffffff;
         }
         .dl-body-wave-top {
@@ -219,6 +223,7 @@
             flex-shrink: 0;
             position: relative;
             z-index: 2;
+            margin-top: 10px;
         }
         .dl-photo-frame {
             width: 60px;
@@ -248,10 +253,11 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: flex-start;
             padding: 0;
             position: relative;
             z-index: 2;
+            margin-top: 10px;
         }
         .dl-name {
             font-size: 9pt;
@@ -261,10 +267,14 @@
             line-height: 1.08;
             margin: 0 0 3px 0;
             letter-spacing: 0.2px;
+            /* Satu baris; lebarnya menembus area kolom QR (80px + gap 7px)
+               ke area kosong di atas QR yang sudah diturunkan. */
+            width: calc(100% + 87px);
             display: -webkit-box;
-            -webkit-line-clamp: 3;
+            -webkit-line-clamp: 1;
             -webkit-box-orient: vertical;
             overflow: hidden;
+            text-overflow: ellipsis;
             text-shadow: 0 1px 0 rgba(255,255,255,0.8);
         }
         /* Aksen dua warna di bawah nama (kuning → biru) seperti kartu contoh. */
@@ -324,7 +334,8 @@
             text-overflow: ellipsis;
         }
 
-        /* QR Column */
+        /* QR Column — menempel ke bawah body (margin-top:auto) agar nama 1
+           baris yang memanjang tetap muat di area kosong di atasnya. */
         .dl-qr-col {
             width: 80px;
             flex-shrink: 0;
@@ -335,6 +346,8 @@
             gap: 4px;
             position: relative;
             z-index: 2;
+            margin-top: auto;
+            margin-bottom: 14px;
         }
         .dl-qr-card {
             background: #ffffff;
@@ -415,7 +428,7 @@
             flex-shrink: 0;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            justify-content: flex-start;
             position: relative;
             z-index: 2;
         }
@@ -440,7 +453,7 @@
             padding: 2px 7px;
             border-radius: 999px;
             width: max-content;
-            margin-bottom: 2px;
+            margin-bottom: 4px;
         }
         .dl-back-section-title.light {
             background: #dbeafe;
@@ -452,7 +465,7 @@
             color: #ffffff;
             border: 1px solid #0b3d91;
             border-radius: 4px;
-            margin-bottom: 0;
+            margin-bottom: 4px;
             width: 100%;
             justify-content: center;
         }
@@ -561,23 +574,21 @@
         }
         .dl-back-stamp {
             position: absolute;
-            left: 62%;
-            top: 78%;
-            transform: translate(-50%, -50%);
+            right: 1.5mm;
+            top: -2mm;
             width: 18mm;
             height: 18mm;
             object-fit: contain;
-            opacity: 0.8;
+            opacity: 0.85;
             pointer-events: none;
             z-index: 1;
         }
         .dl-back-stamp-fallback {
             position: absolute;
-            left: 62%;
-            top: 78%;
-            transform: translate(-50%, -50%);
-            width: 16mm;
-            height: 16mm;
+            right: 2.5mm;
+            top: -1.5mm;
+            width: 17mm;
+            height: 17mm;
             opacity: 0.12;
             pointer-events: none;
             z-index: 1;
@@ -591,7 +602,8 @@
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            margin-top: 2px;
+            margin-top: auto;
+            margin-bottom: 2px;
         }
         .dl-barcode-box svg, .barcode-svg {
             width: 95px;
@@ -612,6 +624,7 @@
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            background: linear-gradient(90deg, #0b3d91 0%, #1257c4 45%, #1e7ae0 100%);
         }
         .dl-footer-wave {
             position: absolute;
@@ -636,6 +649,7 @@
             padding: 0 10px;
         }
 
+        /* ═══════════════════════════════════════════════════════════════════
            2. DUPLEX PORTRAIT CARD (54 mm × 85.6 mm - Kalung / ID Card)
         ═══════════════════════════════════════════════════════════════════ */
         .card-dp {
@@ -1120,8 +1134,8 @@
             position: absolute;
             left: 50%;
             top: 40%;
-            width: 48px;
-            height: 48px;
+            width: 76px;
+            height: 76px;
             object-fit: contain;
             opacity: 0.48;
             pointer-events: none;
@@ -1207,6 +1221,7 @@
             }
             .dl-header { height: 11.5mm !important; padding: 0 2.5mm !important; }
             .dl-header-logo { width: 8mm !important; height: 8mm !important; }
+            .dl-header-divider { width: 0.5mm !important; height: 6mm !important; }
             .dl-header-title { font-size: 7.4pt !important; }
             .dl-header-subtitle { font-size: 5pt !important; margin-top: 0.4mm !important; letter-spacing: 0.7mm !important; }
             .dl-body { padding: 1.8mm 2.5mm 1.2mm 2.5mm !important; gap: 2mm !important; }
@@ -1228,7 +1243,7 @@
             .dl-back-body { padding: 1.6mm 2.5mm 1.2mm 2.5mm !important; gap: 2.2mm !important; }
             .dl-back-col-left { width: 38mm !important; }
             .dl-back-section-title { font-size: 5pt !important; padding: 0.5mm 1.8mm !important; margin-bottom: 0.8mm !important; }
-            .dl-back-section-title.dark { padding: 0.7mm 1.8mm !important; margin-bottom: 0 !important; }
+            .dl-back-section-title.dark { padding: 0.7mm 1.8mm !important; margin-bottom: 1mm !important; }
             .dl-back-rules-box { border-radius: 1.5mm !important; padding: 0.8mm 1.5mm 1mm 1.5mm !important; }
             .dl-back-table { font-size: 5pt !important; line-height: 1.24 !important; }
             .dl-back-table .b-lbl { width: 10mm !important; font-size: 4.6pt !important; }
@@ -1239,9 +1254,9 @@
             .dl-sign-role { margin-bottom: 2.4mm !important; }
             .dl-sign-name { font-size: 4.6pt !important; }
             .dl-sign-nip { font-size: 3.8pt !important; }
-            .dl-back-stamp { width: 16mm !important; height: 16mm !important; left: 62% !important; top: 78% !important; opacity: 0.75 !important; }
-            .dl-back-stamp-fallback { width: 14mm !important; height: 14mm !important; left: 62% !important; top: 78% !important; }
-            .dl-barcode-box { margin-top: 0.8mm !important; }
+            .dl-back-stamp { width: 16mm !important; height: 16mm !important; right: 1mm !important; top: -1mm !important; opacity: 0.85 !important; }
+            .dl-back-stamp-fallback { width: 15mm !important; height: 15mm !important; right: 1.5mm !important; top: -0.5mm !important; }
+            .dl-barcode-box { margin-top: auto !important; margin-bottom: 0.8mm !important; }
             .dl-barcode-box svg { width: 25mm !important; height: 4mm !important; }
             .dl-barcode-text { font-size: 4.2pt !important; }
             .dl-back-footer { height: 5mm !important; }
@@ -1305,7 +1320,7 @@
             .dp-sign-role { margin-bottom: 3.3mm !important; }
             .dp-sign-name { font-size: 5.6pt !important; }
             .dp-sign-nip { font-size: 4.5pt !important; }
-            .dp-sign-stamp { width: 12.7mm !important; height: 12.7mm !important; left: 50% !important; top: 40% !important; opacity: 0.48 !important; }
+            .dp-sign-stamp { width: 17.5mm !important; height: 17.5mm !important; left: 50% !important; top: 40% !important; opacity: 0.48 !important; }
             .dp-barcode-wrap { margin-top: 0.6mm !important; padding-top: 0.3mm !important; }
             .dp-barcode-svg { width: 39.7mm !important; height: 4.5mm !important; }
             .dp-barcode-text { font-size: 4.8pt !important; }

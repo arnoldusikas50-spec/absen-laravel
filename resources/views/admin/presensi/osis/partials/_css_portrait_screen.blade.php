@@ -497,3 +497,369 @@
         text-align: center;
         letter-spacing: 0.2px;
     }
+
+    /* ═══ Front OSIS gaya referensi: tepi sobek + judul besar + pita nama miring ═══ */
+    .osis-front {
+        background: #eef2f7;
+        box-sizing: border-box;
+    }
+    .osis-front-bg {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        background:
+            radial-gradient(at 82% 10%, rgba(255,255,255,0.32), rgba(255,255,255,0) 40%),
+            radial-gradient(at 72% 62%, rgba(56,189,248,0.4), rgba(56,189,248,0) 44%),
+            radial-gradient(at 96% 38%, rgba(255,255,255,0.16), rgba(255,255,255,0) 36%),
+            radial-gradient(at 60% 88%, rgba(3,32,84,0.35), rgba(3,32,84,0) 42%),
+            repeating-linear-gradient(115deg, rgba(255,255,255,0.055) 0 2px, rgba(255,255,255,0) 2px 7px),
+            repeating-linear-gradient(-38deg, rgba(3,32,84,0.07) 0 2px, rgba(3,32,84,0) 2px 9px),
+            linear-gradient(150deg, #1d6fe0 0%, #0b54b8 48%, #073d8f 100%);
+        clip-path: polygon(16% 0, 100% 0, 100% 100%, 12% 100%, 18% 94%, 13% 88%, 19% 81%, 14% 74%, 20% 67%, 15% 60%, 19% 53%, 14% 46%, 18% 39%, 13% 32%, 17% 25%, 12.5% 18%, 16.5% 11%, 13% 5%, 15% 0);
+    }
+    .osis-front-period {
+        position: absolute;
+        left: 7px;
+        top: 50%;
+        transform: translateY(-50%) rotate(180deg);
+        writing-mode: vertical-rl;
+        z-index: 3;
+        font-size: 12.5px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: #0b3d91;
+        white-space: nowrap;
+    }
+    .osis-front-school {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-direction: row-reverse;
+    }
+    .osis-front-school img {
+        width: 20px;
+        height: 20px;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+    .osis-front-school-name {
+        font-size: 6px;
+        font-weight: 800;
+        color: #ffffff;
+        text-transform: uppercase;
+        line-height: 1.25;
+        text-align: right;
+        max-width: 76px;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .osis-front-head {
+        position: absolute;
+        top: 32px;
+        left: 80px;
+        right: 6px;
+        z-index: 2;
+        text-align: left;
+    }
+    .osis-front-anggota {
+        font-size: 16px;
+        font-weight: 900;
+        color: #fb923c;
+        letter-spacing: 2.5px;
+        line-height: 1;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .osis-front-osis {
+        font-size: 50px;
+        font-weight: 900;
+        color: #ffffff;
+        line-height: 0.9;
+        letter-spacing: 1px;
+        text-shadow: 0 3px 10px rgba(4,32,84,0.45);
+    }
+    .osis-front-photo {
+        position: absolute;
+        left: 48px;
+        top: 100px;
+        width: 150px;
+        height: 178px;
+        z-index: 3;
+        border-radius: 0;
+        overflow: hidden;
+        box-shadow: none;
+        background: transparent;
+        -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 98%);
+        mask-image: linear-gradient(to bottom, #000 78%, transparent 98%);
+    }
+    .osis-front-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 15%;
+        display: block;
+    }
+    .osis-front-photo-placeholder {
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        font-size: 44px;
+        color: #64748b;
+        background: #e2e8f0;
+    }
+    .osis-front-pill {
+        position: absolute;
+        left: 36px;
+        top: 208px;
+        transform: rotate(-5deg);
+        z-index: 4;
+        max-width: 170px;
+        background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%);
+        color: #78350f;
+        font-size: 8.5px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 3px 12px;
+        border-radius: 999px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 2px 6px rgba(245,158,11,0.35);
+    }
+    .osis-ribbon-wrap {
+        position: absolute;
+        left: 22px;
+        right: 6px;
+        bottom: 30px;
+        z-index: 4;
+        transform: rotate(-3deg);
+        transform-origin: left center;
+    }
+    .osis-ribbon-wrap::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translate(5px, 5px);
+        background: #fbbf24;
+        clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+    }
+    .osis-ribbon {
+        position: relative;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 7px;
+        background: linear-gradient(90deg, #0b54b8 0%, #1257c4 100%);
+        clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+        padding: 8px 18px 9px 14px;
+    }
+    .osis-ribbon-first {
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-size: 13px;
+        color: #ffffff;
+        line-height: 1.1;
+    }
+    .osis-ribbon-surname {
+        font-size: var(--surname-size, 16px);
+        font-weight: 900;
+        color: #ffffff;
+        text-transform: uppercase;
+        line-height: 1.05;
+        letter-spacing: 0.3px;
+        min-width: 0;
+    }
+
+    /* ═══ Back OSIS satu tema dengan front: biru kusut + strip sobek kanan ═══ */
+    .osis-back {
+        background: #eef2f7;
+        box-sizing: border-box;
+        padding: 10px 32px 8px 10px;
+        gap: 5px;
+    }
+    .osis-back-bg {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        background:
+            radial-gradient(at 18% 10%, rgba(255,255,255,0.28), rgba(255,255,255,0) 42%),
+            radial-gradient(at 28% 62%, rgba(56,189,248,0.35), rgba(56,189,248,0) 46%),
+            radial-gradient(at 8% 45%, rgba(255,255,255,0.14), rgba(255,255,255,0) 38%),
+            radial-gradient(at 45% 92%, rgba(3,32,84,0.35), rgba(3,32,84,0) 42%),
+            repeating-linear-gradient(115deg, rgba(255,255,255,0.055) 0 2px, rgba(255,255,255,0) 2px 7px),
+            repeating-linear-gradient(-38deg, rgba(3,32,84,0.07) 0 2px, rgba(3,32,84,0) 2px 9px),
+            linear-gradient(150deg, #1d6fe0 0%, #0b54b8 48%, #073d8f 100%);
+        clip-path: polygon(0 0, 88% 0, 88.5% 6%, 86.5% 12%, 88.5% 20%, 86.5% 28%, 88.5% 36%, 86.5% 44%, 88.5% 52%, 86.5% 60%, 88.5% 68%, 86.5% 76%, 88.5% 84%, 86.5% 92%, 88% 100%, 0 100%);
+    }
+    .osis-back-period {
+        position: absolute;
+        right: 7px;
+        top: 50%;
+        transform: translateY(-50%);
+        writing-mode: vertical-rl;
+        z-index: 3;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: #0b3d91;
+        white-space: nowrap;
+    }
+    .osis-back-head {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+    }
+    .osis-back-title {
+        font-size: 16px;
+        font-weight: 900;
+        color: #ffffff;
+        letter-spacing: 1px;
+        line-height: 1.1;
+        text-shadow: 0 2px 6px rgba(4,32,84,0.4);
+    }
+    .osis-back-title-bar {
+        width: 34px;
+        height: 3px;
+        margin-top: 4px;
+        border-radius: 2px;
+        background: #fbbf24;
+    }
+    .osis-back-panel {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+        background: rgba(255,255,255,0.96);
+        border-radius: 8px;
+        padding: 7px 9px;
+        box-shadow: 0 3px 10px rgba(4,32,84,0.22);
+    }
+    .osis-back-panel-title {
+        font-size: 7px;
+        font-weight: 900;
+        color: #b45309;
+        letter-spacing: 1px;
+        margin-bottom: 4px;
+    }
+    .osis-back-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 7px;
+        line-height: 1.25;
+    }
+    .osis-back-table td {
+        padding: 0.6px 0;
+        vertical-align: top;
+    }
+    .osis-back-lbl {
+        width: 52px;
+        font-weight: 900;
+        color: #0b3d91;
+        white-space: nowrap;
+    }
+    .osis-back-sep {
+        width: 8px;
+        font-weight: 900;
+        color: #0b3d91;
+    }
+    .osis-back-val {
+        font-weight: 800;
+        color: #0f172a;
+        overflow-wrap: anywhere;
+    }
+    .osis-back-rules {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .osis-back-rule {
+        display: flex;
+        align-items: flex-start;
+        font-size: 6.8px;
+        line-height: 1.25;
+        font-weight: 600;
+        color: #334155;
+    }
+    .osis-back-rule-num {
+        width: 12px;
+        height: 12px;
+        flex-shrink: 0;
+        margin-right: 5px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: #ffffff;
+        font-size: 6.5px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .osis-back-sign {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+        text-align: right;
+        color: #ffffff;
+        padding-right: 2px;
+    }
+    .osis-back-sign-meta {
+        font-size: 6.5px;
+        color: #dbeafe;
+        line-height: 1.3;
+    }
+    .osis-back-sign-role {
+        font-size: 6.5px;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.3;
+        margin-bottom: 6px;
+    }
+    .osis-back-sign-name {
+        font-size: 8px;
+        font-weight: 900;
+        color: #ffffff;
+        text-decoration: underline;
+        text-decoration-color: #fbbf24;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+        line-height: 1.3;
+    }
+    .osis-back-sign-nip {
+        font-size: 6.5px;
+        color: #dbeafe;
+        margin-top: 1px;
+    }
+    .osis-back-barcode {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+        align-self: center;
+        margin-top: auto;
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 3px 7px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        box-shadow: 0 3px 8px rgba(4,32,84,0.2);
+    }
+    .osis-back-barcode-svg {
+        width: 92px;
+        height: 10px;
+    }
+    .osis-back-barcode-text {
+        font-family: monospace;
+        font-size: 6px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 1px;
+        letter-spacing: 0.5px;
+    }
+

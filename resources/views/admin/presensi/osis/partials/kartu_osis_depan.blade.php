@@ -1,97 +1,70 @@
 <?php
 // Partial sisi DEPAN kartu anggota OSIS portrait (CR80 54×85.6mm).
-// Mengikuti pola kartu_dp_depan kartu siswa: kop tengah (logo + dinas +
-// sekolah + alamat), latar biru muda bergaris lengkung, foto berbingkai
-// putih, banner nama biru, pill jabatan emas khas OSIS, data No. Anggota /
-// NISN, QR + logo sekolah di tengah, dan ombak biru-emas kanan bawah.
+// Desain mengikuti referensi kartu anggota: strip putih kiri dengan teks
+// periode vertikal, tepi sobek ke latar biru, logo+nama sekolah kecil di
+// kanan atas, judul ANGGOTA/OSIS besar, foto di tengah, pill jabatan,
+// pita nama biru-emas di bagian bawah.
+// Nomor anggota dan NISN hanya tercantum di sisi belakang kartu.
 /** @var object $k */
 $siswa = $k->siswa;
-$isLaki = ($siswa->jenis_kelamin ?? 'L') === 'L';
-$nisnClean = $k->nomor_siswa;
-$noAnggota = $k->no_anggota ?? '-';
 $jabatan = $k->jabatan ?? 'Anggota';
-$periodeNama = $k->periode_nama ?? '';
-$alamatSekolah = trim(implode(', ', array_filter([
-    $setting->alamat ?? '',
-    $setting->kecamatan ?? '',
-    $setting->kode_pos ?? ($setting->kota ?? ''),
-])));
+
+// Teks periode vertikal: utamakan rentang tahun masa bakti aktif.
+$periodeVertikal = '';
+if (! empty($periode_aktif->tahun_mulai) && ! empty($periode_aktif->tahun_selesai)) {
+    $periodeVertikal = $periode_aktif->tahun_mulai . ' - ' . $periode_aktif->tahun_selesai;
+} elseif (! empty($k->periode_nama)) {
+    $periodeVertikal = $k->periode_nama;
+}
+
+// Nama untuk pita bawah: kata pertama miring, sisanya tegas kapital.
+$pecahNama = preg_split('/\s+/', trim((string) $siswa->nama)) ?: [];
+$namaDepan = $pecahNama[0] ?? '';
+$sisaNama = count($pecahNama) > 1 ? implode(' ', array_slice($pecahNama, 1)) : '';
+$namaBelakang = $sisaNama !== '' ? strtoupper($sisaNama) : strtoupper($namaDepan);
+if ($sisaNama === '') {
+    $namaDepan = '';
+}
+$panjangTotal = mb_strlen(trim($namaDepan . ' ' . $namaBelakang));
+$ukuranBelakang = $panjangTotal <= 16 ? '17px' : ($panjangTotal <= 22 ? '15px' : ($panjangTotal <= 28 ? '12.5px' : '11px'));
 ?>
-<div class="card-dp card-dp-front card-osis">
-    <!-- Latar: garis lengkung halus -->
-    <svg class="dp-streaks" viewBox="0 0 204 324" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M-30,12 C40,-8 120,54 240,14" stroke="#cfe3f8" stroke-width="26" fill="none" opacity="0.55"/>
-        <path d="M-30,34 C48,14 128,74 240,36" stroke="#ddebfa" stroke-width="18" fill="none" opacity="0.5"/>
-        <path d="M-24,258 C42,238 128,272 236,232" stroke="#cfe3f8" stroke-width="13" fill="none" opacity="0.55"/>
-        <path d="M-24,296 C52,276 138,304 236,268" stroke="#ddebfa" stroke-width="19" fill="none" opacity="0.5"/>
-    </svg>
+<div class="card-dp card-dp-front card-osis osis-front">
+    <!-- Latar biru dengan tepi sobek -->
+    <div class="osis-front-bg"></div>
 
-    <!-- Kop: logo + dinas + nama sekolah + alamat (rata tengah) -->
-    <div class="dp-kop">
-        <div class="dp-kop-logo">
-            <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
-        </div>
-        <p class="dp-kop-dinas">DINAS PENDIDIKAN</p>
-        <h4 class="dp-kop-school" title="{{ $setting->sekolah ?? 'SEKOLAH' }}">{{ $setting->sekolah ?? 'SEKOLAH' }}</h4>
-        @if ($alamatSekolah !== '')
-            <p class="dp-kop-address" title="{{ $alamatSekolah }}">{{ $alamatSekolah }}</p>
-        @endif
-        <p class="dp-kop-subtitle">KARTU ANGGOTA OSIS</p>
+    <!-- Teks periode vertikal di strip kiri -->
+    @if ($periodeVertikal !== '')
+        <div class="osis-front-period">PERIODE {{ $periodeVertikal }}</div>
+    @endif
+
+    <!-- Logo + nama sekolah kecil di kanan atas -->
+    <div class="osis-front-school">
+        <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
+        <span class="osis-front-school-name">{{ $setting->sekolah ?? 'SEKOLAH' }}</span>
     </div>
 
-    <!-- Foto Anggota (latar merah pas foto, bingkai putih) -->
-    <div class="dp-photo-wrap">
-        <div class="dp-photo-box">
-            <img src="{{ $siswa->foto_url }}" alt="{{ $siswa->nama }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-            <div class="dl-photo-placeholder" style="display:none;"><i class="bi bi-person-fill"></i></div>
-        </div>
+    <!-- Judul ANGGOTA OSIS -->
+    <div class="osis-front-head">
+        <div class="osis-front-anggota">ANGGOTA</div>
+        <div class="osis-front-osis">OSIS</div>
     </div>
 
-    <!-- Banner Nama -->
-    <div class="dp-name-badge" title="{{ $siswa->nama }}">{{ $siswa->nama }}</div>
+    <!-- Pill jabatan menempel di tepi atas foto -->
+    <div class="osis-front-pill" title="{{ $jabatan }}">{{ $jabatan }}</div>
 
-    <!-- Pill Jabatan OSIS -->
-    <div class="dp-jabatan-pill" title="{{ $jabatan }}">{{ $jabatan }}</div>
-
-    <!-- Data Ringkas -->
-    <table class="dp-meta-table">
-        <tr>
-            <td class="dp-meta-lbl">NO. ANGGOTA</td>
-            <td class="dp-meta-sep">:</td>
-            <td class="dp-meta-val"><code style="font-weight:900;color:#0b3d91;">{{ $noAnggota }}</code></td>
-        </tr>
-        <tr>
-            <td class="dp-meta-lbl">NISN</td>
-            <td class="dp-meta-sep">:</td>
-            <td class="dp-meta-val">{{ $nisnClean }}</td>
-        </tr>
-        @if ($periodeNama !== '')
-        <tr>
-            <td class="dp-meta-lbl">PERIODE</td>
-            <td class="dp-meta-sep">:</td>
-            <td class="dp-meta-val">{{ $periodeNama }}</td>
-        </tr>
-        @endif
-    </table>
-
-    <!-- QR Section (bingkai biru membulat + logo sekolah di tengah) -->
-    <div class="dp-qr-section">
-        <div class="dp-qr-card">
-            <div class="dp-qr-wrap">
-                <div class="dp-qr-box qr-print-box" data-code="{{ $siswa->qr_value }}" data-size="74"></div>
-                <img class="dp-qr-logo" src="{{ $logo_url }}" alt="Logo" onerror="this.style.display='none'">
-            </div>
-        </div>
-        <div class="dp-qr-divider"></div>
-        <div class="dp-qr-desc">
-            SCAN UNTUK<br>VERIFIKASI
-        </div>
+    <!-- Foto anggota -->
+    <div class="osis-front-photo">
+        <img src="{{ $siswa->foto_url }}" alt="{{ $siswa->nama }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <div class="osis-front-photo-placeholder" style="display:none;"><i class="bi bi-person-fill"></i></div>
     </div>
 
-    <!-- Dekorasi: ombak biru + emas kanan bawah -->
-    <svg class="dp-wave-bottom" viewBox="0 0 120 42" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M120,0 C88,14 52,28 0,42 L120,42 Z" fill="#1e56c8"/>
-        <path d="M120,8 C92,20 56,32 20,42" fill="none" stroke="#f0b429" stroke-width="3"/>
-        <path d="M120,16 C96,26 64,36 38,42" fill="none" stroke="#8ecbf5" stroke-width="2"/>
-    </svg>
+    <!-- Pita nama biru dengan aksen emas -->
+    <div class="osis-ribbon-wrap">
+        <div class="osis-ribbon">
+            @if ($namaDepan !== '')
+                <div class="osis-ribbon-first">{{ $namaDepan }}</div>
+            @endif
+            <div class="osis-ribbon-surname" style="--surname-size: {{ $ukuranBelakang }};" title="{{ $siswa->nama }}">{{ $namaBelakang }}</div>
+        </div>
+    </div>
 </div>

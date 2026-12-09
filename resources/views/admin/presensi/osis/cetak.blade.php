@@ -85,6 +85,7 @@
         /* Kartu portrait 54mm × 85.6mm — ukuran mm mengikuti blok print
            duplex portrait kartu siswa (kartu/cetak.blade.php). */
         .card-dp {
+            box-sizing: border-box !important;
             width: 54mm !important;
             height: 85.6mm !important;
             border-radius: 3.18mm !important;
@@ -139,6 +140,88 @@
         .dp-barcode-text { font-size: 4.8pt !important; }
         .dp-back-footer-wave-wrap { height: 7.4mm !important; margin-top: 1mm !important; }
         .dp-footer-motto { font-size: 6.4pt !important; padding: 0 2mm !important; bottom: 1.3mm !important; }
+
+        /* Front OSIS gaya referensi (print) */
+        .osis-front-period { font-size: 9pt !important; left: 1.8mm !important; letter-spacing: 0.5mm !important; }
+        .osis-front-school { top: 2mm !important; right: 2mm !important; gap: 1mm !important; }
+        .osis-front-school img { width: 5.5mm !important; height: 5.5mm !important; padding: 0 !important; }
+        .osis-front-school-name { font-size: 4.5pt !important; max-width: 20mm !important; }
+        .osis-front-head { top: 8mm !important; left: 6mm !important; }
+        .osis-front-anggota { font-size: 12pt !important; letter-spacing: 0.8mm !important; }
+        .osis-front-osis { font-size: 30pt !important; }
+        .osis-front-photo { left: 15mm !important; top: 25mm !important; width: 30mm !important; height: 34.5mm !important; border-radius: 1.5mm !important; }
+        .osis-front-pill { left: 30mm !important; top: 23mm !important; font-size: 6pt !important; padding: 0.8mm 3mm !important; max-width: 45mm !important; }
+        .osis-ribbon-wrap { left: 7mm !important; right: 2mm !important; bottom: 14mm !important; }
+        .osis-ribbon-wrap::before { transform: translate(1mm, 1mm) !important; }
+        .osis-ribbon { padding: 1.8mm 4mm 2mm 3mm !important; }
+        .osis-ribbon-first { font-size: 9pt !important; }
+
+
+
+        /* Penajaman kemiripan referensi (print) */
+        .osis-front-bg {
+            background:
+                radial-gradient(at 82% 10%, rgba(255,255,255,0.32), rgba(255,255,255,0) 40%),
+                radial-gradient(at 72% 62%, rgba(56,189,248,0.4), rgba(56,189,248,0) 44%),
+                radial-gradient(at 96% 38%, rgba(255,255,255,0.16), rgba(255,255,255,0) 36%),
+                radial-gradient(at 60% 88%, rgba(3,32,84,0.35), rgba(3,32,84,0) 42%),
+                repeating-linear-gradient(115deg, rgba(255,255,255,0.055) 0 0.5mm, rgba(255,255,255,0) 0.5mm 1.8mm),
+                repeating-linear-gradient(-38deg, rgba(3,32,84,0.07) 0 0.5mm, rgba(3,32,84,0) 0.5mm 2.4mm),
+                linear-gradient(150deg, #1d6fe0 0%, #0b54b8 48%, #073d8f 100%) !important;
+        }
+        .osis-front-school { flex-direction: row-reverse !important; }
+        .osis-front-head { top: 8.5mm !important; left: 21mm !important; right: 1.5mm !important; text-align: left !important; }
+        .osis-front-anggota { font-size: 13pt !important; letter-spacing: 0.7mm !important; }
+        .osis-front-osis { font-size: 34pt !important; }
+        .osis-front-photo {
+            left: 12.5mm !important;
+            top: 26.5mm !important;
+            width: 40mm !important;
+            height: 47mm !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 98%) !important;
+            mask-image: linear-gradient(to bottom, #000 78%, transparent 98%) !important;
+        }
+        .osis-front-photo img { object-position: center 15% !important; }
+        .osis-front-pill { left: 9mm !important; top: 55mm !important; transform: rotate(-5deg) !important; }
+        .osis-ribbon-wrap { left: 6mm !important; right: 1.5mm !important; bottom: 8mm !important; transform: rotate(-3deg) !important; transform-origin: left center !important; }
+        .osis-ribbon-wrap::before { transform: translate(1.3mm, 1.3mm) !important; clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%) !important; }
+        .osis-ribbon { display: flex !important; align-items: baseline !important; flex-wrap: wrap !important; gap: 1.8mm !important; padding: 2mm 4.5mm 2.2mm 3.5mm !important; clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%) !important; }
+
+
+        /* Back OSIS satu tema dengan front (print) */
+        .osis-back { padding: 3mm 8.5mm 2mm 3mm !important; gap: 1.6mm !important; background: #eef2f7 !important; }
+        .osis-back-bg {
+            background:
+                radial-gradient(at 18% 10%, rgba(255,255,255,0.28), rgba(255,255,255,0) 42%),
+                radial-gradient(at 28% 62%, rgba(56,189,248,0.35), rgba(56,189,248,0) 46%),
+                radial-gradient(at 8% 45%, rgba(255,255,255,0.14), rgba(255,255,255,0) 38%),
+                radial-gradient(at 45% 92%, rgba(3,32,84,0.35), rgba(3,32,84,0) 42%),
+                repeating-linear-gradient(115deg, rgba(255,255,255,0.055) 0 0.5mm, rgba(255,255,255,0) 0.5mm 1.8mm),
+                repeating-linear-gradient(-38deg, rgba(3,32,84,0.07) 0 0.5mm, rgba(3,32,84,0) 0.5mm 2.4mm),
+                linear-gradient(150deg, #1d6fe0 0%, #0b54b8 48%, #073d8f 100%) !important;
+        }
+        .osis-back-period { right: 1.8mm !important; font-size: 8pt !important; letter-spacing: 0.5mm !important; }
+        .osis-back-title { font-size: 13pt !important; }
+        .osis-back-title-bar { width: 9mm !important; height: 0.8mm !important; margin-top: 1mm !important; }
+        .osis-back-panel { border-radius: 2mm !important; padding: 1.8mm 2.2mm !important; }
+        .osis-back-panel-title { font-size: 5pt !important; margin-bottom: 1.1mm !important; }
+        .osis-back-table { font-size: 5.2pt !important; line-height: 1.25 !important; }
+        .osis-back-table td { padding: 0.2mm 0 !important; }
+        .osis-back-lbl { width: 14mm !important; }
+        .osis-back-sep { width: 2mm !important; }
+        .osis-back-rule { font-size: 4.8pt !important; line-height: 1.25 !important; }
+        .osis-back-rule-num { width: 3.2mm !important; height: 3.2mm !important; margin-right: 1.3mm !important; font-size: 4.5pt !important; }
+        .osis-back-rules { gap: 0.5mm !important; }
+        .osis-back-sign-meta { font-size: 4.8pt !important; }
+        .osis-back-sign-role { font-size: 4.8pt !important; margin-bottom: 1.8mm !important; }
+        .osis-back-sign-name { font-size: 6pt !important; }
+        .osis-back-sign-nip { font-size: 4.5pt !important; }
+        .osis-back-barcode { border-radius: 1.5mm !important; padding: 0.8mm 1.8mm !important; }
+        .osis-back-barcode-svg { width: 24mm !important; height: 3mm !important; }
+        .osis-back-barcode-text { font-size: 4pt !important; }
     }
 
     /* Screen — action bar mengikuti pola bar_layar kartu presensi proyek */

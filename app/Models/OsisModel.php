@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Http\Controllers\Admin\KartuSiswaController;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,8 @@ class OsisModel extends Model
         'tanggal_selesai',
         'status',
         'catatan',
+        'nama_tampilan',
+        'foto_profil',
     ];
 
     // ── ANGGOTA ────────────────────────────────────────────────────
@@ -103,6 +106,35 @@ class OsisModel extends Model
     public static function deleteAnggota(int $id): bool
     {
         return DB::table('osis_anggota')->where('id_anggota', $id)->delete() > 0;
+    }
+
+    /**
+     * Nama yang ditampilkan pada kartu: nama_tampilan khusus OSIS bila
+     * diisi, selain itu nama asli siswa.
+     */
+    public static function namaKartu(?object $anggota): string
+    {
+        $tampilan = trim((string) ($anggota->nama_tampilan ?? ''));
+
+        return $tampilan !== '' ? $tampilan : (string) ($anggota->nama ?? '');
+    }
+
+    /**
+     * URL foto profil kartu: foto khusus OSIS (uploads/osis_profil/) bila
+     * ada dan berkasnya nyata, selain itu foto siswa dari master_siswa.
+     */
+    public static function resolveFotoProfilUrl(?object $anggota): string
+    {
+        $rel = trim((string) ($anggota->foto_profil ?? ''));
+
+        if ($rel !== '' && str_starts_with($rel, 'uploads/osis_profil/') && file_exists(public_path($rel))) {
+            return url($rel);
+        }
+
+        return KartuSiswaController::resolveFotoUrl(
+            $anggota->foto ?? null,
+            $anggota->nis ?? null
+        );
     }
 
     /**

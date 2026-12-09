@@ -12,6 +12,7 @@ $ttlClean = \App\Services\KartuSiswaFormatter::ttl($s);
         <div class="dl-header-logo">
             <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
         </div>
+        <div class="dl-header-divider"></div>
         <div class="dl-header-titles">
             <div class="dl-header-title">{{ $setting->sekolah ?? 'SMA NEGERI 2 AMFOANG TIMUR' }}</div>
             <div class="dl-header-subtitle">Kartu Siswa</div>

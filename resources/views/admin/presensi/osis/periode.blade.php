@@ -12,7 +12,7 @@
     $labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700';
     $inputClass = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm transition-all outline-hidden focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20';
     $btnPrimary = 'inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs shadow-blue-500/20 transition-colors hover:bg-blue-700 disabled:opacity-60';
-    $btnSecondary = 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100';
+    $btnSecondary = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-xs transition-colors hover:bg-slate-50';
 @endphp
 
 <div class="px-4 pt-4 md:px-6 md:pt-6">
@@ -21,7 +21,14 @@
         icon="bi-calendar-check-fill"
         tone="blue"
         :subtitle="count($periodeRows) . ' masa bakti terdaftar' . ($labelPeriodeAktif ? ' · aktif: ' . $labelPeriodeAktif : '')"
-        :crumbs="['Presensi Siswa', 'Kartu Anggota OSIS', 'Masa Bakti']" />
+        :crumbs="['Presensi Siswa', 'Kartu Anggota OSIS', 'Masa Bakti']">
+        <x-slot:actions>
+            <a href="{{ route('admin.osis.index') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-xs transition-colors hover:bg-slate-50">
+                <i class="bi bi-arrow-left"></i> Kembali
+            </a>
+        </x-slot:actions>
+    </x-ui.page-header>
 </div>
 
 <div class="mt-4 space-y-4 px-4 pb-6 md:px-6">

@@ -81,6 +81,14 @@ $tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
 
             <!-- Pengesahan Kepala Sekolah -->
             <div class="dl-back-sign">
+                <!-- Cap/Stempel sekolah: menempel di kiri area tanda tangan -->
+                @if (!empty($stampel_url))
+                    <img class="dl-back-stamp" src="{{ $stampel_url }}" alt="Cap Sekolah">
+                @else
+                    <div class="dl-back-stamp-fallback">
+                        <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
+                    </div>
+                @endif
                 <div class="dl-sign-meta">
                     {{ $setting->kota ?? 'Kupang' }}, {{ $tglPengesahan }}
                 </div>
@@ -89,15 +97,6 @@ $tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
                 <div class="dl-sign-nip">NIP. {{ $setting->nip ?? '-' }}</div>
             </div>
         </div>
-
-        <!-- Cap/Stempel sekolah -->
-        @if (!empty($stampel_url))
-            <img class="dl-back-stamp" src="{{ $stampel_url }}" alt="Cap Sekolah">
-        @else
-            <div class="dl-back-stamp-fallback">
-                <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
-            </div>
-        @endif
     </div>
 
     <!-- Footer dengan ombak dan motto -->

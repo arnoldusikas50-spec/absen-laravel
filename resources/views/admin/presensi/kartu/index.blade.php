@@ -520,8 +520,8 @@
         position: absolute;
         left: 50%;
         top: 40%;
-        width: 48px;
-        height: 48px;
+        width: 76px;
+        height: 76px;
         object-fit: contain;
         opacity: 0.48;
         pointer-events: none;

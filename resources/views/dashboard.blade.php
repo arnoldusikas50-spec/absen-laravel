@@ -77,10 +77,12 @@ $pending = $pendingSummary ?? ['dinas' => 0, 'koreksi' => 0, 'izin' => 0, 'wajah
 $persen  = min(100, max(0, (float)($ph['persen'] ?? 0)));
 
 // Statistik presensi siswa (dari DashboardController::getSiswaPresensiHariIni)
-$sp          = $siswaPresensiHariIni ?? [
+// Controller mengirim array kosong saat TP/SMT belum ada — gabung dengan
+// default agar kunci selalu lengkap (dashboard tetap tampil dengan angka 0).
+$sp          = array_merge([
     'hadir' => 0, 'telat' => 0, 'izin' => 0, 'sakit' => 0, 'alpa' => 0, 'bdr' => 0,
     'tanpa_ket' => 0, 'belum_absen' => 0, 'recorded' => 0, 'total_siswa' => 0, 'persen' => 0
-];
+], is_array($siswaPresensiHariIni ?? null) ? $siswaPresensiHariIni : []);
 $persenSiswa = min(100, max(0, (float)($sp['persen'] ?? 0)));
 
 $hariSekolah      = $hari_sekolah ?? ['status' => 'aktif', 'keterangan' => 'Hari kerja sekolah', 'nama_hari' => ''];

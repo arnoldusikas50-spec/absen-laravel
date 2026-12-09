@@ -38,15 +38,10 @@
     .dl-header-logo {
         width: 32px;
         height: 32px;
-        background: #ffffff;
-        border-radius: 50%;
-        padding: 2px;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.25);
         flex-shrink: 0;
-        border: 1.5px solid #fbbf24;
         position: relative;
         z-index: 2;
     }
@@ -54,6 +49,16 @@
         max-width: 100%;
         max-height: 100%;
         object-fit: contain;
+    }
+    .dl-header-divider {
+        width: 2px;
+        height: 24px;
+        flex-shrink: 0;
+        border-radius: 1px;
+        background: linear-gradient(180deg, #fde68a 0%, #fbbf24 100%);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+        position: relative;
+        z-index: 2;
     }
     .dl-header-titles {
         flex: 1;
@@ -104,7 +109,7 @@
         display: flex;
         padding: 8px 10px 6px 10px;
         gap: 7px;
-        align-items: center;
+        align-items: flex-start;
         background: #ffffff;
     }
     .dl-body-wave-top {
@@ -136,6 +141,7 @@
         flex-shrink: 0;
         position: relative;
         z-index: 2;
+        margin-top: 10px;
     }
     .dl-photo-frame {
         width: 60px;
@@ -165,10 +171,11 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: flex-start;
         padding: 0;
         position: relative;
         z-index: 2;
+        margin-top: 10px;
     }
     .dl-name {
         font-size: 9pt;
@@ -178,10 +185,14 @@
         line-height: 1.08;
         margin: 0 0 3px 0;
         letter-spacing: 0.2px;
+        /* Satu baris; lebarnya menembus area kolom QR (80px + gap 7px)
+           ke area kosong di atas QR yang sudah diturunkan. */
+        width: calc(100% + 87px);
         display: -webkit-box;
-        -webkit-line-clamp: 3;
+        -webkit-line-clamp: 1;
         -webkit-box-orient: vertical;
         overflow: hidden;
+        text-overflow: ellipsis;
         text-shadow: 0 1px 0 rgba(255,255,255,0.8);
     }
     /* Aksen dua warna di bawah nama (kuning → biru) seperti kartu contoh. */
@@ -241,7 +252,8 @@
         text-overflow: ellipsis;
     }
 
-    /* QR Column */
+    /* QR Column — menempel ke bawah body (margin-top:auto) agar nama 1
+       baris yang memanjang tetap muat di area kosong di atasnya. */
     .dl-qr-col {
         width: 80px;
         flex-shrink: 0;
@@ -252,6 +264,8 @@
         gap: 4px;
         position: relative;
         z-index: 2;
+        margin-top: auto;
+        margin-bottom: 14px;
     }
     .dl-qr-card {
         background: #ffffff;
@@ -332,7 +346,7 @@
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
         position: relative;
         z-index: 2;
     }
@@ -357,7 +371,7 @@
         padding: 2px 7px;
         border-radius: 999px;
         width: max-content;
-        margin-bottom: 2px;
+        margin-bottom: 4px;
     }
     .dl-back-section-title.light {
         background: #dbeafe;
@@ -369,7 +383,7 @@
         color: #ffffff;
         border: 1px solid #0b3d91;
         border-radius: 4px;
-        margin-bottom: 0;
+        margin-bottom: 4px;
         width: 100%;
         justify-content: center;
     }
@@ -478,23 +492,21 @@
     }
     .dl-back-stamp {
         position: absolute;
-        left: 62%;
-        top: 78%;
-        transform: translate(-50%, -50%);
+        right: 1.5mm;
+        top: -2mm;
         width: 18mm;
         height: 18mm;
         object-fit: contain;
-        opacity: 0.8;
+        opacity: 0.85;
         pointer-events: none;
         z-index: 1;
     }
     .dl-back-stamp-fallback {
         position: absolute;
-        left: 62%;
-        top: 78%;
-        transform: translate(-50%, -50%);
-        width: 16mm;
-        height: 16mm;
+        right: 2.5mm;
+        top: -1.5mm;
+        width: 17mm;
+        height: 17mm;
         opacity: 0.12;
         pointer-events: none;
         z-index: 1;
@@ -508,7 +520,8 @@
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        margin-top: 2px;
+        margin-top: auto;
+        margin-bottom: 2px;
     }
     .dl-barcode-box svg, .barcode-svg {
         width: 95px;
@@ -529,6 +542,7 @@
         align-items: center;
         justify-content: center;
         overflow: hidden;
+        background: linear-gradient(90deg, #0b3d91 0%, #1257c4 45%, #1e7ae0 100%);
     }
     .dl-footer-wave {
         position: absolute;

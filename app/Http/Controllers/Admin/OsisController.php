@@ -111,14 +111,30 @@ class OsisController extends BaseController
         $status = $this->request->post('status') ?? 'aktif';
         $tanggalBergabung = $this->request->post('tanggal_bergabung') ?: now()->toDateString();
         $catatan = $this->request->post('catatan');
+        $namaTampilan = trim((string) $this->request->post('nama_tampilan'));
 
         if ($idSiswa <= 0) {
             return $this->respond(false, 'Pilih siswa terlebih dahulu.', null, null, 422);
         }
 
+        if (mb_strlen($namaTampilan) > 100) {
+            return $this->respond(false, 'Nama tampilan kartu maksimal 100 karakter.', null, null, 422);
+        }
+
         // Cek duplikasi (siswa yang sudah ada di periode yang sama)
         if (OsisModel::isSiswaAnggota($idSiswa, $idPeriode > 0 ? $idPeriode : null)) {
             return $this->respond(false, 'Siswa ini sudah terdaftar sebagai anggota pada periode tersebut.', null, null, 422);
+        }
+
+        // Foto profil khusus OSIS (opsional, terpisah dari foto siswa)
+        $fotoProfil = null;
+        $fileFoto = $this->request->file('foto_profil');
+        if ($fileFoto) {
+            $hasilFoto = $this->uploadFotoProfil($fileFoto, $idSiswa);
+            if (! $hasilFoto['ok']) {
+                return $this->respond(false, $hasilFoto['message'], null, null, 422);
+            }
+            $fotoProfil = $hasilFoto['path'];
         }
 
         $noAnggota = OsisModel::generateNoAnggota($idPeriode > 0 ? $idPeriode : (OsisModel::getPeriodeAktif()->id_periode ?? 0));
@@ -135,6 +151,8 @@ class OsisController extends BaseController
             'tanggal_bergabung' => $tanggalBergabung,
             'status' => $status,
             'catatan' => $catatan,
+            'nama_tampilan' => $namaTampilan !== '' ? $namaTampilan : null,
+            'foto_profil' => $fotoProfil,
         ]);
 
         if ($id > 0) {
@@ -142,6 +160,8 @@ class OsisController extends BaseController
 
             return $this->respond(true, 'Anggota OSIS berhasil ditambahkan.');
         }
+
+        $this->hapusFileFotoProfil($fotoProfil);
 
         return $this->respond(false, 'Gagal menambah anggota OSIS.', null, null, 500);
     }
@@ -161,7 +181,6 @@ class OsisController extends BaseController
         }
 
         $setting = $this->getSettingRow();
-        $siswaList = $this->getSiswaForDropdown();
         $jabatanList = OsisModel::getJabatanList();
         $periodeList = OsisModel::getPeriodeList();
 
@@ -170,7 +189,7 @@ class OsisController extends BaseController
             'user' => $this->getUser(),
             'setting' => $setting,
             'anggota' => $anggota,
-            'siswa_list' => $siswaList,
+            'siswa_list' => [],
             'jabatan_list' => $jabatanList,
             'periode_list' => $periodeList,
             'logo_url' => $this->resolveLogoUrl($setting),
@@ -195,6 +214,14 @@ class OsisController extends BaseController
         $tanggalSelesai = $this->request->post('tanggal_selesai') ?: null;
         $noAnggota = $this->request->post('no_anggota');
         $catatan = $this->request->post('catatan');
+        $namaTampilan = trim((string) $this->request->post('nama_tampilan'));
+
+        if (mb_strlen($namaTampilan) > 100) {
+            return $this->respond(false, 'Nama tampilan kartu maksimal 100 karakter.', null, null, 422);
+        }
+
+        $anggotaLama = OsisModel::getAnggotaById($id);
+        $fotoLama = $anggotaLama->foto_profil ?? null;
 
         $data = [
             'id_jabatan' => $idJabatan > 0 ? $idJabatan : null,
@@ -204,13 +231,33 @@ class OsisController extends BaseController
             'tanggal_selesai' => $tanggalSelesai,
             'no_anggota' => $noAnggota,
             'catatan' => $catatan,
+            'nama_tampilan' => $namaTampilan !== '' ? $namaTampilan : null,
         ];
 
+        // Foto profil khusus: ganti dengan unggahan baru, atau hapus bila dicentang.
+        $pathFotoBaru = null;
+        $fileFoto = $this->request->file('foto_profil');
+        if ($fileFoto) {
+            $hasilFoto = $this->uploadFotoProfil($fileFoto, (int) ($anggotaLama->id_siswa ?? 0));
+            if (! $hasilFoto['ok']) {
+                return $this->respond(false, $hasilFoto['message'], null, null, 422);
+            }
+            $pathFotoBaru = $hasilFoto['path'];
+            $data['foto_profil'] = $pathFotoBaru;
+        } elseif ((string) $this->request->post('hapus_foto_profil') === '1') {
+            $data['foto_profil'] = null;
+        }
+
         if (OsisModel::updateAnggota($id, $data)) {
+            if ($pathFotoBaru !== null || array_key_exists('foto_profil', $data)) {
+                $this->hapusFileFotoProfil($fotoLama);
+            }
             $this->saveAuditLog(2, "Update anggota OSIS (ID: {$id})");
 
             return $this->respond(true, 'Anggota OSIS berhasil diperbarui.', null, null, 200);
         }
+
+        $this->hapusFileFotoProfil($pathFotoBaru);
 
         return $this->respond(false, 'Gagal memperbarui anggota.', null, null, 500);
     }
@@ -224,7 +271,10 @@ class OsisController extends BaseController
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
+        $fotoProfilLama = OsisModel::getAnggotaById($id)->foto_profil ?? null;
+
         if (OsisModel::deleteAnggota($id)) {
+            $this->hapusFileFotoProfil($fotoProfilLama);
             $this->saveAuditLog(3, "Hapus anggota OSIS (ID: {$id})");
 
             return $this->respond(true, 'Anggota OSIS berhasil dihapus.', null, null, 200);
@@ -451,7 +501,7 @@ class OsisController extends BaseController
 
             $siswa = (object) [
                 'id_siswa' => $a->id_siswa,
-                'nama' => $a->nama,
+                'nama' => OsisModel::namaKartu($a),
                 'nis' => $a->nis,
                 'nisn' => $a->nisn,
                 'jenis_kelamin' => $a->jenis_kelamin,
@@ -459,7 +509,7 @@ class OsisController extends BaseController
                 'tanggal_lahir' => $a->tanggal_lahir,
                 'alamat' => $a->alamat,
                 'foto' => $a->foto,
-                'foto_url' => $this->resolveFotoUrl($a->foto, $a->nis),
+                'foto_url' => OsisModel::resolveFotoProfilUrl($a),
                 'qr_value' => $a->no_anggota ?? ($a->nis ?? $a->nisn ?? (string) $a->id_siswa),
             ];
 
@@ -493,6 +543,62 @@ class OsisController extends BaseController
     }
 
     // ── HELPER ─────────────────────────────────────────────────────
+
+    /**
+     * Simpan foto profil khusus OSIS ke uploads/osis_profil/.
+     * Validasi mengikuti pola upload foto siswa: JPG/PNG ≤ 2MB (MIME asli).
+     *
+     * @return array{ok: bool, path: ?string, message: string}
+     */
+    private function uploadFotoProfil($file, int $idSiswa): array
+    {
+        if (! $file || ! $file->isValid()) {
+            return ['ok' => false, 'path' => null, 'message' => 'File foto tidak valid.'];
+        }
+
+        if ($file->getSize() > 2 * 1024 * 1024) {
+            return ['ok' => false, 'path' => null, 'message' => 'Ukuran foto profil maksimal 2MB.'];
+        }
+
+        if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
+            return ['ok' => false, 'path' => null, 'message' => 'Format foto profil harus JPG/PNG.'];
+        }
+
+        if (! in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png'], true)) {
+            return ['ok' => false, 'path' => null, 'message' => 'Format foto profil harus JPG/PNG.'];
+        }
+
+        $ext = $file->getMimeType() === 'image/png' ? 'png' : 'jpg';
+        $namaFile = 'osis_'.$idSiswa.'_'.date('YmdHis').'_'.substr(md5(uniqid('', true)), 0, 6).'.'.$ext;
+        $dir = public_path('uploads/osis_profil');
+
+        if (! is_dir($dir) && ! mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            return ['ok' => false, 'path' => null, 'message' => 'Folder upload foto tidak dapat dibuat.'];
+        }
+
+        if (! $file->move($dir, $namaFile)) {
+            return ['ok' => false, 'path' => null, 'message' => 'File foto profil gagal disimpan ke server.'];
+        }
+
+        return ['ok' => true, 'path' => 'uploads/osis_profil/'.$namaFile, 'message' => ''];
+    }
+
+    /**
+     * Hapus berkas foto profil khusus (hanya di dalam uploads/osis_profil/).
+     */
+    private function hapusFileFotoProfil(?string $rel): void
+    {
+        $rel = trim((string) $rel);
+
+        if ($rel === '' || ! str_starts_with($rel, 'uploads/osis_profil/') || str_contains($rel, '..')) {
+            return;
+        }
+
+        $path = public_path($rel);
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
 
     /**
      * Ambil daftar siswa untuk dropdown pilihan anggota.

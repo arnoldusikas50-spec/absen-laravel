@@ -183,6 +183,22 @@ button:focus-visible,
     transition: margin-left 0.3s ease;
 }
 
+/* Kotak scroll bersarang di dalam shell admin (daftar/tabel dengan
+   overflow internal): cegah area overflow internalnya terbawa ke tinggi
+   dokumen. Tanpa ini dokumen bisa discroll jauh melewati konten ke
+   area kosong (terjadi di pemilih siswa form OSIS dengan ±166 siswa). */
+#main-content .overflow-y-auto,
+#main-content .overflow-auto {
+    contain: layout paint;
+}
+
+@media print {
+    #main-content .overflow-y-auto,
+    #main-content .overflow-auto {
+        contain: none;
+    }
+}
+
 /* ════════════════════════════════════════════════════════════════════
    UTILITAS ANIMASI
    ════════════════════════════════════════════════════════════════════ */

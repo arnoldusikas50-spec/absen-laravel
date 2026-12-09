@@ -194,17 +194,18 @@
                     @php
                         $statusInfo = $statusStyle[$a->status ?? ''] ?? $statusStyle['nonaktif'];
                         $namaJabatan = $a->nama_jabatan ?: 'Anggota';
+                        $namaTampil = \App\Models\OsisModel::namaKartu($a);
                     @endphp
                     <tr class="transition-colors hover:bg-slate-50/60"
-                        data-search="{{ mb_strtolower(trim(($a->nama ?? '') . ' ' . ($a->nis ?? '') . ' ' . ($a->nisn ?? '') . ' ' . ($a->no_anggota ?? '') . ' ' . $namaJabatan)) }}">
+                        data-search="{{ mb_strtolower(trim(($a->nama ?? '') . ' ' . ($a->nama_tampilan ?? '') . ' ' . ($a->nis ?? '') . ' ' . ($a->nisn ?? '') . ' ' . ($a->no_anggota ?? '') . ' ' . $namaJabatan)) }}">
                         <td class="px-3 py-2.5 text-center font-mono text-xs text-slate-400" data-rownum>{{ $num + 1 }}</td>
                         <td class="px-4 py-2.5">
                             <div class="flex items-center gap-2.5">
-                                <img src="{{ \App\Http\Controllers\Admin\KartuSiswaController::resolveFotoUrl($a->foto, $a->nis) }}"
+                                <img src="{{ \App\Models\OsisModel::resolveFotoProfilUrl($a) }}"
                                     alt="" class="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover">
                                 <div class="min-w-0">
-                                    <p class="max-w-[220px] truncate font-semibold leading-tight text-slate-800" title="{{ $a->nama }}">{{ $a->nama }}</p>
-                                    <p class="mt-0.5 truncate font-mono text-[11px] text-slate-400">NIS {{ $a->nis ?: '-' }} · NISN {{ $a->nisn ?: '-' }}</p>
+                                    <p class="max-w-[220px] truncate font-semibold leading-tight text-slate-800" title="{{ $namaTampil }}">{{ $namaTampil }}</p>
+                                    <p class="mt-0.5 truncate font-mono text-[11px] text-slate-400">@if ($namaTampil !== ($a->nama ?? ''))Asli: {{ $a->nama }} · @endif NIS {{ $a->nis ?: '-' }} · NISN {{ $a->nisn ?: '-' }}</p>
                                     <p class="mt-0.5 truncate text-[11px] text-slate-400 sm:hidden">{{ $namaJabatan }}</p>
                                 </div>
                             </div>
