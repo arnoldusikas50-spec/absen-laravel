@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\LiburController;
 use App\Http\Controllers\Admin\LokasiController;
+use App\Http\Controllers\Admin\ManualController;
 use App\Http\Controllers\Admin\NotifikasiController;
+use App\Http\Controllers\Admin\PersetujuanController;
 use App\Http\Controllers\Admin\PresensiAdminController;
 use App\Http\Controllers\Admin\QrPresensiController;
 use App\Http\Controllers\Admin\RekapController;
+use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\ShiftController;
 use App\Http\Controllers\Admin\SuratController;
 use App\Http\Controllers\Admin\WajahController;
@@ -34,6 +37,9 @@ class PresensiModuleExtractionTest extends TestCase
             BackupController::class => ['backupDatabase', 'backupDataJson', 'restoreDataJson', 'cleanOldPhotos'],
             NotifikasiController::class => ['testNotification', 'waLinks', 'waVerifyUser', 'notifikasiStatus', 'telegramLinks', 'telegramUnlinkUser', 'telegramTestUser', 'notifConfig', 'saveNotifConfig'],
             RekapController::class => ['rekap', 'exportRekap', 'exportPdf', 'rekapSemester', 'generateRekapSemester', 'exportRekapSemester', 'exportRekapSemesterPdf', 'kirimRekapBulanan'],
+            PersetujuanController::class => ['pendingDinas', 'pendingPermits', 'approvePermit', 'rejectPermit', 'approveDinas', 'rejectDinas', 'permits', 'saveManualPermit', 'deletePermit', 'pendingKoreksi', 'approveKoreksi', 'rejectKoreksi', 'pendingVerifikasi', 'verifyVerifikasi', 'rejectVerifikasi', 'izinPulangPending', 'approveIzinPulang', 'rejectIzinPulang'],
+            ManualController::class => ['manualAbsen', 'batchManualAbsen', 'processManualCheckin', 'processManualCheckout', 'getAttendanceStatus', 'deleteAttendance', 'batchAttendanceStatus', 'recalculateDayAttendance', 'doRecalculateDate'],
+            SettingController::class => ['setting', 'saveSetting'],
         ];
     }
 
@@ -85,6 +91,33 @@ class PresensiModuleExtractionTest extends TestCase
         $this->post('/admin/restore')->assertNotFound();
     }
 
+    public function test_shared_presensi_helpers_available_via_traits_on_all_controllers(): void
+    {
+        $classes = [
+            PresensiAdminController::class,
+            PersetujuanController::class,
+            ManualController::class,
+            SettingController::class,
+        ];
+
+        foreach ($classes as $class) {
+            $reflection = new ReflectionClass($class);
+
+            $this->assertTrue($reflection->hasMethod('patchAbsensiHarianTable'), $class.'::patchAbsensiHarianTable');
+            // Instansiasi membuktikan komposisi trait (RecalculatePresensiHelpers
+            // memakai AttendancePenaltyHelpers) tidak konflik.
+            $this->assertInstanceOf($class, new $class);
+        }
+
+        foreach ([PersetujuanController::class, ManualController::class] as $class) {
+            $reflection = new ReflectionClass($class);
+
+            $this->assertTrue($reflection->hasMethod('recalculateCheckin'), $class.'::recalculateCheckin');
+            $this->assertTrue($reflection->hasMethod('recalculateCheckout'), $class.'::recalculateCheckout');
+            $this->assertTrue($reflection->hasMethod('calculateProgressivePenalty'), $class.'::calculateProgressivePenalty');
+        }
+    }
+
     public function test_module_routes_point_to_new_controllers(): void
     {
         $expected = [
@@ -100,6 +133,12 @@ class PresensiModuleExtractionTest extends TestCase
             'admin.presensi.backup.backup_database' => BackupController::class.'@backupDatabase',
             'admin.presensi.notif-config.notif_config' => NotifikasiController::class.'@notifConfig',
             'admin.presensi.rekap.export.export_rekap' => RekapController::class.'@exportRekap',
+            'admin.presensi.dinas.pending_dinas' => PersetujuanController::class.'@pendingDinas',
+            'admin.presensi.izin-pulang.approve' => PersetujuanController::class.'@approveIzinPulang',
+            'admin.presensi.manual.manual_absen' => ManualController::class.'@manualAbsen',
+            'admin.presensi.recalculate-day.recalculate_day_attendance' => ManualController::class.'@recalculateDayAttendance',
+            'admin.presensi.setting' => SettingController::class.'@setting',
+            'admin.presensi.setting.save.save_setting' => SettingController::class.'@saveSetting',
         ];
 
         foreach ($expected as $name => $action) {
