@@ -91,25 +91,25 @@ trait TeguranHelpers
 
         $data = [];
         foreach ($rows as $r) {
-            $lvl = (int) ($r->level ?? 0);
+            $lvl = static::intVal($r->level ?? 0);
             $data[] = [
-                'id' => (int) $r->id,
+                'id' => static::intVal($r->id),
                 'nomor' => SuratNomor::build(
-                    (int) ($r->nomor_urut ?? 0),
-                    (int) ($r->bulan ?? 0),
-                    (int) ($r->tahun ?? 0),
+                    static::intVal($r->nomor_urut ?? 0),
+                    static::intVal($r->bulan ?? 0),
+                    static::intVal($r->tahun ?? 0),
                     null,
                     $lvl,
-                    ! empty($r->created_at) ? date('d-m-Y', strtotime($r->created_at)) : null
+                    ! empty($r->created_at) ? date('d-m-Y', (strtotime(static::strVal($r->created_at)) ?: time())) : null
                 ),
                 'level' => $lvl,
                 'level_text' => isset(SuratTeguranLevel::list()[$lvl])
                     ? SuratTeguranLevel::label($lvl)
                     : "TINGKAT ({$lvl} Hari)",
-                'bulan' => (int) ($r->bulan ?? 0),
-                'bulan_text' => $namaBulan[(int) ($r->bulan ?? 0)] ?? '',
-                'tahun' => (int) ($r->tahun ?? 0),
-                'download_url' => url('presensi/surat/'.(int) $r->id),
+                'bulan' => static::intVal($r->bulan ?? 0),
+                'bulan_text' => $namaBulan[static::intVal($r->bulan ?? 0)] ?? '',
+                'tahun' => static::intVal($r->tahun ?? 0),
+                'download_url' => url('presensi/surat/'.static::intVal($r->id)),
             ];
         }
 

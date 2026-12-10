@@ -46,8 +46,14 @@ class GuruController extends BaseController
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
         $user = $this->getUser();
+        if ($user === null) {
+            return redirect()->to('dashboard');
+        }
+        if ($tp === null || $smt === null) {
+            return redirect()->to('dashboard')->with('error', 'Tahun ajaran/semester aktif tidak ditemukan');
+        }
 
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
 
         if (! $guru) {
             return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
@@ -55,6 +61,9 @@ class GuruController extends BaseController
 
         // Enrich guru data like Dataguru::edit
         $guru = $this->masterModel->getGuruById($guru->id_guru, $tp->id_tp, $smt->id_smt);
+        if ($guru === null) {
+            return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
+        }
 
         // Decode dokumen JSON
         if (! empty($guru->dokumen) && is_string($guru->dokumen)) {
@@ -111,7 +120,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $existingGuru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $existingGuru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
 
         if (! $existingGuru) {
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
@@ -120,7 +129,7 @@ class GuruController extends BaseController
         $id_guru = $existingGuru->id_guru; // Force use ID from session context
 
         // Whitelist kolom profil yang boleh ditulis guru ke barisnya sendiri.
-        // Sebelumnya $this->request->input() utuh dikirim ke master_guru,
+        // Sebelumnya $this->request->all() utuh dikirim ke master_guru,
         // sehingga guru bisa menampanya status/jabatan/id_tp/kolom apa pun.
         $boleh = [
             'nama_guru', 'email', 'nip', 'jenis_kelamin', 'no_hp', 'agama',
@@ -128,8 +137,8 @@ class GuruController extends BaseController
             'kecamatan', 'kabupaten', 'provinsi', 'kode_pos',
         ];
         $data = [];
-        foreach (array_intersect_key($this->request->input(), array_flip($boleh)) as $key => $val) {
-            $data[$key] = is_scalar($val) ? trim((string) $val) : '';
+        foreach (array_intersect_key($this->request->all(), array_flip($boleh)) as $key => $val) {
+            $data[$key] = is_scalar($val) ? trim(static::strVal($val)) : '';
         }
 
         // Handle Document Uploads
@@ -188,12 +197,12 @@ class GuruController extends BaseController
                 // Path logis di database tetap format lama
                 // (uploads/users/{id}/documents/{nama}) agar file lama dan
                 // baru sama-sama terbaca lewat resolveDokumenGuruPath().
-                if (Storage::disk('private')->putFileAs('documents/users/'.$user->id, $file, $newName) === false) {
+                if (Storage::disk('private')->putFileAs('documents/users/'.($user->id ?? 0), $file, $newName) === false) {
                     $gagalMove[] = $key;
 
                     continue;
                 }
-                $relativePath = 'uploads/users/'.$user->id.'/documents/'.$newName;
+                $relativePath = 'uploads/users/'.($user->id ?? 0).'/documents/'.$newName;
 
                 if ($key === 'serti') {
                     // Galur sertifikat: banyak file, simpan sebagai daftar.
@@ -231,14 +240,14 @@ class GuruController extends BaseController
                 $userUpdate['email'] = $data['email'];
             }
             if (isset($data['nama_guru'])) {
-                $nama = explode(' ', (string) $data['nama_guru']);
+                $nama = explode(' ', static::strVal($data['nama_guru']));
                 $userUpdate['first_name'] = $nama[0];
                 $userUpdate['last_name'] = count($nama) > 1 ? end($nama) : '';
             }
 
             if (! empty($userUpdate)) {
                 $db = DB::connection();
-                $db->table('users')->where('id', $user->id)->update($userUpdate);
+                $db->table('users')->where('id', ($user->id ?? 0))->update($userUpdate);
             }
 
             $this->saveAuditLog(2, 'Guru mengupdate profilnya sendiri. ID: '.$id_guru);
@@ -259,12 +268,12 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $username = trim((string) $this->request->input('username'));
-        $oldPass = (string) $this->request->input('old');
-        $newPass = (string) $this->request->input('new');
+        $username = trim(static::strVal($this->request->input('username')));
+        $oldPass = static::strVal($this->request->input('old'));
+        $newPass = static::strVal($this->request->input('new'));
 
         $rules = [
-            'username' => 'required|string|min:3|max:50|regex:/^[A-Za-z0-9_.\-]+$/|unique:users,username,'.(int) $user->id.',id',
+            'username' => 'required|string|min:3|max:50|regex:/^[A-Za-z0-9_.\-]+$/|unique:users,username,'.static::intVal($user->id ?? 0).',id',
         ];
 
         if ($newPass !== '') {
@@ -283,8 +292,8 @@ class GuruController extends BaseController
         // (UsersModel::getUserGuru, MasterModel) — guru kehilangan akunnya dan
         // "aktifkan akun" justru membuatkan akun KEDUA untuk orang yang sama.
         $akun = new AuthModel;
-        if ($username !== trim((string) ($user->username ?? ''))) {
-            $rename = $akun->renameUser((int) $user->id, $username);
+        if ($username !== trim(static::strVal($user->username ?? ''))) {
+            $rename = $akun->renameUser(static::intVal($user->id ?? 0), $username);
             if (empty($rename['status'])) {
                 return $this->response->json([
                     'status' => false,
@@ -296,13 +305,13 @@ class GuruController extends BaseController
         if ($newPass !== '') {
             // Wajib verifikasi password lama; tulis ke kolom `password` (bcrypt)
             // agar konsisten dengan Auth::login() yang memakai Hash::check().
-            $row = $db->table('users')->where('id', $user->id)->first();
-            if (! $row || ! Hash::check($oldPass, (string) ($row->password ?? ''))) {
+            $row = $db->table('users')->where('id', ($user->id ?? 0))->first();
+            if (! $row || ! Hash::check($oldPass, static::strVal($row->password ?? ''))) {
                 return $this->response->json(['status' => false, 'message' => 'Password lama salah — password belum diubah.']);
             }
 
             try {
-                $db->table('users')->where('id', $user->id)->update([
+                $db->table('users')->where('id', ($user->id ?? 0))->update([
                     'password' => Hash::make($newPass),
                 ]);
             } catch (\Throwable $e) {
@@ -315,7 +324,7 @@ class GuruController extends BaseController
             }
         }
 
-        $this->saveAuditLog(2, 'Guru update login info. UserID: '.$user->id);
+        $this->saveAuditLog(2, 'Guru update login info. UserID: '.($user->id ?? 0));
 
         return $this->response->json([
             'status' => true,
@@ -335,7 +344,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -355,7 +364,7 @@ class GuruController extends BaseController
         $img = $this->request->file('foto');
 
         $newName = $img->hashName();
-        $path = 'uploads/users/'.$user->id.'/profile/';
+        $path = 'uploads/users/'.($user->id ?? 0).'/profile/';
 
         if (! is_dir(public_path().'/'.$path)) {
             mkdir(public_path().'/'.$path, 0777, true);
@@ -396,7 +405,7 @@ class GuruController extends BaseController
         // SYNC TO USERS TABLE (For Attendance App Consistency)
         $db = DB::connection();
         if (Schema::hasColumn('users', 'foto')) {
-            $db->table('users')->where('id', $user->id)->update(['foto' => $dbPath]);
+            $db->table('users')->where('id', ($user->id ?? 0))->update(['foto' => $dbPath]);
         }
 
         return $this->response->json(['status' => true, 'src' => url($dbPath)]);
@@ -412,7 +421,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -426,7 +435,7 @@ class GuruController extends BaseController
         // SYNC TO USERS TABLE
         $db = DB::connection();
         if (Schema::hasColumn('users', 'foto')) {
-            $db->table('users')->where('id', $user->id)->update(['foto' => null]);
+            $db->table('users')->where('id', ($user->id ?? 0))->update(['foto' => null]);
         }
 
         return $this->response->json(['status' => true]);
@@ -442,21 +451,21 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
 
-        $image = (string) $this->request->input('image');
+        $image = static::strVal($this->request->input('image'));
         $image = str_replace('data:image/png;base64,', '', $image);
         $image = str_replace(' ', '+', $image);
         $data = base64_decode($image, true);
         // Validasi hasil decode + tanda tangan PNG + ukuran wajar (≤ 2MB).
-        if ($data === false || strlen($data) > 2 * 1024 * 1024 || ! str_starts_with($data, "\x89PNG\r\n\x1a\n")) {
+        if ($data === false || strlen(static::strVal($data)) > 2 * 1024 * 1024 || ! str_starts_with($data, "\x89PNG\r\n\x1a\n")) {
             return $this->response->json(['status' => false, 'message' => 'Gambar tanda tangan tidak valid (PNG, maks 2MB)']);
         }
 
-        $fileName = 'ttd_'.preg_replace('/[^A-Za-z0-9_-]/', '', (string) $guru->nip).'_'.time().'.png';
+        $fileName = 'ttd_'.preg_replace('/[^A-Za-z0-9_-]/', '', static::strVal($guru->nip)).'_'.time().'.png';
         $path = 'uploads/ttd/';
 
         if (! is_dir(public_path().'/'.$path)) {
@@ -489,7 +498,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -522,7 +531,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
+        $guru = $this->dashboardModel->getDataGuruByUserId(($user->id ?? 0));
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -531,7 +540,7 @@ class GuruController extends BaseController
         $guruFull = $this->masterModel->getGuruById($guru->id_guru);
 
         $dokumen = json_decode($guruFull->dokumen ?? '{}', true);
-        if (! $dokumen) {
+        if (! is_array($dokumen)) {
             $dokumen = [];
         }
 
@@ -545,7 +554,7 @@ class GuruController extends BaseController
                 break;
             }
         }
-        $target = $this->resolveDokumenGuruPath(is_string($src) ? $src : null, (int) $user->id);
+        $target = $this->resolveDokumenGuruPath(is_string($src) ? $src : null, static::intVal($user->id ?? 0));
         if ($terdaftar && $target !== null) {
             @unlink($target);
         }
@@ -592,7 +601,7 @@ class GuruController extends BaseController
 
         $isAdmin = $this->isAdmin();
 
-        if (! $isAdmin && (int) $user->getAuthIdentifier() !== $userId) {
+        if (! $isAdmin && static::intVal($user->getAuthIdentifier()) !== $userId) {
             abort(403);
         }
 

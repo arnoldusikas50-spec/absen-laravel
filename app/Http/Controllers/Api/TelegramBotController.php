@@ -50,7 +50,7 @@ class TelegramBotController extends BaseController
             return $this->json(false, 'Koneksi database gagal.', null, 500);
         }
 
-        $expected = trim((string) ($setting->api_key ?? ''));
+        $expected = trim(static::strVal($setting->api_key ?? ''));
         if ($expected === '') {
             return $this->json(false, 'API key belum dikonfigurasi. Isi api_key di menu Pengaturan.', null, 503);
         }
@@ -64,7 +64,7 @@ class TelegramBotController extends BaseController
             return $this->json(false, 'Koneksi database gagal.', null, 500);
         }
 
-        $botToken = trim((string) ($absensi->telegram_bot_token ?? ''));
+        $botToken = trim(static::strVal($absensi->telegram_bot_token ?? ''));
         if ($botToken === '') {
             return $this->json(false, 'Bot token belum diisi di Pengaturan.', null, 503);
         }
@@ -86,7 +86,7 @@ class TelegramBotController extends BaseController
     {
         $key = trim((string) ($this->request->query('key') ?? ''));
         if ($key === '') {
-            $key = trim($this->request->header('X-API-KEY'));
+            $key = trim((string) $this->request->header('X-API-KEY'));
         }
 
         return $key;
@@ -112,7 +112,7 @@ class TelegramBotController extends BaseController
         } catch (\Throwable $e) {
             return $this->response->statusCode(200);
         }
-        $botToken = trim((string) ($setting->telegram_bot_token ?? ''));
+        $botToken = trim(static::strVal($setting->telegram_bot_token ?? ''));
         if ($botToken === '') {
             return $this->response->statusCode(200);
         }
@@ -146,8 +146,8 @@ class TelegramBotController extends BaseController
         }
 
         $parts = preg_split('/\s+/', $text, 2);
-        $command = strtolower(preg_replace('/@.*$/', '', $parts[0] ?? ''));
-        $arg = trim($parts[1] ?? '');
+        $command = strtolower(preg_replace('/@.*$/', '', $parts[0] ?? '') ?? '');
+        $arg = trim(static::strVal($parts[1] ?? ''));
 
         $notify = new NotificationService;
         try {
@@ -189,7 +189,7 @@ class TelegramBotController extends BaseController
         try {
             $user = DB::connection()->table('users')->where('id', $row->user_id)->first();
 
-            return ($user && (int) ($user->active ?? 0) === 1) ? $user : null;
+            return ($user && static::intVal($user->active ?? 0) === 1) ? $user : null;
         } catch (\Throwable $e) {
             return null;
         }
@@ -200,9 +200,9 @@ class TelegramBotController extends BaseController
         if (! $user) {
             return 'Guru';
         }
-        $name = trim((string) ($user->first_name ?? '').' '.(string) ($user->last_name ?? ''));
+        $name = trim(static::strVal($user->first_name ?? '').' '.static::strVal($user->last_name ?? ''));
 
-        return $name !== '' ? $name : (string) ($user->username ?? 'Guru');
+        return $name !== '' ? $name : static::strVal($user->username ?? 'Guru');
     }
 
     private function cmdStart(string $arg, string $chatId): string
@@ -243,9 +243,9 @@ class TelegramBotController extends BaseController
         if (! is_scalar($nilai)) {
             return '';
         }
-        $teks = preg_replace('/[\x00-\x1F\x7F]/u', '', (string) $nilai) ?? '';
+        $teks = preg_replace('/[\x00-\x1F\x7F]/u', '', static::strVal($nilai)) ?? '';
 
-        return mb_substr(trim($teks), 0, 64);
+        return mb_substr(trim(static::strVal($teks)), 0, 64);
     }
 
     private function cmdBantuan(string $chatId): string
@@ -285,9 +285,9 @@ class TelegramBotController extends BaseController
                 ->first();
 
             return '📊 <b>REKAP '.date('d/m/Y')."</b>\n"
-                .'✅ Hadir: '.(int) ($row->hadir ?? 0)."\n"
-                .'⏰ Telat: '.(int) ($row->telat ?? 0)."\n"
-                .'❌ Alpha: '.(int) ($row->alpha ?? 0);
+                .'✅ Hadir: '.static::intVal($row->hadir ?? 0)."\n"
+                .'⏰ Telat: '.static::intVal($row->telat ?? 0)."\n"
+                .'❌ Alpha: '.static::intVal($row->alpha ?? 0);
         } catch (\Throwable $e) {
             return 'Gagal mengambil rekap. Coba lagi nanti.';
         }
@@ -299,7 +299,7 @@ class TelegramBotController extends BaseController
         if (! $user) {
             return 'Akun Anda belum tertaut. Tautkan dulu via aplikasi (menu Notifikasi → Tautkan Telegram).';
         }
-        $userId = (int) $user->id;
+        $userId = static::intVal($user->id);
         try {
             $db = DB::connection();
             $year = date('Y');
@@ -313,10 +313,10 @@ class TelegramBotController extends BaseController
                 ->where('tgl', '>=', $start)
                 ->where('tgl', '<=', $end)
                 ->first();
-            $total = (float) ($row->total ?? 0);
+            $total = static::floatVal($row->total ?? 0);
 
             $miss = (new AttendancePenaltyService)->missingAlphaFines($userId, $start, $end, $setting, false);
-            $total += (float) $miss['total'];
+            $total += static::floatVal($miss['total']);
 
             $bayar = 0.0;
             if (Schema::hasTable('absensi_pembayaran_denda')) {
@@ -326,7 +326,7 @@ class TelegramBotController extends BaseController
                     ->where('tahun', $year)
                     ->where('status', '!=', 'batal')
                     ->first();
-                $bayar = (float) ($pr->total ?? 0);
+                $bayar = static::floatVal($pr->total ?? 0);
             }
 
             $sisa = max(0.0, $total - $bayar);

@@ -76,17 +76,17 @@ class LokasiController extends BaseController
         $locationModel = new AttendanceLocationModel;
 
         $id = $this->request->input('id');
-        $namaLokasi = trim($this->request->input('nama_lokasi') ?? '');
-        $lat = (float) $this->request->input('lat');
-        $lng = (float) $this->request->input('lng');
-        $radius = (int) $this->request->input('radius_meter');
-        $keterangan = trim($this->request->input('keterangan') ?? '');
+        $namaLokasi = trim(static::strVal($this->request->input('nama_lokasi') ?? ''));
+        $lat = static::floatVal($this->request->input('lat'));
+        $lng = static::floatVal($this->request->input('lng'));
+        $radius = static::intVal($this->request->input('radius_meter'));
+        $keterangan = trim(static::strVal($this->request->input('keterangan') ?? ''));
 
         // ── Validasi Input ──────────────────────────────────────────
         if (empty($namaLokasi)) {
             return $this->respond(false, 'Nama lokasi wajib diisi');
         }
-        if (strlen($namaLokasi) > 100) {
+        if (strlen(static::strVal($namaLokasi)) > 100) {
             return $this->respond(false, 'Nama lokasi maksimal 100 karakter');
         }
         if ($lat < -90 || $lat > 90 || ($lat == 0 && $lng == 0)) {
@@ -110,8 +110,8 @@ class LokasiController extends BaseController
         ];
 
         if ($id) {
-            $locationModel->where('id', (int) $id)->update($data);
-            $targetId = (int) $id;
+            $locationModel->where('id', static::intVal($id))->update($data);
+            $targetId = static::intVal($id);
             $msg = 'Lokasi berhasil diperbarui';
         } else {
             // baris baru diambil langsung dari insertGetId().
@@ -125,16 +125,16 @@ class LokasiController extends BaseController
         $isUtama = $this->request->input('is_utama');
         $ssoon = $this->request->input('set_utama');   // 1 = jadikan utama, 0 = lepas
 
-        if ($ssoon !== null && trim((string) $ssoon) !== '') {
-            $locationModel->setUtama(((int) $ssoon) === 1 ? $targetId : 0);
-        } elseif ($isUtama !== null && trim((string) $isUtama) !== '') {
-            $locationModel->setUtama(((int) $isUtama) === 1 ? $targetId : 0);
+        if ($ssoon !== null && trim(static::strVal($ssoon)) !== '') {
+            $locationModel->setUtama((static::intVal($ssoon)) === 1 ? $targetId : 0);
+        } elseif ($isUtama !== null && trim(static::strVal($isUtama)) !== '') {
+            $locationModel->setUtama((static::intVal($isUtama)) === 1 ? $targetId : 0);
         } else {
             $locationModel->ensureAdaUtama();
         }
 
         $utama = $locationModel->getUtama();
-        if ($utama && (int) $utama->id === $targetId && ((int) $ssoon === 1 || (int) $isUtama === 1)) {
+        if ($utama && static::intVal($utama->id) === $targetId && (static::intVal($ssoon) === 1 || static::intVal($isUtama) === 1)) {
             $msg .= ' — ditandai sebagai lokasi utama';
         }
 
@@ -145,7 +145,7 @@ class LokasiController extends BaseController
         $rowTersimpan = $targetId > 0 ? AttendanceLocationModel::query()->find($targetId) : null;
 
         return $this->respond(true, $msg, [
-            'is_utama' => $rowTersimpan ? (int) $rowTersimpan->is_utama : 0,
+            'is_utama' => $rowTersimpan ? static::intVal($rowTersimpan->is_utama) : 0,
         ]);
     }
 
@@ -162,8 +162,8 @@ class LokasiController extends BaseController
         $this->patchAbsensiLokasiTable();
         $locationModel = new AttendanceLocationModel;
 
-        $id = (int) $this->request->input('id');
-        $aktif = (int) $this->request->input('aktif');
+        $id = static::intVal($this->request->input('id'));
+        $aktif = static::intVal($this->request->input('aktif'));
 
         if ($id <= 0 || ! AttendanceLocationModel::query()->find($id)) {
             return $this->respond(false, 'Lokasi tidak ditemukan');
@@ -175,7 +175,7 @@ class LokasiController extends BaseController
             ? 'Lokasi ditandai sebagai utama'
             : 'Penandaan lokasi utama dilepas', [
                 'is_utama' => $aktif === 1 ? 1 : 0,
-                'utama_id' => $utama ? (int) $utama->id : 0,
+                'utama_id' => $utama ? static::intVal($utama->id) : 0,
             ]);
     }
 

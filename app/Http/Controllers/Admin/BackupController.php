@@ -100,7 +100,7 @@ class BackupController extends BaseController
                             return 'NULL';
                         }
 
-                        return $db->getPdo()->quote((string) $v);
+                        return $db->getPdo()->quote(static::strVal($v));
                     }, array_values($row));
                     $sql .= "INSERT INTO `$table` (".implode(', ', $insertKeys).') VALUES ('.implode(', ', $insertVals).");\n";
                 }
@@ -229,7 +229,7 @@ class BackupController extends BaseController
         }
 
         $content = file_get_contents($file->getPathname());
-        $data = json_decode((string) $content, true);
+        $data = json_decode(static::strVal($content), true);
 
         if (! is_array($data) || ! isset($data['tables']) || ! is_array($data['tables'])) {
             return $tolak('Struktur file JSON tidak valid: bagian "tables" tidak ditemukan.');
@@ -243,7 +243,7 @@ class BackupController extends BaseController
             $alasan = [];
 
             foreach ($data['tables'] as $tableName => $rows) {
-                $tableName = (string) $tableName;
+                $tableName = static::strVal($tableName);
 
                 // backupDataJson hanya mengekspor tabel berafiks absensi_, jadi
                 // restore pun tidak boleh menyentuh tabel lain — file upload bisa
@@ -290,7 +290,7 @@ class BackupController extends BaseController
                     $cacat = [];
                     foreach ($bersih as $kolom => $nilai) {
                         if ($nilai !== null && ! is_scalar($nilai)) {
-                            $cacat[] = (string) $kolom;
+                            $cacat[] = static::strVal($kolom);
                         }
                     }
                     if ($cacat !== []) {
@@ -464,7 +464,7 @@ class BackupController extends BaseController
             return null;
         }
 
-        $rel = str_replace('\\', '/', ltrim(trim($rel), '/'));
+        $rel = str_replace('\\', '/', ltrim(trim(static::strVal($rel)), '/'));
         if ($rel === '' || str_contains($rel, "\0")) {
             return null;
         }

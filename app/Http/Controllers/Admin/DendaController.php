@@ -128,7 +128,7 @@ class DendaController extends BaseController
             $kelas = AttendancePenaltyService::kelasPembayaranDenda($p->metode_bayar, $p->keterangan ?? null);
             if ($kelas === 'POIN') {
                 $potonganPoinMap[$p->user_id] = ($potonganPoinMap[$p->user_id] ?? 0) + $nominalActual;
-                $poinDigunakanMap[$p->user_id] = ($poinDigunakanMap[$p->user_id] ?? 0) + (int) ($p->poin_digunakan ?? 0);
+                $poinDigunakanMap[$p->user_id] = ($poinDigunakanMap[$p->user_id] ?? 0) + static::intVal($p->poin_digunakan ?? 0);
             } elseif ($kelas === 'SALDO') {
                 $potonganSaldoMap[$p->user_id] = ($potonganSaldoMap[$p->user_id] ?? 0) + $nominalActual;
             } else {
@@ -165,14 +165,14 @@ class DendaController extends BaseController
                 ->groupBy('user_id')
                 ->get();
             foreach ($saldoRaw as $sr) {
-                $saldoDendaMap[$sr->user_id] = max(0, (float) $sr->total_saldo);
+                $saldoDendaMap[$sr->user_id] = max(0, static::floatVal($sr->total_saldo));
             }
         }
 
         // Get Alpha Counts & Progressive Alpha details — peta tersaring kanonik:
         // item/total hanya tanggal bolong, tanpa hari ini, streak kontinu.
         $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+        $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
         $alphaDetailMap = $this->filteredAlphaMonthMap($startDate, $endDate, $absenSetting);
         $alphaMap = [];
         $alphaMissingMap = [];
@@ -232,7 +232,7 @@ class DendaController extends BaseController
             $this->normalizeTahun((string) ($this->request->query('tahun') ?? date('Y')))
         );
         $bulan = sprintf('%02d', $bulanInt);
-        $tahun = (string) $tahunInt;
+        $tahun = static::strVal($tahunInt);
 
         $hasil = $this->buildDendaPdf($bulan, $tahun);
 
@@ -265,10 +265,10 @@ class DendaController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $bulan = $this->normalizeBulan((string) ($this->request->input('bulan') ?: date('m')));
-        $tahun = $this->normalizeTahun((string) ($this->request->input('tahun') ?: date('Y')));
+        $bulan = $this->normalizeBulan(static::strVal($this->request->input('bulan') ?: date('m')));
+        $tahun = $this->normalizeTahun(static::strVal($this->request->input('tahun') ?: date('Y')));
 
-        if ((int) $bulan < 1 || (int) $bulan > 12 || (int) $tahun < 2000 || (int) $tahun > 2100) {
+        if (static::intVal($bulan) < 1 || static::intVal($bulan) > 12 || static::intVal($tahun) < 2000 || static::intVal($tahun) > 2100) {
             return $this->respond(false, 'Periode tidak valid. Gunakan bulan 1-12 dan tahun 2000-2100.');
         }
 
@@ -304,7 +304,7 @@ class DendaController extends BaseController
             return $this->respond(false, 'Gagal menyimpan PDF sementara untuk dikirim.', null, null, 500);
         }
 
-        $namaGrup = $this->bulanNama((int) $bulan).' '.$tahun;
+        $namaGrup = $this->bulanNama(static::intVal($bulan)).' '.$tahun;
         $caption = "<b>📄 REKAP DENDA PRESENSI</b>\n"
             ."Periode: {$namaGrup}\n"
             .'Total guru: '.$hasil['jumlah_guru'].' orang';
@@ -366,8 +366,8 @@ class DendaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $bulanReq = (int) ($this->request->input('bulan') ?: date('m'));
-        $tahunReq = (int) ($this->request->input('tahun') ?: date('Y'));
+        $bulanReq = static::intVal($this->request->input('bulan') ?: date('m'));
+        $tahunReq = static::intVal($this->request->input('tahun') ?: date('Y'));
 
         // KUNCI BULAN AKTIF: hitung ulang hanya untuk bulan berjalan agar tidak
         // mengaduk data arsip bulan lampau (sumber inkonsistensi denda).
@@ -396,13 +396,13 @@ class DendaController extends BaseController
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jRows = $db->table('absensi_jadwal_kerja')->get();
             foreach ($jRows as $jr) {
-                $jadwalKerja[(int) $jr->hari] = $jr;
+                $jadwalKerja[static::intVal($jr->hari)] = $jr;
             }
         }
 
         $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
-        $maxDendaBulan = (float) ($setting->max_denda_bulan ?? 0);
+        $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
+        $maxDendaBulan = static::floatVal($setting->max_denda_bulan ?? 0);
         // Status yang diproteksi: tidak pernah ditulis ulang oleh hitung ulang.
         // (Dinas/WFH/izin sah dimiliki alur approval & checkout; recalc hanya
         //  boleh MENOLKAN denda dinas yang terlanjur terisi, bukan menimpa status.)
@@ -424,7 +424,7 @@ class DendaController extends BaseController
                 )
                 ->groupBy('user_id')->get();
             foreach ($seedRows as $sr) {
-                $userMonthlyDenda[(int) $sr->user_id] = (float) ($sr->s ?? 0);
+                $userMonthlyDenda[static::intVal($sr->user_id)] = static::floatVal($sr->s ?? 0);
             }
         } catch (\Throwable $e) {
         }
@@ -446,28 +446,28 @@ class DendaController extends BaseController
         $userTersentuhRecalc = [];
 
         foreach ($attendances as $r) {
-            $uid = (int) $r->user_id;
+            $uid = static::intVal($r->user_id);
             if (! isset($userMonthlyDenda[$uid])) {
                 $userMonthlyDenda[$uid] = 0.0;
             }
 
             // Hari berjalan milik cron/checkout — jangan rebut tulis (bagian alpha
             // di bawah juga melewati today).
-            if (substr((string) ($r->tgl ?? ''), 0, 10) >= $todayStr) {
+            if (substr(static::strVal($r->tgl ?? ''), 0, 10) >= $todayStr) {
                 $skippedUnchangedCount++;
 
                 continue;
             }
 
-            $currentStatus = strtoupper((string) ($r->status_masuk ?? ''));
-            $currentPulang = strtoupper((string) ($r->status_pulang ?? ''));
-            $isWfhRow = (! empty($r->is_wfh) && (int) $r->is_wfh === 1) || $currentStatus === 'WFH' || $currentPulang === 'WFH';
+            $currentStatus = strtoupper(static::strVal($r->status_masuk ?? ''));
+            $currentPulang = strtoupper(static::strVal($r->status_pulang ?? ''));
+            $isWfhRow = (! empty($r->is_wfh) && static::intVal($r->is_wfh) === 1) || $currentStatus === 'WFH' || $currentPulang === 'WFH';
             $isDinasRow = strpos($currentStatus, 'DINAS') === 0 || strpos($currentPulang, 'DINAS') === 0;
             $isLeaveRow = in_array($currentStatus, $leaveStatuses, true) || in_array($currentPulang, $leaveStatuses, true);
 
             // Baris proteksi: lewati total (kecuali pastikan denda dinas = 0).
             if ($isWfhRow || $isLeaveRow) {
-                if ($isDinasRow && (float) ($r->denda ?? 0) > 0) {
+                if ($isDinasRow && static::floatVal($r->denda ?? 0) > 0) {
                     $db->table('absensi_harian')->where('id', $r->id)->update(['denda' => 0, 'keterangan_denda' => null]);
                     $updatedAttendanceCount++;
                 } else {
@@ -504,7 +504,7 @@ class DendaController extends BaseController
             }
 
             // Recalculate check-in
-            $dayOfWeek = (int) date('N', strtotime($r->tgl));
+            $dayOfWeek = (int) date('N', (strtotime(static::strVal($r->tgl)) ?: time()));
             $jadwal = $jadwalKerja[$dayOfWeek] ?? null;
             $sched = $shiftModel->getScheduleForUser($uid, $dayOfWeek, $jadwal, $setting);
 
@@ -602,11 +602,11 @@ class DendaController extends BaseController
             // Sama seperti doRecalculateDate(): hitung ulang bulanan tidak boleh
             // menurunkan denda di bawah uang yang sudah diterima bendahara,
             // kalau tidak sisa denda user jadi negatif (kredit hantu).
-            if ($effectiveDenda < (float) ($r->denda ?? 0)) {
+            if ($effectiveDenda < static::floatVal($r->denda ?? 0)) {
                 $dibayarBulan = $this->totalDibayarBulan($uid, $bulan, $tahun, $dibayarCache);
                 if ($dibayarBulan > 0) {
                     unset($update['denda'], $update['keterangan_denda']);
-                    $userMonthlyDenda[$uid] += (float) ($r->denda ?? 0) - $effectiveDenda;
+                    $userMonthlyDenda[$uid] += static::floatVal($r->denda ?? 0) - $effectiveDenda;
                     $dendaDipertahankan++;
                 }
             }
@@ -623,17 +623,17 @@ class DendaController extends BaseController
                 $old = $r->$col ?? null;
                 $new = $update[$col];
                 if (in_array($col, ['telat_menit', 'datang_awal_menit', 'pulang_cepat_menit', 'pulang_akhir_menit', 'points'], true)) {
-                    if ((int) ($old ?? 0) !== (int) $new) {
+                    if (static::intVal($old ?? 0) !== static::intVal($new)) {
                         $needsWrite = true;
                         break;
                     }
                 } elseif ($col === 'denda') {
-                    if (abs((float) ($old ?? 0) - (float) $new) > 0.0001) {
+                    if (abs(static::floatVal($old ?? 0) - static::floatVal($new)) > 0.0001) {
                         $needsWrite = true;
                         break;
                     }
                 } else {
-                    if ((string) ($old ?? '') !== (string) ($new ?? '')) {
+                    if (static::strVal($old ?? '') !== static::strVal($new ?? '')) {
                         $needsWrite = true;
                         break;
                     }
@@ -654,7 +654,7 @@ class DendaController extends BaseController
         $scanStartAlpha = date('Y-m-d', (strtotime($startDate.' -62 days') ?: time()));
         $alphaSummary = $penaltyService->calculateAllUsersPeriodAlphaSummary($scanStartAlpha, $endDate, $setting);
         $updatedAlphaCount = 0;
-        $pointAlpha = abs((int) ($setting->point_alpa ?? 5));
+        $pointAlpha = abs(static::intVal($setting->point_alpa ?? 5));
 
         // Peta izin approved bulan ini (memutus streak & melindungi baris cuti).
         $leaveCoveredDates = [];
@@ -667,10 +667,10 @@ class DendaController extends BaseController
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRowsAlpha as $lv) {
-                    $c = (strtotime(max($startDate, (string) $lv->tgl_mulai)) ?: time());
-                    $eLv = strtotime(min($endDate, (string) $lv->tgl_selesai));
+                    $c = (strtotime(max($startDate, static::strVal($lv->tgl_mulai))) ?: time());
+                    $eLv = strtotime(min($endDate, static::strVal($lv->tgl_selesai)));
                     while ($c <= $eLv) {
-                        $leaveCoveredDates[(int) $lv->user_id][date('Y-m-d', $c)] = true;
+                        $leaveCoveredDates[static::intVal($lv->user_id)][date('Y-m-d', $c)] = true;
                         $c = (strtotime('+1 day', $c) ?: time());
                     }
                 }
@@ -684,7 +684,7 @@ class DendaController extends BaseController
             }
 
             foreach ($summary['items'] as $item) {
-                $tglAlpha = substr($item['tgl'] ?? '', 0, 10);
+                $tglAlpha = substr(static::strVal($item['tgl'] ?? ''), 0, 10);
                 // Hanya bulan yang diminta; masa depan/today bukan urusan recalc bulan lampau,
                 // dan hari ini milik cron/checkout (hindari rebutan tulis).
                 if ($tglAlpha === '' || $tglAlpha < $startDate || $tglAlpha > $endDate) {
@@ -693,8 +693,8 @@ class DendaController extends BaseController
                 if ($tglAlpha >= $todayStr) {
                     continue;
                 }
-                $dendaAlpha = (float) $item['denda'];
-                $ketAlpha = $item['keterangan'];
+                $dendaAlpha = static::floatVal($item['denda']);
+                $ketAlpha = static::strVal($item['keterangan'] ?? null);
 
                 // Enforce monthly cap
                 if ($maxDendaBulan > 0) {
@@ -712,10 +712,10 @@ class DendaController extends BaseController
                 // Check if existing record in absensi_harian
                 if (isset($activeAlphaRecords[$uid][$tglAlpha])) {
                     $rec = $activeAlphaRecords[$uid][$tglAlpha];
-                    if ((string) ($rec->status_masuk ?? '') === 'ALPHA'
-                        && (int) ($rec->points ?? 0) === -$pointAlpha
-                        && abs((float) ($rec->denda ?? 0) - $dendaAlpha) < 0.0001
-                        && (string) ($rec->keterangan_denda ?? '') === (string) $ketAlpha) {
+                    if (static::strVal($rec->status_masuk ?? '') === 'ALPHA'
+                        && static::intVal($rec->points ?? 0) === -$pointAlpha
+                        && abs(static::floatVal($rec->denda ?? 0) - $dendaAlpha) < 0.0001
+                        && static::strVal($rec->keterangan_denda ?? '') === static::strVal($ketAlpha)) {
                         $userMonthlyDenda[$uid] += $dendaAlpha;
                         $skippedUnchangedCount++;
 
@@ -748,7 +748,7 @@ class DendaController extends BaseController
                         $updatedAlphaCount++;
                         $userTersentuhRecalc[$uid] = true;
                     } elseif (empty($existingRow->jam_masuk)
-                        && ! in_array(strtoupper((string) ($existingRow->status_masuk ?? '')), ['ONTIME', 'LATE', 'WFH', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'DINAS', 'DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS_OUT', 'ALPHA', 'ALPA'], true)
+                        && ! in_array(strtoupper(static::strVal($existingRow->status_masuk ?? '')), ['ONTIME', 'LATE', 'WFH', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'DINAS', 'DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS_OUT', 'ALPHA', 'ALPA'], true)
                         && empty($leaveCoveredDates[$uid][$tglAlpha])) {
                         // Baris zombie (status kosong/tak dikenal, tanpa jam, tanpa izin):
                         // normalkan menjadi ALPHA agar state konvergen, bukan diestimasi terus.
@@ -774,7 +774,7 @@ class DendaController extends BaseController
         $suratTersinkron = 0;
         foreach (array_keys($userTersentuhRecalc) as $uidSync) {
             try {
-                $penaltyService->syncSuratTeguranOnAttendanceChange((int) $uidSync, $bulan, $tahun, $setting);
+                $penaltyService->syncSuratTeguranOnAttendanceChange(static::intVal($uidSync), $bulan, $tahun, $setting);
                 $suratTersinkron++;
             } catch (\Throwable $eSync) {
             }
@@ -804,16 +804,16 @@ class DendaController extends BaseController
 
         $this->patchAbsensiPembayaranDendaTable();
 
-        $userId = $this->request->input('user_id');
-        $bulan = $this->request->input('bulan');
-        $tahun = $this->request->input('tahun');
-        $keterangan = $this->request->input('keterangan');
-        $tanggalBayar = $this->request->input('tanggal_bayar') ?: date('Y-m-d');
-        $metodeBayar = strtoupper(trim($this->request->input('metode_bayar') ?? 'TUNAI'));
+        $userId = static::intVal($this->request->input('user_id'));
+        $bulan = static::strVal($this->request->input('bulan'));
+        $tahun = is_numeric($this->request->input('tahun')) ? (int) $this->request->input('tahun') : null;
+        $keterangan = static::strVal($this->request->input('keterangan'));
+        $tanggalBayar = static::strVal($this->request->input('tanggal_bayar')) ?: date('Y-m-d');
+        $metodeBayar = strtoupper(trim(static::strVal($this->request->input('metode_bayar') ?? 'TUNAI')));
         if (! in_array($metodeBayar, ['TUNAI', 'POIN', 'SALDO'])) {
             $metodeBayar = 'TUNAI';
         }
-        $poinDigunakan = (int) ($this->request->input('poin_digunakan') ?? 0);
+        $poinDigunakan = static::intVal($this->request->input('poin_digunakan') ?? 0);
 
         if (empty($userId) || empty($bulan) || empty($tahun)) {
             return $this->respond(false, 'Data tidak lengkap');
@@ -822,7 +822,7 @@ class DendaController extends BaseController
         $db = DB::connection();
 
         // Baca-sisa-lalu-tulis: kunci dulu pembayarannya per guru.
-        if (! $this->cobaKunciTulisDenda((int) $userId)) {
+        if (! $this->cobaKunciTulisDenda(static::intVal($userId))) {
             return $this->respond(false, 'Pembayaran lain untuk guru ini masih diproses, ulangi sebentar lagi.', null, null, 409);
         }
 
@@ -832,7 +832,7 @@ class DendaController extends BaseController
         $sisaList = $this->getSisaDendaPerBulan($userId, $tahun);
         $match = null;
         foreach ($sisaList as $sRow) {
-            if ((int) $sRow['bulan'] === (int) $bulan && (int) $sRow['tahun'] === (int) $tahun) {
+            if (static::intVal($sRow['bulan']) === static::intVal($bulan) && static::intVal($sRow['tahun']) === static::intVal($tahun)) {
                 $match = $sRow;
                 break;
             }
@@ -840,8 +840,8 @@ class DendaController extends BaseController
         if ($match === null) {
             return $this->respond(false, 'Denda bulan ini sudah lunas');
         }
-        $calculatedDenda = (float) $match['total_denda'];
-        $sisaDenda = (float) $match['sisa'];
+        $calculatedDenda = static::floatVal($match['total_denda']);
+        $sisaDenda = static::floatVal($match['sisa']);
 
         if ($sisaDenda <= 0) {
             return $this->respond(false, 'Denda bulan ini sudah lunas');
@@ -934,7 +934,7 @@ class DendaController extends BaseController
             // Pembayaran uang tanpa jejak siapa yang mencatat = tidak bisa
             // direkonstruksi saat selisih. Baris audit ini yang jadi jejaknya.
             try {
-                (new AuditLogModel)->log('absensi_pembayaran_denda', (int) DB::getPdo()->lastInsertId(), 'INSERT', (int) $userId, $this->getUserId(),
+                (new AuditLogModel)->log('absensi_pembayaran_denda', (int) DB::getPdo()->lastInsertId(), 'INSERT', static::intVal($userId), $this->getUserId(),
                     null,
                     [
                         'bulan' => $bulan,
@@ -976,9 +976,9 @@ class DendaController extends BaseController
 
         $this->patchAbsensiPembayaranDendaTable();
 
-        $userId = $this->request->input('user_id');
-        $bulan = $this->request->input('bulan');
-        $tahun = $this->request->input('tahun');
+        $userId = static::intVal($this->request->input('user_id'));
+        $bulan = static::strVal($this->request->input('bulan'));
+        $tahun = is_numeric($this->request->input('tahun')) ? (int) $this->request->input('tahun') : null;
 
         if (empty($userId) || empty($bulan) || empty($tahun)) {
             return $this->respond(false, 'Data tidak lengkap');
@@ -988,7 +988,7 @@ class DendaController extends BaseController
 
         // Refund poin/saldo juga baca-lalu-tulis; pakai kunci yang sama dengan
         // jalur bayar supaya pembatalan tidak bersilang dengan pelunasan.
-        if (! $this->cobaKunciTulisDenda((int) $userId)) {
+        if (! $this->cobaKunciTulisDenda(static::intVal($userId))) {
             return $this->respond(false, 'Transaksi denda lain untuk guru ini masih diproses, ulangi sebentar lagi.', null, null, 409);
         }
 
@@ -1007,10 +1007,10 @@ class DendaController extends BaseController
                 $poinModel = new PoinHistoryModel;
                 foreach ($existingRows as $existing) {
                     // If payment was made with POIN and points were deducted, refund them
-                    if (($existing->metode_bayar === 'POIN' || ! empty($existing->poin_digunakan)) && (int) $existing->poin_digunakan > 0) {
+                    if (($existing->metode_bayar === 'POIN' || ! empty($existing->poin_digunakan)) && static::intVal($existing->poin_digunakan) > 0) {
                         $tercatatRefund = $poinModel->newQuery()->insertGetId([
                             'user_id' => $userId,
-                            'poin' => abs((int) $existing->poin_digunakan),
+                            'poin' => abs(static::intVal($existing->poin_digunakan)),
                             'tipe' => 'MANUAL_ADD',
                             'keterangan' => 'Pengembalian Poin (Pembatalan Pelunasan Denda '.$bulan.'/'.$tahun.')',
                             'created_at' => date('Y-m-d H:i:s'),
@@ -1040,7 +1040,7 @@ class DendaController extends BaseController
                         ]);
 
                     try {
-                        (new AuditLogModel)->log('absensi_pembayaran_denda', $existing->id, 'UPDATE', (int) $userId, $this->getUserId(),
+                        (new AuditLogModel)->log('absensi_pembayaran_denda', $existing->id, 'UPDATE', static::intVal($userId), $this->getUserId(),
                             ['status' => $existing->status, 'nominal_bayar' => $existing->nominal_bayar, 'poin_digunakan' => $existing->poin_digunakan],
                             ['status' => 'batal'],
                             'Pembatalan Pelunasan Denda '.$bulan.'/'.$tahun);
@@ -1074,12 +1074,12 @@ class DendaController extends BaseController
 
         $this->patchAbsensiPembayaranDendaTable();
 
-        $userId = $this->request->input('user_id');
-        $nominalBayar = (float) ($this->request->input('nominal_bayar') ?? 0);
-        $metodeBayar = strtoupper(trim($this->request->input('metode_bayar') ?? 'TUNAI'));
+        $userId = static::intVal($this->request->input('user_id'));
+        $nominalBayar = static::floatVal($this->request->input('nominal_bayar') ?? 0);
+        $metodeBayar = strtoupper(trim(static::strVal($this->request->input('metode_bayar') ?? 'TUNAI')));
         $tanggalBayar = $this->request->input('tanggal_bayar') ?: date('Y-m-d');
-        $keterangan = $this->request->input('keterangan') ?? '';
-        $poinDigunakan = (int) ($this->request->input('poin_digunakan') ?? 0);
+        $keterangan = static::strVal($this->request->input('keterangan'));
+        $poinDigunakan = static::intVal($this->request->input('poin_digunakan') ?? 0);
         // Lintas tahun: satu pembayaran melunasi tunggakan tertua dulu
         // tanpa memandang tahun (baris distribusi membawa tahunnya
         // masing-masing). Param tahun lama diabaikan agar arsip ikut lunas.
@@ -1100,7 +1100,7 @@ class DendaController extends BaseController
         }
 
         // If paying via SALDO (Saldo Denda), verify balance
-        if (! $this->cobaKunciTulisDenda((int) $userId)) {
+        if (! $this->cobaKunciTulisDenda(static::intVal($userId))) {
             return $this->respond(false, 'Pembayaran lain untuk guru ini masih diproses, ulangi sebentar lagi.', null, null, 409);
         }
 
@@ -1169,7 +1169,7 @@ class DendaController extends BaseController
             ];
 
             $sisaNominal -= $bayarBulanIni;
-            $bulanTerbayar[] = str_pad((string) $item['bulan'], 2, '0', STR_PAD_LEFT).'/'.$item['tahun'];
+            $bulanTerbayar[] = str_pad(static::strVal($item['bulan']), 2, '0', STR_PAD_LEFT).'/'.$item['tahun'];
         }
 
         // Semua tulis (poin/saldo/payment) dalam satu transaksi agar double-submit
@@ -1203,7 +1203,7 @@ class DendaController extends BaseController
                 $nominalPakai = min($nominalBayar, $totalSisaAll);
                 $saldoAkhir = $this->potongSaldoDenda($userId, $nominalPakai, null, 'Pembayaran denda periode '.implode(', ', $bulanTerbayar));
             } elseif ($lebihBayar > 0) {
-                $saldoAkhir = $this->tambahSaldoDenda($userId, $lebihBayar, null, 'Kelebihan pembayaran denda tanggal '.date('d/m/Y', strtotime($tanggalBayar)));
+                $saldoAkhir = $this->tambahSaldoDenda($userId, $lebihBayar, null, 'Kelebihan pembayaran denda tanggal '.date('d/m/Y', (strtotime(static::strVal($tanggalBayar)) ?: time())));
             }
 
             // Default keterangan
@@ -1216,7 +1216,7 @@ class DendaController extends BaseController
             // proporsional per baris agar batalLunas bisa refund per baris
             // (sebelumnya selalu 0 → poin FIFO hangus saat dibatalkan).
             $totalDistribusi = array_sum(array_column($distribusi, 'nominal_bayar'));
-            $sisaPoin = (int) $poinDigunakan;
+            $sisaPoin = static::intVal($poinDigunakan);
             $nDist = count($distribusi);
             foreach ($distribusi as $idx => $d) {
                 $poinBaris = 0;
@@ -1236,7 +1236,7 @@ class DendaController extends BaseController
                     'nominal_bayar' => $d['nominal_bayar'],
                     'metode_bayar' => $metodeBayar,
                     'poin_digunakan' => $poinBaris,
-                    'idempotency_key' => $idemKey !== null ? $idemKey.':'.$d['tahun'].'-'.str_pad((string) $d['bulan'], 2, '0', STR_PAD_LEFT) : null,
+                    'idempotency_key' => $idemKey !== null ? $idemKey.':'.$d['tahun'].'-'.str_pad(static::strVal($d['bulan']), 2, '0', STR_PAD_LEFT) : null,
                     'status' => $d['status'],
                     'keterangan' => $keterangan ?: $defaultKet,
                     'tanggal_bayar' => $tanggalBayar,
@@ -1248,7 +1248,7 @@ class DendaController extends BaseController
             }
 
             try {
-                (new AuditLogModel)->log('absensi_pembayaran_denda', null, 'INSERT', (int) $userId, $this->getUserId(),
+                (new AuditLogModel)->log('absensi_pembayaran_denda', null, 'INSERT', static::intVal($userId), $this->getUserId(),
                     null,
                     [
                         'nominal_bayar' => $nominalBayar,
@@ -1302,8 +1302,8 @@ class DendaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = $this->request->query('user_id') ?? $this->request->input('user_id');
-        $nominalBayar = (float) ($this->request->query('nominal_bayar') ?? $this->request->input('nominal_bayar') ?? 0);
+        $userId = static::intVal($this->request->query('user_id') ?? $this->request->input('user_id'));
+        $nominalBayar = static::floatVal($this->request->query('nominal_bayar') ?? $this->request->input('nominal_bayar') ?? 0);
 
         if (empty($userId) || $nominalBayar <= 0) {
             return $this->respond(false, 'Data tidak lengkap');
@@ -1397,8 +1397,8 @@ class DendaController extends BaseController
         $dompdf->setPaper('A4', 'landscape');
         $dompdf->render();
 
-        $filename = 'Laporan_Pembayaran_Denda_'.($data['filterTglDari'] ?? date('Y-m-d'))
-            .'_sd_'.($data['filterTglSampai'] ?? date('Y-m-d')).'.pdf';
+        $filename = 'Laporan_Pembayaran_Denda_'.(is_scalar($data['filterTglDari'] ?? null) ? (string) $data['filterTglDari'] : date('Y-m-d'))
+            .'_sd_'.(is_scalar($data['filterTglSampai'] ?? null) ? (string) $data['filterTglSampai'] : date('Y-m-d')).'.pdf';
 
         return $this->response
             ->header('Content-Type', 'application/pdf')
@@ -1550,7 +1550,7 @@ class DendaController extends BaseController
         try {
             foreach (Schema::getColumns('absensi_pembayaran_denda') as $f) {
                 if ($f['name'] === 'status') {
-                    $out['alter'] = strtolower((string) $f['type_name']) !== 'varchar';
+                    $out['alter'] = strtolower(static::strVal($f['type_name'])) !== 'varchar';
                     break;
                 }
             }
@@ -1588,7 +1588,7 @@ class DendaController extends BaseController
     {
         try {
             $row = DB::connection()->table('absensi_setting')->orderBy('id', 'asc')->first();
-            $tarif = (float) ($row->denda_per_point ?? 0);
+            $tarif = static::floatVal($row->denda_per_point ?? 0);
 
             return $tarif > 0 ? $tarif : 1000.0;
         } catch (\Throwable $e) {
@@ -1620,7 +1620,7 @@ class DendaController extends BaseController
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
         ];
 
-        return $nama[$bulan] ?? (string) $bulan;
+        return $nama[$bulan] ?? static::strVal($bulan);
     }
 
     /**
@@ -1654,7 +1654,7 @@ class DendaController extends BaseController
             return true;
         }
 
-        if ((int) ($row->l ?? 0) === 1) {
+        if (static::intVal($row->l ?? 0) === 1) {
             return true;
         }
 
@@ -1675,7 +1675,7 @@ class DendaController extends BaseController
         // $tahun null = lintas tahun (dipakai bayar nominal + preview agar
         // tunggakan lama ikut terlunasi sekaligus). Bentuk kembalian sama:
         // list bulan {bulan,tahun,total_denda,sudah_dibayar,sisa}.
-        return (new AttendancePenaltyService)->sisaDendaPerBulan((int) $userId, $tahun);
+        return (new AttendancePenaltyService)->sisaDendaPerBulan(static::intVal($userId), $tahun);
     }
 
     /**
@@ -1684,7 +1684,7 @@ class DendaController extends BaseController
      */
     private function normalisasiIdempotencyKey(): ?string
     {
-        $key = trim((string) ($this->request->input('idempotency_key') ?? ''));
+        $key = trim(static::strVal($this->request->input('idempotency_key') ?? ''));
         if ($key === '') {
             return null;
         }
@@ -1732,7 +1732,7 @@ class DendaController extends BaseController
             ->where('user_id', $userId)
             ->first();
 
-        return max(0, (float) ($row->total_saldo ?? 0));
+        return max(0, static::floatVal($row->total_saldo ?? 0));
     }
 
     /**
@@ -1814,8 +1814,8 @@ class DendaController extends BaseController
         }
         $builder->where('pd.tanggal_bayar', '>=', $filterTglDari);
         $builder->where('pd.tanggal_bayar', '<=', $filterTglSampai);
-        if ($filterMetode && in_array(strtoupper($filterMetode), ['TUNAI', 'POIN', 'SALDO'])) {
-            $builder->where('pd.metode_bayar', strtoupper($filterMetode));
+        if ($filterMetode && in_array(strtoupper(static::strVal($filterMetode)), ['TUNAI', 'POIN', 'SALDO'])) {
+            $builder->where('pd.metode_bayar', strtoupper(static::strVal($filterMetode)));
         }
 
         $payments = $builder->orderBy('pd.tanggal_bayar', 'desc')
@@ -1864,7 +1864,7 @@ class DendaController extends BaseController
         $filterGuruNama = null;
         if ($filterUserId) {
             foreach ($guruList as $g) {
-                if ((string) $g->id === (string) $filterUserId) {
+                if (static::strVal($g->id) === static::strVal($filterUserId)) {
                     $filterGuruNama = $g->nama_guru;
                     break;
                 }

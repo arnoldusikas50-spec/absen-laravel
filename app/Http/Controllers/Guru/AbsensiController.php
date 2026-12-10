@@ -93,7 +93,7 @@ class AbsensiController extends BaseController
         // jadi jumlah kartu bisa lebih besar dari total — itu konsekuensi
         // lipatan ini, bukan bug perhitungan.
         foreach ($absensi as $a) {
-            $status = strtoupper($a->status_masuk ?? '');
+            $status = strtoupper(static::strVal($a->status_masuk ?? ''));
             if (in_array($status, ['ONTIME', 'LATE'])) {
                 $statistik['hadir']++;
             } elseif ($status === 'SAKIT') {
@@ -138,11 +138,11 @@ class AbsensiController extends BaseController
         $alphaMissingDenda = 0.0;
         try {
             $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-            $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+            $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
             $miss = (new AttendancePenaltyService)
-                ->missingAlphaFines((int) $user->id, $startDate, $endDate, $absenSet, false);
-            $alphaMissingCount = (int) $miss['count'];
-            $alphaMissingDenda = (float) $miss['total'];
+                ->missingAlphaFines(static::intVal($user->id), $startDate, $endDate, $absenSet, false);
+            $alphaMissingCount = static::intVal($miss['count']);
+            $alphaMissingDenda = static::floatVal($miss['total']);
         } catch (\Throwable $e) {
         }
 
@@ -207,7 +207,7 @@ class AbsensiController extends BaseController
         $data = [
             'user' => $user,
             'judul' => 'Detail Absensi',
-            'subjudul' => 'Tanggal: '.date('d F Y', (strtotime($tanggal) ?: time())),
+            'subjudul' => 'Tanggal: '.date('d F Y', (strtotime(static::strVal($tanggal)) ?: time())),
             'setting' => $this->getSettingRow(),
             'guru' => $guru,
             'absensi' => $absensi,
@@ -226,6 +226,9 @@ class AbsensiController extends BaseController
         }
 
         $user = $this->getUser();
+        if ($user === null) {
+            return redirect()->to('auth');
+        }
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
         $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
@@ -243,7 +246,7 @@ class AbsensiController extends BaseController
         if ($tahun < 2000 || $tahun > (int) date('Y') + 1) {
             $tahun = (int) date('Y');
         }
-        $bulanStr = str_pad((string) $bulan, 2, '0', STR_PAD_LEFT);
+        $bulanStr = str_pad(static::strVal($bulan), 2, '0', STR_PAD_LEFT);
 
         $absensi = $this->attendanceModel
             ->where('user_id', $user->id)
@@ -253,7 +256,7 @@ class AbsensiController extends BaseController
             ->get();
 
         // Excel export (simple CSV for now)
-        $namaAman = preg_replace('/[^A-Za-z0-9_-]/', '', str_replace(' ', '_', (string) $guru->nama_guru));
+        $namaAman = preg_replace('/[^A-Za-z0-9_-]/', '', str_replace(' ', '_', static::strVal($guru->nama_guru)));
         $filename = 'absensi_'.$namaAman.'_'.$tahun.'_'.$bulanStr.'.csv';
 
         header('Content-Type: text/csv');

@@ -989,7 +989,9 @@ class MasterModel extends Model
      */
     public function generateKelasSiswaId(): int
     {
-        return (int) (DB::table('kelas_siswa')->max('id_kelas_siswa') ?? 0) + 1;
+        $max = DB::table('kelas_siswa')->max('id_kelas_siswa');
+
+        return (is_numeric($max) ? (int) $max : 0) + 1;
     }
 
     /**

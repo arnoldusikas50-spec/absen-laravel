@@ -45,7 +45,7 @@ class PoinSiswaController extends BaseController
         $kelasList = [];
         if ($tp && $smt) {
             try {
-                $kelasList = $this->masterModel->getAllKelas((int) $tp->id_tp, (int) $smt->id_smt);
+                $kelasList = $this->masterModel->getAllKelas(static::intVal($tp->id_tp), static::intVal($smt->id_smt));
             } catch (\Throwable $e) {
                 $kelasList = [];
             }
@@ -70,9 +70,9 @@ class PoinSiswaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
         $res = $this->poinModel->recordManual(
-            (int) $this->request->input('id_siswa'),
-            (int) $this->request->input('kategori_id'),
-            (string) ($this->request->input('keterangan') ?? ''),
+            static::intVal($this->request->input('id_siswa')),
+            static::intVal($this->request->input('kategori_id')),
+            static::strVal($this->request->input('keterangan') ?? ''),
             $this->getUserId()
         );
 
@@ -86,8 +86,8 @@ class PoinSiswaController extends BaseController
         }
 
         return $this->respond(true, 'OK', [
-            'skor' => $this->poinModel->getSkor((int) $idSiswa),
-            'history' => $this->poinModel->getRiwayat((int) $idSiswa, 30),
+            'skor' => $this->poinModel->getSkor(static::intVal($idSiswa)),
+            'history' => $this->poinModel->getRiwayat(static::intVal($idSiswa), 30),
         ]);
     }
 }

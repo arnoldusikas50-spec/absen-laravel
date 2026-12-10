@@ -344,7 +344,7 @@ class CronJobController extends BaseController
             return true;
         }
 
-        if ((int) ($row->l ?? 0) === 1) {
+        if (static::intVal($row->l ?? 0) === 1) {
             return true;
         }
 
@@ -376,12 +376,12 @@ class CronJobController extends BaseController
         if ($key === null) {
             $authHeader = $this->request->header('Authorization');
             if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
-                $key = trim(substr($authHeader, 7));
+                $key = trim(substr(static::strVal($authHeader), 7));
             }
         }
 
         $raw = config('services.cron.secret_key');
-        $raw = is_string($raw) ? trim($raw) : '';
+        $raw = is_string($raw) ? trim(static::strVal($raw)) : '';
 
         if ($raw === '') {
             static $sudahDilaporkan = false;
@@ -399,8 +399,8 @@ class CronJobController extends BaseController
 
         // Rate limiting: 10 request per menit per IP + key
         $ip = $this->request->ip() ?? 'unknown';
-        $cacheKey = 'cron_rate_limit:'.md5($ip.':'.substr($raw, 0, 8));
-        $count = (int) Cache::get($cacheKey, 0);
+        $cacheKey = 'cron_rate_limit:'.md5($ip.':'.substr(static::strVal($raw), 0, 8));
+        $count = static::intVal(Cache::get($cacheKey, 0));
         if ($count >= 10) {
             Log::warning('[CronController] rate limit terlampaui IP='.$ip);
 
@@ -427,8 +427,8 @@ class CronJobController extends BaseController
         try {
             $tpRow = Schema::hasTable('master_tp') ? $db->table('master_tp')->where('active', 1)->first() : null;
             $smtRow = Schema::hasTable('master_smt') ? $db->table('master_smt')->where('active', 1)->first() : null;
-            $idTp = (int) ($tpRow->id_tp ?? 0);
-            $idSmt = (int) ($smtRow->id_smt ?? 0);
+            $idTp = static::intVal($tpRow->id_tp ?? 0);
+            $idSmt = static::intVal($smtRow->id_smt ?? 0);
             if ($idTp <= 0 || $idSmt <= 0 || ! Schema::hasTable('guru_jurnal')) {
                 return '';
             }
@@ -511,7 +511,7 @@ class CronJobController extends BaseController
                     ->where('tgl_selesai', '>=', $today)
                     ->get();
                 foreach ($leaveRows as $lr) {
-                    $leaveIds[(int) $lr->user_id] = true;
+                    $leaveIds[static::intVal($lr->user_id)] = true;
                 }
             } catch (\Throwable $e) {
                 // Izin yang tidak terbaca berarti guru yang sedang cuti
@@ -527,12 +527,12 @@ class CronJobController extends BaseController
             if (isset($existingIds[$guru->id])) {
                 continue;
             }
-            if (isset($leaveIds[(int) $guru->id])) {
+            if (isset($leaveIds[static::intVal($guru->id)])) {
                 continue;
             }
 
-            $sched = $shiftModel->getScheduleForUser((int) $guru->id, $dayNumISO, $globalJadwal, $setting);
-            $cutoffTime = date('H:i:s', strtotime('+2 hours', (strtotime($sched['jam_masuk']) ?: time())));
+            $sched = $shiftModel->getScheduleForUser(static::intVal($guru->id), $dayNumISO, $globalJadwal, $setting);
+            $cutoffTime = date('H:i:s', strtotime('+2 hours', (strtotime(static::strVal($sched['jam_masuk'])) ?: time())));
             if (date('H:i:s') < $cutoffTime) {
                 $skipCutoff++;
 
@@ -542,7 +542,7 @@ class CronJobController extends BaseController
             // Denda alpa flat per hari (progresif dihapus)
             $penaltyService = new AttendancePenaltyService;
 
-            $dendaHariIni = (float) $dendaAlpha;
+            $dendaHariIni = static::floatVal($dendaAlpha);
             $ketDendaAlpha = 'Alpa (Rp '.number_format($dendaAlpha, 0, ',', '.').')';
 
             // Tegakkan cap denda bulanan: alpha tidak menambah denda bila cap tercapai.
@@ -550,7 +550,7 @@ class CronJobController extends BaseController
             // manual yang berjalan bersamaan.
             DB::beginTransaction();
             try {
-                $capped = $penaltyService->applyMonthlyCap((int) $guru->id, $today, $dendaHariIni, $setting, null, true);
+                $capped = $penaltyService->applyMonthlyCap(static::intVal($guru->id), $today, $dendaHariIni, $setting, null, true);
                 if ($capped['capped']) {
                     $dendaHariIni = $capped['total'];
                     $ketDendaAlpha .= ' (dibatasi cap bulanan Rp '.number_format($dendaHariIni, 0, ',', '.').')';
@@ -597,13 +597,13 @@ class CronJobController extends BaseController
             // untuk guru yang sama.
             try {
                 $alphaThisMonth = $this->penaltyService->calculateTeacherMonthlyAlpha(
-                    (int) $guru->id,
+                    static::intVal($guru->id),
                     (int) date('m'),
                     (int) date('Y'),
                     $setting
                 );
 
-                $idGuru = (int) ($guru->id_guru ?? 0);
+                $idGuru = static::intVal($guru->id_guru ?? 0);
                 $svcTeguran = new SuratTeguranService;
 
                 $sinkron = $svcTeguran->sinkronkan($idGuru, $alphaThisMonth, (string) date('m'), (string) date('Y'));
@@ -627,7 +627,7 @@ class CronJobController extends BaseController
                             $terbit['level'],
                             (string) date('m'),
                             (string) date('Y'),
-                            (int) $guru->id
+                            static::intVal($guru->id)
                         );
                     } catch (\Throwable $e) {
                         // Surat sudah terbit; kegagalannya hanya
@@ -735,10 +735,10 @@ class CronJobController extends BaseController
                     ->where('tgl_selesai', '>=', $awal)
                     ->get();
                 foreach ($coverRows as $cv) {
-                    $d = (strtotime(max($awal, (string) $cv->tgl_mulai)) ?: time());
-                    $e2 = strtotime(min($batas, (string) $cv->tgl_selesai));
+                    $d = (strtotime(max($awal, static::strVal($cv->tgl_mulai))) ?: time());
+                    $e2 = strtotime(min($batas, static::strVal($cv->tgl_selesai)));
                     while ($d <= $e2) {
-                        $izinMap[(int) $cv->user_id][date('Y-m-d', $d)] = true;
+                        $izinMap[static::intVal($cv->user_id)][date('Y-m-d', $d)] = true;
                         $d = (strtotime('+1 day', $d) ?: time());
                     }
                 }
@@ -751,9 +751,9 @@ class CronJobController extends BaseController
         // Nama guru untuk notifikasi, sekali jalan.
         $namaGuru = [];
         try {
-            $ids = array_unique(array_map(static fn ($r) => (int) $r['user_id'], $rows));
+            $ids = array_unique(array_map(static fn ($r) => static::intVal($r['user_id']), $rows));
             foreach ($db->table('master_guru')->select('id_user', 'nama_guru')->whereIn('id_user', $ids)->get() as $g) {
-                $namaGuru[(int) $g->id_user] = (string) $g->nama_guru;
+                $namaGuru[static::intVal($g->id_user)] = static::strVal($g->nama_guru);
             }
         } catch (\Throwable $e) {
             // Notifikasi tanpa nama tidak mengubah penilaian; biarkan kosong.
@@ -767,9 +767,9 @@ class CronJobController extends BaseController
         $skipIzin = 0;
 
         foreach ($rows as $row) {
-            $id = (int) $row['id'];
-            $userId = (int) $row['user_id'];
-            $tanggal = substr((string) $row['tgl'], 0, 10);
+            $id = static::intVal($row['id']);
+            $userId = static::intVal($row['user_id']);
+            $tanggal = substr(static::strVal($row['tgl']), 0, 10);
 
             if (AttendancePolicy::isLibur($tanggal)) {
                 $skipLibur++;
@@ -785,7 +785,7 @@ class CronJobController extends BaseController
             DB::beginTransaction();
             try {
                 $capped = $this->penaltyService->applyMonthlyCap($userId, $tanggal, $baseAlpha, $setting, $id, true);
-                $denda = (float) $capped['total'];
+                $denda = static::floatVal($capped['total']);
                 $ketDenda = 'Alpa (Rp '.number_format($baseAlpha, 0, ',', '.').')'
                     .($capped['capped'] ? ' (dibatasi cap bulanan Rp '.number_format($denda, 0, ',', '.').')' : '');
 
@@ -816,8 +816,8 @@ class CronJobController extends BaseController
                 try {
                     $this->penaltyService->syncSuratTeguranOnAttendanceChange(
                         $userId,
-                        (int) date('n', (strtotime($tanggal) ?: time())),
-                        (int) date('Y', (strtotime($tanggal) ?: time())),
+                        (int) date('n', (strtotime(static::strVal($tanggal)) ?: time())),
+                        (int) date('Y', (strtotime(static::strVal($tanggal)) ?: time())),
                         $setting
                     );
                 } catch (\Throwable $e) {
@@ -885,11 +885,11 @@ class CronJobController extends BaseController
             try {
                 if (Schema::hasTable('master_tp')) {
                     $tp = $db->table('master_tp')->where('active', 1)->first();
-                    $tpId = (int) ($tp->id_tp ?? 0);
+                    $tpId = static::intVal($tp->id_tp ?? 0);
                 }
                 if (Schema::hasTable('master_smt')) {
                     $smt = $db->table('master_smt')->where('active', 1)->first();
-                    $smtId = (int) ($smt->id_smt ?? 0);
+                    $smtId = static::intVal($smt->id_smt ?? 0);
                 }
             } catch (\Throwable $e) {
             }
@@ -908,7 +908,7 @@ class CronJobController extends BaseController
             }
             $this->catatAudit('Cron: Menandai '.$sync['ditandai'].' siswa ALPHA/BDR pada '.$today, $sync['ditandai']);
 
-            return 'Alpha siswa: '.($sync['ditandai'] - (int) $sync['bdr']).' siswa, BDR: '.(int) $sync['bdr'].' siswa';
+            return 'Alpha siswa: '.($sync['ditandai'] - static::intVal($sync['bdr'])).' siswa, BDR: '.static::intVal($sync['bdr']).' siswa';
         } catch (\Throwable $e) {
             Log::error('[Cron] markAbsentStudents: '.$e->getMessage());
 
@@ -952,9 +952,9 @@ class CronJobController extends BaseController
                     .'— jalankan migration AddPulangCloseWatermark';
             }
 
-            $dari = trim((string) ($setting->pulang_close_dari_tgl ?? ''));
-            if ($dari === '' || strtotime($dari) === false || $dari > $today) {
-                $db->table('absensi_setting')->where('id', (int) ($setting->id ?? 0))
+            $dari = trim(static::strVal($setting->pulang_close_dari_tgl ?? ''));
+            if ($dari === '' || strtotime(static::strVal($dari)) === false || $dari > $today) {
+                $db->table('absensi_setting')->where('id', static::intVal($setting->id ?? 0))
                     ->update(['pulang_close_dari_tgl' => $today]);
 
                 return 'Tanda pulang siswa: mulai dihitung dari '.$today.' (baris sebelumnya tidak disentuh)';
@@ -967,14 +967,14 @@ class CronJobController extends BaseController
             $hariDitut = 0;
             $denda = new SiswaDendaService;
             $dendaTertulis = 0;
-            for ($ts = (strtotime($batas) ?: time()); $ts <= strtotime($kemarin); $ts = (strtotime('+1 day', $ts) ?: time())) {
+            for ($ts = (strtotime(static::strVal($batas)) ?: time()); $ts <= strtotime(static::strVal($kemarin)); $ts = (strtotime('+1 day', $ts) ?: time())) {
                 $tgl = date('Y-m-d', $ts);
                 if (AttendancePolicy::isLibur($tgl)) {
                     continue;
                 }
                 $hariDitut++;
 
-                $sblm = (int) $ditandai;
+                $sblm = static::intVal($ditandai);
 
                 // updated_at sengaja tidak disentuh: kolom itu menandai
                 // perubahan presensi oleh manusia/alat, bukan penanda administratif.
@@ -1002,7 +1002,7 @@ class CronJobController extends BaseController
                         ->where('pulang_tidak_tercatat', 1)
                         ->get();
                     foreach ($tertanda as $b) {
-                        if ($denda->recalc((int) $b->id)['diubah']) {
+                        if ($denda->recalc(static::intVal($b->id))['diubah']) {
                             $dendaTertulis++;
                         }
                     }
@@ -1096,7 +1096,7 @@ class CronJobController extends BaseController
         $canceled = 0;
 
         foreach ($guruList as $guru) {
-            $idGuru = (int) ($guru->id_guru ?? 0);
+            $idGuru = static::intVal($guru->id_guru ?? 0);
             if ($idGuru <= 0) {
                 // Guru tanpa master_guru: surat tidak bisa diatribusikan,
                 // jadi tidak diterbitkan. Menulis dengan id_guru = 0 akan
@@ -1114,15 +1114,15 @@ class CronJobController extends BaseController
             }
 
             // Hitung alpha akurat dengan standardisasi kanonik (single source of truth)
-            $alpha = $this->penaltyService->calculateTeacherMonthlyAlpha((int) $guru->id, $bulan, $tahun, $setting);
+            $alpha = $this->penaltyService->calculateTeacherMonthlyAlpha(static::intVal($guru->id), $bulan, $tahun, $setting);
 
             // Selaraskan dulu: surat yang gugur dibatalkan, surat yang
             // kembali sah dihidupkan — baru terbitkan yang baru.
-            $sinkron = $svc->sinkronkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+            $sinkron = $svc->sinkronkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
             $canceled += count($sinkron['batal']);
             $revived += count($sinkron['hidup']);
 
-            $terbit = $svc->terbitkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+            $terbit = $svc->terbitkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
             if ($terbit === null) {
                 continue;
             }
@@ -1131,9 +1131,9 @@ class CronJobController extends BaseController
                 $this->notification->notifyWarningLetter(
                     $guru->nama_guru,
                     $terbit['level'],
-                    (string) $bulan,
-                    (string) $tahun,
-                    (int) $guru->id
+                    static::strVal($bulan),
+                    static::strVal($tahun),
+                    static::intVal($guru->id)
                 );
             } catch (\Throwable $e) {
                 // Surat sudah tercatat di database; yang gagal hanya
@@ -1193,7 +1193,7 @@ class CronJobController extends BaseController
             if (! empty($hasil['detail'])) {
                 try {
                     $daftar = $this->buildDaftarPanggilanDenganWaliKelas($db, $bulan, $tahun, $hasil['detail']);
-                    $terkirim = $this->notification->notifySuratPanggilan($daftar, (string) $bulan, (string) $tahun);
+                    $terkirim = $this->notification->notifySuratPanggilan($daftar, static::strVal($bulan), static::strVal($tahun));
                     Log::info('[Cron] Notifikasi surat panggilan: '.$terkirim.' wali kelas terkirim.');
                 } catch (\Throwable $e) {
                     // Surat sudah tercetak di DB; notifikasi gagal tidak boleh
@@ -1233,7 +1233,7 @@ class CronJobController extends BaseController
 
         $idSiswaList = [];
         foreach ($detail as $d) {
-            $idSiswaList[] = (int) $d['id_siswa'];
+            $idSiswaList[] = static::intVal($d['id_siswa']);
         }
         $idSiswaList = array_unique($idSiswaList);
 
@@ -1245,7 +1245,7 @@ class CronJobController extends BaseController
                 ->whereIn('id_siswa', $idSiswaList)
                 ->get();
             foreach ($rows as $r) {
-                $kelasSiswa[(int) $r->id_siswa] = (int) $r->id_kelas;
+                $kelasSiswa[static::intVal($r->id_siswa)] = static::intVal($r->id_kelas);
             }
         } catch (\Throwable $e) {
             Log::error('[Cron] Gagal baca kelas_siswa untuk notif panggilan: '.$e->getMessage());
@@ -1265,7 +1265,7 @@ class CronJobController extends BaseController
                     ->where('guru_id', '!=', 0)
                     ->get();
                 foreach ($rows as $r) {
-                    $kelasWaliGuru[(int) $r->id_kelas] = (int) $r->guru_id;
+                    $kelasWaliGuru[static::intVal($r->id_kelas)] = static::intVal($r->guru_id);
                 }
             } catch (\Throwable $e) {
                 Log::error('[Cron] Gagal baca master_kelas wali untuk notif panggilan: '.$e->getMessage());
@@ -1282,7 +1282,7 @@ class CronJobController extends BaseController
                     ->whereIn('id_guru', $guruIds)
                     ->get();
                 foreach ($rows as $r) {
-                    $guruUser[(int) $r->id_guru] = (int) $r->id_user;
+                    $guruUser[static::intVal($r->id_guru)] = static::intVal($r->id_user);
                 }
             } catch (\Throwable $e) {
                 Log::error('[Cron] Gagal baca master_guru user_id untuk notif panggilan: '.$e->getMessage());
@@ -1292,16 +1292,16 @@ class CronJobController extends BaseController
         // Susun daftar akhir
         $daftar = [];
         foreach ($detail as $d) {
-            $idSiswa = (int) $d['id_siswa'];
+            $idSiswa = static::intVal($d['id_siswa']);
             $idKelas = $kelasSiswa[$idSiswa] ?? 0;
             $idGuru = $kelasWaliGuru[$idKelas] ?? 0;
             $idUser = $guruUser[$idGuru] ?? 0;
 
             $daftar[] = [
                 'id_siswa' => $idSiswa,
-                'level' => (int) $d['level'],
-                'alpha' => (int) $d['alpha'],
-                'terlambat' => (int) $d['terlambat'],
+                'level' => static::intVal($d['level']),
+                'alpha' => static::intVal($d['alpha']),
+                'terlambat' => static::intVal($d['terlambat']),
                 'id_user_wali' => $idUser,
             ];
         }
@@ -1438,11 +1438,11 @@ class CronJobController extends BaseController
         try {
             if (Schema::hasTable('master_tp')) {
                 $tp = $db->table('master_tp')->where('active', 1)->first();
-                $tpId = (int) ($tp->id_tp ?? 0);
+                $tpId = static::intVal($tp->id_tp ?? 0);
             }
             if (Schema::hasTable('master_smt')) {
                 $smt = $db->table('master_smt')->where('active', 1)->first();
-                $smtId = (int) ($smt->id_smt ?? 0);
+                $smtId = static::intVal($smt->id_smt ?? 0);
             }
         } catch (\Throwable $e) {
         }
@@ -1461,10 +1461,10 @@ class CronJobController extends BaseController
         $piket = new PiketModel;
         $piketJadwal = new PiketJadwalModel;
 
-        $hariIndo = $this->hariIndo(date('l', (strtotime($tanggal) ?: time())));
+        $hariIndo = $this->hariIndo(date('l', (strtotime(static::strVal($tanggal)) ?: time())));
         $bulanList = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        $ts = (strtotime($tanggal) ?: time());
+        $ts = (strtotime(static::strVal($tanggal)) ?: time());
         $labelTgl = $this->hariIndo(date('l', $ts)).', '.date('j', $ts).' '
             .$bulanList[(int) date('n', $ts)].' '.date('Y', $ts);
 
@@ -1473,7 +1473,7 @@ class CronJobController extends BaseController
         try {
             foreach ($piketJadwal->getPiketHariIni($hariIndo, $tpId, $smtId) as $c) {
                 if (! empty($c->nama_guru)) {
-                    $petugas[] = (string) $c->nama_guru;
+                    $petugas[] = static::strVal($c->nama_guru);
                 }
             }
         } catch (\Throwable $e) {
@@ -1490,17 +1490,17 @@ class CronJobController extends BaseController
         $siswaRows = [];
         foreach ($siswaRekap['kelas'] as $rk) {
             $siswaRows[] = [
-                'nama_kelas' => (string) ($rk->nama_kelas ?? '-'),
-                'total' => (int) ($rk->total ?? 0),
-                'H' => (int) ($rk->r_hadir ?? 0),
-                'S' => (int) ($rk->r_sakit ?? 0),
-                'I' => (int) ($rk->r_izin ?? 0),
-                'A' => (int) ($rk->r_alpha ?? 0),
-                'T' => (int) ($rk->r_telat ?? 0),
-                'masuk' => (int) ($rk->masuk ?? 0),
-                'pulang' => (int) ($rk->pulang ?? 0),
-                'tanpa_pulang' => (int) ($rk->r_tanpa_pulang ?? 0),
-                'belum' => (int) ($rk->r_belum ?? 0),
+                'nama_kelas' => static::strVal($rk->nama_kelas ?? '-'),
+                'total' => static::intVal($rk->total ?? 0),
+                'H' => static::intVal($rk->r_hadir ?? 0),
+                'S' => static::intVal($rk->r_sakit ?? 0),
+                'I' => static::intVal($rk->r_izin ?? 0),
+                'A' => static::intVal($rk->r_alpha ?? 0),
+                'T' => static::intVal($rk->r_telat ?? 0),
+                'masuk' => static::intVal($rk->masuk ?? 0),
+                'pulang' => static::intVal($rk->pulang ?? 0),
+                'tanpa_pulang' => static::intVal($rk->r_tanpa_pulang ?? 0),
+                'belum' => static::intVal($rk->r_belum ?? 0),
             ];
         }
         $siswaTotal = [];
@@ -1510,7 +1510,7 @@ class CronJobController extends BaseController
             'tanpa_pulang' => 'r_tanpa_pulang', 'belum' => 'r_belum',
         ];
         foreach ($siswaMap as $keluar => $asal) {
-            $siswaTotal[$keluar] = (int) ($siswaRekap['total'][$asal] ?? 0);
+            $siswaTotal[$keluar] = static::intVal($siswaRekap['total'][$asal] ?? 0);
         }
 
         // Guru hadir + tidak hadir (+alasan).
@@ -1533,17 +1533,17 @@ class CronJobController extends BaseController
         foreach ($guruList as $g) {
             if (! empty($g->jam_masuk)) {
                 $guruHadirTotal++;
-                strtolower((string) ($g->status_masuk ?? '')) === 'late'
+                strtolower(static::strVal($g->status_masuk ?? '')) === 'late'
                     ? $guruHadirTelat++
                     : $guruHadirTepat++;
 
                 continue;
             }
-            $als = (string) ($alasanMap[(int) ($g->id_guru ?? 0)] ?? 'Tanpa keterangan');
+            $als = static::strVal($alasanMap[(int) ($g->id_guru ?? 0)] ?? 'Tanpa keterangan');
             $guruAbsen[] = [
-                'nama' => (string) ($g->nama_guru ?? 'Guru'),
+                'nama' => static::strVal($g->nama_guru ?? 'Guru'),
                 'alasan' => $als,
-                'alpha' => strncasecmp(trim($als), 'alpha', 5) === 0,
+                'alpha' => strncasecmp(trim(static::strVal($als)), 'alpha', 5) === 0,
             ];
         }
 
@@ -1555,9 +1555,9 @@ class CronJobController extends BaseController
             if ($bolosResmi) {
                 foreach ($piket->getSiswaTanpaPulang($tanggal, null, $tpId, $smtId) as $b) {
                     $bolosRows[] = [
-                        'nama' => (string) ($b->nama ?? 'Siswa'),
-                        'kelas' => (string) ($b->nama_kelas ?? ''),
-                        'jam' => substr((string) ($b->jam_masuk ?? ''), 0, 5),
+                        'nama' => static::strVal($b->nama ?? 'Siswa'),
+                        'kelas' => static::strVal($b->nama_kelas ?? ''),
+                        'jam' => substr(static::strVal($b->jam_masuk ?? ''), 0, 5),
                     ];
                 }
             }
@@ -1754,7 +1754,7 @@ class CronJobController extends BaseController
                 ->where('periode', $periode)
                 ->first();
 
-            return $row !== null && (int) $row->terkirim === 1;
+            return $row !== null && static::intVal($row->terkirim) === 1;
         } catch (\Throwable $e) {
             Log::error('[Cron] gagal membaca idempotensi '.$jenis.'/'.$periode
                 .': '.$e->getMessage());
@@ -1810,7 +1810,7 @@ class CronJobController extends BaseController
             // periode VARCHAR(20): 'lupa_' + 8 digit + '_' + user_id.
             // Kunci lama ('lupa_<id>' tanpa tanggal) selamanya mengunci
             // guru itu — pengingat besok tidak akan pernah terkirim lagi.
-            $kunciLupa = 'lupa_'.date('Ymd').'_'.(int) $rec->user_id;
+            $kunciLupa = 'lupa_'.date('Ymd').'_'.static::intVal($rec->user_id);
             if (! $this->dimintaForce() && $this->notifikasiCronTerkirim('lupa_checkout', $kunciLupa)) {
                 continue;
             }
@@ -1898,9 +1898,9 @@ class CronJobController extends BaseController
                     .'— jalankan migration AddPenaltiLupaPulangGuru';
             }
 
-            $dari = trim((string) ($setting->lupa_pulang_dari_tgl ?? ''));
-            if ($dari === '' || strtotime($dari) === false || $dari > $today) {
-                $db->table('absensi_setting')->where('id', (int) ($setting->id ?? 0))
+            $dari = trim(static::strVal($setting->lupa_pulang_dari_tgl ?? ''));
+            if ($dari === '' || strtotime(static::strVal($dari)) === false || $dari > $today) {
+                $db->table('absensi_setting')->where('id', static::intVal($setting->id ?? 0))
                     ->update(['lupa_pulang_dari_tgl' => $today]);
 
                 return 'Penalti tidak absen pulang guru: mulai dihitung dari '.$today
@@ -1942,7 +1942,7 @@ class CronJobController extends BaseController
                           WHERE id = ?
                             AND pulang_tidak_tercatat = 0
                             AND (jam_pulang IS NULL OR jam_pulang = '0000-00-00 00:00:00')",
-                        [$poin, $poin, (int) $r->id]
+                        [$poin, $poin, static::intVal($r->id)]
                     );
 
                     if ($terupdate === 0) {
@@ -2038,8 +2038,8 @@ class CronJobController extends BaseController
         // Hitung hari efektif semester (libur: mingguan ternormalisasi +
         // kalender + jadwal sekolah — sumber tunggal AttendancePolicy).
         $effDays = 0;
-        $cur = (strtotime($startDate) ?: time());
-        $endTs = strtotime($endDate);
+        $cur = (strtotime(static::strVal($startDate)) ?: time());
+        $endTs = strtotime(static::strVal($endDate));
         while ($cur <= $endTs) {
             if (! AttendancePolicy::isLibur(date('Y-m-d', $cur))) {
                 $effDays++;
@@ -2089,20 +2089,20 @@ class CronJobController extends BaseController
             ];
 
             // Dinas resmi = HADIR (guru bertugas, bukan bolos)
-            $hadir = (int) ($recs->hadir_biasa ?? 0) + (int) ($recs->dinas ?? 0);
+            $hadir = static::intVal($recs->hadir_biasa ?? 0) + static::intVal($recs->dinas ?? 0);
             // Batas atas: satu baris per hari, hadir tak boleh melebihi hari efektif
             if ($hadir > $effDays) {
                 $hadir = $effDays;
             }
 
-            $izin = (int) ($recs->izin ?? 0);
-            $sakit = (int) ($recs->sakit ?? 0);
-            $cuti = (int) ($recs->cuti ?? 0);
-            $dinasPending = (int) ($recs->dinas_pending ?? 0);
-            $dinasOk = (int) ($recs->dinas ?? 0);
+            $izin = static::intVal($recs->izin ?? 0);
+            $sakit = static::intVal($recs->sakit ?? 0);
+            $cuti = static::intVal($recs->cuti ?? 0);
+            $dinasPending = static::intVal($recs->dinas_pending ?? 0);
+            $dinasOk = static::intVal($recs->dinas ?? 0);
             // Antrean verifikasi masih terbuka: bukan hadir, bukan alpha
             // (kebijakan yang sama dipakai Dashboard dan AttendancePenaltyService).
-            $pendingVerif = (int) ($recs->pending_verifikasi ?? 0);
+            $pendingVerif = static::intVal($recs->pending_verifikasi ?? 0);
 
             // Alpha = hari efektif tanpa catatan hadir maupun izin resmi.
             // DINAS_REJECTED ikut menjadi alpha (penolakan = wajib hadir).
@@ -2126,14 +2126,14 @@ class CronJobController extends BaseController
                 'semester' => $semester,
                 'total_hari_efektif' => $effDays,
                 'total_hadir' => $hadir,
-                'total_telat' => (int) ($recs->telat ?? 0),
+                'total_telat' => static::intVal($recs->telat ?? 0),
                 'total_izin' => $izin,
                 'total_sakit' => $sakit,
                 'total_alpha' => $alpha,
                 'total_dinas' => $dinasOk,
                 'persentase_kehadiran' => $persen,
-                'total_poin' => (int) ($recs->total_poin ?? 0),
-                'total_denda' => (float) ($recs->total_denda ?? 0),
+                'total_poin' => static::intVal($recs->total_poin ?? 0),
+                'total_denda' => static::floatVal($recs->total_denda ?? 0),
                 'status_kelayakan' => $kelayakan,
                 'generated_at' => $now,
                 'updated_at' => $now,
@@ -2185,15 +2185,15 @@ class CronJobController extends BaseController
 
         // Periode: Senin – Sabtu minggu ini
         $saturday = ($dayName === 'Sat') ? $today : date('Y-m-d', strtotime('last Saturday'));
-        $monday = date('Y-m-d', strtotime('-5 days', (strtotime($saturday) ?: time())));
-        $periode = date('d/m/Y', (strtotime($monday) ?: time())).' — '.date('d/m/Y', ((strtotime($saturday) ?: time()) ?: time()));
+        $monday = date('Y-m-d', strtotime('-5 days', (strtotime(static::strVal($saturday)) ?: time())));
+        $periode = date('d/m/Y', (strtotime(static::strVal($monday)) ?: time())).' — '.date('d/m/Y', ((strtotime(static::strVal($saturday)) ?: time()) ?: time()));
 
         // Pengamanan: periode tidak boleh kosong / tidak ter-parse agar
         // kunci idempotensi (`denda_mingguan_<tgl>`) selalu valid dan unik.
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $monday)
             || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $saturday)
-            || strtotime($monday) === false
-            || strtotime($saturday) === false) {
+            || strtotime(static::strVal($monday)) === false
+            || strtotime(static::strVal($saturday)) === false) {
             Log::error('[Cron] weeklyDendaRecap periode tidak valid: monday='.$monday.', saturday='.$saturday);
 
             return $this->response
@@ -2236,7 +2236,7 @@ class CronJobController extends BaseController
 
         $force = $this->dimintaForce();
         $periode = sprintf('%04d-%02d', $tahun, $bulan);
-        $label = $this->namaBulanIndonesia((int) $bulan).' '.$tahun;
+        $label = $this->namaBulanIndonesia(static::intVal($bulan)).' '.$tahun;
 
         $pdfService = new RekapPdfService;
         $baris = [];
@@ -2295,13 +2295,13 @@ class CronJobController extends BaseController
             return ['', '', 'isi ?bulan= dan ?tahun= sekaligus, atau kosongkan keduanya untuk bulan lalu.'];
         }
 
-        $bulan = (int) $b;
-        $tahun = (int) $t;
+        $bulan = static::intVal($b);
+        $tahun = static::intVal($t);
         if ($bulan < 1 || $bulan > 12 || $tahun < 2000 || $tahun > 2100) {
             return ['', '', 'bulan harus 1-12 dan tahun antara 2000 dan 2100.'];
         }
 
-        return [sprintf('%02d', $bulan), (string) $tahun, null];
+        return [sprintf('%02d', $bulan), static::strVal($tahun), null];
     }
 
     /**
@@ -2315,7 +2315,7 @@ class CronJobController extends BaseController
      */
     public static function bulanLaluDari(string $ymd): array
     {
-        $jangkar = date('Y-m-01', (strtotime($ymd) ?: time()));
+        $jangkar = date('Y-m-01', (strtotime(static::strVal($ymd)) ?: time()));
         $prev = (strtotime($jangkar.' -1 month') ?: time());
 
         return [date('m', $prev), date('Y', $prev)];
@@ -2429,7 +2429,7 @@ class CronJobController extends BaseController
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
 
-        return $nama[$bulan] ?? (string) $bulan;
+        return $nama[$bulan] ?? static::strVal($bulan);
     }
 
     /**
@@ -2617,7 +2617,7 @@ class CronJobController extends BaseController
         }
 
         $tanggal = date('Y-m-d');
-        $tglHariIni = (int) date('j', (strtotime($tanggal) ?: time()));
+        $tglHariIni = (int) date('j', (strtotime(static::strVal($tanggal)) ?: time()));
 
         // Hanya dikirim pada tanggal 16 (kecuali dengan ?force=1 untuk pengujian manual)
         if ($tglHariIni !== 16 && ! $this->dimintaForce()) {
@@ -2627,7 +2627,7 @@ class CronJobController extends BaseController
         }
 
         // Tentukan tanggal 17 untuk teks pesan (besok atau bulan ini bila force)
-        $tsBesok = (strtotime('+1 day', (strtotime($tanggal) ?: time())) ?: time());
+        $tsBesok = (strtotime('+1 day', (strtotime(static::strVal($tanggal)) ?: time())) ?: time());
         if ($tglHariIni !== 16 && $this->dimintaForce()) {
             $tsBesok = (strtotime(date('Y-m-17')) ?: time());
         }
@@ -2752,7 +2752,7 @@ class CronJobController extends BaseController
      */
     public function getGuruUlangTahun(string $tanggal): array
     {
-        $time = strtotime($tanggal);
+        $time = strtotime(static::strVal($tanggal));
         if ($time === false) {
             $time = time();
             $tanggal = date('Y-m-d');
@@ -2803,7 +2803,7 @@ class CronJobController extends BaseController
         foreach ($rows as $row) {
             $usia = null;
             if (! empty($row->tgl_lahir)) {
-                $birthYear = (int) date('Y', strtotime($row->tgl_lahir));
+                $birthYear = (int) date('Y', (strtotime(static::strVal($row->tgl_lahir)) ?: time()));
                 if ($birthYear > 1900 && $birthYear <= $tahunSekarang) {
                     $usia = $tahunSekarang - $birthYear;
                 }
@@ -2811,7 +2811,7 @@ class CronJobController extends BaseController
 
             $result[] = (object) [
                 'id_guru' => $row->id_guru,
-                'id_user' => $row->id_user ? (int) $row->id_user : null,
+                'id_user' => $row->id_user ? static::intVal($row->id_user) : null,
                 'nama_guru' => $row->nama_guru,
                 'nip' => $row->nip,
                 'tgl_lahir' => $row->tgl_lahir,
@@ -2832,11 +2832,11 @@ class CronJobController extends BaseController
     {
         try {
             $db = DB::connection();
-            $iso = (int) date('N', (strtotime($tanggal) ?: time()));
+            $iso = (int) date('N', (strtotime(static::strVal($tanggal)) ?: time()));
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $row = $db->table('absensi_jadwal_kerja')->where('hari', $iso)->first();
                 if ($row !== null && ! empty($row->jam_masuk)) {
-                    return substr((string) $row->jam_masuk, 0, 5);
+                    return substr(static::strVal($row->jam_masuk), 0, 5);
                 }
             }
         } catch (\Throwable $e) {
@@ -2845,7 +2845,7 @@ class CronJobController extends BaseController
 
         $setting = $this->settingModel->first();
 
-        return ! empty($setting->jam_masuk) ? substr((string) $setting->jam_masuk, 0, 5) : '';
+        return ! empty($setting->jam_masuk) ? substr(static::strVal($setting->jam_masuk), 0, 5) : '';
     }
 
     /**
@@ -2908,16 +2908,16 @@ class CronJobController extends BaseController
         ', [$startDate, $endDate]);
         $dendaHarianMap = [];
         foreach ($dendaHarianRaw as $r) {
-            $dendaHarianMap[(int) $r->user_id] = (float) $r->total;
+            $dendaHarianMap[static::intVal($r->user_id)] = static::floatVal($r->total);
         }
 
         $estimasiMingguMap = [];
         try {
-            $uidsEstimasi = array_map(static fn ($g) => (int) $g->id, $guruList->all());
+            $uidsEstimasi = array_map(static fn ($g) => static::intVal($g->id), $guruList->all());
             $estimasiBatch = (new AttendancePenaltyService)
                 ->missingAlphaFinesBatch($uidsEstimasi, $startDate, $endDate, $setting, false);
             foreach ($estimasiBatch as $uidEstimasi => $ringkasEstimasi) {
-                $estimasiMingguMap[(int) $uidEstimasi] = (float) $ringkasEstimasi['total'];
+                $estimasiMingguMap[static::intVal($uidEstimasi)] = static::floatVal($ringkasEstimasi['total']);
             }
         } catch (\Throwable $e) {
             Log::error('[RekapDendaMingguan] estimasi alpha gagal: '.$e->getMessage());
@@ -2950,8 +2950,8 @@ class CronJobController extends BaseController
                 ", [$startDate, $endDate]);
             } else {
                 // Fallback: gunakan bulan/tahun
-                $bln = (int) date('m', (strtotime($startDate) ?: time()));
-                $thn = (int) date('Y', (strtotime($startDate) ?: time()));
+                $bln = (int) date('m', (strtotime(static::strVal($startDate)) ?: time()));
+                $thn = (int) date('Y', (strtotime(static::strVal($startDate)) ?: time()));
                 $nominalCol = $hasNominalBayar
                     ? 'COALESCE(NULLIF(nominal_bayar, 0), total_denda, 0)'
                     : 'COALESCE(total_denda, 0)';
@@ -2964,8 +2964,8 @@ class CronJobController extends BaseController
             }
 
             foreach ($bayarRaw as $r) {
-                $uid = (int) $r->user_id;
-                $nominal = (float) $r->total;
+                $uid = static::intVal($r->user_id);
+                $nominal = static::floatVal($r->total);
                 $kelasBayar = AttendancePenaltyService::kelasPembayaranDenda(
                     $r->metode_bayar ?? null, null
                 );
@@ -2984,7 +2984,7 @@ class CronJobController extends BaseController
         //    semua guru, bukan N× pindai penuh.
         $sisaKanonikMap = [];
         try {
-            $uidsSisa = array_map(static fn ($g) => (int) $g->id, $guruList->all());
+            $uidsSisa = array_map(static fn ($g) => static::intVal($g->id), $guruList->all());
             $sisaKanonikMap = (new AttendancePenaltyService)->sisaDendaBatch($uidsSisa);
         } catch (\Throwable $e) {
             Log::error('[RekapDendaMingguan] sisa kanonik gagal: '.$e->getMessage());
@@ -3000,7 +3000,7 @@ class CronJobController extends BaseController
         $details = [];
 
         foreach ($guruList as $guru) {
-            $uid = (int) $guru->id;
+            $uid = static::intVal($guru->id);
             // Timbul minggu ini (kanonik) vs dibayar minggu ini (kas) vs
             // sisa akumulasi (kanonik lintas tahun, sama dengan tabel admin).
             $totalDenda = ($dendaHarianMap[$uid] ?? 0.0) + ($estimasiMingguMap[$uid] ?? 0.0);
@@ -3009,7 +3009,7 @@ class CronJobController extends BaseController
             $totalPoin = $poinMap[$uid] ?? 0.0;
             // Fallback minggu (basis lama) hanya bila hitung kanonik gagal.
             $sisa = array_key_exists($uid, $sisaKanonikMap)
-                ? (float) $sisaKanonikMap[$uid]
+                ? static::floatVal($sisaKanonikMap[$uid])
                 : max(0.0, $totalDenda - $totalDibayar);
 
             $globalTotalDenda += $totalDenda;

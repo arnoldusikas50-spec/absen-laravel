@@ -92,7 +92,7 @@ class JadwalController extends BaseController
         $allKelas = $this->elearningModel->getAllKelasSort($tp->id_tp, $smt->id_smt);
         $mapels = $this->elearningModel->getMapelArray();
         $gurus = $this->elearningModel->getAllGuru();
-        $penugasanKosong = $this->elearningModel->getUnassignedSchedulePairs((int) $tp->id_tp, (int) $smt->id_smt);
+        $penugasanKosong = $this->elearningModel->getUnassignedSchedulePairs(static::intVal($tp->id_tp), static::intVal($smt->id_smt));
 
         $setting = $this->getSettingRow();
         if (! $setting) {
@@ -130,14 +130,14 @@ class JadwalController extends BaseController
 
         // Route dengan path (get_jadwal/{hari}) mengirim hari lewat URL,
         // route POST tanpa path (get-jadwal) mengirimnya lewat body/query.
-        $hari = trim((string) ($hari ?? $this->request->input('hari', $this->request->input('day', ''))));
+        $hari = trim(static::strVal($hari ?? $this->request->input('hari', $this->request->input('day', ''))));
         if ($hari === '') {
             return $this->response->json(['status' => false, 'message' => 'Parameter hari belum diisi']);
         }
-        if (! preg_match('/^[0-9]{1,2}$/', $hari) || (int) $hari < 1 || (int) $hari > 7) {
+        if (! preg_match('/^[0-9]{1,2}$/', $hari) || static::intVal($hari) < 1 || static::intVal($hari) > 7) {
             return $this->response->json(['status' => false, 'message' => 'Parameter hari tidak valid']);
         }
-        $hari = (string) (int) $hari;
+        $hari = (string) static::intVal($hari);
 
         $tpSmt = $this->getTpSmt();
         if (! $tpSmt->tp || ! $tpSmt->smt) {
@@ -148,7 +148,7 @@ class JadwalController extends BaseController
 
         $allKelas = $this->elearningModel->getAllKelasSort($tp->id_tp, $smt->id_smt);
         $jadk = $this->elearningModel->getJadwalKbm($tp->id_tp, $smt->id_smt);
-        $jadwalMapel = $this->elearningModel->getJadwalHarian($tp->id_tp, $smt->id_smt, (int) $hari);
+        $jadwalMapel = $this->elearningModel->getJadwalHarian($tp->id_tp, $smt->id_smt, static::intVal($hari));
 
         // Dummy jadwal jika kosong
         if (empty($jadwalMapel)) {
@@ -182,7 +182,7 @@ class JadwalController extends BaseController
         }
 
         // 2. Generate Time Slots (5 minutes interval)
-        $longDay = round(abs(strtotime($maxTime) - strtotime($minTime)) / 60, 2) + 5;
+        $longDay = round(abs(strtotime(static::strVal($maxTime)) - strtotime(static::strVal($minTime))) / 60, 2) + 5;
         // Safety cap
         if ($longDay > 1440) {
             $longDay = 1440;
@@ -202,13 +202,13 @@ class JadwalController extends BaseController
         }
 
         // 3. Process Per-Class Detail
-        $assignmentMap = $this->elearningModel->getGuruAssignmentMap((int) $tp->id_tp, (int) $smt->id_smt);
+        $assignmentMap = $this->elearningModel->getGuruAssignmentMap(static::intVal($tp->id_tp), static::intVal($smt->id_smt));
         $jadwalData = [];
         foreach ($allKelas as $idKelas => $namaKelas) {
             $mapelKls = $jadwalMapel[$idKelas] ?? [];
 
             foreach ($mapelKls as $row) {
-                $teachers = $assignmentMap[(int) $row->id_kelas.':'.(int) $row->id_mapel] ?? [];
+                $teachers = $assignmentMap[static::intVal($row->id_kelas).':'.static::intVal($row->id_mapel)] ?? [];
                 $row->guru_ids = array_keys($teachers);
                 $row->guru_nama = implode(', ', array_values($teachers));
             }
@@ -241,12 +241,12 @@ class JadwalController extends BaseController
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
-        $mulai = $this->normalizeTime((string) $this->request->input('jam_mulai'));
-        $selesai = $this->normalizeTime((string) $this->request->input('jam_selesai'));
-        $libur = (string) ($this->request->input('hari_libur') ?? '7');
+        $mulai = $this->normalizeTime(static::strVal($this->request->input('jam_mulai')));
+        $selesai = $this->normalizeTime(static::strVal($this->request->input('jam_selesai')));
+        $libur = static::strVal($this->request->input('hari_libur') ?? '7');
         $formatted = $this->request->input('format') === 'on';
 
         if ($mulai === null || $selesai === null) {
@@ -271,7 +271,7 @@ class JadwalController extends BaseController
         $jmlMapel = $this->request->input('jml_mapel');
 
         $istirahat = [];
-        $jmlIst = (int) $this->request->input('jum_ist');
+        $jmlIst = static::intVal($this->request->input('jum_ist'));
         for ($i = 0; $i < $jmlIst; $i++) {
             $istirahat[] = [
                 'ist' => $this->request->input('ist'.$i),
@@ -376,17 +376,17 @@ class JadwalController extends BaseController
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
-        $idJadwal = (int) $this->request->input('jadwal');
-        $idKelas = (int) $this->request->input('kelas');
-        $idHari = (int) $this->request->input('hari');
-        $idMapel = (int) $this->request->input('id_mapel');
-        $idGuru = (int) $this->request->input('id_guru');
-        $jumlahJam = (int) $this->request->input('jumlah_jam');
-        $jamMulai = $this->normalizeTime((string) $this->request->input('jam_mulai'));
-        $jamSelesai = $this->normalizeTime((string) $this->request->input('jam_selesai'));
+        $idJadwal = static::intVal($this->request->input('jadwal'));
+        $idKelas = static::intVal($this->request->input('kelas'));
+        $idHari = static::intVal($this->request->input('hari'));
+        $idMapel = static::intVal($this->request->input('id_mapel'));
+        $idGuru = static::intVal($this->request->input('id_guru'));
+        $jumlahJam = static::intVal($this->request->input('jumlah_jam'));
+        $jamMulai = $this->normalizeTime(static::strVal($this->request->input('jam_mulai')));
+        $jamSelesai = $this->normalizeTime(static::strVal($this->request->input('jam_selesai')));
 
         if ($idHari < 1 || $idHari > 7) {
             return $this->response->json(['status' => false, 'message' => 'Hari tidak valid']);
@@ -407,7 +407,7 @@ class JadwalController extends BaseController
         // sehingga mapel 2 jam pelajaran tidak perlu dibuat dua baris terpisah.
         $kbmMap = $this->elearningModel->getJadwalKbm($tp, $smt);
         $kbmRow = $kbmMap[$idKelas] ?? null;
-        $jamPel = (int) ($kbmRow->kbm_jam_pel ?? 0);
+        $jamPel = static::intVal($kbmRow->kbm_jam_pel ?? 0);
 
         if ($idMapel > 0 && $jumlahJam > 0 && $jamPel > 0) {
             $jamSelesai = $this->minutesToTime($this->timeToMinutes($jamMulai) + ($jumlahJam * $jamPel));
@@ -419,7 +419,7 @@ class JadwalController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Jam mulai harus lebih awal dari jam selesai']);
         }
 
-        $jamPulang = $this->normalizeTime((string) ($kbmRow->kbm_jam_selesai ?? ''));
+        $jamPulang = $this->normalizeTime(static::strVal($kbmRow->kbm_jam_selesai ?? ''));
         if ($jamPulang !== null && $jamSelesai > $jamPulang) {
             return $this->response->json([
                 'status' => false,
@@ -441,7 +441,7 @@ class JadwalController extends BaseController
             if (! $guruRow) {
                 return $this->response->json(['status' => false, 'message' => 'Guru pengajar tidak ditemukan']);
             }
-            $guruNama = (string) $guruRow->nama_guru;
+            $guruNama = static::strVal($guruRow->nama_guru);
         }
 
         $oldRow = null;
@@ -470,15 +470,15 @@ class JadwalController extends BaseController
             ->first();
         if ($classConflict) {
             $conflictLabel = 'jadwal';
-            if ((int) $classConflict->id_mapel === -1) {
+            if (static::intVal($classConflict->id_mapel) === -1) {
                 $conflictLabel = 'Istirahat';
-            } elseif ((int) $classConflict->id_mapel === -2) {
+            } elseif (static::intVal($classConflict->id_mapel) === -2) {
                 $conflictLabel = 'Upacara';
             }
 
             return $this->response->json([
                 'status' => false,
-                'message' => 'Bentrok: kelas sudah memiliki '.$conflictLabel.' '.substr((string) $classConflict->dari, 0, 5).'-'.substr((string) $classConflict->sampai, 0, 5),
+                'message' => 'Bentrok: kelas sudah memiliki '.$conflictLabel.' '.substr(static::strVal($classConflict->dari), 0, 5).'-'.substr(static::strVal($classConflict->sampai), 0, 5),
             ]);
         }
 
@@ -498,10 +498,10 @@ class JadwalController extends BaseController
             ->get();
 
         foreach ($teacherRows as $tr) {
-            if ((int) $tr->id_jadwal === $idJadwal) {
+            if (static::intVal($tr->id_jadwal) === $idJadwal) {
                 continue;
             }
-            if (isset($pairs[(int) $tr->id_kelas.':'.(int) $tr->id_mapel])) {
+            if (isset($pairs[static::intVal($tr->id_kelas).':'.static::intVal($tr->id_mapel)])) {
                 return $this->response->json([
                     'status' => false,
                     'message' => 'Bentrok guru: '.($guruNama ?: 'guru ini').' sudah mengajar di '.($tr->nama_kelas ?: ('kelas #'.$tr->id_kelas)).' pada jam tersebut',
@@ -564,9 +564,9 @@ class JadwalController extends BaseController
         }
 
         // Bersihkan penugasan pasangan lama yang sudah tidak punya slot.
-        if ($oldRow && (int) $oldRow->id_mapel > 0) {
-            $oldKey = (int) $oldRow->id_kelas.':'.(int) $oldRow->id_mapel;
-            if ((int) $oldRow->id_kelas !== $idKelas || (int) $oldRow->id_mapel !== $idMapel) {
+        if ($oldRow && static::intVal($oldRow->id_mapel) > 0) {
+            $oldKey = static::intVal($oldRow->id_kelas).':'.static::intVal($oldRow->id_mapel);
+            if (static::intVal($oldRow->id_kelas) !== $idKelas || static::intVal($oldRow->id_mapel) !== $idMapel) {
                 $this->cleanupPairAssignments($tp, $smt, [$oldKey => true]);
             }
         }
@@ -592,10 +592,10 @@ class JadwalController extends BaseController
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
-        $id = (int) $this->request->input('id_jadwal');
+        $id = static::intVal($this->request->input('id_jadwal'));
         if (! $id) {
             return $this->response->json(['status' => false, 'message' => 'ID Jadwal tidak ditemukan']);
         }
@@ -619,7 +619,7 @@ class JadwalController extends BaseController
                 return $this->response->json(['status' => false, 'message' => 'Gagal menghapus jadwal']);
             }
 
-            $this->reindexJamKe($tp, $smt, (int) $row->id_kelas, (int) $row->id_hari);
+            $this->reindexJamKe($tp, $smt, static::intVal($row->id_kelas), static::intVal($row->id_hari));
 
             // Jurnal yang tertaut ke slot terhapus tidak boleh menggantung:
             // tautan basi menutupi fallback pencocokan kelas:mapel:jam.
@@ -633,8 +633,8 @@ class JadwalController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Gagal menghapus jadwal']);
         }
 
-        if ((int) $row->id_mapel > 0) {
-            $this->cleanupPairAssignments($tp, $smt, [(int) $row->id_kelas.':'.(int) $row->id_mapel => true]);
+        if (static::intVal($row->id_mapel) > 0) {
+            $this->cleanupPairAssignments($tp, $smt, [static::intVal($row->id_kelas).':'.static::intVal($row->id_mapel) => true]);
         }
 
         return $this->response->json(['status' => true, 'message' => 'Jadwal mapel berhasil dihapus']);
@@ -651,14 +651,14 @@ class JadwalController extends BaseController
 
         $type = $this->request->input('type');
         $all = $this->request->input('all') === 'true'; // string from JS FormData
-        $idHari = (int) $this->request->input('id_hari');
+        $idHari = static::intVal($this->request->input('id_hari'));
 
         $tpSmt = $this->getTpSmt();
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
         $db = DB::connection();
         $builder = $db->table('kelas_jadwal_mapel')
@@ -699,8 +699,8 @@ class JadwalController extends BaseController
 
         $pairs = [];
         foreach ($affected as $row) {
-            if ((int) $row->id_mapel > 0) {
-                $pairs[(int) $row->id_kelas.':'.(int) $row->id_mapel] = true;
+            if (static::intVal($row->id_mapel) > 0) {
+                $pairs[static::intVal($row->id_kelas).':'.static::intVal($row->id_mapel)] = true;
             }
         }
         $this->cleanupPairAssignments($tp, $smt, $pairs);
@@ -721,8 +721,8 @@ class JadwalController extends BaseController
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
         // Ambil range min/max dari detail mapel
         $jadwal_mapel = $this->elearningModel->getAllJadwalHarianFull($tp, $smt);
@@ -772,11 +772,11 @@ class JadwalController extends BaseController
         if (! $tpSmt->tp || ! $tpSmt->smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tp = (int) $tpSmt->tp->id_tp;
-        $smt = (int) $tpSmt->smt->id_smt;
+        $tp = static::intVal($tpSmt->tp->id_tp);
+        $smt = static::intVal($tpSmt->smt->id_smt);
 
-        $thnLaluStr = $this->request->input('thnLalu');
-        $smtLalu = (int) $this->request->input('smtLalu');
+        $thnLaluStr = static::strVal($this->request->input('thnLalu'));
+        $smtLalu = static::intVal($this->request->input('smtLalu'));
 
         $thnLalu = $this->elearningModel->getTpByTahun($thnLaluStr);
         if (! $thnLalu) {
@@ -789,7 +789,7 @@ class JadwalController extends BaseController
         // Menyalin periode ke dirinya sendiri akan menghapus jadwal lebih
         // dulu lalu membaca sumber yang sudah kosong — hasil akhirnya
         // semester ini bersih tanpa data. Tolak sebelum apa pun ditulis.
-        if ((int) $thnLalu->id_tp === $tp && $smtLalu === $smt) {
+        if (static::intVal($thnLalu->id_tp) === $tp && $smtLalu === $smt) {
             return $this->response->json(['status' => false, 'message' => 'Periode sumber sama dengan periode aktif — salin dari periode lain.']);
         }
 
@@ -886,9 +886,9 @@ class JadwalController extends BaseController
             (new JurnalGuruModel)->detachStaleJadwalLinks($tp, $smt);
 
             // 5. Salin penugasan guru (kelas:mapel) dari periode sumber.
-            $oldAssign = $this->elearningModel->getGuruAssignmentMap((int) $thnLalu->id_tp, (int) $smtLalu);
+            $oldAssign = $this->elearningModel->getGuruAssignmentMap(static::intVal($thnLalu->id_tp), static::intVal($smtLalu));
             foreach ($jadwalMapelLalu as $mapel) {
-                if ((int) $mapel->id_mapel <= 0) {
+                if (static::intVal($mapel->id_mapel) <= 0) {
                     continue;
                 }
 
@@ -901,11 +901,11 @@ class JadwalController extends BaseController
                 // Sebelumya hanya array_key_first() yang dipakai, sehingga
                 // guru kedua (mapel yang diampu dua orang) hilang tanpa jejak.
                 // Catatan bentuk data: key = id_guru, value = nama_guru.
-                $teachers = $oldAssign[(int) $mapel->id_kelas.':'.(int) $mapel->id_mapel] ?? [];
+                $teachers = $oldAssign[static::intVal($mapel->id_kelas).':'.static::intVal($mapel->id_mapel)] ?? [];
                 foreach (array_keys($teachers) as $idGuruLama) {
-                    $idGuruLama = (int) $idGuruLama;
+                    $idGuruLama = static::intVal($idGuruLama);
                     if ($idGuruLama > 0) {
-                        $this->assignTeacherPair($tp, $smt, $idGuruLama, (int) $mapKelas[$kode], (int) $mapel->id_mapel);
+                        $this->assignTeacherPair($tp, $smt, $idGuruLama, static::intVal($mapKelas[$kode]), static::intVal($mapel->id_mapel));
                     }
                 }
             }
@@ -967,20 +967,21 @@ class JadwalController extends BaseController
 
             $jamMapel = max(1, (int) ($kbm->kbm_jam_pel ?: 45));
             $jmlMapel = max(1, (int) ($kbm->kbm_jml_mapel_hari ?: 10));
-            $libur = (string) ($kbm->libur ?? '7');
+            $libur = static::strVal($kbm->libur ?? '7');
 
-            $istirahat = json_decode((string) ($kbm->istirahat ?? ''), true);
+            $istirahat = json_decode(static::strVal($kbm->istirahat ?? ''), true);
             if (! is_array($istirahat)) {
                 $istirahat = [];
             }
+            $istirahat = array_values(array_filter($istirahat, static fn ($v): bool => is_array($v)));
 
-            $upacara = json_decode((string) ($kbm->upacara ?? ''), true);
+            $upacara = json_decode(static::strVal($kbm->upacara ?? ''), true);
             if (! is_array($upacara)) {
                 $upacara = [];
             }
 
             for ($hari = 1; $hari <= 7; $hari++) {
-                if ($libur !== '0' && $libur === (string) $hari) {
+                if ($libur !== '0' && $libur === static::strVal($hari)) {
                     continue;
                 }
 
@@ -988,7 +989,7 @@ class JadwalController extends BaseController
                     $db,
                     $tp,
                     $smt,
-                    (int) $idKelas,
+                    static::intVal($idKelas),
                     $hari,
                     $mulai,
                     $selesai,
@@ -1005,7 +1006,7 @@ class JadwalController extends BaseController
     }
 
     /**
-     * @param  array<array-key, array<string, mixed>>  $istirahat
+     * @param  array<array-key, array<array-key, mixed>>  $istirahat
      * @param  array<string, mixed>  $upacara
      */
     private function syncDayLayout(Connection $db, int $tp, int $smt, int $idKelas, int $hari, int $mulai, int $selesai, int $jamMapel, int $jmlMapel, array $istirahat, array $upacara, bool $withEmptySlots): bool
@@ -1022,7 +1023,7 @@ class JadwalController extends BaseController
 
         $lessons = [];
         foreach ($rows as $row) {
-            if ((int) $row->id_mapel <= 0) {
+            if (static::intVal($row->id_mapel) <= 0) {
                 continue;
             }
 
@@ -1036,8 +1037,8 @@ class JadwalController extends BaseController
         $breaks = [];
         $lastBreak = 0;
         foreach ($istirahat as $item) {
-            $ke = (int) ($item['ist'] ?? 0);
-            $dur = (int) ($item['dur'] ?? 0);
+            $ke = static::intVal($item['ist'] ?? 0);
+            $dur = static::intVal($item['dur'] ?? 0);
             if ($ke < 1 || $dur < 1) {
                 continue;
             }
@@ -1046,9 +1047,9 @@ class JadwalController extends BaseController
             $lastBreak = max($lastBreak, $ke);
         }
 
-        $upacaraHari = (int) ($upacara['id_hari'] ?? 0);
-        $upacaraJamKe = max(1, (int) ($upacara['jam_ke'] ?? 1));
-        $upacaraDur = (int) ($upacara['durasi'] ?? 0);
+        $upacaraHari = static::intVal($upacara['id_hari'] ?? 0);
+        $upacaraJamKe = max(1, static::intVal($upacara['jam_ke'] ?? 1));
+        $upacaraDur = static::intVal($upacara['durasi'] ?? 0);
         $hasUpacara = $upacaraHari === $hari && $upacaraDur > 0;
 
         // Istirahat tetap dibuat walaupun jumlahnya melebihi jml mapel/hari.
@@ -1175,15 +1176,15 @@ class JadwalController extends BaseController
     /** Konversi jam "HH:MM[:SS]" ke menit sejak tengah malam. */
     private function timeToMinutes(?string $time): ?int
     {
-        if ($time === null || trim($time) === '') {
+        if ($time === null || trim(static::strVal($time)) === '') {
             return null;
         }
-        if (! preg_match('/^(\d{1,2}):(\d{2})/', trim($time), $m)) {
+        if (! preg_match('/^(\d{1,2}):(\d{2})/', trim(static::strVal($time)), $m)) {
             return null;
         }
 
-        $hour = (int) $m[1];
-        $minute = (int) $m[2];
+        $hour = static::intVal($m[1]);
+        $minute = static::intVal($m[2]);
         if ($hour > 23 || $minute > 59) {
             return null;
         }
@@ -1201,13 +1202,13 @@ class JadwalController extends BaseController
     /** Normalisasi waktu ke HH:MM, atau null bila tidak valid. */
     private function normalizeTime(string $value): ?string
     {
-        $value = trim($value);
+        $value = trim(static::strVal($value));
         if (! preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $value, $m)) {
             return null;
         }
 
-        $hour = (int) $m[1];
-        $minute = (int) $m[2];
+        $hour = static::intVal($m[1]);
+        $minute = static::intVal($m[2]);
         if ($hour > 23 || $minute > 59) {
             return null;
         }
@@ -1231,7 +1232,7 @@ class JadwalController extends BaseController
 
         $jamKe = 1;
         foreach ($rows as $row) {
-            if ((int) $row->jam_ke !== $jamKe) {
+            if (static::intVal($row->jam_ke) !== $jamKe) {
                 $db->table('kelas_jadwal_mapel')->where('id_jadwal', $row->id_jadwal)->update(['jam_ke' => $jamKe]);
             }
             $jamKe++;
@@ -1248,20 +1249,20 @@ class JadwalController extends BaseController
         $db = DB::connection();
         $row = $this->jabatanModel->findForGuru($idGuru, $tp, $smt);
 
-        $mapels = $row ? $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas) : [];
+        $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $row ? $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas) : []);
         $namaMapel = (string) ($db->table('master_mapel')->select('nama_mapel')
             ->where('id_mapel', $idMapel)->first()->nama_mapel ?? ('Mapel #'.$idMapel));
 
         $found = false;
         foreach ($mapels as $i => $item) {
-            if (! is_array($item) || (int) ($item['id_mapel'] ?? 0) !== $idMapel) {
+            if (static::intVal($item['id_mapel'] ?? 0) !== $idMapel) {
                 continue;
             }
 
             $kelasList = isset($item['kelas_mapel']) && is_array($item['kelas_mapel']) ? $item['kelas_mapel'] : [];
             $hasKelas = false;
             foreach ($kelasList as $km) {
-                if ((int) (is_array($km) ? ($km['kelas'] ?? 0) : 0) === $idKelas) {
+                if (static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0) === $idKelas) {
                     $hasKelas = true;
                     break;
                 }
@@ -1304,18 +1305,18 @@ class JadwalController extends BaseController
             ->get();
 
         foreach ($rows as $row) {
-            $mapels = $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas);
+            $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas));
             $changed = false;
 
             foreach ($mapels as $i => $item) {
-                if (! is_array($item) || (int) ($item['id_mapel'] ?? 0) !== $idMapel) {
+                if (static::intVal($item['id_mapel'] ?? 0) !== $idMapel) {
                     continue;
                 }
 
                 $kelasList = isset($item['kelas_mapel']) && is_array($item['kelas_mapel']) ? $item['kelas_mapel'] : [];
                 $sisa = [];
                 foreach ($kelasList as $km) {
-                    $kls = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $kls = static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0);
                     if ($kls === $idKelas) {
                         $changed = true;
 
@@ -1382,20 +1383,16 @@ class JadwalController extends BaseController
             ->get();
 
         foreach ($rows as $row) {
-            $mapels = $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas);
+            $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $this->elearningModel->decodeMapelKelasAssignments($row->mapel_kelas));
             $changed = false;
 
             foreach ($mapels as $i => $item) {
-                if (! is_array($item)) {
-                    continue;
-                }
-
-                $idMapel = (int) ($item['id_mapel'] ?? 0);
+                $idMapel = static::intVal($item['id_mapel'] ?? 0);
                 $kelasList = isset($item['kelas_mapel']) && is_array($item['kelas_mapel']) ? $item['kelas_mapel'] : [];
                 $sisa = [];
 
                 foreach ($kelasList as $km) {
-                    $idKelas = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $idKelas = static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0);
                     if ($idKelas > 0 && isset($unused[$idKelas.':'.$idMapel])) {
                         $changed = true;
 
@@ -1432,7 +1429,7 @@ class JadwalController extends BaseController
 
         $used = [];
         foreach ($rows as $row) {
-            $used[(int) $row->id_kelas.':'.(int) $row->id_mapel] = true;
+            $used[static::intVal($row->id_kelas).':'.static::intVal($row->id_mapel)] = true;
         }
 
         $unused = [];
@@ -1544,11 +1541,11 @@ class JadwalController extends BaseController
         $guruContoh = $gurus[0] ?? null;
         if ($kelasContoh && $mapelContoh && $guruContoh) {
             $contoh[] = [
-                (string) ($kelasContoh->kode_kelas ?? ''),
-                (string) ($kelasContoh->nama_kelas ?? ''),
+                static::strVal($kelasContoh->kode_kelas ?? ''),
+                static::strVal($kelasContoh->nama_kelas ?? ''),
                 'Senin',
-                (string) ($mapelContoh->nama_mapel ?? ''),
-                (string) ($guruContoh->kode_guru ?? ''),
+                static::strVal($mapelContoh->nama_mapel ?? ''),
+                static::strVal($guruContoh->kode_guru ?? ''),
                 '07:00',
                 '07:45',
             ];
@@ -1574,7 +1571,7 @@ class JadwalController extends BaseController
         $refKelas->setTitle('Data Kelas');
         $rowsKelas = [['Kode Kelas', 'Nama Kelas']];
         foreach ($kelas as $k) {
-            $rowsKelas[] = [(string) ($k->kode_kelas ?? ''), (string) ($k->nama_kelas ?? '')];
+            $rowsKelas[] = [static::strVal($k->kode_kelas ?? ''), static::strVal($k->nama_kelas ?? '')];
         }
         $refKelas->fromArray($rowsKelas, null, 'A1');
         $this->styleImportReferenceSheet($refKelas, ['A' => 16, 'B' => 24]);
@@ -1588,10 +1585,10 @@ class JadwalController extends BaseController
         $maxRow = max(count($mapelArr), count($guruArr));
         for ($i = 0; $i < $maxRow; $i++) {
             $rowsRef[] = [
-                (string) ($mapelArr[$i]->kode ?? ''),
-                (string) ($mapelArr[$i]->nama_mapel ?? ''),
-                (string) ($guruArr[$i]->kode_guru ?? ''),
-                (string) ($guruArr[$i]->nama_guru ?? ''),
+                static::strVal($mapelArr[$i]->kode ?? ''),
+                static::strVal($mapelArr[$i]->nama_mapel ?? ''),
+                static::strVal($guruArr[$i]->kode_guru ?? ''),
+                static::strVal($guruArr[$i]->nama_guru ?? ''),
             ];
         }
         $refMapel->fromArray($rowsRef, null, 'A1');
@@ -1641,8 +1638,8 @@ class JadwalController extends BaseController
         if (! $tp || ! $smt) {
             return $this->response->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
         }
-        $tpId = (int) $tp->id_tp;
-        $smtId = (int) $smt->id_smt;
+        $tpId = static::intVal($tp->id_tp);
+        $smtId = static::intVal($smt->id_smt);
 
         $file = $this->request->file('jadwal_file');
         if (! $file || ! $file->isValid()) {
@@ -1681,19 +1678,19 @@ class JadwalController extends BaseController
         // Lookup maps
         $kelasMap = [];  // kode_kelas => id_kelas
         foreach ($this->elearningModel->getAllKelas($tpId, $smtId) as $k) {
-            $kelasMap[strtoupper(trim($k->kode_kelas ?? ''))] = (int) $k->id_kelas;
-            $kelasMap[strtoupper(trim($k->nama_kelas ?? ''))] = (int) $k->id_kelas;
+            $kelasMap[strtoupper(trim(static::strVal($k->kode_kelas ?? '')))] = static::intVal($k->id_kelas);
+            $kelasMap[strtoupper(trim(static::strVal($k->nama_kelas ?? '')))] = static::intVal($k->id_kelas);
         }
 
         $mapelMap = []; // nama_mapel => id_mapel
         foreach ($this->elearningModel->getMapelArray() as $id => $nama) {
-            $mapelMap[strtoupper(trim($nama))] = (int) $id;
+            $mapelMap[strtoupper(trim(static::strVal($nama)))] = static::intVal($id);
         }
 
         $guruMap = []; // kode_guru => id_guru
         foreach ($this->elearningModel->getAllGuru() as $g) {
-            $guruMap[strtoupper(trim($g->kode_guru ?? ''))] = (int) $g->id_guru;
-            $guruMap[strtoupper(trim($g->nama_guru ?? ''))] = (int) $g->id_guru;
+            $guruMap[strtoupper(trim(static::strVal($g->kode_guru ?? '')))] = static::intVal($g->id_guru);
+            $guruMap[strtoupper(trim(static::strVal($g->nama_guru ?? '')))] = static::intVal($g->id_guru);
         }
 
         $hariMap = [
@@ -1708,13 +1705,13 @@ class JadwalController extends BaseController
         $success = 0;
         $idGuru = 0;
         foreach ($rows as $lineNo => $r) {
-            $kodeKelas = strtoupper(trim($r[0] ?? ''));
-            $namaKelas = strtoupper(trim($r[1] ?? ''));
-            $hari = strtoupper(trim($r[2] ?? ''));
-            $namaMapel = strtoupper(trim($r[3] ?? ''));
-            $kodeGuru = strtoupper(trim($r[4] ?? ''));
-            $jamMulai = trim($r[5] ?? '');
-            $jamSelesai = trim($r[6] ?? '');
+            $kodeKelas = strtoupper(trim(static::strVal($r[0] ?? '')));
+            $namaKelas = strtoupper(trim(static::strVal($r[1] ?? '')));
+            $hari = strtoupper(trim(static::strVal($r[2] ?? '')));
+            $namaMapel = strtoupper(trim(static::strVal($r[3] ?? '')));
+            $kodeGuru = strtoupper(trim(static::strVal($r[4] ?? '')));
+            $jamMulai = trim(static::strVal($r[5] ?? ''));
+            $jamSelesai = trim(static::strVal($r[6] ?? ''));
 
             // Validasi kolom wajib
             if ($kodeKelas === '' && $namaKelas === '') {
@@ -1777,8 +1774,8 @@ class JadwalController extends BaseController
 
                 continue;
             }
-            $jamMulaiNorm = sprintf('%02d:%02d', (int) $m1[1], (int) $m1[2]);
-            $jamSelesaiNorm = sprintf('%02d:%02d', (int) $m2[1], (int) $m2[2]);
+            $jamMulaiNorm = sprintf('%02d:%02d', static::intVal($m1[1]), static::intVal($m1[2]));
+            $jamSelesaiNorm = sprintf('%02d:%02d', static::intVal($m2[1]), static::intVal($m2[2]));
             if ($jamMulaiNorm >= $jamSelesaiNorm) {
                 $errorRows[] = ['baris' => $lineNo, 'pesan' => 'Jam mulai harus lebih awal dari jam selesai'];
 
@@ -1796,7 +1793,7 @@ class JadwalController extends BaseController
                 ->where('sampai', '>', $jamMulaiNorm)
                 ->first();
             if ($conflict) {
-                $errorRows[] = ['baris' => $lineNo, 'pesan' => 'Bentrok jadwal kelas pada '.substr($conflict->dari, 0, 5).'-'.substr($conflict->sampai, 0, 5)];
+                $errorRows[] = ['baris' => $lineNo, 'pesan' => 'Bentrok jadwal kelas pada '.substr(static::strVal($conflict->dari), 0, 5).'-'.substr(static::strVal($conflict->sampai), 0, 5)];
 
                 continue;
             }
@@ -1814,7 +1811,7 @@ class JadwalController extends BaseController
                     ->get();
 
                 foreach ($teacherConflict as $tc) {
-                    $pairKey = (int) $tc->id_kelas.':'.(int) $tc->id_mapel;
+                    $pairKey = static::intVal($tc->id_kelas).':'.static::intVal($tc->id_mapel);
                     // Cek apakah guru ini mengajar kelas:mapel tersebut
                     $guruPair = $db->table('jabatan_guru')
                         ->where('id_tp', $tpId)
@@ -1822,11 +1819,11 @@ class JadwalController extends BaseController
                         ->get();
                     $mengajar = false;
                     foreach ($guruPair as $gp) {
-                        $mapels = $this->elearningModel->decodeMapelKelasAssignments($gp->mapel_kelas);
+                        $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $this->elearningModel->decodeMapelKelasAssignments($gp->mapel_kelas));
                         foreach ($mapels as $m) {
-                            if ((int) ($m['id_mapel'] ?? 0) === (int) $tc->id_mapel) {
-                                foreach (($m['kelas_mapel'] ?? []) as $km) {
-                                    if ((int) ($km['kelas'] ?? 0) === (int) $tc->id_kelas) {
+                            if (static::intVal($m['id_mapel'] ?? 0) === static::intVal($tc->id_mapel)) {
+                                foreach ((is_array($m['kelas_mapel'] ?? null) ? $m['kelas_mapel'] : []) as $km) {
+                                    if (is_array($km) && static::intVal($km['kelas'] ?? 0) === static::intVal($tc->id_kelas)) {
                                         $mengajar = true;
                                         break;
                                     }
@@ -1887,14 +1884,14 @@ class JadwalController extends BaseController
         $touchedHari = array_unique(array_column($insert, 'id_hari'));
         foreach ($touchedKelas as $k) {
             foreach ($touchedHari as $h) {
-                $this->reindexJamKe($tpId, $smtId, (int) $k, (int) $h);
+                $this->reindexJamKe($tpId, $smtId, static::intVal($k), static::intVal($h));
             }
         }
 
         // Sync penugasan guru (kelas:mapel) ke jabatan_guru
         foreach ($insert as $row) {
-            if ((int) $row['id_mapel'] > 0 && $idGuru > 0) {
-                $this->assignTeacherPair($tpId, $smtId, (int) $idGuru, (int) $row['id_kelas'], (int) $row['id_mapel']);
+            if (static::intVal($row['id_mapel']) > 0 && $idGuru > 0) {
+                $this->assignTeacherPair($tpId, $smtId, static::intVal($idGuru), static::intVal($row['id_kelas']), static::intVal($row['id_mapel']));
             }
         }
 
@@ -1997,7 +1994,7 @@ class JadwalController extends BaseController
             return $value ? '1' : '0';
         }
         if (is_numeric($value)) {
-            $number = (float) $value;
+            $number = static::floatVal($value);
             if ($isTime && $number > 0 && $number < 1) {
                 $minutes = (int) round($number * 1440) % 1440;
 
@@ -2038,7 +2035,7 @@ class JadwalController extends BaseController
      */
     private function isImportHeaderRow(array $cells): bool
     {
-        $text = strtoupper((string) preg_replace('/\s+/', '', implode('', $cells)));
+        $text = strtoupper(static::strVal(preg_replace('/\s+/', '', implode('', array_map(static fn ($v): string => static::strVal($v), $cells)))));
 
         return str_contains($text, 'KODEKELAS')
             || str_contains($text, 'NAMAKELAS')

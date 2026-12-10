@@ -22,7 +22,7 @@ trait ResolveIdGuruHelper
             if (Schema::hasTable('master_guru')) {
                 $guru = $db->table('master_guru')->where('id_user', $userId)->first();
                 if ($guru && ! empty($guru->id_guru)) {
-                    return (int) $guru->id_guru;
+                    return static::intVal($guru->id_guru);
                 }
 
                 // If not yet linked in master_guru, create a matching row

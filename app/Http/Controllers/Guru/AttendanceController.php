@@ -64,7 +64,7 @@ class AttendanceController extends BaseController
         try {
             $penaltyService = new AttendancePenaltyService;
 
-            return $penaltyService->getConsecutiveAlphaStreak((int) $userId, $todayDate);
+            return $penaltyService->getConsecutiveAlphaStreak(static::intVal($userId), $todayDate);
         } catch (\Throwable $e) {
             return 0;
         }
@@ -95,19 +95,19 @@ class AttendanceController extends BaseController
         // itu sebabnya jalur ini menolak menebaknya.
         if ($idGuru <= 0) {
             Log::error('[recordSuratTeguran] dilewati: guru user '
-                .(int) $userId.' belum punya baris master_guru, surat tidak bisa '
-                .'diatribusikan (ambang level '.(int) $level.').');
+                .static::intVal($userId).' belum punya baris master_guru, surat tidak bisa '
+                .'diatribusikan (ambang level '.static::intVal($level).').');
 
             return null;
         }
 
-        $alpha = $this->countAlphaCurrentMonth((int) $userId);
+        $alpha = $this->countAlphaCurrentMonth(static::intVal($userId));
 
         // Selaraskan dulu, supaya surat yang kembali sah hidup kembali
         // sebelum percobaan menerbitkan yang baru.
-        $svc->sinkronkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+        $svc->sinkronkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
 
-        return $svc->terbitkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+        return $svc->terbitkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
     }
 
     /**
@@ -128,11 +128,11 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Terlalu banyak permintaan. Silakan tunggu 1 menit.', null, null, 429);
             }
 
-            $lat = (float) $this->request->input('lat');
-            $lng = (float) $this->request->input('lng');
-            $foto = $this->request->input('foto');
-            $accuracy = (float) $this->request->input('accuracy');
-            $faceDescriptor = $this->request->input('face_descriptor');
+            $lat = static::floatVal($this->request->input('lat'));
+            $lng = static::floatVal($this->request->input('lng'));
+            $foto = static::strVal($this->request->input('foto'));
+            $accuracy = static::floatVal($this->request->input('accuracy'));
+            $faceDescriptor = static::strVal($this->request->input('face_descriptor'));
             $isWfh = $this->request->input('is_wfh') === '1';
 
             $db = DB::connection();
@@ -158,7 +158,7 @@ class AttendanceController extends BaseController
 
             // WFH validation
             if ($isWfh) {
-                if (! $setting || ! (int) ($setting->wfh_enabled ?? 0)) {
+                if (! $setting || ! static::intVal($setting->wfh_enabled ?? 0)) {
                     return $this->respond(false, 'Fitur WFH tidak aktif. Hubungi admin.');
                 }
                 // Check WFH quota
@@ -207,7 +207,7 @@ class AttendanceController extends BaseController
             // Mode dinas HANYA dari flag eksplisit aplikasi + wajib keterangan.
             // (Dulu: kata kunci di keterangan otomatis memicu dinas → celah bypass
             // geofence & verifikasi wajah cukup dengan mengetik "dinas".)
-            $keteranganInput = (string) ($this->request->input('keterangan') ?? '');
+            $keteranganInput = static::strVal($this->request->input('keterangan') ?? '');
             $isDinas = ($this->request->input('is_dinas') === '1')
                 || ($this->request->input('is_dinas') === 'true')
                 || ($this->request->input('is_dinas') === 1)
@@ -217,7 +217,7 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Pilih salah satu antara Mode Dinas atau WFH.');
             }
 
-            if ($isDinas && empty(trim($keteranganInput))) {
+            if ($isDinas && empty(trim(static::strVal($keteranganInput)))) {
                 return $this->respond(false, 'Absen dinas di luar lokasi wajib mengisi keterangan / alasan tugas luar.');
             }
 
@@ -227,7 +227,7 @@ class AttendanceController extends BaseController
             } elseif ($isWfh) {
                 $faceRequired = (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
             } else {
-                $faceRequired = (int) ($setting->foto_wajib ?? 0) === 1;
+                $faceRequired = static::intVal($setting->foto_wajib ?? 0) === 1;
             }
 
             $isAiMatch = ($setting->face_match_mode ?? 'ai_match') === 'ai_match';
@@ -253,8 +253,8 @@ class AttendanceController extends BaseController
                     return $this->respond(false, 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.');
                 }
 
-                $distance = $this->euclideanDistance(array_map('floatval', array_values($descriptorArr)), array_map('floatval', array_values($storedArr)));
-                $faceThreshold = isset($setting->face_threshold) && (float) $setting->face_threshold > 0 ? (float) $setting->face_threshold : 0.72;
+                $distance = $this->euclideanDistance(array_map(static fn ($v): float => static::floatVal($v), array_values($descriptorArr)), array_map(static fn ($v): float => static::floatVal($v), array_values($storedArr)));
+                $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? static::floatVal($setting->face_threshold) : 0.72;
                 $matchScore = $this->calculateSimilarity($distance);
 
                 if ($distance > $faceThreshold) {
@@ -273,8 +273,8 @@ class AttendanceController extends BaseController
             // Handle Offline Timestamp — toleransi ±5 menit dari jam server.
             // Mencegah backdate: timestamp mundur >5 menit (mis. telat dimundurkan ke pagi) ditolak.
             $timestampLocal = $this->request->input('timestamp');
-            if ($timestampLocal && strtotime($timestampLocal)) {
-                $ts = strtotime($timestampLocal);
+            if ($timestampLocal && strtotime(static::strVal($timestampLocal))) {
+                $ts = (strtotime(static::strVal($timestampLocal)) ?: time());
                 $serverNow = time();
                 if (abs($serverNow - $ts) > 300) {
                     return $this->respond(false, 'Waktu perangkat tidak valid (selisih lebih dari 5 menit dari server)');
@@ -292,7 +292,7 @@ class AttendanceController extends BaseController
             }
 
             // --- VALIDASI RENTANG WAKTU ---
-            $dayOfWeek = date('N', (strtotime($today) ?: time()));
+            $dayOfWeek = date('N', (strtotime(static::strVal($today)) ?: time()));
             $jadwal = null;
 
             // Ambil Jadwal Kerja
@@ -303,17 +303,17 @@ class AttendanceController extends BaseController
             if ($isWfh) {
                 // WFH: use WFH schedule
                 $jamMasukLimit = ($setting->wfh_mulai ?? '08:00:00');
-                $waktuBukaMasuk = date('H:i:s', strtotime($jamMasukLimit) - (1 * 3600));
-                $waktuTutupMasuk = date('H:i:s', strtotime($jamMasukLimit) + (4 * 3600));
+                $waktuBukaMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) - (1 * 3600));
+                $waktuTutupMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) + (4 * 3600));
             } else {
                 // Jadwal efektif: shift per guru (bila ditugaskan) → jadwal harian → setting global
                 $shiftModel = new ShiftModel;
-                $workSchedule = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+                $workSchedule = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
                 $jamMasukLimit = $workSchedule['jam_masuk'];
 
                 // Hitung Rentang Waktu (Buka 1 jam sblm, Tutup 3 jam stlh)
-                $waktuBukaMasuk = date('H:i:s', strtotime($jamMasukLimit) - (1 * 3600));
-                $waktuTutupMasuk = date('H:i:s', strtotime($jamMasukLimit) + (3 * 3600));
+                $waktuBukaMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) - (1 * 3600));
+                $waktuTutupMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) + (3 * 3600));
             }
 
             if (! $isDinas) {
@@ -354,8 +354,8 @@ class AttendanceController extends BaseController
 
                 $validDistance = null;
                 foreach ($locationRows as $loc) {
-                    $locLat = (float) $loc->lat;
-                    $locLng = (float) $loc->lng;
+                    $locLat = static::floatVal($loc->lat);
+                    $locLng = static::floatVal($loc->lng);
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                     $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                     if ($dist <= $radius) {
@@ -374,10 +374,10 @@ class AttendanceController extends BaseController
             // Nama file unik per hari: tidak menimpa foto hari sebelumnya.
             $fotoPath = null;
             if (! empty($foto)) {
-                $fotoPath = $this->saveAbsenPhoto($foto, (int) $userId, 'masuk');
+                $fotoPath = $this->saveAbsenPhoto($foto, static::intVal($userId), 'masuk');
             }
 
-            if ($fotoPath === null && ! $isWfh && (int) ($setting->foto_wajib ?? 0) === 1) {
+            if ($fotoPath === null && ! $isWfh && static::intVal($setting->foto_wajib ?? 0) === 1) {
                 return $this->respond(false, 'Foto wajib diunggah dan harus valid');
             }
 
@@ -396,7 +396,7 @@ class AttendanceController extends BaseController
                 $keteranganDenda = null;
             } else {
                 // Jadwal efektif per guru (shift → jadwal harian → setting)
-                $dayOfWeek = date('N', (strtotime($today) ?: time()));
+                $dayOfWeek = date('N', (strtotime(static::strVal($today)) ?: time()));
                 $jadwal = null;
                 // $db already defined above
                 if (Schema::hasTable('absensi_jadwal_kerja')) {
@@ -404,7 +404,7 @@ class AttendanceController extends BaseController
                 }
 
                 $shiftModel = new ShiftModel;
-                $workSchedule = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+                $workSchedule = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
                 $jamMasukLimit = $workSchedule['jam_masuk'];
                 $graceMins = (int) ($workSchedule['grace_menit'] ?? ($setting->grace_period ?? 15));
 
@@ -544,10 +544,10 @@ class AttendanceController extends BaseController
             // dengan baris yang akan di-insert tepat di bawah.
             if ($denda > 0) {
                 $penaltyService = new AttendancePenaltyService;
-                $capped = $penaltyService->applyMonthlyCap((int) $userId, $today, (float) $denda, $setting, null, true);
+                $capped = $penaltyService->applyMonthlyCap(static::intVal($userId), $today, static::floatVal($denda), $setting, null, true);
                 if ($capped['capped']) {
                     $denda = $capped['total'];
-                    $capRp = number_format((float) ($setting->max_denda_bulan ?? 0), 0, ',', '.');
+                    $capRp = number_format(static::floatVal($setting->max_denda_bulan ?? 0), 0, ',', '.');
                     $keteranganDenda = trim($keteranganDenda." (dibatasi cap bulanan Rp{$capRp})");
                     $data['denda'] = $denda;
                     $data['keterangan_denda'] = $keteranganDenda;
@@ -576,7 +576,7 @@ class AttendanceController extends BaseController
             // Surat teguran dicatat SETELAH insert sukses (bukan sebelumnya).
             if (! empty($teguranLevel)) {
                 try {
-                    $this->recordSuratTeguran($userId, $idGuru, $teguranLevel, date('m', (strtotime($today) ?: time())), date('Y', ((strtotime($today) ?: time()) ?: time())));
+                    $this->recordSuratTeguran($userId, $idGuru, $teguranLevel, date('m', (strtotime(static::strVal($today)) ?: time())), date('Y', ((strtotime(static::strVal($today)) ?: time()) ?: time())));
                 } catch (\Throwable $e) {
                     Log::error('Gagal mencatat surat teguran: '.$e->getMessage());
                 }
@@ -635,7 +635,7 @@ class AttendanceController extends BaseController
                 $guruRow = $db->table('master_guru')->select('nama_guru', 'jenis_kelamin')->where('id_guru', $idGuru)->first();
                 if ($guruRow) {
                     $namaGuruLengkap = $guruRow->nama_guru ?? '';
-                    $jk = strtoupper(trim((string) ($guruRow->jenis_kelamin ?? '')));
+                    $jk = strtoupper(trim(static::strVal($guruRow->jenis_kelamin ?? '')));
                     if ($jk === 'L' || strpos($jk, 'LAKI') !== false) {
                         $sapaan = 'Bapak';
                     } elseif ($jk === 'P' || strpos($jk, 'PEREMPUAN') !== false) {
@@ -685,8 +685,8 @@ class AttendanceController extends BaseController
                 try {
                     NotifyLateCheckinJob::send(
                         $namaGuruLengkap !== '' ? $namaGuruLengkap : ('User '.$userId),
-                        substr((string) $recordedTime, 11, 5),
-                        (int) $telatMenit,
+                        substr(static::strVal($recordedTime), 11, 5),
+                        static::intVal($telatMenit),
                         // Dipakai untuk memberi tahu guru yang telat secara
                         // personal, bukan hanya ke grup.
                         $userId
@@ -705,7 +705,7 @@ class AttendanceController extends BaseController
                         $namaGuruLengkap !== '' ? $namaGuruLengkap : ('User '.$userId),
                         $today,
                         $keteranganInput,
-                        (int) $userId
+                        static::intVal($userId)
                     );
                 } catch (\Throwable $e) {
                     Log::error('Notifikasi pengajuan dinas gagal: '.$e->getMessage());
@@ -714,7 +714,7 @@ class AttendanceController extends BaseController
 
             return $this->respond(true, $msg, [
                 'status_masuk' => $statusMasuk,
-                'telat_menit' => (int) $telatMenit,
+                'telat_menit' => static::intVal($telatMenit),
                 'is_late' => $isLate,
                 'nama_guru' => $namaGuruLengkap,
                 'nama_bersih' => $namaBersih,
@@ -746,19 +746,19 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Terlalu banyak permintaan. Silakan tunggu 1 menit.', null, null, 429);
             }
 
-            $lat = (float) $this->request->input('lat');
-            $lng = (float) $this->request->input('lng');
-            $accuracy = (float) ($this->request->input('accuracy') ?? 0);
-            $foto = $this->request->input('foto');
-            $faceDescriptor = $this->request->input('face_descriptor');
+            $lat = static::floatVal($this->request->input('lat'));
+            $lng = static::floatVal($this->request->input('lng'));
+            $accuracy = static::floatVal($this->request->input('accuracy') ?? 0);
+            $foto = static::strVal($this->request->input('foto'));
+            $faceDescriptor = static::strVal($this->request->input('face_descriptor'));
 
             $userId = (int) auth()->id();
             $idGuru = $this->resolveIdGuru($userId);
 
             // Handle Offline Timestamp — toleransi ±5 menit dari jam server (anti backdate).
             $timestampLocal = $this->request->input('timestamp');
-            if ($timestampLocal && strtotime($timestampLocal)) {
-                $ts = strtotime($timestampLocal);
+            if ($timestampLocal && strtotime(static::strVal($timestampLocal))) {
+                $ts = (strtotime(static::strVal($timestampLocal)) ?: time());
                 $serverNow = time();
                 if (abs($serverNow - $ts) > 300) {
                     return $this->respond(false, 'Waktu perangkat tidak valid (selisih lebih dari 5 menit dari server)');
@@ -798,7 +798,7 @@ class AttendanceController extends BaseController
                 return $this->respond(false, 'Anda sudah absen pulang');
             }
 
-            $isWfh = (int) ($todayAttendance->is_wfh ?? 0) === 1;
+            $isWfh = static::intVal($todayAttendance->is_wfh ?? 0) === 1;
 
             // GPS Validation (skip for WFH)
             if ($isWfh) {
@@ -808,7 +808,7 @@ class AttendanceController extends BaseController
                 if (! $this->isValidCoordinate($lat, $lng)) {
                     return $this->respond(false, 'Lokasi tidak valid');
                 }
-                $accuracy = (float) $this->request->input('accuracy');
+                $accuracy = static::floatVal($this->request->input('accuracy'));
                 if ($accuracy < 0) {
                     return $this->respond(false, 'Akurasi GPS tidak valid');
                 }
@@ -848,19 +848,19 @@ class AttendanceController extends BaseController
             } elseif ($isWfh) {
                 $faceRequired = (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
             } else {
-                $faceRequired = (int) ($setting->foto_wajib ?? 0) === 1;
+                $faceRequired = static::intVal($setting->foto_wajib ?? 0) === 1;
             }
 
             $isAiMatch = ($setting->face_match_mode ?? 'ai_match') === 'ai_match';
             if ($faceRequired && $isAiMatch) {
-                $faceCheck = $this->verifyFaceDescriptor((string) ($faceDescriptor ?? ''), $db, $setting);
+                $faceCheck = $this->verifyFaceDescriptor(static::strVal($faceDescriptor), $db, $setting);
                 if (! $faceCheck['ok']) {
                     return $this->respond(false, $faceCheck['message'], $faceCheck['data'] ?? null);
                 }
             }
 
             // --- VALIDASI JAM PULANG ---
-            $dayOfWeek = date('N', (strtotime($checkOutDate) ?: time()));
+            $dayOfWeek = date('N', (strtotime(static::strVal($checkOutDate)) ?: time()));
             $jadwal = null;
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -870,7 +870,7 @@ class AttendanceController extends BaseController
             // Menerima flag baru 'izin_pulang_awal' maupun nilai legacy 'is_dinas=2' dari aplikasi lama.
             $isEarly = ($this->request->input('izin_pulang_awal') === '1')
                 || ($this->request->input('is_dinas') === '2');
-            if ($isEarly && empty(trim((string) ($this->request->input('keterangan') ?? '')))) {
+            if ($isEarly && empty(trim(static::strVal($this->request->input('keterangan') ?? '')))) {
                 return $this->respond(false, 'Pulang awal wajib mengisi alasan pada kolom keterangan.');
             }
 
@@ -880,7 +880,7 @@ class AttendanceController extends BaseController
             } else {
                 // Jadwal efektif per guru (shift → jadwal harian → setting)
                 $shiftModel = new ShiftModel;
-                $workSchedule = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+                $workSchedule = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
                 $jamPulangLimit = $workSchedule['jam_pulang'];
             }
 
@@ -897,9 +897,9 @@ class AttendanceController extends BaseController
             // juga dikecualikan karena tidak ada KBM yang harus dijurnal.
             if (! $isDinas) {
                 $sesiKurang = $this->getSessionsBlockingCheckout(
-                    (int) $idGuru,
+                    static::intVal($idGuru),
                     $checkOutDate,
-                    (int) $dayOfWeek,
+                    static::intVal($dayOfWeek),
                     $now,
                     $setting
                 );
@@ -930,8 +930,8 @@ class AttendanceController extends BaseController
 
                 $validDistance = null;
                 foreach ($locationRows as $loc) {
-                    $locLat = (float) $loc->lat;
-                    $locLng = (float) $loc->lng;
+                    $locLat = static::floatVal($loc->lat);
+                    $locLng = static::floatVal($loc->lng);
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                     $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                     if ($dist <= $radius) {
@@ -948,15 +948,15 @@ class AttendanceController extends BaseController
 
             $fotoPath = null;
             if (! empty($foto)) {
-                $fotoPath = $this->saveAbsenPhoto($foto, (int) $userId, 'pulang');
+                $fotoPath = $this->saveAbsenPhoto($foto, static::intVal($userId), 'pulang');
             }
 
-            if ($fotoPath === null && ! $isWfh && (int) ($setting->foto_wajib ?? 0) === 1) {
+            if ($fotoPath === null && ! $isWfh && static::intVal($setting->foto_wajib ?? 0) === 1) {
                 return $this->respond(false, 'Foto wajib diunggah dan harus valid');
             }
 
             $checkoutResult = $this->storeCheckout(
-                (int) $userId,
+                static::intVal($userId),
                 $todayAttendance,
                 $checkOutDate,
                 $recordedTime,
@@ -969,8 +969,8 @@ class AttendanceController extends BaseController
                 $validDistance,
                 $fotoPath,
                 $accuracy,
-                (int) $isMockLocation,
-                $this->request->input('keterangan'),
+                static::intVal($isMockLocation),
+                is_scalar($this->request->input('keterangan')) ? (string) $this->request->input('keterangan') : null,
                 $setting,
                 $isDinas ? 'Absen Pulang (Dinas)' : ($isWfh ? 'Absen Pulang (WFH)' : 'Absen Pulang'),
                 $isEarly
@@ -1008,12 +1008,12 @@ class AttendanceController extends BaseController
             // Siapkan informasi panggilan & suara ucapan pulang (Text-to-Speech)
             $namaGuruLengkap = '';
             $sapaan = 'Bapak atau Ibu';
-            $idGuru = $idGuru ?: (int) ($todayAttendance->id_guru ?? 0);
+            $idGuru = $idGuru ?: static::intVal($todayAttendance->id_guru ?? 0);
             if ($idGuru && Schema::hasTable('master_guru')) {
                 $guruRow = $db->table('master_guru')->select('nama_guru', 'jenis_kelamin')->where('id_guru', $idGuru)->first();
                 if ($guruRow) {
                     $namaGuruLengkap = $guruRow->nama_guru ?? '';
-                    $jk = strtoupper(trim((string) ($guruRow->jenis_kelamin ?? '')));
+                    $jk = strtoupper(trim(static::strVal($guruRow->jenis_kelamin ?? '')));
                     if ($jk === 'L' || strpos($jk, 'LAKI') !== false) {
                         $sapaan = 'Bapak';
                     } elseif ($jk === 'P' || strpos($jk, 'PEREMPUAN') !== false) {
@@ -1044,7 +1044,7 @@ class AttendanceController extends BaseController
             }
             $panggilanLengkap = $namaDepan !== '' ? "$sapaan $namaDepan" : $sapaan;
             if (! $isWfh && ! $izinPulangPending && ($statusPulang === 'EARLY' || $pulangCepatMenit > 0)) {
-                $voiceText = "Perhatian $panggilanLengkap. Presensi pulang berhasil, Anda pulang ".(int) $pulangCepatMenit.' menit lebih awal. Hati-hati di jalan .';
+                $voiceText = "Perhatian $panggilanLengkap. Presensi pulang berhasil, Anda pulang ".static::intVal($pulangCepatMenit).' menit lebih awal. Hati-hati di jalan .';
             } elseif ($izinPulangPending) {
                 $voiceText = "Terima kasih $panggilanLengkap. Presensi pulang berhasil. Izin pulang awal Anda menunggu verifikasi. Hati-hati di jalan .";
             } else {
@@ -1052,20 +1052,20 @@ class AttendanceController extends BaseController
             }
 
             $this->notifyEarlyCheckoutDenda(
-                (int) $userId,
-                (int) $idGuru,
+                static::intVal($userId),
+                static::intVal($idGuru),
                 $isDinas,
                 $isWfh,
                 $statusPulang,
-                (int) $pulangCepatMenit,
-                (float) $totalDenda,
-                (float) $existingDenda,
+                static::intVal($pulangCepatMenit),
+                static::floatVal($totalDenda),
+                static::floatVal($existingDenda),
                 $namaGuruLengkap
             );
 
             return $this->respond(true, $msg, [
                 'status_pulang' => $statusPulang,
-                'pulang_cepat_menit' => (int) $pulangCepatMenit,
+                'pulang_cepat_menit' => static::intVal($pulangCepatMenit),
                 'nama_guru' => $namaGuruLengkap,
                 'nama_bersih' => $namaBersih,
                 'nama_depan' => $namaDepan,
@@ -1107,8 +1107,8 @@ class AttendanceController extends BaseController
         if (count($storedArr) !== 128) {
             return ['ok' => false, 'message' => 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.'];
         }
-        $distance = $this->euclideanDistance(array_map('floatval', array_values($descriptorArr)), array_map('floatval', array_values($storedArr)));
-        $faceThreshold = isset($setting->face_threshold) && (float) $setting->face_threshold > 0 ? (float) $setting->face_threshold : 0.72;
+        $distance = $this->euclideanDistance(array_map(static fn ($v): float => static::floatVal($v), array_values($descriptorArr)), array_map(static fn ($v): float => static::floatVal($v), array_values($storedArr)));
+        $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? static::floatVal($setting->face_threshold) : 0.72;
         $matchScore = $this->calculateSimilarity($distance);
         if ($distance > $faceThreshold) {
             return [
@@ -1142,14 +1142,14 @@ class AttendanceController extends BaseController
         $seen = [];
         $out = [];
         foreach ($rows as $row) {
-            $uid = (int) ($row->user_id ?? 0);
+            $uid = static::intVal($row->user_id ?? 0);
             if ($uid > 0 && isset($seen[$uid])) {
                 continue;
             }
             $seen[$uid] = true;
             $out[] = $row;
         }
-        usort($out, static fn ($a, $b) => strcmp((string) ($b->updated_at ?? ''), (string) ($a->updated_at ?? '')));
+        usort($out, static fn ($a, $b) => strcmp(static::strVal($b->updated_at ?? ''), static::strVal($a->updated_at ?? '')));
 
         return array_slice($out, 0, 10);
     }
@@ -1205,7 +1205,7 @@ class AttendanceController extends BaseController
                     // strtotime() gagal (0). Dulu itu membuat lembur = epoch/60
                     // (~29 juta menit) dan skor guru meledak menjadi jutaan.
                     $tglAbsen = $todayAttendance->tgl->format('Y-m-d');
-                    $dayOfWeek = (int) date('N', (strtotime($tglAbsen) ?: time()));
+                    $dayOfWeek = (int) date('N', (strtotime(static::strVal($tglAbsen)) ?: time()));
                     if (Schema::hasTable('absensi_jadwal_kerja')) {
                         $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
                         if ($jadwal && ! empty($jadwal->jam_pulang)) {
@@ -1213,12 +1213,12 @@ class AttendanceController extends BaseController
                         }
                     }
                     $tsThreshold = strtotime($tglAbsen.' '.$jadwalPulang);
-                    $tsPulang = strtotime((string) $todayAttendance->jam_pulang);
+                    $tsPulang = strtotime(static::strVal($todayAttendance->jam_pulang));
                     if ($tsThreshold !== false && $tsPulang !== false && $tsPulang > $tsThreshold) {
                         $diffMin = (int) floor(($tsPulang - $tsThreshold) / 60);
                         $correctLembur = ($diffMin >= 60) ? ($diffMin - 60) : 0;
                         $correctLembur = max(0, min($correctLembur, AttendancePolicy::MAKS_LEMBUR_MENIT));
-                        if ((int) $todayAttendance->pulang_akhir_menit !== $correctLembur) {
+                        if (static::intVal($todayAttendance->pulang_akhir_menit) !== $correctLembur) {
                             $todayAttendance->pulang_akhir_menit = $correctLembur;
                             $db->table('absensi_harian')->where('id', $todayAttendance->id)->update(['pulang_akhir_menit' => $correctLembur]);
                         }
@@ -1262,7 +1262,7 @@ class AttendanceController extends BaseController
             return redirect()->to('auth')->with('error', 'Sesi tidak valid');
         }
 
-        $this->resolveIdGuru((int) $user->id);
+        $this->resolveIdGuru(static::intVal($user->id));
         if ($db && Schema::hasTable('master_guru')) {
             $guruRow = $db->table('master_guru')->where('id_user', $user->id)->first();
             if ($guruRow) {
@@ -1275,7 +1275,7 @@ class AttendanceController extends BaseController
                 $user->nip = $guruRow->nip ?? '';
                 $user->kode_guru = $guruRow->kode_guru ?? '';
                 $user->nuptk = $guruRow->nuptk ?? '';
-                $user->id_guru = (int) ($guruRow->id_guru ?? 0);
+                $user->id_guru = static::intVal($guruRow->id_guru ?? 0);
                 $user->jenis_ptk = $guruRow->jenis_ptk ?? '';
                 $user->tgs_tambahan = $guruRow->tgs_tambahan ?? '';
             }
@@ -1339,8 +1339,8 @@ class AttendanceController extends BaseController
                     $others = $this->unikkanKartuActivity($others);
 
                     // Juga sertakan guru yang izin/sakit/cuti disetujui hari ini namun belum tercatat di absensi_harian
-                    $existingUserIds = array_filter(array_map(fn ($item) => (int) ($item->user_id ?? 0), $others));
-                    $existingUserIds[] = (int) $user->id;
+                    $existingUserIds = array_filter(array_map(fn ($item) => static::intVal($item->user_id ?? 0), $others));
+                    $existingUserIds[] = static::intVal($user->id);
 
                     $leaveSelect = ['ai.user_id', 'ai.id_guru', 'ai.jenis as izin_jenis', 'ai.updated_at', 'users.first_name', 'users.last_name', 'users.foto as user_foto', 'users.username', 'mg.nama_guru', 'mg.foto as guru_foto'];
                     if (Schema::hasColumn('absensi_izin', 'keterangan')) {
@@ -1363,7 +1363,7 @@ class AttendanceController extends BaseController
 
                     $leavesToday = $leavesTodayBuilder->limit(5)->get()->all();
                     foreach ($leavesToday as $l) {
-                        $jUpper = strtoupper($l->izin_jenis ?? 'IZIN');
+                        $jUpper = strtoupper(static::strVal($l->izin_jenis ?? 'IZIN'));
                         if (in_array($jUpper, ['IJIN', 'IZIN'])) {
                             $jUpper = 'IJIN';
                         }
@@ -1463,39 +1463,39 @@ class AttendanceController extends BaseController
                         ->all();
 
                     // Hitung alpha per kandidat menggunakan AttendancePenaltyService
-                    $candIds = array_values(array_filter(array_map(static fn ($c) => (int) ($c->user_id ?? 0), $candidates)));
+                    $candIds = array_values(array_filter(array_map(static fn ($c) => static::intVal($c->user_id ?? 0), $candidates)));
                     $candAlphaMap = $this->getAlphaCountMapForUsersMonth($candIds, $monthPrefix, $db, $setting);
                     foreach ($candidates as $c) {
-                        $alpha = (int) ($candAlphaMap[(int) ($c->user_id ?? 0)] ?? 0);
+                        $alpha = static::intVal($candAlphaMap[(int) ($c->user_id ?? 0)] ?? 0);
                         $c->alpha = $alpha;
-                        $lateCount = (int) ($c->late ?? 0);
-                        $totalMenit = (float) ($c->total_telat_menit ?? 0);
+                        $lateCount = static::intVal($c->late ?? 0);
+                        $totalMenit = static::floatVal($c->total_telat_menit ?? 0);
                         $c->rata_telat = $lateCount > 0 ? ($totalMenit / $lateCount) : 0;
                     }
 
                     // Kandidat yang memiliki alpha > 0 atau terlambat > 0
                     $filtered = array_values(array_filter($candidates, static function ($c) {
-                        return ((int) ($c->alpha ?? 0) > 0) || ((int) ($c->late ?? 0) > 0);
+                        return (static::intVal($c->alpha ?? 0) > 0) || (static::intVal($c->late ?? 0) > 0);
                     }));
 
                     // Urutan: 1. Jumlah alpha terbanyak, 2. Jumlah terlambat terbanyak, 3. Total menit telat terbanyak, 4. Total denda terbanyak
                     usort($filtered, static function ($a, $b) {
-                        $cmpAlpha = ((int) ($b->alpha ?? 0)) <=> ((int) ($a->alpha ?? 0));
+                        $cmpAlpha = (static::intVal($b->alpha ?? 0)) <=> (static::intVal($a->alpha ?? 0));
                         if ($cmpAlpha !== 0) {
                             return $cmpAlpha;
                         }
 
-                        $cmpLate = ((int) ($b->late ?? 0)) <=> ((int) ($a->late ?? 0));
+                        $cmpLate = (static::intVal($b->late ?? 0)) <=> (static::intVal($a->late ?? 0));
                         if ($cmpLate !== 0) {
                             return $cmpLate;
                         }
 
-                        $cmpMenit = ((float) ($b->total_telat_menit ?? 0)) <=> ((float) ($a->total_telat_menit ?? 0));
+                        $cmpMenit = (static::floatVal($b->total_telat_menit ?? 0)) <=> (static::floatVal($a->total_telat_menit ?? 0));
                         if ($cmpMenit !== 0) {
                             return $cmpMenit;
                         }
 
-                        return ((float) ($b->total_denda ?? 0)) <=> ((float) ($a->total_denda ?? 0));
+                        return static::floatVal($b->total_denda ?? 0) <=> (static::floatVal($a->total_denda ?? 0));
                     });
 
                     $lazyRanking = array_slice($filtered, 0, 3);
@@ -1510,10 +1510,10 @@ class AttendanceController extends BaseController
         }
 
         try {
-            $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
+            $alphaFine = static::intVal($setting->denda_alpha_per_hari ?? 0);
             $allRankingUsers = array_merge($disciplineRanking, $lazyRanking);
             if ($db && ! empty($allRankingUsers)) {
-                $userIds = array_map(static fn ($r) => (int) ($r->user_id ?? 0), $allRankingUsers);
+                $userIds = array_map(static fn ($r) => static::intVal($r->user_id ?? 0), $allRankingUsers);
                 $userIds = array_values(array_filter(array_unique($userIds)));
                 $alphaMap = $this->getAlphaCountMapForUsersMonth($userIds, date('Y-m'), $db, $setting);
 
@@ -1526,16 +1526,16 @@ class AttendanceController extends BaseController
                     ->groupBy('user_id')
                     ->get();
                 foreach ($alphaRows as $ar) {
-                    $recordedAlphaDenda[(int) $ar->user_id] = (float) $ar->total_alpha_denda;
+                    $recordedAlphaDenda[static::intVal($ar->user_id)] = static::floatVal($ar->total_alpha_denda);
                 }
 
                 foreach ($allRankingUsers as $r) {
-                    $alphaCount = (int) ($alphaMap[(int) ($r->user_id ?? 0)] ?? 0);
+                    $alphaCount = static::intVal($alphaMap[(int) ($r->user_id ?? 0)] ?? 0);
                     $r->alpha = $alphaCount;
                     $r->alpha_denda = $alphaCount * $alphaFine;
                     if ($alphaFine > 0) {
-                        $unrecorded = max(0.0, ($alphaCount * $alphaFine) - ($recordedAlphaDenda[(int) ($r->user_id ?? 0)] ?? 0.0));
-                        $r->total_denda = (float) ($r->total_denda ?? 0) + $unrecorded;
+                        $unrecorded = max(0.0, ($alphaCount * $alphaFine) - ($recordedAlphaDenda[static::intVal($r->user_id ?? 0)] ?? 0.0));
+                        $r->total_denda = static::floatVal($r->total_denda ?? 0) + $unrecorded;
                     }
                 }
             }
@@ -1575,10 +1575,10 @@ class AttendanceController extends BaseController
                 $smt = $db->table('master_smt')->where('active', 1)->first();
                 if ($guru && $tp && $smt) {
                     $jadwalRows = (new ElearningModel)->getJadwalKbmGuruHariIni(
-                        (int) $guru->id_guru,
+                        static::intVal($guru->id_guru),
                         (int) date('N'),
-                        (int) $tp->id_tp,
-                        (int) $smt->id_smt
+                        static::intVal($tp->id_tp),
+                        static::intVal($smt->id_smt)
                     );
 
                     // Status jurnal per slot untuk menandai sesi yang sudah
@@ -1588,34 +1588,34 @@ class AttendanceController extends BaseController
                     $statusJurnal = [];
                     try {
                         foreach ((new JurnalGuruModel)->getStatusJurnalHarian(
-                            (int) $guru->id_guru,
-                            (int) $tp->id_tp,
-                            (int) $smt->id_smt,
+                            static::intVal($guru->id_guru),
+                            static::intVal($tp->id_tp),
+                            static::intVal($smt->id_smt),
                             (int) date('N'),
                             date('Y-m-d'),
                             WajibJurnalPulangService::butuhValidasi($setting)
                         ) as $row) {
-                            $statusJurnal[(int) $row['slot']->id_jadwal] = $row;
+                            $statusJurnal[static::intVal($row['slot']->id_jadwal)] = $row;
                         }
                     } catch (\Throwable $e) {
                         $statusJurnal = [];
                     }
 
                     foreach ($jadwalRows as $j) {
-                        $status = $statusJurnal[(int) $j->id_jadwal] ?? null;
+                        $status = $statusJurnal[static::intVal($j->id_jadwal)] ?? null;
                         $jadwal[] = [
-                            'id_jadwal' => (int) $j->id_jadwal,
-                            'id_kelas' => (int) $j->id_kelas,
-                            'id_mapel' => (int) $j->id_mapel,
-                            'jam_ke' => (string) ($j->jam_ke ?? ''),
+                            'id_jadwal' => static::intVal($j->id_jadwal),
+                            'id_kelas' => static::intVal($j->id_kelas),
+                            'id_mapel' => static::intVal($j->id_mapel),
+                            'jam_ke' => static::strVal($j->jam_ke ?? ''),
                             'nama_kelas' => $j->nama_kelas,
                             'nama_mapel' => $j->nama_mapel,
-                            'dari' => substr((string) $j->dari, 0, 5),
-                            'sampai' => substr((string) $j->sampai, 0, 5),
+                            'dari' => substr(static::strVal($j->dari), 0, 5),
+                            'sampai' => substr(static::strVal($j->sampai), 0, 5),
                             'sudah_dijurnal' => (bool) ($status['sudah_dijurnal'] ?? false),
                             'menunggu_validasi' => (bool) ($status['menunggu_validasi'] ?? false),
-                            'validasi_status' => (string) ($status['validasi_status'] ?? ''),
-                            'id_jurnal' => (int) ($status['id_jurnal'] ?? 0),
+                            'validasi_status' => static::strVal($status['validasi_status'] ?? ''),
+                            'id_jurnal' => static::intVal($status['id_jurnal'] ?? 0),
                         ];
                     }
                 }
@@ -1640,8 +1640,8 @@ class AttendanceController extends BaseController
 
         // Jam kerja efektif hari ini (shift → jadwal harian → setting) untuk card Jam Kerja.
         $jamKerja = [
-            'masuk' => substr((string) ($setting->jam_masuk ?? '07:00:00'), 0, 5),
-            'pulang' => substr((string) ($setting->jam_pulang ?? '15:00:00'), 0, 5),
+            'masuk' => substr(static::strVal($setting->jam_masuk ?? '07:00:00'), 0, 5),
+            'pulang' => substr(static::strVal($setting->jam_pulang ?? '15:00:00'), 0, 5),
         ];
         try {
             if ($db) {
@@ -1650,12 +1650,12 @@ class AttendanceController extends BaseController
                     ? $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first()
                     : null;
                 $shiftModel = new ShiftModel;
-                $schedHariIni = $shiftModel->getScheduleForUser((int) $user->id, $dayIso, $jadwalHarian, $setting);
+                $schedHariIni = $shiftModel->getScheduleForUser(static::intVal($user->id), $dayIso, $jadwalHarian, $setting);
                 if (! empty($schedHariIni['jam_masuk'])) {
-                    $jamKerja['masuk'] = substr((string) $schedHariIni['jam_masuk'], 0, 5);
+                    $jamKerja['masuk'] = substr(static::strVal($schedHariIni['jam_masuk']), 0, 5);
                 }
                 if (! empty($schedHariIni['jam_pulang'])) {
-                    $jamKerja['pulang'] = substr((string) $schedHariIni['jam_pulang'], 0, 5);
+                    $jamKerja['pulang'] = substr(static::strVal($schedHariIni['jam_pulang']), 0, 5);
                 }
             }
         } catch (\Throwable $e) {
@@ -1691,8 +1691,8 @@ class AttendanceController extends BaseController
     {
         $slot = ($slot === 'pulang') ? 'pulang' : 'masuk';
         if (preg_match('/^data:image\/(\w+);base64,/', $base64, $type)) {
-            $base64 = substr($base64, strpos($base64, ',') + 1);
-            $type = strtolower($type[1]);
+            $base64 = substr(static::strVal($base64), strpos($base64, ',') + 1);
+            $type = strtolower(static::strVal($type[1]));
             if (! in_array($type, ['jpg', 'jpeg', 'gif', 'png'], true)) {
                 return null;
             }
@@ -1700,7 +1700,7 @@ class AttendanceController extends BaseController
             if ($decoded === false) {
                 return null;
             }
-            if (strlen($decoded) > 2 * 1024 * 1024) {
+            if (strlen(static::strVal($decoded)) > 2 * 1024 * 1024) {
                 return null;
             }
             $folder = 'uploads/absen';
@@ -1771,7 +1771,7 @@ class AttendanceController extends BaseController
         }
 
         $startDate = $monthPrefix.'-01';
-        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+        $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
 
         try {
             $penaltyService = new AttendancePenaltyService;
@@ -1780,7 +1780,7 @@ class AttendanceController extends BaseController
 
             $alphaMap = [];
             foreach ($userIds as $uid) {
-                $alphaMap[(int) $uid] = (int) ($summary[(int) $uid]['count'] ?? 0);
+                $alphaMap[static::intVal($uid)] = static::intVal($summary[static::intVal($uid)]['count'] ?? 0);
             }
 
             return $alphaMap;
@@ -1788,7 +1788,7 @@ class AttendanceController extends BaseController
             Log::error('[getAlphaCountMapForUsersMonth] '.$e->getMessage());
             $alphaMap = [];
             foreach ($userIds as $uid) {
-                $alphaMap[(int) $uid] = 0;
+                $alphaMap[static::intVal($uid)] = 0;
             }
 
             return $alphaMap;
@@ -1848,7 +1848,7 @@ class AttendanceController extends BaseController
             $penaltyService = new AttendancePenaltyService;
 
             return (int) $penaltyService->calculateTeacherMonthlyAlpha(
-                (int) $userId,
+                static::intVal($userId),
                 (int) date('m'),
                 (int) date('Y')
             );

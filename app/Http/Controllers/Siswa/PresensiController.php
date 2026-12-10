@@ -62,7 +62,7 @@ class PresensiController extends BaseController
                 ->first();
             if ($k) {
                 $siswa->nama_kelas = $k->nama_kelas;
-                $siswa->id_kelas = (int) $k->id_kelas;
+                $siswa->id_kelas = static::intVal($k->id_kelas);
             }
         }
 
@@ -86,7 +86,7 @@ class PresensiController extends BaseController
      */
     public static function normalizeStatus(?string $status): string
     {
-        $st = strtoupper(trim((string) $status));
+        $st = strtoupper(trim(static::strVal($status)));
         if (in_array($st, ['HADIR', 'H'], true)) {
             return 'hadir';
         }
@@ -163,7 +163,7 @@ class PresensiController extends BaseController
 
         [$tahun, $bulan] = array_map('intval', explode('-', $yyyymm, 2));
         $awal = $yyyymm.'-01';
-        $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
+        $akhir = date('Y-m-t', (strtotime(static::strVal($awal)) ?: time()));
 
         // Semua baris presensi siswa di bulan ini (sertakan kolom denda bila ada).
         $mapBySiswa = [];
@@ -178,7 +178,7 @@ class PresensiController extends BaseController
                 ->where('tgl', '<=', $akhir)
                 ->get();
             foreach ($rows as $r) {
-                $mapBySiswa[(int) ($r->id_siswa ?? 0)][substr((string) ($r->tgl ?? ''), 0, 10)] = $r;
+                $mapBySiswa[static::intVal($r->id_siswa ?? 0)][substr(static::strVal($r->tgl ?? ''), 0, 10)] = $r;
             }
         } catch (\Throwable $e) {
             Log::error('[Siswa\\Presensi::infoDendaBulan] baca baris: '.$e->getMessage());
@@ -197,7 +197,7 @@ class PresensiController extends BaseController
                     ->where('tgl', '<=', $akhir)
                     ->get();
                 foreach ($trows as $tr) {
-                    $tercatatByKelas[(int) ($tr->id_kelas ?? 0)][substr((string) ($tr->tgl ?? ''), 0, 10)] = true;
+                    $tercatatByKelas[static::intVal($tr->id_kelas ?? 0)][substr(static::strVal($tr->tgl ?? ''), 0, 10)] = true;
                 }
             } catch (\Throwable $e) {
                 Log::error('[Siswa\\Presensi::infoDendaBulan] peta tercatat: '.$e->getMessage());
@@ -276,8 +276,8 @@ class PresensiController extends BaseController
         try {
             $poinModel = new PoinSiswaModel;
             $poinModel->ensureTables();
-            $skorDisiplin = $poinModel->getSkor((int) $siswa->id_siswa);
-            $riwayatDisiplin = $poinModel->getRiwayat((int) $siswa->id_siswa, 10);
+            $skorDisiplin = $poinModel->getSkor(static::intVal($siswa->id_siswa));
+            $riwayatDisiplin = $poinModel->getRiwayat(static::intVal($siswa->id_siswa), 10);
         } catch (\Throwable $e) {
             Log::error('[Siswa\Presensi::index] skor disiplin#'.$siswa->id_siswa.' tidak terbaca: '.$e->getMessage());
         }
@@ -290,12 +290,12 @@ class PresensiController extends BaseController
             'setting' => $setting,
             'siswa' => $siswa,
             'bulan' => $bulan,
-            'stats' => $this->monthStats((int) $siswa->id_siswa, $bulan),
+            'stats' => $this->monthStats(static::intVal($siswa->id_siswa), $bulan),
             'today' => $today,
             'today_cat' => $today ? self::normalizeStatus($today->status ?? '') : null,
             'skor_disiplin' => $skorDisiplin,
             'riwayat_disiplin' => $riwayatDisiplin,
-            'denda' => $this->infoDendaBulan((int) $siswa->id_siswa, (int) ($siswa->id_kelas ?? 0), $bulan),
+            'denda' => $this->infoDendaBulan(static::intVal($siswa->id_siswa), static::intVal($siswa->id_kelas ?? 0), $bulan),
             'logo_url' => KartuSiswaController::resolveLogoUrl($setting),
         ]);
     }
@@ -342,8 +342,8 @@ class PresensiController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Gagal memuat riwayat']);
         }
 
-        $stats = $this->monthStats((int) $siswa->id_siswa, $bulan);
-        $denda = $this->infoDendaBulan((int) $siswa->id_siswa, (int) ($siswa->id_kelas ?? 0), $bulan);
+        $stats = $this->monthStats(static::intVal($siswa->id_siswa), $bulan);
+        $denda = $this->infoDendaBulan(static::intVal($siswa->id_siswa), static::intVal($siswa->id_kelas ?? 0), $bulan);
         if ($denda !== null) {
             $stats['denda'] = $denda;
         }

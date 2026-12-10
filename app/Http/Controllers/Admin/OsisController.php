@@ -38,7 +38,7 @@ class OsisController extends BaseController
 
         $periodeAktif = OsisModel::getPeriodeAktif();
         if ($idPeriode === 0 && $periodeAktif) {
-            $idPeriode = (int) $periodeAktif->id_periode;
+            $idPeriode = static::intVal($periodeAktif->id_periode);
         }
 
         $anggotaList = OsisModel::getAnggotaList($idPeriode > 0 ? $idPeriode : null, $idJabatan > 0 ? $idJabatan : null);
@@ -118,7 +118,7 @@ class OsisController extends BaseController
             return $this->respond(false, 'Pilih siswa terlebih dahulu.', null, null, 422);
         }
 
-        if (mb_strlen($namaTampilan) > 100) {
+        if (mb_strlen(static::strVal($namaTampilan)) > 100) {
             return $this->respond(false, 'Nama tampilan kartu maksimal 100 karakter.', null, null, 422);
         }
 
@@ -217,7 +217,7 @@ class OsisController extends BaseController
         $catatan = $this->request->post('catatan');
         $namaTampilan = trim((string) $this->request->post('nama_tampilan'));
 
-        if (mb_strlen($namaTampilan) > 100) {
+        if (mb_strlen(static::strVal($namaTampilan)) > 100) {
             return $this->respond(false, 'Nama tampilan kartu maksimal 100 karakter.', null, null, 422);
         }
 
@@ -239,7 +239,7 @@ class OsisController extends BaseController
         $pathFotoBaru = null;
         $fileFoto = $this->request->file('foto_profil');
         if ($fileFoto) {
-            $hasilFoto = $this->uploadFotoProfil($fileFoto, (int) ($anggotaLama->id_siswa ?? 0));
+            $hasilFoto = $this->uploadFotoProfil($fileFoto, static::intVal($anggotaLama->id_siswa ?? 0));
             if (! $hasilFoto['ok']) {
                 return $this->respond(false, $hasilFoto['message'], null, null, 422);
             }
@@ -488,7 +488,7 @@ class OsisController extends BaseController
 
         $periodeAktif = OsisModel::getPeriodeAktif();
         if ($idPeriode === 0 && $periodeAktif) {
-            $idPeriode = (int) $periodeAktif->id_periode;
+            $idPeriode = static::intVal($periodeAktif->id_periode);
         }
 
         $anggotaList = OsisModel::getAnggotaList($idPeriode > 0 ? $idPeriode : null, $idJabatan > 0 ? $idJabatan : null);
@@ -511,7 +511,7 @@ class OsisController extends BaseController
                 'alamat' => $a->alamat,
                 'foto' => $a->foto,
                 'foto_url' => OsisModel::resolveFotoProfilUrl($a),
-                'qr_value' => $a->no_anggota ?? ($a->nis ?? $a->nisn ?? (string) $a->id_siswa),
+                'qr_value' => $a->no_anggota ?? ($a->nis ?? $a->nisn ?? static::strVal($a->id_siswa)),
             ];
 
             $kartuList[] = (object) [
@@ -591,7 +591,7 @@ class OsisController extends BaseController
      */
     private function hapusFileFotoProfil(?string $rel): void
     {
-        $rel = trim((string) $rel);
+        $rel = trim(static::strVal($rel));
 
         if ($rel === '' || ! str_starts_with($rel, 'uploads/osis_profil/') || str_contains($rel, '..')) {
             return;

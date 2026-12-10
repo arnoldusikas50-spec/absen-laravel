@@ -96,8 +96,8 @@ class AuthController extends BaseController
                     return $this->respond(false, $message, null, $errors);
                 }
 
-                $username = (string) $this->request->input('username');
-                $password = (string) $this->request->input('password');
+                $username = static::strVal($this->request->input('username'));
+                $password = static::strVal($this->request->input('password'));
 
                 // Lockout per-username: 3x gagal dalam 5 menit. Dedup
                 // enforcement sudah di RateLimiter (tabel login_attempts
@@ -125,20 +125,20 @@ class AuthController extends BaseController
                 $user = $this->findUserForLogin($username);
 
                 if ($user) {
-                    $roleName = strtolower($user->role_name ?? '');
+                    $roleName = strtolower(static::strVal($user->role_name ?? ''));
 
                     // Cek apakah siswa aktif (hanya untuk role siswa)
                     $dataUser = $this->findSiswaAktif($username);
                     $isSiswa = $dataUser !== null;
 
                     // PDO mengembalikan kolom integer sebagai int, bukan string
-                    if ($isSiswa && isset($dataUser->status) && (string) $dataUser->status !== '1') {
+                    if ($isSiswa && isset($dataUser->status) && static::strVal($dataUser->status) !== '1') {
                         return $this->respond(false, 'Akun Anda dinonaktifkan!');
                     }
 
-                    if ((string) $user->active === '1') {
+                    if (static::strVal($user->active) === '1') {
                         // Verify password
-                        if (Hash::check((string) $password, (string) $user->password)) {
+                        if (Hash::check(static::strVal($password), static::strVal($user->password))) {
                             $role = $user->role;
 
                             // Guard Laravel menangani sesi (regenerate ID anti
@@ -147,7 +147,7 @@ class AuthController extends BaseController
                             // Remember-me 30 hari hanya untuk guru & siswa;
                             // admin dikecualikan demi keamanan.
                             $remember = in_array($roleName, ['guru', 'siswa'], true);
-                            $this->loginUser((int) $user->id, $remember);
+                            $this->loginUser(static::intVal($user->id), $remember);
 
                             RateLimiter::clear($userKey);
                             $this->authModel->resetErrorLogin($username);
@@ -156,7 +156,7 @@ class AuthController extends BaseController
                             $redirectUrl = $this->determineRedirect($user, $cbtOnly);
 
                             // Log with explicit userId since session might not be committed yet
-                            $this->saveAuditLog(1, 'Login', (int) $user->id);
+                            $this->saveAuditLog(1, 'Login', static::intVal($user->id));
                         } else {
                             // Wrong password — catat audit + hit limiter.
                             $this->authModel->errorLogin([
@@ -209,7 +209,7 @@ class AuthController extends BaseController
         // tetapi halaman itu tidak ada di build ini (404). Sementara ini mereka
         // memakai alur berbasis role di bawah sampai panelnya ditambahkan.
 
-        $roleName = strtolower($user->role_name ?? '');
+        $roleName = strtolower(static::strVal($user->role_name ?? ''));
 
         if ($cbtOnly && $roleName === 'siswa') {
             return url('dashboard');

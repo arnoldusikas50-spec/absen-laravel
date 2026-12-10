@@ -35,7 +35,7 @@ class AttendancePenaltyService
      * @param  string  $type  Keterangan jenis ('Telat Masuk' | 'Pulang Awal')
      * @return array{points: int, denda: float, keterangan: string}
      */
-    public function calculatePenalty(int $minutes, object $setting, string $type = 'Telat'): array
+    public function calculatePenalty(int $minutes, ?object $setting, string $type = 'Telat'): array
     {
         if ($minutes <= 0) {
             return ['points' => 0, 'denda' => 0.0, 'keterangan' => ''];
@@ -90,7 +90,7 @@ class AttendancePenaltyService
      * @param  object  $setting  Object setting dari tabel absensi_setting
      * @return int Poin reward (positif)
      */
-    public function calculateReward(int $minutes, object $setting): int
+    public function calculateReward(int $minutes, ?object $setting): int
     {
         if ($minutes <= 0) {
             return 0;
@@ -345,7 +345,7 @@ class AttendancePenaltyService
      *                      paralel tidak sama-sama lolos cap (race condition).
      * @return array{total: float, capped: bool}
      */
-    public function applyMonthlyCap(int $userId, string $dateYmd, float $proposedTotal, object $setting, ?int $excludeId = null, bool $lock = false): array
+    public function applyMonthlyCap(int $userId, string $dateYmd, float $proposedTotal, ?object $setting, ?int $excludeId = null, bool $lock = false): array
     {
         $max = (float) ($setting->max_denda_bulan ?? 0);
         if ($max <= 0 || $userId <= 0 || $proposedTotal <= 0) {
@@ -372,7 +372,8 @@ class AttendancePenaltyService
             if (DB::connection()->getDriverName() === 'mysql') {
                 $sql .= ' FOR UPDATE';
             }
-            $used = (float) (DB::selectOne($sql, $params)->used ?? 0);
+            $usedRow = DB::selectOne($sql, $params);
+            $used = is_object($usedRow) && is_numeric($usedRow->used ?? null) ? (float) $usedRow->used : 0.0;
         } else {
             $builder = DB::table('absensi_harian')
                 ->selectRaw('SUM(denda) as denda')
@@ -429,21 +430,21 @@ class AttendancePenaltyService
             }
         }
 
-        usort($items, static fn ($a, $b) => strcmp((string) ($a['tgl'] ?? ''), (string) ($b['tgl'] ?? '')));
+        usort($items, static fn ($a, $b) => strcmp(is_scalar($a['tgl'] ?? null) ? (string) $a['tgl'] : '', is_scalar($b['tgl'] ?? null) ? (string) $b['tgl'] : ''));
 
         $max = (float) ($setting->max_denda_bulan ?? 0);
         if ($max <= 0) {
             $total = 0.0;
             foreach ($items as $it) {
-                $total += (float) ($it['denda'] ?? 0);
+                $total += is_numeric($it['denda'] ?? null) ? (float) $it['denda'] : 0.0;
             }
 
             return ['items' => $items, 'total' => $total, 'count' => count($items)];
         }
 
-        $firstMonth = substr((string) ($items[0]['tgl'] ?? ''), 0, 7);
+        $firstMonth = substr(is_scalar($items[0]['tgl'] ?? null) ? (string) $items[0]['tgl'] : '', 0, 7);
         $lastItem = $items[count($items) - 1];
-        $lastMonth = substr((string) ($lastItem['tgl'] ?? ''), 0, 7);
+        $lastMonth = substr(is_scalar($lastItem['tgl'] ?? null) ? (string) $lastItem['tgl'] : '', 0, 7);
         if (! preg_match('/^\d{4}-\d{2}$/', $firstMonth) || ! preg_match('/^\d{4}-\d{2}$/', $lastMonth)) {
             return ['items' => [], 'total' => 0.0, 'count' => 0];
         }
@@ -472,12 +473,12 @@ class AttendancePenaltyService
         $cappedItems = [];
         $total = 0.0;
         foreach ($items as $it) {
-            $date = substr((string) ($it['tgl'] ?? ''), 0, 10);
+            $date = substr(is_scalar($it['tgl'] ?? null) ? (string) $it['tgl'] : '', 0, 10);
             if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                 continue;
             }
             $month = substr($date, 0, 7);
-            $original = (float) ($it['denda'] ?? 0);
+            $original = is_numeric($it['denda'] ?? null) ? (float) $it['denda'] : 0.0;
             if ($original <= 0) {
                 continue;
             }
@@ -488,12 +489,12 @@ class AttendancePenaltyService
             }
             if ($original > $remaining) {
                 $it['denda'] = $remaining;
-                $it['keterangan'] = trim((string) ($it['keterangan'] ?? '').' (dibatasi cap bulanan Rp '.number_format($remaining, 0, ',', '.').')');
+                $it['keterangan'] = trim((is_scalar($it['keterangan'] ?? null) ? (string) $it['keterangan'] : '').' (dibatasi cap bulanan Rp '.number_format($remaining, 0, ',', '.').')');
             }
 
-            $estimated[$month] = ($estimated[$month] ?? 0.0) + (float) $it['denda'];
+            $estimated[$month] = ($estimated[$month] ?? 0.0) + (is_numeric($it['denda'] ?? null) ? (float) $it['denda'] : 0.0);
             $cappedItems[] = $it;
-            $total += (float) $it['denda'];
+            $total += is_numeric($it['denda'] ?? null) ? (float) $it['denda'] : 0.0;
         }
 
         return ['items' => $cappedItems, 'total' => $total, 'count' => count($cappedItems)];
@@ -713,11 +714,11 @@ class AttendancePenaltyService
                     false
                 );
                 foreach ($miss['items'] as $mi) {
-                    $kunci = substr((string) ($mi['tgl'] ?? ''), 0, 7);
+                    $kunci = substr(is_scalar($mi['tgl'] ?? null) ? (string) $mi['tgl'] : '', 0, 7);
                     if (! preg_match('/^\d{4}-\d{2}$/', $kunci)) {
                         continue;
                     }
-                    $alpha[$kunci] = ($alpha[$kunci] ?? 0.0) + (float) ($mi['denda'] ?? 0);
+                    $alpha[$kunci] = ($alpha[$kunci] ?? 0.0) + (is_numeric($mi['denda'] ?? null) ? (float) $mi['denda'] : 0.0);
                 }
             } catch (\Throwable $e) {
             }
@@ -824,11 +825,11 @@ class AttendancePenaltyService
             $semua = $this->missingAlphaFinesBatch($userIds, $awalGlobal, date('Y-m-d'), $setting, false);
             foreach ($semua as $uid => $ringkas) {
                 foreach ($ringkas['items'] as $mi) {
-                    $kunci = substr((string) ($mi['tgl'] ?? ''), 0, 7);
+                    $kunci = substr(is_scalar($mi['tgl'] ?? null) ? (string) $mi['tgl'] : '', 0, 7);
                     if (! preg_match('/^\d{4}-\d{2}$/', $kunci)) {
                         continue;
                     }
-                    $alpha[$uid][$kunci] = ($alpha[$uid][$kunci] ?? 0.0) + (float) ($mi['denda'] ?? 0);
+                    $alpha[$uid][$kunci] = ($alpha[$uid][$kunci] ?? 0.0) + (is_numeric($mi['denda'] ?? null) ? (float) $mi['denda'] : 0.0);
                 }
             }
         } catch (\Throwable $e) {
@@ -848,7 +849,7 @@ class AttendancePenaltyService
     /**
      * Tentukan poin yang diberikan berdasarkan status izin/sakit/cuti.
      */
-    public function getStatusPoints(string $status, object $setting): int
+    public function getStatusPoints(string $status, ?object $setting): int
     {
         return match (strtoupper($status)) {
             'IJIN', 'IZIN' => (int) ($setting->point_izin ?? 0),
@@ -882,7 +883,7 @@ class AttendancePenaltyService
      * @param  object  $setting  Setting presensi (absensi_setting)
      * @return array{denda: float, multiplier: float, consecutive_day: int, keterangan: string}
      */
-    public function calculateConsecutiveAlphaFine(int $consecutiveDay, object $setting): array
+    public function calculateConsecutiveAlphaFine(int $consecutiveDay, ?object $setting): array
     {
         $base = (float) ($setting->denda_alpha_per_hari ?? 5000);
 
@@ -1098,7 +1099,7 @@ class AttendancePenaltyService
             $items = $summary[$uid]['items'] ?? [];
             $out = [];
             foreach ($items as $it) {
-                $t = substr($it['tgl'] ?? '', 0, 10);
+                $t = substr(is_scalar($it['tgl'] ?? null) ? (string) $it['tgl'] : '', 0, 10);
                 if ($t === '' || $t < $startDate || $t > $endDate) {
                     continue;
                 }

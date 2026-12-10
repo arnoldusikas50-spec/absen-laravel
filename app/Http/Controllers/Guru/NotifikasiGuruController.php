@@ -165,9 +165,9 @@ class NotifikasiGuruController extends BaseController
         $userId = (int) auth()->id();
         try {
             $idGuru = $this->resolveIdGuru($userId);
-            $raw = (string) ($this->request->input('telegram_id') ?? '');
+            $raw = static::strVal($this->request->input('telegram_id') ?? '');
 
-            if (trim($raw) === '') {
+            if (trim(static::strVal($raw)) === '') {
                 TelegramLink::detachFromGuru($idGuru, $userId);
 
                 return $this->respond(true, 'Tautan Telegram dilepas.', ['chat_id' => '']);
@@ -280,7 +280,7 @@ class NotifikasiGuruController extends BaseController
             }
 
             // Kegagalan selalu accompanied alasan yang bisa ditindaklanjuti.
-            $reason = trim($svc->lastError) !== '' ? $svc->lastError : 'Telegram menolak pengiriman tanpa keterangan.';
+            $reason = trim(static::strVal($svc->lastError)) !== '' ? $svc->lastError : 'Telegram menolak pengiriman tanpa keterangan.';
             Log::notice('[telegram-test] guru user_id='.$userId.' chat='.$chatId.' gagal: '.$reason);
 
             return $this->respond(false, $reason, [
@@ -312,7 +312,11 @@ class NotifikasiGuruController extends BaseController
             if (! is_array($raw)) {
                 return $this->respond(false, 'Format preferensi tidak valid.');
             }
-            $ok = (new UserNotifikasiModel)->setPrefs($userId, $raw);
+            $prefs = [];
+            foreach ($raw as $pk => $pv) {
+                $prefs[static::strVal($pk)] = $pv;
+            }
+            $ok = (new UserNotifikasiModel)->setPrefs($userId, $prefs);
 
             return $ok
                 ? $this->respond(true, 'Preferensi disimpan.')
@@ -351,7 +355,7 @@ class NotifikasiGuruController extends BaseController
 
             // Kolom tidak terkirim = user menekan "Lepas".
             $raw = $this->request->input('wa_number');
-            $raw = $raw === null ? '' : (string) $raw;
+            $raw = $raw === null ? '' : static::strVal($raw);
 
             $r = WhatsAppLink::attachToGuru($idGuru, $userId, $raw);
             if (! $r['ok']) {
@@ -484,8 +488,8 @@ class NotifikasiGuruController extends BaseController
                         'icon' => $icon,
                         'bgClass' => $bgClass,
                         'title' => $title,
-                        'text' => $permit->jenis.' dari '.date('d M', strtotime($permit->tgl_mulai)).
-                            ' - '.date('d M Y', strtotime($permit->tgl_selesai)),
+                        'text' => $permit->jenis.' dari '.date('d M', (strtotime(static::strVal($permit->tgl_mulai)) ?: time())).
+                            ' - '.date('d M Y', (strtotime(static::strVal($permit->tgl_selesai)) ?: time())),
                         'time' => $this->timeAgo($permit->updated_at ?? $permit->created_at),
                         'status' => $permit->status,
                         'created_at' => $permit->created_at ?? date('Y-m-d H:i:s'),
@@ -523,7 +527,7 @@ class NotifikasiGuruController extends BaseController
                     'icon' => $icon,
                     'bgClass' => $bgClass,
                     'title' => $title,
-                    'text' => 'Absensi dinas luar pada '.date('d M Y', strtotime($dinas->tgl)),
+                    'text' => 'Absensi dinas luar pada '.date('d M Y', (strtotime(static::strVal($dinas->tgl)) ?: time())),
                     'time' => $this->timeAgo($dinas->updated_at ?? $dinas->created_at),
                     'status' => $dinas->status_masuk,
                     'created_at' => $dinas->created_at ?? date('Y-m-d H:i:s'),
@@ -660,8 +664,8 @@ class NotifikasiGuruController extends BaseController
 
             // Calculate Effective Working Days in this month so far
             $effectiveDays = 0;
-            $startTs = (strtotime($startOfMonth) ?: time());
-            $endTs = strtotime($todayDate);
+            $startTs = (strtotime(static::strVal($startOfMonth)) ?: time());
+            $endTs = strtotime(static::strVal($todayDate));
             // If today is not over (before jam pulang), maybe exclude today from effective days for fair calculation?
             // Let's include today for simplicity.
 
@@ -703,7 +707,7 @@ class NotifikasiGuruController extends BaseController
                     $grow = $db->table('master_guru')->select('id_guru')
                         ->where('id_user', $userId)->first();
                     if ($grow) {
-                        $idGuruNotif = (int) ($grow->id_guru ?? 0);
+                        $idGuruNotif = static::intVal($grow->id_guru ?? 0);
                     }
                 }
                 if ($idGuruNotif > 0 && Schema::hasTable('absensi_surat_teguran')) {
@@ -722,7 +726,7 @@ class NotifikasiGuruController extends BaseController
                         ->orderBy('bulan', 'desc')->orderBy('level', 'desc')
                         ->limit(3)->get();
                     foreach ($letters as $lt) {
-                        $lvl = (int) ($lt->level ?? 0);
+                        $lvl = static::intVal($lt->level ?? 0);
                         if (! isset($levelMap[$lvl])) {
                             continue;
                         }
@@ -741,7 +745,7 @@ class NotifikasiGuruController extends BaseController
                         $periode = ($namaBulanPenuh[$blnSurat] ?? '').' '.$thnIni;
 
                         // Periksa alpha terkini untuk mendeteksi apakah izin disetujui retroaktif
-                        $alphaSurat = $this->alphaForLetterPeriod((int) $userId, $blnSurat, $thnIni, $setting);
+                        $alphaSurat = $this->alphaForLetterPeriod(static::intVal($userId), $blnSurat, $thnIni, $setting);
                         if ($alphaSurat <= 0) {
                             // Jika alpha sudah 0 (izin resmi disetujui setelah surat terbit),
                             // otomatis tandai surat sebagai dibatalkan di DB agar arsip rapi
@@ -761,7 +765,7 @@ class NotifikasiGuruController extends BaseController
                         }
 
                         // Gunakan snapshot jumlah_alpha dari database agar angka konsisten dan berkekuatan tetap
-                        $displayAlpha = (int) ($lt->jumlah_alpha ?? 0);
+                        $displayAlpha = static::intVal($lt->jumlah_alpha ?? 0);
                         if ($displayAlpha <= 0) {
                             $displayAlpha = max($lvl, $alphaSurat);
                         }
@@ -775,7 +779,7 @@ class NotifikasiGuruController extends BaseController
                             'time' => ($blnSurat === $blnIni) ? 'Bulan ini' : "{$blnLbl} {$thnIni}",
                             'status' => $meta['status'],
                             'action_label' => 'Unduh PDF',
-                            'action_url' => url('presensi/surat/'.(int) ($lt->id ?? 0)),
+                            'action_url' => url('presensi/surat/'.static::intVal($lt->id ?? 0)),
                             'action_icon' => 'bi-file-earmark-pdf-fill',
                             'created_at' => date('Y-m-d H:i:s'),
                         ];
@@ -859,7 +863,7 @@ class NotifikasiGuruController extends BaseController
                         'icon' => 'bi-calendar-event',
                         'bgClass' => 'bg-blue-soft',
                         'title' => 'Hari Libur',
-                        'text' => $holiday->keterangan.' - '.date('d M Y', strtotime($holiday->tanggal)),
+                        'text' => $holiday->keterangan.' - '.date('d M Y', (strtotime(static::strVal($holiday->tanggal)) ?: time())),
                         'time' => $this->timeAgo($holiday->tanggal),
                         'status' => 'info',
                         'created_at' => $holiday->tanggal,
@@ -869,7 +873,7 @@ class NotifikasiGuruController extends BaseController
 
             // Sort all notifications by created_at DESC
             usort($notifications, function ($a, $b) {
-                return strtotime($b['created_at']) - strtotime($a['created_at']);
+                return strtotime(static::strVal($b['created_at'])) - strtotime(static::strVal($a['created_at']));
             });
 
             // Limit to 50 most recent
@@ -893,7 +897,7 @@ class NotifikasiGuruController extends BaseController
             return 'Baru saja';
         }
 
-        $timestamp = strtotime($datetime);
+        $timestamp = (strtotime(static::strVal($datetime)) ?: time());
         $diff = time() - $timestamp;
 
         if ($diff < 60) {
@@ -985,7 +989,7 @@ class NotifikasiGuruController extends BaseController
         $clean = [];
         foreach ($allowed as $key) {
             // Checkbox yang tidak dicentang tidak dikirim → default false
-            $clean[$key] = isset($raw[$key]) && ((int) $raw[$key] === 1 || $raw[$key] === 'on' || $raw[$key] === true);
+            $clean[$key] = isset($raw[$key]) && (static::intVal($raw[$key]) === 1 || $raw[$key] === 'on' || $raw[$key] === true);
         }
 
         try {

@@ -82,14 +82,14 @@ class PresensiBdrController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($this->request->input('id') ?? 0);
-        $lingkup = strtoupper(trim((string) ($this->request->input('lingkup') ?? 'KELAS')));
-        $idKelas = (int) ($this->request->input('id_kelas') ?? 0);
-        $levelId = (int) ($this->request->input('level_id') ?? 0);
-        $tglMulai = trim((string) $this->request->input('tgl_mulai'));
-        $tglSelesai = trim((string) ($this->request->input('tgl_selesai') ?? ''));
-        $judul = mb_substr(trim((string) ($this->request->input('judul') ?? '')), 0, 255);
-        $ket = trim((string) ($this->request->input('keterangan') ?? ''));
+        $id = static::intVal($this->request->input('id') ?? 0);
+        $lingkup = strtoupper(trim(static::strVal($this->request->input('lingkup') ?? 'KELAS')));
+        $idKelas = static::intVal($this->request->input('id_kelas') ?? 0);
+        $levelId = static::intVal($this->request->input('level_id') ?? 0);
+        $tglMulai = trim(static::strVal($this->request->input('tgl_mulai')));
+        $tglSelesai = trim(static::strVal($this->request->input('tgl_selesai') ?? ''));
+        $judul = mb_substr(trim(static::strVal($this->request->input('judul') ?? '')), 0, 255);
+        $ket = trim(static::strVal($this->request->input('keterangan') ?? ''));
 
         if (! in_array($lingkup, PresensiBdrModel::LINGKUP, true)) {
             return $this->respond(false, 'Lingkup tidak valid');
@@ -104,7 +104,7 @@ class PresensiBdrController extends BaseController
             if ($tglSelesai < $tglMulai) {
                 return $this->respond(false, 'Tanggal selesai tidak boleh sebelum tanggal mulai');
             }
-            if ((strtotime($tglSelesai) - strtotime($tglMulai)) > 370 * 86400) {
+            if ((strtotime(static::strVal($tglSelesai)) - strtotime(static::strVal($tglMulai))) > 370 * 86400) {
                 return $this->respond(false, 'Rentang terlalu panjang (maks 370 hari)');
             }
         } else {
@@ -167,7 +167,7 @@ class PresensiBdrController extends BaseController
         }
         PresensiBdrService::resetCache();
 
-        return $this->respond(true, 'Jadwal BDR berhasil disimpan. Siswa kelas tersebut tidak akan ditandai Alpha pada tanggal itu.', ['id' => (int) $insertId] + $data);
+        return $this->respond(true, 'Jadwal BDR berhasil disimpan. Siswa kelas tersebut tidak akan ditandai Alpha pada tanggal itu.', ['id' => static::intVal($insertId)] + $data);
     }
 
     /**
@@ -181,7 +181,7 @@ class PresensiBdrController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($id ?? $this->request->input('id') ?? 0);
+        $id = static::intVal($id ?? $this->request->input('id') ?? 0);
         $row = $this->bdrModel->find($id);
         if (! $row) {
             return $this->respond(false, 'Jadwal tidak ditemukan');
@@ -189,11 +189,11 @@ class PresensiBdrController extends BaseController
 
         $piket = new PiketModel;
         $today = date('Y-m-d');
-        $akhir = ((string) ($row->tgl_selesai ?? '') !== '' ? (string) $row->tgl_selesai : (string) $row->tgl_mulai);
+        $akhir = (static::strVal($row->tgl_selesai ?? '') !== '' ? static::strVal($row->tgl_selesai) : static::strVal($row->tgl_mulai));
         $akhir = min($akhir, $today);
 
-        $dari = strtotime((string) $row->tgl_mulai);
-        $sampai = strtotime($akhir);
+        $dari = strtotime(static::strVal($row->tgl_mulai));
+        $sampai = strtotime(static::strVal($akhir));
         if ($dari === false || $sampai === false || $sampai < $dari) {
             return $this->respond(false, 'Rentang jadwal tidak valid atau masih di masa depan');
         }
@@ -201,7 +201,7 @@ class PresensiBdrController extends BaseController
         $ditandai = 0;
         for ($ts = $dari; $ts <= $sampai; $ts = strtotime('+1 day', $ts)) {
             $sync = $piket->terapkanBdr(date('Y-m-d', $ts));
-            $ditandai += (int) $sync['ditandai'];
+            $ditandai += static::intVal($sync['ditandai']);
         }
 
         PresensiBdrService::resetCache();
@@ -219,7 +219,7 @@ class PresensiBdrController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($id ?? $this->request->input('id') ?? 0);
+        $id = static::intVal($id ?? $this->request->input('id') ?? 0);
         if (! $this->bdrModel->find($id)) {
             return $this->respond(false, 'Jadwal tidak ditemukan');
         }

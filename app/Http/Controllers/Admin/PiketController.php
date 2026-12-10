@@ -78,6 +78,7 @@ class PiketController extends BaseController
         try {
             // View Jadwal & Monitoring Ringkas
             $data = $this->getCommonData('Manajemen Piket');
+            $data['setting'] = is_object($data['setting'] ?? null) ? $data['setting'] : null;
 
             $hari_arr = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
             // Check if TP/SMT is valid
@@ -165,9 +166,9 @@ class PiketController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Tahun Pelajaran belum aktif']);
         }
 
-        $hari = trim((string) $this->request->input('hari'));
-        $id_guru = (int) $this->request->input('id_guru');
-        $keterangan = mb_substr(trim((string) $this->request->input('keterangan')), 0, 500);
+        $hari = trim(static::strVal($this->request->input('hari')));
+        $id_guru = static::intVal($this->request->input('id_guru'));
+        $keterangan = mb_substr(trim(static::strVal($this->request->input('keterangan'))), 0, 500);
 
         $validHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         if (! in_array($hari, $validHari, true)) {
@@ -224,7 +225,7 @@ class PiketController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id = (int) $this->request->input('id');
+        $id = static::intVal($this->request->input('id'));
         if ($id <= 0) {
             return $this->response->json(['status' => false, 'message' => 'ID tidak valid']);
         }
@@ -252,14 +253,14 @@ class PiketController extends BaseController
         $data = $this->getCommonData('Monitoring Piket');
 
         $tanggal = $this->request->query('tanggal') ?: date('Y-m-d');
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $tanggal) || $tanggal > date('Y-m-d')) {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', static::strVal($tanggal)) || $tanggal > date('Y-m-d')) {
             $tanggal = date('Y-m-d');
         }
         $data['tanggal'] = $tanggal;
 
         // Re-use logic from PiketModel
         $data['tamu'] = $this->piketModel->getTamu($tanggal);
-        $data['kejadian'] = $this->piketModel->getKejadian($tanggal, $data['tp_active']->id_tp, $data['smt_active']->id_smt);
+        $data['kejadian'] = $this->piketModel->getKejadian($tanggal, static::intVal(is_object($data['tp_active'] ?? null) ? ($data['tp_active']->id_tp ?? 0) : 0), static::intVal(is_object($data['smt_active'] ?? null) ? ($data['smt_active']->id_smt ?? 0) : 0));
 
         // For absences, maybe just count or show list if critical
         // Let's show summary of today's absences count per class.
@@ -297,8 +298,8 @@ class PiketController extends BaseController
         // Jurnal KBM + kehadiran guru (paritas dengan monitoring piket guru).
         // Filter TP/SMT hanya untuk hari ini; tanggal lama tampil apa adanya.
         $isToday = ($tanggal === date('Y-m-d'));
-        $tpF = ($isToday && ! empty($data['tp_active']->id_tp)) ? (int) $data['tp_active']->id_tp : 0;
-        $smtF = ($isToday && ! empty($data['smt_active']->id_smt)) ? (int) $data['smt_active']->id_smt : 0;
+        $tpF = ($isToday && is_object($data['tp_active'] ?? null)) ? static::intVal($data['tp_active']->id_tp ?? 0) : 0;
+        $smtF = ($isToday && is_object($data['smt_active'] ?? null)) ? static::intVal($data['smt_active']->id_smt ?? 0) : 0;
         try {
             $data['jurnal'] = $this->piketModel->getJurnalHarian($tanggal, ['id_tp' => $tpF, 'id_smt' => $smtF]);
         } catch (\Throwable $e) {
@@ -328,8 +329,8 @@ class PiketController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $tanggal = trim((string) $this->request->input('tanggal'));
-        $idSiswa = (int) $this->request->input('id_siswa');
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
+        $idSiswa = static::intVal($this->request->input('id_siswa'));
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || $tanggal > date('Y-m-d') || $idSiswa <= 0) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak valid']);
         }
@@ -343,25 +344,25 @@ class PiketController extends BaseController
             }
             $formal = $db->table('presensi_siswa')
                 ->where('id_siswa', $idSiswa)->where('tgl', $tanggal)->first();
-            $piketSt = strtoupper(trim((string) ($piket->status ?? '')));
+            $piketSt = strtoupper(trim(static::strVal($piket->status ?? '')));
             // S/I/A piket = patokan → formal yang mengikuti.
             if (in_array($piketSt, ['S', 'I', 'A'], true)) {
                 $targetFormal = PiketModel::piketKeFormal($piketSt);
                 if ($targetFormal === null) {
                     return $this->response->json(['status' => false, 'message' => 'Status piket tidak valid']);
                 }
-                if ($formal !== null && strtoupper(trim((string) ($formal->status ?? ''))) === $targetFormal) {
+                if ($formal !== null && strtoupper(trim(static::strVal($formal->status ?? ''))) === $targetFormal) {
                     return $this->response->json(['status' => true, 'message' => 'Sudah selaras']);
                 }
                 $user = $this->getUser();
                 $sync = $this->piketModel->syncPiketKeFormal([[
                     'tanggal' => $tanggal,
-                    'id_kelas' => (int) $piket->id_kelas,
+                    'id_kelas' => static::intVal($piket->id_kelas),
                     'id_siswa' => $idSiswa,
                     'status' => $piketSt,
-                    'updated_by' => $user ? (int) $user->id : null,
+                    'updated_by' => $user ? static::intVal($user->id) : null,
                 ]], $tanggal);
-                if ((int) $sync['dibuat'] + (int) $sync['diupdate'] <= 0) {
+                if (static::intVal($sync['dibuat']) + static::intVal($sync['diupdate']) <= 0) {
                     return $this->response->json(['status' => false, 'message' => 'Gagal menyelaraskan']);
                 }
 
@@ -374,16 +375,16 @@ class PiketController extends BaseController
             if ($target === null) {
                 return $this->response->json(['status' => false, 'message' => 'Sistem belum mencatat siswa ini — selaraskan via halaman Absensi']);
             }
-            if (strtoupper(trim((string) ($piket->status ?? ''))) === $target) {
+            if (strtoupper(trim(static::strVal($piket->status ?? ''))) === $target) {
                 return $this->response->json(['status' => true, 'message' => 'Sudah selaras']);
             }
             $user = $this->getUser();
             $ok = $this->piketModel->saveAbsensiBatch([[
                 'tanggal' => $tanggal,
-                'id_kelas' => (int) $piket->id_kelas,
+                'id_kelas' => static::intVal($piket->id_kelas),
                 'id_siswa' => $idSiswa,
                 'status' => $target,
-                'updated_by' => $user ? (int) $user->id : null,
+                'updated_by' => $user ? static::intVal($user->id) : null,
             ]]);
             if (! $ok) {
                 return $this->response->json(['status' => false, 'message' => 'Gagal menyelaraskan']);
@@ -414,7 +415,7 @@ class PiketController extends BaseController
             ]);
         }
 
-        $jumlahPerHari = (int) ($this->request->input('jumlah_per_hari') ?: 2);
+        $jumlahPerHari = static::intVal($this->request->input('jumlah_per_hari') ?: 2);
         if ($jumlahPerHari < 1) {
             $jumlahPerHari = 1;
         } elseif ($jumlahPerHari > 10) {
@@ -427,6 +428,7 @@ class PiketController extends BaseController
         }
 
         $validHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $hariInput = array_map(static fn ($v): string => static::strVal($v), $hariInput);
         $selectedHari = array_values(array_intersect($validHari, $hariInput));
 
         if (empty($selectedHari)) {
@@ -436,8 +438,8 @@ class PiketController extends BaseController
             ]);
         }
 
-        $mode = trim((string) $this->request->input('mode')) === 'append' ? 'append' : 'replace';
-        $keterangan = mb_substr(trim((string) ($this->request->input('keterangan') ?: 'Petugas Piket')), 0, 500);
+        $mode = trim(static::strVal($this->request->input('mode'))) === 'append' ? 'append' : 'replace';
+        $keterangan = mb_substr(trim(static::strVal($this->request->input('keterangan')) ?: 'Petugas Piket'), 0, 500);
 
         $db = DB::connection();
         $setting = $this->getSettingRow();
@@ -469,7 +471,7 @@ class PiketController extends BaseController
         // sebagai argumen #2, jadi dipetakan lewat API Collection lalu dikembalikan
         // sebagai array biasa (dibutuhkan array_fill_keys/array_diff di bawah).
         $eligibleTeacherIds = $eligibleTeachers
-            ->map(fn ($g) => (int) $g->id_guru)
+            ->map(fn ($g) => static::intVal($g->id_guru))
             ->values()
             ->all();
 
@@ -496,7 +498,7 @@ class PiketController extends BaseController
         }
 
         foreach ($existingJadwal as $row) {
-            $gid = (int) $row->id_guru;
+            $gid = static::intVal($row->id_guru);
             $hariName = $row->hari;
             if (isset($guruAssignmentCount[$gid])) {
                 $guruAssignmentCount[$gid]++;
@@ -589,14 +591,14 @@ class PiketController extends BaseController
                 ->get();
             foreach ($jg as $r) {
                 if (! empty($r->id_guru)) {
-                    $kepsekIds[] = (int) $r->id_guru;
+                    $kepsekIds[] = static::intVal($r->id_guru);
                 }
             }
         }
 
         // 2. Dari setting NIP dan Nama Kepala Sekolah
-        $nipSetting = trim($setting->nip ?? '');
-        $namaSetting = strtolower(trim($setting->kepsek ?? ''));
+        $nipSetting = trim(static::strVal($setting->nip ?? ''));
+        $namaSetting = strtolower(trim(static::strVal($setting->kepsek ?? '')));
 
         $builder = $db->table('master_guru')->select('id_guru', 'nip', 'nama_guru', 'tgs_tambahan');
         if (Schema::hasColumn('master_guru', 'deleted_at')) {
@@ -605,10 +607,10 @@ class PiketController extends BaseController
         $allGuru = $builder->get();
 
         foreach ($allGuru as $g) {
-            $gid = (int) $g->id_guru;
-            $gNip = trim($g->nip ?? '');
-            $gNama = strtolower(trim($g->nama_guru ?? ''));
-            $gTgs = strtolower(trim($g->tgs_tambahan ?? ''));
+            $gid = static::intVal($g->id_guru);
+            $gNip = trim(static::strVal($g->nip ?? ''));
+            $gNama = strtolower(trim(static::strVal($g->nama_guru ?? '')));
+            $gTgs = strtolower(trim(static::strVal($g->tgs_tambahan ?? '')));
 
             if ($nipSetting !== '' && $gNip !== '' && $gNip === $nipSetting) {
                 $kepsekIds[] = $gid;

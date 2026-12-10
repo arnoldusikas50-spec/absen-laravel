@@ -112,7 +112,7 @@ class WajahController extends BaseController
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID tidak valid');
         }
@@ -133,7 +133,7 @@ class WajahController extends BaseController
         }
 
         // Jangan timpa wajah aktif dengan descriptor kosong (guru kehilangan verifikasi)
-        if (trim((string) ($request->face_descriptor ?? '')) === '') {
+        if (trim(static::strVal($request->face_descriptor ?? '')) === '') {
             return $this->respond(false, 'Data wajah pengajuan kosong — minta guru mengulang registrasi');
         }
 
@@ -169,9 +169,9 @@ class WajahController extends BaseController
             try {
                 (new AuditLogModel)->log(
                     'users',
-                    (int) $request->user_id,
+                    static::intVal($request->user_id),
                     'UPDATE',
-                    (int) $request->user_id,
+                    static::intVal($request->user_id),
                     $this->getUserId(),
                     ['face_descriptor' => '***'],
                     ['face_descriptor' => '***'],
@@ -196,7 +196,7 @@ class WajahController extends BaseController
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID tidak valid');
         }
@@ -212,8 +212,8 @@ class WajahController extends BaseController
             return $this->respond(false, 'Pengajuan tidak ditemukan atau sudah diproses');
         }
 
-        $keterangan = trim((string) $this->request->input('keterangan')) ?: 'Ditolak oleh admin';
-        if (mb_strlen($keterangan) > 255) {
+        $keterangan = trim(static::strVal($this->request->input('keterangan'))) ?: 'Ditolak oleh admin';
+        if (mb_strlen(static::strVal($keterangan)) > 255) {
             $keterangan = mb_substr($keterangan, 0, 255);
         }
 
@@ -241,7 +241,7 @@ class WajahController extends BaseController
                     'face_registration_requests',
                     $id,
                     'UPDATE',
-                    (int) $request->user_id,
+                    static::intVal($request->user_id),
                     $this->getUserId(),
                     ['status' => 'pending'],
                     ['status' => 'rejected'],
@@ -270,7 +270,7 @@ class WajahController extends BaseController
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID tidak valid');
         }
@@ -285,7 +285,7 @@ class WajahController extends BaseController
             return $this->respond(false, 'Data riwayat tidak ditemukan');
         }
 
-        if (strtolower($request->status ?? '') === 'pending') {
+        if (strtolower(static::strVal($request->status ?? '')) === 'pending') {
             return $this->respond(false, 'Pengajuan yang masih menunggu tidak dapat dihapus. Selesaikan dulu via Setujui/Tolak.', null, null, 422);
         }
 
@@ -301,7 +301,7 @@ class WajahController extends BaseController
                     'face_registration_requests',
                     $id,
                     'DELETE',
-                    (int) ($request->user_id ?? 0),
+                    static::intVal($request->user_id ?? 0),
                     $this->getUserId(),
                     ['status' => $request->status ?? ''],
                     null,

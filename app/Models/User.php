@@ -143,7 +143,9 @@ class User extends Authenticatable
             if ($this->relationLoaded('groups')) {
                 $group = $this->groups->first();
 
-                return $group === null ? null : (int) $group->getKey();
+                $key = $group?->getKey();
+
+                return $group === null ? null : (is_numeric($key) ? (int) $key : null);
             }
 
             if (! $this->roleGroupIdResolved) {
@@ -151,7 +153,7 @@ class User extends Authenticatable
                     ->where('user_id', $this->getKey())
                     ->value('group_id');
 
-                $this->cachedRoleGroupId = $groupId === null ? null : (int) $groupId;
+                $this->cachedRoleGroupId = is_numeric($groupId) ? (int) $groupId : null;
                 $this->roleGroupIdResolved = true;
             }
 
@@ -175,7 +177,7 @@ class User extends Authenticatable
                     ->where('users_groups.user_id', $this->getKey())
                     ->value('groups.name');
 
-                $this->cachedRoleName = $name === null ? null : (string) $name;
+                $this->cachedRoleName = is_scalar($name) ? (string) $name : null;
                 $this->roleNameResolved = true;
             }
 

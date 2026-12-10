@@ -131,10 +131,10 @@ class DapodikController extends BaseController
         }
 
         $db = DB::connection();
-        $serverUrl = rtrim(trim((string) ($this->request->input('server_url') ?? '')), '/');
-        $npsn = trim((string) ($this->request->input('npsn') ?? ''));
-        $secretToken = trim((string) ($this->request->input('secret_token') ?? ''));
-        $semesterId = trim((string) ($this->request->input('semester_id') ?? '')) ?: '20251';
+        $serverUrl = rtrim(trim(static::strVal($this->request->input('server_url') ?? '')), '/');
+        $npsn = trim(static::strVal($this->request->input('npsn') ?? ''));
+        $secretToken = trim(static::strVal($this->request->input('secret_token') ?? ''));
+        $semesterId = trim(static::strVal($this->request->input('semester_id') ?? '')) ?: '20251';
         $autoSync = $this->request->input('auto_sync') ? 1 : 0;
         $isActive = $this->request->input('is_active') ? 1 : 0;
 
@@ -200,7 +200,7 @@ class DapodikController extends BaseController
             return $ditolak;
         }
 
-        $serverUrl = trim((string) ($this->request->input('server_url') ?? ''));
+        $serverUrl = trim(static::strVal($this->request->input('server_url') ?? ''));
         if ($serverUrl !== '' && ! filter_var($serverUrl, FILTER_VALIDATE_URL)) {
             return $this->response->json([
                 'status' => false,
@@ -210,8 +210,8 @@ class DapodikController extends BaseController
 
         $client = new DapodikClient(
             $serverUrl !== '' ? $serverUrl : null,
-            trim((string) ($this->request->input('npsn') ?? '')) ?: null,
-            trim((string) ($this->request->input('secret_token') ?? '')) ?: null
+            trim(static::strVal($this->request->input('npsn') ?? '')) ?: null,
+            trim(static::strVal($this->request->input('secret_token') ?? '')) ?: null
         );
         $result = $client->testConnection();
 
@@ -239,7 +239,7 @@ class DapodikController extends BaseController
         // tidak dikenal jatuh ke default => syncAll, sehingga satu typo di form
         // menarik SELURUH master data.
         $entitasDikenal = ['gtk', 'siswa', 'rombel', 'mapel', 'sekolah', 'pembelajaran', 'ruang', 'all'];
-        $entitas = strtolower(trim((string) ($this->request->input('entitas') ?? 'all')));
+        $entitas = strtolower(trim(static::strVal($this->request->input('entitas') ?? 'all')));
         if (! in_array($entitas, $entitasDikenal, true)) {
             return $this->response->json([
                 'status' => false,

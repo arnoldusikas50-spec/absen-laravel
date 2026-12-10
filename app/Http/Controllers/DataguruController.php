@@ -66,7 +66,7 @@ class DataguruController extends BaseController
         }
 
         // Prepare data kelas [id => nama]
-        $rawKelass = $this->masterModel->getAllKelas($tp->id_tp, $smt->id_smt);
+        $rawKelass = $this->masterModel->getAllKelas(($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
         $kelass = [];
         foreach ($rawKelass as $k) {
             $kelass[$k->id_kelas] = $k->nama_kelas;
@@ -94,7 +94,7 @@ class DataguruController extends BaseController
         }
         $data['mapels'] = $retMapel;
 
-        $gurus = $this->masterModel->getAllDataGuru($tp->id_tp, $smt->id_smt);
+        $gurus = $this->masterModel->getAllDataGuru(($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
         foreach ($gurus as $guru) {
             $guru->mapel_kelas = $this->maybe_unserialize($guru->mapel_kelas ?? '[]');
             $guru->ekstra_kelas = $this->maybe_unserialize($guru->ekstra_kelas ?? '[]');
@@ -116,7 +116,7 @@ class DataguruController extends BaseController
         $smt = DB::table('master_smt')->where('active', 1)->first();
         $search = $this->request->query('search')['value'] ?? null;
 
-        $gurus = $this->masterModel->getDataGuru($tp->id_tp, $smt->id_smt, $search);
+        $gurus = $this->masterModel->getDataGuru(($tp->id_tp ?? 0), ($smt->id_smt ?? 0), $search);
 
         return $this->response->json([
             'draw' => $this->request->query('draw'),
@@ -143,7 +143,7 @@ class DataguruController extends BaseController
         if (! $tp || ! $smt) {
             return redirect()->to('dataguru')->with('error', 'Tahun Pelajaran / Semester aktif belum diset');
         }
-        $guru = $this->masterModel->getGuruById($id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->masterModel->getGuruById($id, ($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
 
         if (! $guru) {
             return redirect()->to('dataguru')->with('error', 'Guru tidak ditemukan');
@@ -154,9 +154,9 @@ class DataguruController extends BaseController
         $waNumber = '';
         $waVerified = false;
         try {
-            $idUser = (int) ($guru->id_user ?? 0);
+            $idUser = static::intVal($guru->id_user ?? 0);
             if ($idUser > 0) {
-                $waNumber = WhatsAppLink::numberForGuru((int) $guru->id_guru, $idUser);
+                $waNumber = WhatsAppLink::numberForGuru(static::intVal($guru->id_guru), $idUser);
                 $waVerified = $waNumber !== ''
                     && (new UserNotifikasiModel)->getVerifiedWaNumber($idUser) !== '';
             }
@@ -167,7 +167,7 @@ class DataguruController extends BaseController
             // method — bukan $idGuru yang hanya ada di save(). Memakai
             // $idGuru di sini memicu "Undefined variable" dan membuat
             // halaman Edit 500 saat pembacaan gagal.
-            Log::error('[Dataguru::edit] gagal membaca nomor WA guru id='.(int) $id
+            Log::error('[Dataguru::edit] gagal membaca nomor WA guru id='.static::intVal($id)
                 .': '.$e->getMessage());
         }
 
@@ -237,9 +237,9 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
         $nip = $this->request->input('nip');
-        $nama_guru = $this->request->input('nama_guru');
-        $username = trim((string) $this->request->input('username'));
-        $password = (string) $this->request->input('password');
+        $nama_guru = static::strVal($this->request->input('nama_guru'));
+        $username = trim(static::strVal($this->request->input('username')));
+        $password = static::strVal($this->request->input('password'));
 
         $rules = [
             'nama_guru' => 'required|string|max:100',
@@ -268,10 +268,10 @@ class DataguruController extends BaseController
         }
 
         try {
-            $nama = explode(' ', $nama_guru ?? '');
+            $nama = explode(' ', $nama_guru);
             $user = [
-                'username' => trim($username),
-                'password' => Hash::make(trim($password)),
+                'username' => trim(static::strVal($username)),
+                'password' => Hash::make(trim(static::strVal($password))),
                 'first_name' => $nama[0],
                 'last_name' => count($nama) > 1 ? end($nama) : '',
                 'active' => 1,
@@ -291,17 +291,17 @@ class DataguruController extends BaseController
 
             $input = [
                 'id_user' => $id_user,
-                'nip' => trim($nip ?? ''),
-                'nama_guru' => strtoupper(trim($nama_guru)),
-                'kode_guru' => mb_substr(trim((string) $this->request->input('kode_guru')), 0, 30),
-                'username' => trim($username),
+                'nip' => trim(static::strVal($nip ?? '')),
+                'nama_guru' => strtoupper(trim(static::strVal($nama_guru))),
+                'kode_guru' => mb_substr(trim(static::strVal($this->request->input('kode_guru'))), 0, 30),
+                'username' => trim(static::strVal($username)),
                 'foto' => null,
                 // 'status' => 1 // Removed: column does not exist
             ];
 
             // ID Telegram opsional saat menambah guru baru.
             $telegramId = '';
-            $rawTelegram = trim((string) $this->request->input('telegram_id'));
+            $rawTelegram = trim(static::strVal($this->request->input('telegram_id')));
             if ($rawTelegram !== '' && self::ensureTelegramColumn()) {
                 try {
                     $telegramId = TelegramLink::normalizeChatId($rawTelegram);
@@ -335,17 +335,17 @@ class DataguruController extends BaseController
             $kanalNote = [];
 
             if ($telegramId !== '') {
-                $r = TelegramLink::attachToGuru($idGuruBaru, (int) $id_user, $telegramId);
+                $r = TelegramLink::attachToGuru($idGuruBaru, static::intVal($id_user), $telegramId);
                 if (! $r['ok']) {
                     $kanalNote[] = 'Telegram: '.$r['message'];
                 }
             }
 
-            $rawWa = trim((string) $this->request->input('wa_number'));
+            $rawWa = trim(static::strVal($this->request->input('wa_number')));
             if ($rawWa !== '') {
                 $dbWa = DB::connection();
                 if (Schema::hasColumn('user_notifikasi', 'wa_number')) {
-                    $rw = WhatsAppLink::attachToGuru($idGuruBaru, (int) $id_user, $rawWa);
+                    $rw = WhatsAppLink::attachToGuru($idGuruBaru, static::intVal($id_user), $rawWa);
                     if (! $rw['ok']) {
                         $kanalNote[] = 'WhatsApp: '.$rw['message'];
                     }
@@ -406,7 +406,7 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_guru = (int) $this->request->input('id_guru');
+        $id_guru = static::intVal($this->request->input('id_guru'));
         if ($id_guru <= 0) {
             return $this->response->json(['status' => false, 'message' => 'ID guru tidak valid']);
         }
@@ -417,15 +417,15 @@ class DataguruController extends BaseController
         $intColumns = ['kode_pos'];
 
         // Whitelist field (blokir timpa username/password/id_user/dokumen via POST)
-        $raw = $this->request->input();
+        $raw = $this->request->all();
         $data = [];
         foreach (self::EDITABLE_GURU_FIELDS as $field => $maxLen) {
             if (array_key_exists($field, $raw)) {
-                $val = trim((string) $raw[$field]);
+                $val = trim(static::strVal($raw[$field]));
                 if ($field === 'nama_guru') {
-                    $val = strtoupper($val);
+                    $val = strtoupper(static::strVal($val));
                 }
-                if (mb_strlen($val) > $maxLen) {
+                if (mb_strlen(static::strVal($val)) > $maxLen) {
                     return $this->response->json(['status' => false, 'message' => "Field {$field} terlalu panjang (maks {$maxLen} karakter)"]);
                 }
                 // Konversi string kosong → NULL untuk kolom DATE / INT
@@ -449,13 +449,13 @@ class DataguruController extends BaseController
         // nilai legacy yang tidak diubah tidak ikut ditolak.
         if (array_key_exists('tmt', $data) && $data['tmt'] !== null) {
             [$thn, $bln, $hri] = array_pad(explode('-', $data['tmt']), 3, '0');
-            if (! checkdate((int) $bln, (int) $hri, (int) $thn)) {
+            if (! checkdate(static::intVal($bln), static::intVal($hri), static::intVal($thn))) {
                 return $this->response->json(['status' => false, 'message' => 'TMT pengangkatan tidak valid (yyyy-mm-dd)']);
             }
         }
         if (array_key_exists('tgl_lahir', $data) && $data['tgl_lahir'] !== null) {
             [$thn, $bln, $hri] = array_pad(explode('-', $data['tgl_lahir']), 3, '0');
-            if (! checkdate((int) $bln, (int) $hri, (int) $thn)) {
+            if (! checkdate(static::intVal($bln), static::intVal($hri), static::intVal($thn))) {
                 return $this->response->json(['status' => false, 'message' => 'Tanggal lahir tidak valid (yyyy-mm-dd)']);
             }
         }
@@ -480,7 +480,7 @@ class DataguruController extends BaseController
         $waRaw = null;
         $waSent = array_key_exists('wa_number', $raw);
         if ($waSent) {
-            $waRaw = (string) ($raw['wa_number'] ?? '');
+            $waRaw = static::strVal($raw['wa_number'] ?? '');
         }
 
         // Get existing guru data to retrieve id_user and existing documents
@@ -494,7 +494,7 @@ class DataguruController extends BaseController
         // sama dengan yang lama — form edit tidak ditolak total dan tidak
         // ada data legacy yang diam-diam berubah.
         if (array_key_exists('status_pegawai', $data) && $data['status_pegawai'] !== '') {
-            $lama = trim((string) ($existingGuru->status_pegawai ?? ''));
+            $lama = trim(static::strVal($existingGuru->status_pegawai ?? ''));
             $tetap = ($data['status_pegawai'] === $lama);
             if ($tetap || in_array($data['status_pegawai'], self::STATUS_PEGAWAI_OPSI, true)) {
                 // ok
@@ -506,6 +506,9 @@ class DataguruController extends BaseController
         if ($existingGuru->id_user) {
             $id_user = $existingGuru->id_user;
             $dokumen = json_decode($existingGuru->dokumen ?? '{}', true);
+            if (! is_array($dokumen)) {
+                $dokumen = [];
+            }
             $docPathRel = 'uploads/users/'.$id_user.'/documents/';
             // Fisik: disk private. Path logis di database tetap format lama
             // agar file lama (public) dan baru (private) sama-sama terbaca
@@ -587,7 +590,7 @@ class DataguruController extends BaseController
                     $userUpdate['email'] = $data['email'];
                 }
 
-                $nama = trim($data['nama_guru']);
+                $nama = trim(static::strVal($data['nama_guru']));
                 $parts = explode(' ', $nama, 2);
                 $userUpdate['first_name'] = $parts[0];
                 $userUpdate['last_name'] = isset($parts[1]) ? $parts[1] : '';
@@ -609,9 +612,9 @@ class DataguruController extends BaseController
         $notifChanged = [];
 
         if ($success && array_key_exists('telegram_id', $data)) {
-            $idUser = (int) ($existingGuru->id_user ?? 0);
-            $chatId = (string) $data['telegram_id'];
-            $lama = trim((string) ($existingGuru->telegram_id ?? ''));
+            $idUser = static::intVal($existingGuru->id_user ?? 0);
+            $chatId = static::strVal($data['telegram_id']);
+            $lama = trim(static::strVal($existingGuru->telegram_id ?? ''));
 
             if ($chatId === $lama) {
                 // Tidak berubah — diamkan, jangan laporkan apa pun.
@@ -630,12 +633,12 @@ class DataguruController extends BaseController
 
             // Nomor WhatsApp notifikasi — hanya dilapor bila benar-benar berubah.
             if ($waSent) {
-                $idUser = (int) ($existingGuru->id_user ?? 0);
+                $idUser = static::intVal($existingGuru->id_user ?? 0);
                 $lama = WhatsAppLink::numberForGuru($id_guru, $idUser);
                 $ditolak = false;
 
                 try {
-                    $baru = WhatsAppLink::normalizeNumber((string) $waRaw);
+                    $baru = WhatsAppLink::normalizeNumber(static::strVal($waRaw));
                 } catch (\InvalidArgumentException $e) {
                     $baru = null;
                     $ditolak = true;
@@ -652,7 +655,7 @@ class DataguruController extends BaseController
                     } elseif (! Schema::hasColumn('user_notifikasi', 'wa_number')) {
                         $notifChanged[] = 'Kolom WhatsApp belum tersedia, jalankan: php artisan migrate';
                     } else {
-                        $r = WhatsAppLink::attachToGuru($id_guru, $idUser, (string) $waRaw);
+                        $r = WhatsAppLink::attachToGuru($id_guru, $idUser, static::strVal($waRaw));
                         $notifChanged[] = $r['ok'] ? $r['message'] : 'Nomor WhatsApp gagal disimpan: '.$r['message'];
                     }
                 }
@@ -705,7 +708,7 @@ class DataguruController extends BaseController
                 ->json(['status' => false, 'message' => 'Akses ditolak.']);
         }
 
-        $id = (int) $this->request->input('id_guru');
+        $id = static::intVal($this->request->input('id_guru'));
         if ($id <= 0) {
             return $this->response->json(['status' => false, 'message' => 'Guru tidak dipilih.']);
         }
@@ -715,7 +718,7 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan.']);
         }
 
-        if ((int) ($guru->id_user ?? 0) > 0 && (int) $guru->id_user === (int) $this->getUserId()) {
+        if (static::intVal($guru->id_user ?? 0) > 0 && static::intVal($guru->id_user) === (int) $this->getUserId()) {
             return $this->response->json([
                 'status' => false,
                 'message' => 'Data guru ini tertaut dengan akun yang sedang Anda gunakan dan tidak dapat dihapus.',
@@ -760,7 +763,7 @@ class DataguruController extends BaseController
                 ->json(['status' => false, 'message' => 'Akses ditolak.']);
         }
 
-        $id = (int) $this->request->input('id_guru');
+        $id = static::intVal($this->request->input('id_guru'));
         if ($id <= 0) {
             return $this->response->json(['status' => false, 'message' => 'Guru tidak dipilih.']);
         }
@@ -770,15 +773,15 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan.']);
         }
 
-        if ((int) ($guru->id_user ?? 0) > 0 && (int) $guru->id_user === (int) $this->getUserId()) {
+        if (static::intVal($guru->id_user ?? 0) > 0 && static::intVal($guru->id_user) === (int) $this->getUserId()) {
             return $this->response->json([
                 'status' => false,
                 'message' => 'Data guru ini tertaut dengan akun yang sedang Anda gunakan dan tidak dapat dihapus.',
             ]);
         }
 
-        $konfirmasi = trim((string) $this->request->input('confirm_nama'));
-        if ($konfirmasi === '' || $konfirmasi !== trim((string) $guru->nama_guru)) {
+        $konfirmasi = trim(static::strVal($this->request->input('confirm_nama')));
+        if ($konfirmasi === '' || $konfirmasi !== trim(static::strVal($guru->nama_guru))) {
             return $this->response->json([
                 'status' => false,
                 'message' => 'Konfirmasi nama guru tidak cocok. Ketik nama guru dengan tepat untuk melanjutkan.',
@@ -842,7 +845,7 @@ class DataguruController extends BaseController
         }
         $canManage = $this->isAdmin();
 
-        $id_guru = (int) $id_guru;
+        $id_guru = static::intVal($id_guru);
         if ($id_guru <= 0) {
             return redirect()->to('dataguru')->with('error', 'ID guru tidak valid');
         }
@@ -864,7 +867,7 @@ class DataguruController extends BaseController
         if (! empty($guru->id_user)) {
             $akun = $db->table('users')
                 ->select('id', 'username', 'email', 'active', 'last_login')
-                ->where('id', (int) $guru->id_user)
+                ->where('id', static::intVal($guru->id_user))
                 ->first();
         }
 
@@ -887,7 +890,7 @@ class DataguruController extends BaseController
 
         $mapelNames = [];
         foreach ($this->masterModel->getAllMapel() as $mapel) {
-            $mapelNames[(int) $mapel->id_mapel] = $mapel->nama_mapel;
+            $mapelNames[static::intVal($mapel->id_mapel)] = $mapel->nama_mapel;
         }
         $ekstraNames = $this->dropdownModel->getAllEkskul();
 
@@ -900,8 +903,8 @@ class DataguruController extends BaseController
             $row->ekstra_kelas = $normalizeList($this->maybe_unserialize($row->ekstra_kelas ?? '[]'));
 
             foreach ($row->mapel_kelas as $mapel) {
-                if (empty($mapel->nama_mapel) && ! empty($mapel->id_mapel) && isset($mapelNames[(int) $mapel->id_mapel])) {
-                    $mapel->nama_mapel = $mapelNames[(int) $mapel->id_mapel];
+                if (empty($mapel->nama_mapel) && ! empty($mapel->id_mapel) && isset($mapelNames[static::intVal($mapel->id_mapel)])) {
+                    $mapel->nama_mapel = $mapelNames[static::intVal($mapel->id_mapel)];
                 }
                 foreach (($mapel->kelas_mapel ?? []) as $kelas) {
                     $kelasId = (int) ($kelas->id_kelas ?? $kelas->kelas ?? 0);
@@ -912,8 +915,8 @@ class DataguruController extends BaseController
             }
 
             foreach ($row->ekstra_kelas as $ekstra) {
-                if (empty($ekstra->nama_ekstra) && ! empty($ekstra->id_ekstra) && isset($ekstraNames[(int) $ekstra->id_ekstra])) {
-                    $ekstra->nama_ekstra = $ekstraNames[(int) $ekstra->id_ekstra];
+                if (empty($ekstra->nama_ekstra) && ! empty($ekstra->id_ekstra) && isset($ekstraNames[static::intVal($ekstra->id_ekstra)])) {
+                    $ekstra->nama_ekstra = $ekstraNames[static::intVal($ekstra->id_ekstra)];
                 }
                 foreach (($ekstra->kelas_ekstra ?? []) as $kelas) {
                     $kelasId = (int) ($kelas->id_kelas ?? $kelas->kelas ?? 0);
@@ -924,12 +927,12 @@ class DataguruController extends BaseController
             }
 
             if (! empty($row->id_kelas)) {
-                $kelasIds[(int) $row->id_kelas] = true;
+                $kelasIds[static::intVal($row->id_kelas)] = true;
             }
 
             if ($jabatanAktif === null
-                && (int) $row->id_tp === (int) $tp->id_tp
-                && (int) $row->id_smt === (int) $smt->id_smt) {
+                && static::intVal($row->id_tp) === static::intVal($tp->id_tp ?? 0)
+                && static::intVal($row->id_smt) === static::intVal($smt->id_smt ?? 0)) {
                 $jabatanAktif = $row;
             }
 
@@ -942,7 +945,7 @@ class DataguruController extends BaseController
                 ->select('id_kelas', 'nama_kelas')
                 ->whereIn('id_kelas', array_keys($kelasIds))
                 ->get() as $kelas) {
-                $kelasMap[(int) $kelas->id_kelas] = $kelas->nama_kelas;
+                $kelasMap[static::intVal($kelas->id_kelas)] = $kelas->nama_kelas;
             }
         }
 
@@ -1021,17 +1024,17 @@ class DataguruController extends BaseController
         // Snapshot existing untuk cek duplikat (sekali query, bukan per baris)
         $usedUsernames = [];
         foreach ($db->table('users')->select('username')->get() as $u) {
-            $usedUsernames[strtolower(trim((string) $u->username))] = 'users';
+            $usedUsernames[strtolower(trim(static::strVal($u->username)))] = 'users';
         }
         foreach ($db->table('master_guru')->select('username')->get() as $g) {
-            $un = strtolower(trim((string) ($g->username ?? '')));
+            $un = strtolower(trim(static::strVal($g->username ?? '')));
             if ($un !== '') {
                 $usedUsernames[$un] = 'master_guru';
             }
         }
         $usedNips = [];
         foreach ($db->table('master_guru')->select('nip')->get() as $g) {
-            $nip = trim((string) ($g->nip ?? ''));
+            $nip = trim(static::strVal($g->nip ?? ''));
             if ($nip !== '') {
                 $usedNips[$nip] = true;
             }
@@ -1048,11 +1051,11 @@ class DataguruController extends BaseController
             if (! is_array($guru)) {
                 continue;
             }
-            $nama_guru = trim((string) ($guru['2'] ?? ''));
-            $nip = trim((string) ($guru['3'] ?? ''));
-            $kode = trim((string) ($guru['4'] ?? ''));
-            $username = trim((string) ($guru['5'] ?? ''));
-            $password = trim((string) ($guru['6'] ?? ''));
+            $nama_guru = trim(static::strVal($guru['2'] ?? ''));
+            $nip = trim(static::strVal($guru['3'] ?? ''));
+            $kode = trim(static::strVal($guru['4'] ?? ''));
+            $username = trim(static::strVal($guru['5'] ?? ''));
+            $password = trim(static::strVal($guru['6'] ?? ''));
 
             // Lewati baris kosong total
             if ($nama_guru === '' && $username === '' && $password === '' && $nip === '' && $kode === '') {
@@ -1065,12 +1068,12 @@ class DataguruController extends BaseController
 
                 continue;
             }
-            if (strlen($username) < 4 || strlen($username) > 30 || ! preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
+            if (strlen(static::strVal($username)) < 4 || strlen(static::strVal($username)) > 30 || ! preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
                 $errors[] = "{$label}: username 4–30 karakter (huruf/angka/titik/strip/underscore)";
 
                 continue;
             }
-            $lowUser = strtolower($username);
+            $lowUser = strtolower(static::strVal($username));
             if (isset($seenUser[$lowUser])) {
                 $errors[] = "{$label}: username ganda dalam file (baris {$seenUser[$lowUser]})";
 
@@ -1083,7 +1086,7 @@ class DataguruController extends BaseController
             }
             if ($password === '') {
                 $password = '123456'; // default bila kosong
-            } elseif (strlen($password) < 5) {
+            } elseif (strlen(static::strVal($password)) < 5) {
                 $errors[] = "{$label}: password minimal 5 karakter";
 
                 continue;
@@ -1219,7 +1222,7 @@ class DataguruController extends BaseController
             return redirect()->to('dashboard')->with('error', 'Akses ditolak');
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return redirect()->to('dataguru')->with('error', 'ID guru tidak valid');
         }
@@ -1229,7 +1232,7 @@ class DataguruController extends BaseController
         if (! $tp || ! $smt) {
             return redirect()->to('dataguru')->with('error', 'Tahun Pelajaran / Semester aktif belum diset');
         }
-        $guru = $this->masterModel->getJabatanGuru($id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->masterModel->getJabatanGuru($id, ($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
 
         if (! $guru) {
             // Fallback if not found in jabatan_guru, get from master_guru
@@ -1266,7 +1269,7 @@ class DataguruController extends BaseController
             'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'guru' => $guru,
-            'kelass' => $this->dropdownModel->getAllKelas($tp->id_tp, $smt->id_smt),
+            'kelass' => $this->dropdownModel->getAllKelas(($tp->id_tp ?? 0), ($smt->id_smt ?? 0)),
             'mapels' => $this->dropdownModel->getAllMapel(),
             'levels' => $this->dropdownModel->getAllLevelGuru(),
             'ekskul' => $this->dropdownModel->getAllEkskul(),
@@ -1284,9 +1287,9 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_guru = (int) $this->request->input('id_guru');
-        $id_level = trim((string) ($this->request->input('level') ?? ''));
-        $kelas_wali = (int) ($this->request->input('kelas_wali') ?? 0);
+        $id_guru = static::intVal($this->request->input('id_guru'));
+        $id_level = trim(static::strVal($this->request->input('level') ?? ''));
+        $kelas_wali = static::intVal($this->request->input('kelas_wali') ?? 0);
 
         if ($id_guru <= 0) {
             return $this->response->json(['status' => false, 'message' => 'ID guru tidak valid']);
@@ -1316,17 +1319,17 @@ class DataguruController extends BaseController
         // Peta validasi: mapel/ekstra/kelas yang sah pada TP/SMT aktif
         $validMapel = [];
         foreach ($db->table('master_mapel')->select('id_mapel', 'nama_mapel')->where('status', '1')->get() as $m) {
-            $validMapel[(int) $m->id_mapel] = $m->nama_mapel;
+            $validMapel[static::intVal($m->id_mapel)] = $m->nama_mapel;
         }
         $validEkstra = [];
         if (Schema::hasTable('master_ekstra')) {
             foreach ($db->table('master_ekstra')->select('id_ekstra', 'nama_ekstra')->get() as $e) {
-                $validEkstra[(int) $e->id_ekstra] = $e->nama_ekstra;
+                $validEkstra[static::intVal($e->id_ekstra)] = $e->nama_ekstra;
             }
         }
         $validKelas = [];
-        foreach ($db->table('master_kelas')->select('id_kelas')->where('id_tp', $tp->id_tp)->where('id_smt', $smt->id_smt)->get() as $k) {
-            $validKelas[(int) $k->id_kelas] = true;
+        foreach ($db->table('master_kelas')->select('id_kelas')->where('id_tp', ($tp->id_tp ?? 0))->where('id_smt', ($smt->id_smt ?? 0))->get() as $k) {
+            $validKelas[static::intVal($k->id_kelas)] = true;
         }
 
         // Wali kelas harus kelas valid pada TP/SMT aktif
@@ -1343,7 +1346,7 @@ class DataguruController extends BaseController
         if (is_array($postedMapels)) {
             $seenMapel = [];
             foreach ($postedMapels as $mapelId) {
-                $mapelId = (int) $mapelId;
+                $mapelId = static::intVal($mapelId);
                 if (! isset($validMapel[$mapelId])) {
                     continue;
                 } // tolak mapel ngawur
@@ -1357,7 +1360,7 @@ class DataguruController extends BaseController
                 if (is_array($kelasmapel) && $kelasmapel) {
                     $selectedKelas = [];
                     foreach ($kelasmapel as $kls) {
-                        $kls = (int) $kls;
+                        $kls = static::intVal($kls);
                         if (isset($validKelas[$kls])) {
                             $selectedKelas[$kls] = ['kelas' => $kls];
                         }
@@ -1377,7 +1380,7 @@ class DataguruController extends BaseController
         $postedEkstras = $this->request->input('ekstra');
         if (is_array($postedEkstras)) {
             foreach ($postedEkstras as $exId) {
-                $exId = (int) $exId;
+                $exId = static::intVal($exId);
                 if (! isset($validEkstra[$exId])) {
                     continue;
                 }
@@ -1385,7 +1388,7 @@ class DataguruController extends BaseController
                 if (is_array($kelasekstra) && $kelasekstra) {
                     $selectedKelas = [];
                     foreach ($kelasekstra as $kls) {
-                        $kls = (int) $kls;
+                        $kls = static::intVal($kls);
                         if (isset($validKelas[$kls])) {
                             $selectedKelas[] = ['kelas' => $kls];
                         }
@@ -1404,7 +1407,7 @@ class DataguruController extends BaseController
         // Relasi guru-mapel dijaga tetap sinkron dengan jadwal: pasangan
         // kelas:mapel yang masih punya slot tidak boleh dilepas begitu saja,
         // karena slot akan kehilangan guru pengajar dan hilang dari quick-pick.
-        $existingRow = $this->jabatanModel->findForGuru($id_guru, (int) $tp->id_tp, (int) $smt->id_smt);
+        $existingRow = $this->jabatanModel->findForGuru($id_guru, static::intVal($tp->id_tp ?? 0), static::intVal($smt->id_smt ?? 0));
 
         $assignmentModel = new ElearningModel;
         $oldPairs = [];
@@ -1413,13 +1416,13 @@ class DataguruController extends BaseController
                 if (! is_array($item)) {
                     continue;
                 }
-                $oldMapelId = (int) ($item['id_mapel'] ?? 0);
+                $oldMapelId = static::intVal($item['id_mapel'] ?? 0);
                 if ($oldMapelId <= 0) {
                     continue;
                 }
 
-                foreach (($item['kelas_mapel'] ?? []) as $km) {
-                    $oldKelasId = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                foreach ((is_array($item['kelas_mapel'] ?? null) ? $item['kelas_mapel'] : []) as $km) {
+                    $oldKelasId = static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0);
                     if ($oldKelasId > 0) {
                         $oldPairs[$oldKelasId.':'.$oldMapelId] = ['kelas' => $oldKelasId, 'mapel' => $oldMapelId];
                     }
@@ -1430,7 +1433,7 @@ class DataguruController extends BaseController
         $newPairs = [];
         foreach ($mapels as $m) {
             foreach ($m['kelas_mapel'] as $km) {
-                $newPairs[$km['kelas'].':'.$m['id_mapel']] = ['kelas' => (int) $km['kelas'], 'mapel' => (int) $m['id_mapel']];
+                $newPairs[$km['kelas'].':'.$m['id_mapel']] = ['kelas' => static::intVal($km['kelas']), 'mapel' => static::intVal($m['id_mapel'])];
             }
         }
 
@@ -1440,20 +1443,20 @@ class DataguruController extends BaseController
             // aman dilepas karena slot jadwal masih punya pengajar.
             $coveredElsewhere = [];
             foreach ($db->table('jabatan_guru')->select('mapel_kelas')
-                ->where('id_tp', $tp->id_tp)
-                ->where('id_smt', $smt->id_smt)
+                ->where('id_tp', ($tp->id_tp ?? 0))
+                ->where('id_smt', ($smt->id_smt ?? 0))
                 ->where('id_guru', '!=', $id_guru)
                 ->get() as $other) {
                 foreach ($assignmentModel->decodeMapelKelasAssignments($other->mapel_kelas) as $item) {
                     if (! is_array($item)) {
                         continue;
                     }
-                    $otherMapelId = (int) ($item['id_mapel'] ?? 0);
+                    $otherMapelId = static::intVal($item['id_mapel'] ?? 0);
                     if ($otherMapelId <= 0) {
                         continue;
                     }
-                    foreach (($item['kelas_mapel'] ?? []) as $km) {
-                        $otherKelasId = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    foreach ((is_array($item['kelas_mapel'] ?? null) ? $item['kelas_mapel'] : []) as $km) {
+                        $otherKelasId = static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0);
                         $otherKey = $otherKelasId.':'.$otherMapelId;
                         if (isset($removedPairs[$otherKey])) {
                             $coveredElsewhere[$otherKey] = true;
@@ -1464,8 +1467,8 @@ class DataguruController extends BaseController
 
             $scheduledRows = $db->table('kelas_jadwal_mapel')
                 ->select('id_kelas', 'id_mapel')
-                ->where('id_tp', $tp->id_tp)
-                ->where('id_smt', $smt->id_smt)
+                ->where('id_tp', ($tp->id_tp ?? 0))
+                ->where('id_smt', ($smt->id_smt ?? 0))
                 ->where('id_mapel', '>', 0)
                 ->whereIn('id_kelas', array_unique(array_column($removedPairs, 'kelas')))
                 ->whereIn('id_mapel', array_unique(array_column($removedPairs, 'mapel')))
@@ -1473,7 +1476,7 @@ class DataguruController extends BaseController
 
             $blocked = [];
             foreach ($scheduledRows as $s) {
-                $key = (int) $s->id_kelas.':'.(int) $s->id_mapel;
+                $key = static::intVal($s->id_kelas).':'.static::intVal($s->id_mapel);
                 if (isset($removedPairs[$key]) && ! isset($coveredElsewhere[$key])) {
                     $blocked[$key] = $removedPairs[$key];
                 }
@@ -1484,13 +1487,13 @@ class DataguruController extends BaseController
                 foreach ($db->table('master_kelas')->select('id_kelas', 'nama_kelas')
                     ->whereIn('id_kelas', array_unique(array_column($blocked, 'kelas')))
                     ->get() as $k) {
-                    $kelasNames[(int) $k->id_kelas] = $k->nama_kelas;
+                    $kelasNames[static::intVal($k->id_kelas)] = $k->nama_kelas;
                 }
                 $mapelNames = [];
                 foreach ($db->table('master_mapel')->select('id_mapel', 'nama_mapel')
                     ->whereIn('id_mapel', array_unique(array_column($blocked, 'mapel')))
                     ->get() as $m) {
-                    $mapelNames[(int) $m->id_mapel] = $m->nama_mapel;
+                    $mapelNames[static::intVal($m->id_mapel)] = $m->nama_mapel;
                 }
 
                 $labels = [];
@@ -1522,10 +1525,10 @@ class DataguruController extends BaseController
         try {
             // Jika guru ini jadi Wali Kelas, copot wali lama di kelas yang sama
             if ($id_level === '4' && $kelas_wali > 0) {
-                $this->jabatanModel->releaseWaliKelas((int) $tp->id_tp, (int) $smt->id_smt, $kelas_wali, $id_guru);
+                $this->jabatanModel->releaseWaliKelas(static::intVal($tp->id_tp ?? 0), static::intVal($smt->id_smt ?? 0), $kelas_wali, $id_guru);
             }
 
-            if (! $this->jabatanModel->upsert($id_guru, (int) $tp->id_tp, (int) $smt->id_smt, $data)) {
+            if (! $this->jabatanModel->upsert($id_guru, static::intVal($tp->id_tp ?? 0), static::intVal($smt->id_smt ?? 0), $data)) {
                 throw new \RuntimeException('Query simpan jabatan gagal');
             }
 
@@ -1533,15 +1536,15 @@ class DataguruController extends BaseController
             // agar dashboard dan scoping presensi tidak melihat wali berbeda.
             $this->jabatanModel->syncWaliToMasterKelas(
                 $id_guru,
-                (int) $tp->id_tp,
-                (int) $smt->id_smt,
+                static::intVal($tp->id_tp ?? 0),
+                static::intVal($smt->id_smt ?? 0),
                 ($id_level === '4' && $kelas_wali > 0) ? $kelas_wali : 0
             );
 
             // Satu pasangan kelas:mapel hanya diampu satu guru. Lepaskan
             // pasangan yang baru disimpan ini dari guru lain agar jadwal,
             // quick-pick jurnal, dan monitoring tidak menampilkan sesi ganda.
-            $this->removePairsFromOtherTeachers((int) $tp->id_tp, (int) $smt->id_smt, $newPairs, $id_guru);
+            $this->removePairsFromOtherTeachers(static::intVal($tp->id_tp ?? 0), static::intVal($smt->id_smt ?? 0), $newPairs, $id_guru);
 
             DB::commit();
         } catch (\Throwable $e) {
@@ -1551,7 +1554,7 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Gagal menyimpan data']);
         }
 
-        $this->saveAuditLog(2, "Mengedit jabatan guru ID: $id_guru pada TP: $tp->id_tp SMT: $smt->id_smt");
+        $this->saveAuditLog(2, "Mengedit jabatan guru ID: $id_guru pada TP: ($tp->id_tp ?? 0) SMT: ($smt->id_smt ?? 0)");
 
         return $this->response->json(['status' => true, 'message' => 'Data berhasil disimpan']);
     }
@@ -1578,15 +1581,11 @@ class DataguruController extends BaseController
             ->get();
 
         foreach ($rows as $row) {
-            $mapels = $assignmentModel->decodeMapelKelasAssignments($row->mapel_kelas);
+            $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $assignmentModel->decodeMapelKelasAssignments($row->mapel_kelas));
             $changed = false;
 
             foreach ($mapels as $i => $item) {
-                if (! is_array($item)) {
-                    continue;
-                }
-
-                $idMapel = (int) ($item['id_mapel'] ?? 0);
+                $idMapel = static::intVal($item['id_mapel'] ?? 0);
                 if ($idMapel <= 0) {
                     continue;
                 }
@@ -1596,7 +1595,7 @@ class DataguruController extends BaseController
                 $itemChanged = false;
 
                 foreach ($kelasList as $km) {
-                    $idKelas = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $idKelas = static::intVal(is_array($km) ? ($km['kelas'] ?? 0) : 0);
                     if ($idKelas > 0 && isset($pairs[$idKelas.':'.$idMapel])) {
                         $itemChanged = true;
 
@@ -1634,7 +1633,7 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_guru = $this->request->input('id_guru');
+        $id_guru = static::intVal($this->request->input('id_guru'));
         $image = $this->request->input('image');
         if (! is_string($image)) {
             $image = '';
@@ -1645,11 +1644,11 @@ class DataguruController extends BaseController
         }
 
         // Batasi ukuran payload base64 ±700KB (≈500KB PNG) cegah DoS
-        if (strlen((string) $image) > 700 * 1024) {
+        if (strlen(static::strVal($image)) > 700 * 1024) {
             return $this->response->json(['status' => false, 'message' => 'Gambar tanda tangan terlalu besar']);
         }
 
-        $guru = $this->masterModel->getGuruById((int) $id_guru);
+        $guru = $this->masterModel->getGuruById(static::intVal($id_guru));
         if (! $guru) {
             return $this->response->json(['status' => false, 'message' => 'Guru tidak ditemukan']);
         }
@@ -1661,7 +1660,7 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Format gambar tidak valid']);
         }
 
-        $image = preg_replace('#^data:image/\w+;base64,#i', '', $image);
+        $image = preg_replace('#^data:image/\w+;base64,#i', '', $image) ?? '';
         $image = str_replace(' ', '+', $image);
         $data = base64_decode($image, true);
 
@@ -1670,7 +1669,7 @@ class DataguruController extends BaseController
         }
 
         // Pastikan benar file PNG (magic bytes), bukan skrip tersamar
-        if (substr($data, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+        if (substr(static::strVal($data), 0, 8) !== "\x89PNG\r\n\x1a\n") {
             return $this->response->json(['status' => false, 'message' => 'Format gambar tidak valid']);
         }
 
@@ -1709,8 +1708,8 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_guru = $this->request->input('id_guru');
-        $guru = $this->masterModel->getGuruById((int) $id_guru);
+        $id_guru = static::intVal($this->request->input('id_guru'));
+        $guru = $this->masterModel->getGuruById(static::intVal($id_guru));
 
         if ($guru && ! empty($guru->ttd)) {
             if (file_exists(public_path().'/'.$guru->ttd)) {
@@ -1734,7 +1733,7 @@ class DataguruController extends BaseController
         }
 
         $file = $this->request->file('foto');
-        $guru = $this->masterModel->getGuruById((int) $id_guru);
+        $guru = $this->masterModel->getGuruById(static::intVal($id_guru));
 
         if (! $guru) {
             return $this->response->json(['status' => false, 'message' => 'Guru tidak ditemukan']);
@@ -1795,7 +1794,7 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $guru = $this->masterModel->getGuruById((int) $id_guru);
+        $guru = $this->masterModel->getGuruById(static::intVal($id_guru));
 
         if ($guru && $guru->foto && file_exists(public_path().'/'.$guru->foto)) {
             // Jangan hapus jika itu file default di assets
@@ -1843,7 +1842,7 @@ class DataguruController extends BaseController
         // public_path() . '/' berakhir '/' di Linux tapi '\' di Windows; potong dari akar yang
         // sudah dibersihkan lalu paksa separator maju agar sama dengan nilai kolom
         // foto. Irisannya dijaga: di luar uploads/ lebih baik ditolak.
-        $out = substr($abs, strlen(rtrim(public_path().'/', '/\\')) + 1);
+        $out = substr(static::strVal($abs), strlen(rtrim(public_path().'/', '/\\')) + 1);
         $out = str_replace('\\', '/', $out);
 
         return strpos($out, 'uploads/') === 0 ? $out : null;
@@ -1890,7 +1889,7 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Path file tidak valid']);
         }
 
-        $guru = $this->masterModel->getGuruById((int) $id_guru);
+        $guru = $this->masterModel->getGuruById(static::intVal($id_guru));
         if (! $guru) {
             return $this->response->json(['status' => false, 'message' => 'Guru tidak ditemukan']);
         }
@@ -1939,10 +1938,10 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_guru = (int) $this->request->input('id_guru');
-        $username = trim((string) $this->request->input('username'));
-        $password = (string) $this->request->input('new');
-        $passwordConfirm = (string) $this->request->input('new_confirm');
+        $id_guru = static::intVal($this->request->input('id_guru'));
+        $username = trim(static::strVal($this->request->input('username')));
+        $password = static::strVal($this->request->input('new'));
+        $passwordConfirm = static::strVal($this->request->input('new_confirm'));
 
         // Username selalu wajib; password opsional (kosong = tidak diganti, sesuai label form)
         $rules = ['username' => 'required|string|min:4|max:30|alpha_dash'];
@@ -2015,7 +2014,7 @@ class DataguruController extends BaseController
             'smt_active' => $smt,
             'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
-            'gurus' => $this->masterModel->getAllDataGuru($tp->id_tp, $smt->id_smt),
+            'gurus' => $this->masterModel->getAllDataGuru(($tp->id_tp ?? 0), ($smt->id_smt ?? 0)),
         ];
 
         return view('master.guru.update', $data);
@@ -2070,11 +2069,11 @@ class DataguruController extends BaseController
 
         $lama = [];
         foreach ($db->table('master_guru')->select('id_guru', 'id_user', 'username')->get()->map(fn ($r) => (array) $r)->all() as $r) {
-            $lama[(int) $r['id_guru']] = $r;
+            $lama[static::intVal($r['id_guru'])] = $r;
         }
         $idUserByUsername = [];
         foreach ($db->table('users')->select('id', 'username')->get()->map(fn ($r) => (array) $r)->all() as $u) {
-            $idUserByUsername[strtolower(trim((string) $u['username']))] = (int) $u['id'];
+            $idUserByUsername[strtolower(trim(static::strVal($u['username'])))] = static::intVal($u['id']);
         }
 
         $clean = [];
@@ -2092,7 +2091,7 @@ class DataguruController extends BaseController
 
                 continue;
             }
-            $idGuru = (int) $baris['id_guru'];
+            $idGuru = static::intVal($baris['id_guru']);
             if (! isset($lama[$idGuru])) {
                 $alasan[] = "baris {$nomor}: guru tidak ditemukan (mungkin sudah dihapus)";
 
@@ -2107,16 +2106,16 @@ class DataguruController extends BaseController
                 if (! array_key_exists($kolom, $baris)) {
                     continue;
                 }
-                $val = trim((string) $baris[$kolom]);
+                $val = trim(static::strVal($baris[$kolom]));
 
                 if ($kolom === 'nama_guru') {
-                    if ($val === '' || mb_strlen($val) > $maks) {
+                    if ($val === '' || mb_strlen(static::strVal($val)) > $maks) {
                         $alasan[] = "baris {$nomor}: nama wajib diisi, maksimal {$maks} karakter";
                         $valid = false;
                         break;
                     }
                 } elseif ($kolom === 'nip') {
-                    if ($val === '' || ! ctype_digit($val) || strlen($val) > $maks) {
+                    if ($val === '' || ! ctype_digit($val) || strlen(static::strVal($val)) > $maks) {
                         $alasan[] = "baris {$nomor}: NIP harus angka (maks {$maks} digit)";
                         $valid = false;
                         break;
@@ -2128,7 +2127,7 @@ class DataguruController extends BaseController
                     }
                     $nipTerpakai[$val] = $nomor;
                 } elseif ($kolom === 'jenis_kelamin') {
-                    $val = strtoupper($val);
+                    $val = strtoupper(static::strVal($val));
                     if (! in_array($val, ['L', 'P'], true)) {
                         $alasan[] = "baris {$nomor}: jenis kelamin isi L atau P";
                         $valid = false;
@@ -2140,18 +2139,18 @@ class DataguruController extends BaseController
                         $valid = false;
                         break;
                     }
-                    $pemilik = $idUserByUsername[strtolower($val)] ?? null;
-                    if ($pemilik !== null && $pemilik !== (int) $lama[$idGuru]['id_user']) {
+                    $pemilik = $idUserByUsername[strtolower(static::strVal($val))] ?? null;
+                    if ($pemilik !== null && $pemilik !== static::intVal($lama[$idGuru]['id_user'])) {
                         $alasan[] = "baris {$nomor}: username {$val} sudah dipakai akun lain";
                         $valid = false;
                         break;
                     }
-                    if (($usernameBatch[strtolower($val)] ?? 0) > 0 && $usernameBatch[strtolower($val)] !== $idGuru) {
+                    if (($usernameBatch[strtolower(static::strVal($val))] ?? 0) > 0 && $usernameBatch[strtolower(static::strVal($val))] !== $idGuru) {
                         $alasan[] = "baris {$nomor}: username {$val} dipakai lebih dari satu baris di file ini";
                         $valid = false;
                         break;
                     }
-                    $usernameBatch[strtolower($val)] = $idGuru;
+                    $usernameBatch[strtolower(static::strVal($val))] = $idGuru;
                     $username = $val;
                 }
 
@@ -2166,22 +2165,22 @@ class DataguruController extends BaseController
             // semua baris di-hash ulang dari master_guru.password walau kolomnya
             // kosong, sehingga guru yang sudah mengganti sandi sendiri tiba-tiba
             // kembali ke sandi lama saat admin menjalankan update massal.
-            $passwordBaru = trim((string) ($baris['password'] ?? ''));
+            $passwordBaru = trim(static::strVal($baris['password'] ?? ''));
             if ($passwordBaru !== '') {
-                if (mb_strlen($passwordBaru) < 5 || mb_strlen($passwordBaru) > 72) {
+                if (mb_strlen(static::strVal($passwordBaru)) < 5 || mb_strlen(static::strVal($passwordBaru)) > 72) {
                     $alasan[] = "baris {$nomor}: password minimal 5 dan maksimal 72 karakter";
 
                     continue;
                 }
                 $entry['password'] = $passwordBaru;
-                $idUser = (int) $lama[$idGuru]['id_user'];
+                $idUser = static::intVal($lama[$idGuru]['id_user']);
                 if ($idUser > 0) {
                     $gantiPassword[$idUser] = $passwordBaru;
                 }
             }
 
-            if ($username !== null && $username !== trim((string) $lama[$idGuru]['username'])) {
-                $idUser = (int) $lama[$idGuru]['id_user'];
+            if ($username !== null && $username !== trim(static::strVal($lama[$idGuru]['username']))) {
+                $idUser = static::intVal($lama[$idGuru]['id_user']);
                 if ($idUser > 0) {
                     $gantiUsername[$idUser] = $username;
                 }
@@ -2287,7 +2286,7 @@ class DataguruController extends BaseController
         $validIds = [];
         try {
             foreach ($db->table('master_guru')->select('id_guru')->get() as $r) {
-                $validIds[(int) $r->id_guru] = true;
+                $validIds[static::intVal($r->id_guru)] = true;
             }
         } catch (\Throwable $e) {
             Log::error('[Dataguru::update_foto] preload: '.$e->getMessage());
@@ -2301,7 +2300,7 @@ class DataguruController extends BaseController
         $siswas = [];
         $skipped = 0;
         foreach ($input as $value) {
-            if (! is_array($value) || empty($value['id_guru']) || ! isset($validIds[(int) $value['id_guru']])) {
+            if (! is_array($value) || empty($value['id_guru']) || ! isset($validIds[static::intVal($value['id_guru'])])) {
                 $skipped++;
 
                 continue;
@@ -2312,15 +2311,15 @@ class DataguruController extends BaseController
                 continue;
             }
 
-            $ext = strtolower(trim((string) ($value['ext'] ?? 'jpg')));
+            $ext = strtolower(trim(static::strVal($value['ext'] ?? 'jpg')));
             // Hanya jpg/png — ekstensi lain (mis. php) ditolak mentah-mentah.
             if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
                 $skipped++;
 
                 continue;
             }
-            $raw = base64_decode((string) $value['foto'], true);
-            if ($raw === false || strlen($raw) > 2 * 1024 * 1024) {
+            $raw = base64_decode(static::strVal($value['foto']), true);
+            if ($raw === false || strlen(static::strVal($raw)) > 2 * 1024 * 1024) {
                 $skipped++;
 
                 continue;
@@ -2333,8 +2332,8 @@ class DataguruController extends BaseController
                 continue;
             }
 
-            $idGuru = (int) $value['id_guru'];
-            $safeNama = preg_replace('/[^0-9A-Za-z\-_]/', '', trim((string) ($value['nip'] ?? 'guru'.$idGuru)));
+            $idGuru = static::intVal($value['id_guru']);
+            $safeNama = preg_replace('/[^0-9A-Za-z\-_]/', '', trim(static::strVal($value['nip'] ?? 'guru'.$idGuru)));
             if ($safeNama === '') {
                 $safeNama = 'guru'.$idGuru;
             }
@@ -2387,8 +2386,8 @@ class DataguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idGuru = (int) $this->request->input('id_guru');
-        $rfidRaw = trim((string) $this->request->input('nomor_rfid'));
+        $idGuru = static::intVal($this->request->input('id_guru'));
+        $rfidRaw = trim(static::strVal($this->request->input('nomor_rfid')));
         $rfid = strtoupper(str_replace([':', ' ', '-'], '', $rfidRaw));
 
         if ($idGuru <= 0) {
@@ -2418,7 +2417,7 @@ class DataguruController extends BaseController
             ->where(function ($q) use ($rfid, $rfidRaw) {
                 $q->where('nomor_rfid', $rfid)
                     ->orWhere('nomor_rfid', $rfidRaw)
-                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower($rfid)]);
+                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower(static::strVal($rfid))]);
             })
             ->first();
 
@@ -2435,7 +2434,7 @@ class DataguruController extends BaseController
                 ->where(function ($q) use ($rfid, $rfidRaw) {
                     $q->where('nomor_rfid', $rfid)
                         ->orWhere('nomor_rfid', $rfidRaw)
-                        ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower($rfid)]);
+                        ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower(static::strVal($rfid))]);
                 })
                 ->first();
 

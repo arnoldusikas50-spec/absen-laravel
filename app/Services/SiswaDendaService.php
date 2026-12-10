@@ -665,7 +665,7 @@ class SiswaDendaService
      * bisa dilihat per hari). Alpha tanpa baris memakai tarif yang berlaku
      * sekarang, sebab tidak ada baris tempat menyimpannya.
      *
-     * @param  array{bulan?:int, tahun?:int, students?:iterable<object|array<string, mixed>>, mapBySiswa?:array<int, array<string, object|array<string, mixed>>>, bdrByKelas?:array<int, array<string, string>>, tercatatByKelas?:array<int, array<string, bool>>}  $ctx
+     * @param  array{bulan?:int, tahun?:int, students?:iterable<object|array<string, mixed>>, mapBySiswa?:array<int, array<string, object|array<string, mixed>>>, bdrByKelas?:array<int, array<string, string>>|null, tercatatByKelas?:array<int, array<string, bool>>}  $ctx
      * @return array<int, array{brutto:float, netto:float, perBulan:array<string,float>, cap:?float, alpha:int, bolos:int, tanpa_baris:int}>
      */
     public function ringkasBulan(array $ctx): array

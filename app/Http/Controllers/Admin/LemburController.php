@@ -17,8 +17,6 @@ class LemburController extends BaseController
 {
     protected LemburModel $lemburModel;
 
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -115,7 +113,7 @@ class LemburController extends BaseController
         $bulan = str_pad((string) (int) ($this->request->query('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
         $tahun = (int) ($this->request->query('tahun') ?? date('Y'));
         $curYear = (int) date('Y');
-        if ((int) $bulan < 1 || (int) $bulan > 12) {
+        if (static::intVal($bulan) < 1 || static::intVal($bulan) > 12) {
             $bulan = date('m');
         }
         if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1) {
@@ -134,10 +132,10 @@ class LemburController extends BaseController
             'guru_lembur' => count($rekap),
         ];
         foreach ($pending as $p) {
-            $summary['jam_pending'] += (float) $p->total_jam;
+            $summary['jam_pending'] += static::floatVal($p->total_jam);
         }
         foreach ($rekap as $r) {
-            $summary['jam_disetujui'] += (float) ($r->jam_disetujui ?? 0);
+            $summary['jam_disetujui'] += static::floatVal($r->jam_disetujui ?? 0);
         }
         $summary['poin_bulan'] = (int) round($summary['jam_disetujui'] * $pointPerJam);
 
@@ -170,7 +168,7 @@ class LemburController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID lembur tidak valid');
         }
@@ -203,7 +201,7 @@ class LemburController extends BaseController
             }
 
             $pointPerJam = $this->getPointPerJam();
-            $poinLembur = (int) round((float) $lembur->total_jam * $pointPerJam);
+            $poinLembur = (int) round(static::floatVal($lembur->total_jam) * $pointPerJam);
             $poinDitambah = 0;
 
             if ($poinLembur > 0) {
@@ -248,7 +246,7 @@ class LemburController extends BaseController
                             'user_id' => $lembur->user_id,
                             'poin' => $poinLembur,
                             'tipe' => 'BONUS',
-                            'keterangan' => 'Lembur '.$lembur->tgl.' ('.rtrim(rtrim(number_format((float) $lembur->total_jam, 2), '0'), '.').' jam)',
+                            'keterangan' => 'Lembur '.$lembur->tgl.' ('.rtrim(rtrim(number_format(static::floatVal($lembur->total_jam), 2), '0'), '.').' jam)',
                             'ref_id' => 'lembur-'.$lembur->id,
                             'created_at' => date('Y-m-d H:i:s'),
                         ]);
@@ -261,16 +259,16 @@ class LemburController extends BaseController
                     $poinDitambah = $poinLembur;
                     (new PoinHistoryModel)->updateTotalPoin($lembur->user_id);
                 } else {
-                    $poinDitambah = (int) $exists->poin;
+                    $poinDitambah = static::intVal($exists->poin);
                 }
             }
 
             DB::commit();
 
             try {
-                (new AuditLogModel)->log('presensi_lembur', (int) $lembur->id, 'APPROVE',
-                    (int) $lembur->user_id, $this->getUserId(),
-                    ['status' => 'PENDING', 'total_jam' => (float) $lembur->total_jam],
+                (new AuditLogModel)->log('presensi_lembur', static::intVal($lembur->id), 'APPROVE',
+                    static::intVal($lembur->user_id), $this->getUserId(),
+                    ['status' => 'PENDING', 'total_jam' => static::floatVal($lembur->total_jam)],
                     ['status' => 'APPROVED', 'poin' => $poinDitambah, 'tarif_poin_per_jam' => $pointPerJam],
                     'Persetujuan lembur '.$lembur->tgl);
             } catch (\Throwable $ex) {
@@ -298,13 +296,13 @@ class LemburController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID lembur tidak valid');
         }
 
-        $alasan = trim((string) $this->request->input('alasan'));
-        if (mb_strlen($alasan) < 5 || mb_strlen($alasan) > 500) {
+        $alasan = trim(static::strVal($this->request->input('alasan')));
+        if (mb_strlen(static::strVal($alasan)) < 5 || mb_strlen(static::strVal($alasan)) > 500) {
             return $this->respond(false, 'Alasan penolakan wajib diisi (5–500 karakter)');
         }
 
@@ -342,8 +340,8 @@ class LemburController extends BaseController
             DB::commit();
 
             try {
-                (new AuditLogModel)->log('presensi_lembur', (int) $lembur->id, 'REJECT',
-                    (int) $lembur->user_id, $this->getUserId(),
+                (new AuditLogModel)->log('presensi_lembur', static::intVal($lembur->id), 'REJECT',
+                    static::intVal($lembur->user_id), $this->getUserId(),
                     ['status' => 'PENDING'],
                     ['status' => 'REJECTED', 'catatan_admin' => $kolomCatatan ? $alasan : null],
                     'Penolakan lembur '.$lembur->tgl);

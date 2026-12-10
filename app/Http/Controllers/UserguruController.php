@@ -56,7 +56,7 @@ class UserguruController extends BaseController
         if ($this->isAdmin()) {
             return view('users.guru.data', $data);
         } else {
-            $guru = $this->users->getGuruByUsername($user->username);
+            $guru = $this->users->getGuruByUsername($user->username ?? '');
             if (! $guru) {
                 return redirect()->to('presensi')->with('error', 'Data guru tidak ditemukan');
             }
@@ -128,8 +128,8 @@ class UserguruController extends BaseController
         }
         // Non-admin: hanya boleh buka data miliknya sendiri (anti-IDOR horizontal)
         $me = $this->getUser();
-        $ownGuru = $me ? $this->users->getGuruByUsername($me->username) : null;
-        if (! $me || ! $ownGuru || (int) $ownGuru->id_guru !== (int) $guru->id_guru) {
+        $ownGuru = $me ? $this->users->getGuruByUsername($me->username ?? '') : null;
+        if (! $me || ! $ownGuru || static::intVal($ownGuru->id_guru) !== static::intVal($guru->id_guru)) {
             return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
         }
 
@@ -142,9 +142,9 @@ class UserguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
 
-        $id_guru = (int) $this->request->input('id_guru');
-        $id_user = (int) $this->request->input('id');
-        $nama_guru = trim((string) $this->request->input('nama'));
+        $id_guru = static::intVal($this->request->input('id_guru'));
+        $id_user = static::intVal($this->request->input('id'));
+        $nama_guru = trim(static::strVal($this->request->input('nama')));
         $is_active = $this->request->input('is_active') === 'aktifkan' ? 'aktifkan' : 'nonaktifkan';
 
         if ($id_guru <= 0) {
@@ -179,14 +179,14 @@ class UserguruController extends BaseController
             if ($is_active !== 'aktifkan') {
                 return $this->response->json(['status' => false, 'msg' => 'Akun belum ada — hanya bisa diaktifkan']);
             }
-            $username = trim((string) ($guru->username ?? ''));
+            $username = trim(static::strVal($guru->username ?? ''));
             if ($username === '') {
                 return $this->response->json(['status' => false, 'msg' => 'Username guru kosong — lengkapi data guru dulu']);
             }
             if ($this->authIsExist($username)) {
                 return $this->response->json(['status' => false, 'msg' => 'Username '.$username.' sudah dipakai akun lain']);
             }
-            $nama = preg_split('/\s+/', trim($guru->nama_guru ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $nama = preg_split('/\s+/', trim(static::strVal($guru->nama_guru ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
             $first_name = $nama[0] ?? 'Guru';
             $last_name = count($nama) > 1 ? implode(' ', array_slice($nama, 1)) : '';
 
@@ -229,8 +229,8 @@ class UserguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
 
-        $username = trim((string) $this->request->input('username'));
-        $nama = mb_substr(trim((string) $this->request->input('nama')), 0, 60);
+        $username = trim(static::strVal($this->request->input('username')));
+        $nama = mb_substr(trim(static::strVal($this->request->input('nama'))), 0, 60);
 
         if ($username === '') {
             return $this->response->json(['status' => false, 'msg' => 'Username kosong']);
@@ -258,7 +258,7 @@ class UserguruController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
 
-        $username = trim((string) $this->request->input('username'));
+        $username = trim(static::strVal($this->request->input('username')));
         if ($username === '') {
             return $this->response->json(['status' => false, 'msg' => 'Username kosong']);
         }
@@ -280,7 +280,7 @@ class UserguruController extends BaseController
         // status true). Gunakan DB::transaction() agar commit/rollback otomatis.
         try {
             DB::transaction(function () use ($db, $account, $default) {
-                $db->table('users')->where('id', (int) $account->id)->update([
+                $db->table('users')->where('id', static::intVal($account->id))->update([
                     'password' => Hash::make($default),
                 ]);
             });
@@ -338,7 +338,7 @@ class UserguruController extends BaseController
 
                         // Ensure unique username if empty?
                         // Assuming username is valid from master data.
-                        $username = trim($guru->username ?? '');
+                        $username = trim(static::strVal($guru->username ?? ''));
                         if (empty($username)) {
                             continue;
                         }
@@ -468,9 +468,9 @@ class UserguruController extends BaseController
         // `getUserGuru` joins users. `id` usually refers to `users.id` (user account id).
         // `id_guru` is master id.
 
-        $username = trim((string) $this->request->input('username'));
-        $oldUsername = trim((string) $this->request->input('old_username'));
-        $idGuru = (int) $this->request->input('id_guru');
+        $username = trim(static::strVal($this->request->input('username')));
+        $oldUsername = trim(static::strVal($this->request->input('old_username')));
+        $idGuru = static::intVal($this->request->input('id_guru'));
         $old = $this->request->input('old');
         $new = $this->request->input('new');
 
@@ -491,7 +491,7 @@ class UserguruController extends BaseController
         // Non-admin hanya boleh mengubah login miliknya sendiri
         if (! $this->isAdmin()) {
             $me = $this->getUser();
-            if (! $me || strcasecmp((string) $me->username, (string) $currentUsername) !== 0) {
+            if (! $me || strcasecmp(static::strVal($me->username), static::strVal($currentUsername)) !== 0) {
                 return $this->response->json(['status' => false, 'msg' => 'Akses ditolak']);
             }
         }
@@ -503,12 +503,12 @@ class UserguruController extends BaseController
         }
 
         // If changing password — verifikasi dulu, sebelum ada tulis-menulis
-        $wantPassword = (string) $new !== '';
+        $wantPassword = static::strVal($new) !== '';
         if ($wantPassword) {
-            if (strlen((string) $new) < 6) {
+            if (strlen(static::strVal($new)) < 6) {
                 return $this->response->json(['status' => false, 'msg' => 'Password baru minimal 6 karakter']);
             }
-            if (! Hash::check((string) $old, (string) $account->password)) {
+            if (! Hash::check(static::strVal($old), static::strVal($account->password))) {
                 return $this->response->json(['status' => false, 'msg' => 'Password lama salah']);
             }
         }
@@ -516,7 +516,7 @@ class UserguruController extends BaseController
         // If changing username (harus unik, sinkron ke baris master terkait)
         $renamed = false;
         if ($username !== '' && strcasecmp($username, $currentUsername) !== 0) {
-            $hasilRename = $this->authRenameUser((int) $account->id, $username);
+            $hasilRename = $this->authRenameUser(static::intVal($account->id), $username);
             if (! $hasilRename['status']) {
                 return $this->response->json(['status' => false, 'msg' => $hasilRename['message']]);
             }
@@ -527,7 +527,7 @@ class UserguruController extends BaseController
             $account = $this->authIsExist($currentUsername);
         }
 
-        if ($wantPassword && ! $this->authChangePassword($currentUsername, (string) $old, (string) $new)) {
+        if ($wantPassword && ! $this->authChangePassword($currentUsername, static::strVal($old), static::strVal($new))) {
             return $this->response->json([
                 'status' => false,
                 'msg' => $renamed
@@ -537,17 +537,17 @@ class UserguruController extends BaseController
         }
 
         // If changing info (first_name, etc) — pakai akun hasil resolusi di atas
-        $first_name = trim((string) $this->request->input('first_name'));
+        $first_name = trim(static::strVal($this->request->input('first_name')));
         if ($first_name !== '' && $account) {
-            if (mb_strlen($first_name) > 50) {
+            if (mb_strlen(static::strVal($first_name)) > 50) {
                 $first_name = mb_substr($first_name, 0, 50);
             }
-            $last_name = trim((string) $this->request->input('last_name'));
-            if (mb_strlen($last_name) > 50) {
+            $last_name = trim(static::strVal($this->request->input('last_name')));
+            if (mb_strlen(static::strVal($last_name)) > 50) {
                 $last_name = mb_substr($last_name, 0, 50);
             }
-            $email = trim((string) $this->request->input('email'));
-            if ($email !== '' && (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 100)) {
+            $email = trim(static::strVal($this->request->input('email')));
+            if ($email !== '' && (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen(static::strVal($email)) > 100)) {
                 return $this->response->json([
                     'status' => false,
                     'msg' => 'Format email tidak valid (max 100 karakter).',
@@ -558,9 +558,9 @@ class UserguruController extends BaseController
                 'last_name' => $last_name !== '' ? $last_name : null,
                 'email' => $email !== '' ? $email : null,
             ];
-            $tersimpan = $this->updateMasterData('users', $data, 'id', (int) $account->id);
+            $tersimpan = $this->updateMasterData('users', $data, 'id', static::intVal($account->id));
             if ($tersimpan === false) {
-                Log::error('[Userguru::editlogin] simpan profil users#'.(int) $account->id.' gagal');
+                Log::error('[Userguru::editlogin] simpan profil users#'.static::intVal($account->id).' gagal');
 
                 return $this->response->json([
                     'status' => false,

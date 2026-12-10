@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\Log;
 
 class RewardController extends BaseController
 {
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -78,7 +76,7 @@ class RewardController extends BaseController
             ->get();
         $yearlyMap = [];
         foreach ($yearlyRows as $yr) {
-            $yearlyMap[(int) $yr->user_id] = (float) $yr->total;
+            $yearlyMap[static::intVal($yr->user_id)] = static::floatVal($yr->total);
         }
 
         $teachers = [];
@@ -87,7 +85,7 @@ class RewardController extends BaseController
 
         foreach ($teachersRaw as $t) {
             $saldo = $poinHistoryModel->getSaldo($t->user_id);
-            $poinTahunan = (float) ($yearlyMap[$t->user_id] ?? 0);
+            $poinTahunan = static::floatVal($yearlyMap[$t->user_id] ?? 0);
             $nama = ! empty($t->nama_guru) ? $t->nama_guru : trim($t->first_name.' '.$t->last_name);
             if (empty($nama)) {
                 $nama = $t->username;
@@ -134,7 +132,7 @@ class RewardController extends BaseController
 
         // Summary Statistics
         $totalRewards = count($rewards);
-        $activeRewards = $rewards->filter(fn ($r) => (int) ($r->is_active ?? 0) === 1)->count();
+        $activeRewards = $rewards->filter(fn ($r) => static::intVal($r->is_active ?? 0) === 1)->count();
         $pendingCount = count($pending);
         $approvedCount = $this->db->table('reward_redemptions')->where('status', 'APPROVED')->count();
         $claimedCount = $this->db->table('reward_redemptions')->where('status', 'CLAIMED')->count();
@@ -179,15 +177,15 @@ class RewardController extends BaseController
         }
 
         $rewardModel = new RewardModel;
-        $id = (int) ($this->request->input('id') ?? 0);
-        $nama = trim((string) ($this->request->input('nama') ?? ''));
-        $deskripsi = trim((string) ($this->request->input('deskripsi') ?? ''));
-        $poin = (int) $this->request->input('poin_dibutuhkan');
-        $nominal = (float) ($this->request->input('nominal') ?? 0);
-        $stok = (int) $this->request->input('stok');
+        $id = static::intVal($this->request->input('id') ?? 0);
+        $nama = trim(static::strVal($this->request->input('nama') ?? ''));
+        $deskripsi = trim(static::strVal($this->request->input('deskripsi') ?? ''));
+        $poin = static::intVal($this->request->input('poin_dibutuhkan'));
+        $nominal = static::floatVal($this->request->input('nominal') ?? 0);
+        $stok = static::intVal($this->request->input('stok'));
         $isActive = $this->request->input('is_active') ? 1 : 0;
 
-        if (mb_strlen($nama) < 3 || mb_strlen($nama) > 255) {
+        if (mb_strlen(static::strVal($nama)) < 3 || mb_strlen(static::strVal($nama)) > 255) {
             return $this->respond(false, 'Nama reward minimal 3 karakter dan maksimal 255 karakter');
         }
         if ($poin <= 0 || $poin > 100000) {
@@ -199,12 +197,12 @@ class RewardController extends BaseController
         if ($nominal < 0 || $nominal > 100000000) {
             return $this->respond(false, 'Nominal voucher tidak valid (0 – 100 jt)');
         }
-        if (mb_strlen($deskripsi) > 2000) {
+        if (mb_strlen(static::strVal($deskripsi)) > 2000) {
             return $this->respond(false, 'Deskripsi terlalu panjang (maks 2000 karakter)');
         }
 
         // Cegah duplikat nama (case-insensitive)
-        $dup = $rewardModel->where('LOWER(nama)', strtolower($nama));
+        $dup = $rewardModel->where('LOWER(nama)', strtolower(static::strVal($nama)));
         if ($id > 0) {
             $dup = $dup->where('id', '!=', $id);
         }
@@ -258,7 +256,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         $rewardModel = new RewardModel;
         $reward = $rewardModel->find($id);
         if (! $reward) {
@@ -290,14 +288,14 @@ class RewardController extends BaseController
         }
 
         $tierModel = new RewardTierModel;
-        $id = (int) ($this->request->input('id') ?? 0);
-        $nama = trim((string) ($this->request->input('nama_tier') ?? ''));
-        $poinMin = (int) $this->request->input('poin_min');
-        $poinMax = (int) $this->request->input('poin_max');
-        $badge = trim((string) ($this->request->input('badge') ?: 'bi-star-fill'));
-        $warna = trim((string) ($this->request->input('warna') ?: '#6b7280'));
+        $id = static::intVal($this->request->input('id') ?? 0);
+        $nama = trim(static::strVal($this->request->input('nama_tier') ?? ''));
+        $poinMin = static::intVal($this->request->input('poin_min'));
+        $poinMax = static::intVal($this->request->input('poin_max'));
+        $badge = trim(static::strVal($this->request->input('badge')) ?: 'bi-star-fill');
+        $warna = trim(static::strVal($this->request->input('warna')) ?: '#6b7280');
 
-        if (mb_strlen($nama) < 2 || mb_strlen($nama) > 50) {
+        if (mb_strlen(static::strVal($nama)) < 2 || mb_strlen(static::strVal($nama)) > 50) {
             return $this->respond(false, 'Nama tier minimal 2 dan maksimal 50 karakter');
         }
         if ($poinMin < 0 || $poinMin > 1000000) {
@@ -320,13 +318,13 @@ class RewardController extends BaseController
         $others = $tierModel->newQuery()->get();
         $newMax = $poinMax === 0 ? PHP_INT_MAX : $poinMax;
         foreach ($others as $o) {
-            if ($id > 0 && (int) $o->id === $id) {
+            if ($id > 0 && static::intVal($o->id) === $id) {
                 continue;
             }
-            $oMax = ((int) $o->poin_max === 0) ? PHP_INT_MAX : (int) $o->poin_max;
-            $oMin = (int) $o->poin_min;
+            $oMax = (static::intVal($o->poin_max) === 0) ? PHP_INT_MAX : static::intVal($o->poin_max);
+            $oMin = static::intVal($o->poin_min);
             if ($poinMin <= $oMax && $oMin <= $newMax) {
-                return $this->respond(false, "Rentang {$poinMin}–".($poinMax === 0 ? '∞' : $poinMax)." tumpang tindih dengan tier \"{$o->nama_tier}\" ({$oMin}–".((int) $o->poin_max === 0 ? '∞' : $o->poin_max).')');
+                return $this->respond(false, "Rentang {$poinMin}–".($poinMax === 0 ? '∞' : $poinMax)." tumpang tindih dengan tier \"{$o->nama_tier}\" ({$oMin}–".(static::intVal($o->poin_max) === 0 ? '∞' : $o->poin_max).')');
             }
         }
 
@@ -335,7 +333,7 @@ class RewardController extends BaseController
             'poin_min' => $poinMin,
             'poin_max' => $poinMax,
             'badge' => $badge,
-            'warna' => strtolower($warna),
+            'warna' => strtolower(static::strVal($warna)),
         ];
 
         if ($id > 0) {
@@ -370,7 +368,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         $tierModel = new RewardTierModel;
         if (! $tierModel->find($id)) {
             return $this->respond(false, 'Tier tidak ditemukan');
@@ -397,7 +395,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID klaim tidak valid');
         }
@@ -432,7 +430,7 @@ class RewardController extends BaseController
             $this->catatAudit(
                 'Menyetujui klaim reward',
                 $id,
-                (int) $r->user_id,
+                static::intVal($r->user_id),
                 ['status' => $r->status],
                 ['status' => 'APPROVED', 'reward_id' => $r->reward_id, 'poin_digunakan' => $r->poin_digunakan]
             );
@@ -459,13 +457,13 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID klaim tidak valid');
         }
 
-        $alasan = trim((string) $this->request->input('alasan'));
-        if (mb_strlen($alasan) < 5 || mb_strlen($alasan) > 500) {
+        $alasan = trim(static::strVal($this->request->input('alasan')));
+        if (mb_strlen(static::strVal($alasan)) < 5 || mb_strlen(static::strVal($alasan)) > 500) {
             return $this->respond(false, 'Alasan penolakan wajib diisi (5–500 karakter)');
         }
 
@@ -500,7 +498,7 @@ class RewardController extends BaseController
             $poinHistory = new PoinHistoryModel;
             $refundOk = (bool) $poinHistory->insert([
                 'user_id' => $r->user_id,
-                'poin' => abs((int) $r->poin_digunakan),
+                'poin' => abs(static::intVal($r->poin_digunakan)),
                 'tipe' => 'REFUND',
                 'keterangan' => 'Refund penukaran ditolak: '.$alasan,
                 'ref_id' => 'refund-'.$r->id.'-'.time(),
@@ -518,9 +516,9 @@ class RewardController extends BaseController
             $this->catatAudit(
                 'Menolak klaim reward',
                 $id,
-                (int) $r->user_id,
+                static::intVal($r->user_id),
                 ['status' => $r->status, 'poin_digunakan' => $r->poin_digunakan],
-                ['status' => 'REJECTED', 'refund_poin' => $refundOk ? abs((int) $r->poin_digunakan) : 0, 'stok_dipulihkan' => $stokOk],
+                ['status' => 'REJECTED', 'refund_poin' => $refundOk ? abs(static::intVal($r->poin_digunakan)) : 0, 'stok_dipulihkan' => $stokOk],
                 $alasan
             );
 
@@ -557,10 +555,10 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = (int) $this->request->input('user_id');
-        $poin = (int) $this->request->input('poin');
-        $tipe = strtoupper(trim((string) ($this->request->input('tipe') ?? 'BONUS')));
-        $keterangan = trim((string) ($this->request->input('keterangan') ?? ''));
+        $userId = static::intVal($this->request->input('user_id'));
+        $poin = static::intVal($this->request->input('poin'));
+        $tipe = strtoupper(trim(static::strVal($this->request->input('tipe') ?? 'BONUS')));
+        $keterangan = trim(static::strVal($this->request->input('keterangan') ?? ''));
 
         if (! in_array($tipe, ['BONUS', 'PENALTY'], true)) {
             return $this->respond(false, 'Tipe penyesuaian harus BONUS atau PENALTY');
@@ -571,7 +569,7 @@ class RewardController extends BaseController
         if ($poin < 1 || $poin > 1000) {
             return $this->respond(false, 'Nominal poin harus antara 1 – 1.000 per transaksi');
         }
-        if (mb_strlen($keterangan) < 5 || mb_strlen($keterangan) > 255) {
+        if (mb_strlen(static::strVal($keterangan)) < 5 || mb_strlen(static::strVal($keterangan)) > 255) {
             return $this->respond(false, 'Keterangan wajib diisi (5–255 karakter) sebagai jejak audit');
         }
 
@@ -652,7 +650,7 @@ class RewardController extends BaseController
     {
         $aktor = (int) ($this->getUserId() ?? 0);
 
-        return $aktor > 0 && (int) ($klaim->user_id ?? 0) === $aktor;
+        return $aktor > 0 && is_object($klaim) && static::intVal($klaim->user_id ?? 0) === $aktor;
     }
 
     /**
@@ -684,7 +682,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = (int) $userId;
+        $userId = static::intVal($userId);
         if ($userId <= 0) {
             return $this->respond(false, 'ID guru tidak valid');
         }
@@ -713,7 +711,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = (int) $userId;
+        $userId = static::intVal($userId);
         if ($userId <= 0) {
             return $this->respond(false, 'ID guru tidak valid');
         }
@@ -748,21 +746,21 @@ class RewardController extends BaseController
         $totalMutasi = 0;
 
         foreach ($aggRows as $a) {
-            $poin = (float) $a->total_poin;
-            $totalMutasi += (int) $a->jumlah;
+            $poin = static::floatVal($a->total_poin);
+            $totalMutasi += static::intVal($a->jumlah);
             $saldoTahunan += $poin;
 
-            $bln = (int) $a->bulan;
+            $bln = static::intVal($a->bulan);
             if ($bln >= 1 && $bln <= 12) {
                 $monthly[$bln - 1] += $poin;
             }
 
-            $t = (string) ($a->tipe ?? '(kosong)');
+            $t = static::strVal($a->tipe ?? '(kosong)');
             if (! isset($typeSummary[$t])) {
                 $typeSummary[$t] = ['poin' => 0, 'count' => 0];
             }
             $typeSummary[$t]['poin'] += $poin;
-            $typeSummary[$t]['count'] += (int) $a->jumlah;
+            $typeSummary[$t]['count'] += static::intVal($a->jumlah);
         }
 
         return $this->respond(true, 'Data rincian tahunan berhasil dimuat', [
@@ -785,14 +783,14 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = (int) $this->request->input('user_id');
-        $bulan = str_pad((string) (int) ($this->request->input('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
-        $tahun = (int) ($this->request->input('tahun') ?? date('Y'));
+        $userId = static::intVal($this->request->input('user_id'));
+        $bulan = str_pad((string) static::intVal($this->request->input('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
+        $tahun = static::intVal($this->request->input('tahun') ?? date('Y'));
 
         if ($userId <= 0) {
             return $this->respond(false, 'ID guru tidak valid');
         }
-        if ((int) $bulan < 1 || (int) $bulan > 12 || $tahun < 2020 || $tahun > ((int) date('Y') + 1)) {
+        if (static::intVal($bulan) < 1 || static::intVal($bulan) > 12 || $tahun < 2020 || $tahun > ((int) date('Y') + 1)) {
             return $this->respond(false, 'Periode sinkronisasi tidak valid');
         }
 
@@ -809,7 +807,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $tahun = (int) ($this->request->input('tahun') ?? date('Y'));
+        $tahun = static::intVal($this->request->input('tahun') ?? date('Y'));
         if ($tahun < 2020 || $tahun > ((int) date('Y') + 1)) {
             return $this->respond(false, 'Tahun sinkronisasi tidak valid');
         }

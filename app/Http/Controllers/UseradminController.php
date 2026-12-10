@@ -85,11 +85,11 @@ class UseradminController extends BaseController
                 'errors' => $this->validation()->getErrors(),
             ]);
         } else {
-            $username = trim((string) $this->request->input('username'));
-            $password = (string) $this->request->input('password');
-            $first_name = trim((string) $this->request->input('first_name'));
-            $last_name = trim((string) $this->request->input('last_name'));
-            $email = trim((string) $this->request->input('email'));
+            $username = trim(static::strVal($this->request->input('username')));
+            $password = static::strVal($this->request->input('password'));
+            $first_name = trim(static::strVal($this->request->input('first_name')));
+            $last_name = trim(static::strVal($this->request->input('last_name')));
+            $email = trim(static::strVal($this->request->input('email')));
 
             if ($this->authIsExist($username)) {
                 return $this->response->json([
@@ -126,7 +126,7 @@ class UseradminController extends BaseController
             return redirect()->to('auth');
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         // Non-admin hanya boleh membuka halaman edit miliknya sendiri
         if (! $this->isAdmin() && $id !== (int) $this->getUserId()) {
             return redirect()->to('dashboard')->with('error', 'Akses ditolak');
@@ -167,15 +167,15 @@ class UseradminController extends BaseController
                 'errors' => $this->validation()->getErrors(),
             ]);
         } else {
-            $id = (int) $this->request->input('id');
+            $id = static::intVal($this->request->input('id'));
             if ($id <= 0 || ! $this->authUser($id)) {
                 return $this->response->json(['status' => false, 'msg' => 'User tidak ditemukan']);
             }
             $input = [
-                'first_name' => trim((string) $this->request->input('first_name')),
-                'last_name' => trim((string) $this->request->input('last_name')),
-                'email' => trim((string) $this->request->input('email')) ?: null,
-                'jabatan' => mb_substr(trim((string) $this->request->input('jabatan')), 0, 50) ?: null,
+                'first_name' => trim(static::strVal($this->request->input('first_name'))),
+                'last_name' => trim(static::strVal($this->request->input('last_name'))),
+                'email' => trim(static::strVal($this->request->input('email'))) ?: null,
+                'jabatan' => mb_substr(trim(static::strVal($this->request->input('jabatan'))), 0, 50) ?: null,
             ];
             $update = $this->updateMasterData('users', $input, 'id', $id);
 
@@ -191,8 +191,8 @@ class UseradminController extends BaseController
         if (! $this->validate(['status' => 'required|in:0,1'])) {
             return $this->response->json(['status' => false, 'errors' => $this->validation()->getErrors()]);
         }
-        $id = (int) $this->request->input('id');
-        $status = (int) $this->request->input('status');
+        $id = static::intVal($this->request->input('id'));
+        $status = static::intVal($this->request->input('status'));
         if ($id <= 0 || ! $this->authUser($id)) {
             return $this->response->json(['status' => false, 'msg' => 'User tidak ditemukan']);
         }
@@ -214,7 +214,7 @@ class UseradminController extends BaseController
         if (strtoupper($this->request->method()) !== 'POST') {
             return $this->response->statusCode(405)->json(['status' => false, 'msg' => 'Metode tidak diizinkan']);
         }
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->response->json(['status' => false, 'msg' => 'ID tidak valid']);
         }
@@ -238,7 +238,7 @@ class UseradminController extends BaseController
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
-        $id_user = (int) $id_user;
+        $id_user = static::intVal($id_user);
         if (! $this->isAdmin() && $id_user !== (int) $this->getUserId()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
@@ -329,7 +329,7 @@ class UseradminController extends BaseController
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
-        $idUser = (int) $this->request->input('id_user');
+        $idUser = static::intVal($this->request->input('id_user'));
         if (! $this->isAdmin() && $idUser !== (int) $this->getUserId()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
@@ -337,7 +337,7 @@ class UseradminController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'ID User tidak valid.']);
         }
 
-        $src = (string) $this->request->input('src');
+        $src = static::strVal($this->request->input('src'));
         $rel = $this->resolveProfilePath($src);
         if ($rel !== null && @unlink(public_path().'/'.$rel) === false && is_file(public_path().'/'.$rel)) {
             // File masih ada di disk: jangan laporkan penghapusan yang tidak terjadi.
@@ -369,7 +369,7 @@ class UseradminController extends BaseController
      */
     private function resolveProfilePath(?string $src): ?string
     {
-        $rel = ltrim(str_replace(url('/'), '', (string) $src), '/');
+        $rel = ltrim(str_replace(url('/'), '', static::strVal($src)), '/');
         $rel = str_replace('\\', '/', $rel);
         if ($rel === '') {
             return null;
@@ -391,7 +391,7 @@ class UseradminController extends BaseController
         // public_path() . '/' bisa berakhir '/' (Linux) atau '\' (Windows): potong dari akar
         // yang sudah dibersihkan, lalu paksa separator maju agar sama dengan
         // nilai yang tersimpan di kolom foto.
-        $rel = substr($abs, strlen(rtrim(public_path().'/', '/\\')) + 1);
+        $rel = substr(static::strVal($abs), strlen(rtrim(public_path().'/', '/\\')) + 1);
         $rel = str_replace('\\', '/', $rel);
 
         // Jaga irisan: hasil harus tetap berada di bawah uploads/profiles/,
@@ -407,9 +407,9 @@ class UseradminController extends BaseController
         }
         // Username selalu divalidasi; password hanya wajib bila ingin diganti
         // (kolom password dikosongkan = hanya ganti username)
-        $wantPassword = trim((string) $this->request->input('new')) !== ''
-            || trim((string) $this->request->input('new_confirm')) !== ''
-            || trim((string) $this->request->input('old')) !== '';
+        $wantPassword = trim(static::strVal($this->request->input('new'))) !== ''
+            || trim(static::strVal($this->request->input('new_confirm'))) !== ''
+            || trim(static::strVal($this->request->input('old'))) !== '';
         $rules = [
             'username' => 'required|string|min:4|max:30|regex:/^[A-Za-z0-9_.-]+$/',
         ];
@@ -426,10 +426,10 @@ class UseradminController extends BaseController
             ]);
         }
 
-        $id = (int) $this->request->input('id');
+        $id = static::intVal($this->request->input('id'));
         $old = $this->request->input('old');
         $new = $this->request->input('new');
-        $newUsername = trim((string) $this->request->input('username'));
+        $newUsername = trim(static::strVal($this->request->input('username')));
 
         // Non-admin hanya boleh mengganti password akunnya sendiri
         if (! $this->isAdmin() && $id !== (int) $this->getUserId()) {
@@ -444,18 +444,18 @@ class UseradminController extends BaseController
         // Verifikasi password lama dilakukan SEBELUM ada tulis-menulis.
         // Urutan lama (ganti password, lalu validasi rename) meninggalkan akun
         // dengan password baru ketika rename ditolak.
-        if ($wantPassword && ! Hash::check((string) $old, (string) $user->password)) {
+        if ($wantPassword && ! Hash::check(static::strVal($old), static::strVal($user->password))) {
             return $this->response->json(['status' => false, 'msg' => 'Password lama salah.']);
         }
 
         $msg = $wantPassword ? 'Password berhasil diubah' : 'Username berhasil diperbarui';
         $renamed = false;
         // Ganti username bila diubah (form menyediakan field username)
-        if ($newUsername !== '' && strcasecmp($newUsername, (string) $user->username) !== 0) {
+        if ($newUsername !== '' && strcasecmp($newUsername, static::strVal($user->username)) !== 0) {
             // users + baris master tersambung dalam satu transaksi: join
             // roster memakai username, rename separuh jalan membuat guru/siswa
             // kehilangan akunnya dan "aktifkan" lalu membuat akun kedua.
-            $hasilRename = $this->authRenameUser((int) $user->id, $newUsername);
+            $hasilRename = $this->authRenameUser(static::intVal($user->id), $newUsername);
             if (! $hasilRename['status']) {
                 return $this->response->json(['status' => false, 'msg' => $hasilRename['message']]);
             }
@@ -465,8 +465,8 @@ class UseradminController extends BaseController
             }
         }
 
-        $usernameLogin = $renamed ? $newUsername : (string) $user->username;
-        if ($wantPassword && ! $this->authChangePassword($usernameLogin, (string) $old, (string) $new)) {
+        $usernameLogin = $renamed ? $newUsername : static::strVal($user->username);
+        if ($wantPassword && ! $this->authChangePassword($usernameLogin, static::strVal($old), static::strVal($new))) {
             return $this->response->json([
                 'status' => false,
                 'msg' => $renamed

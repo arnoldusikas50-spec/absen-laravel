@@ -471,14 +471,14 @@ class OpenWAService
         if ($name !== '') {
             foreach ($sessions as $s) {
                 if (($s['name'] ?? '') === $name && ($s['status'] ?? '') === 'ready') {
-                    return $this->cacheSet((string) $s['id']);
+                    return $this->cacheSet(is_scalar($s['id'] ?? null) ? (string) $s['id'] : '');
                 }
             }
         }
 
         foreach ($sessions as $s) {
             if (($s['status'] ?? '') === 'ready' && ! empty($s['id'])) {
-                return $this->cacheSet((string) $s['id']);
+                return $this->cacheSet(is_scalar($s['id']) ? (string) $s['id'] : '');
             }
         }
 
@@ -515,7 +515,12 @@ class OpenWAService
         }
 
         // OpenWA tidak memakai envelope; list route mengembalikan array polos.
-        return is_array($res['body']) ? $res['body'] : [];
+        $bodyList = $res['body'];
+        if (! is_array($bodyList)) {
+            return [];
+        }
+
+        return array_values(array_filter($bodyList, static fn ($s): bool => is_array($s)));
     }
 
     /**
@@ -547,12 +552,12 @@ class OpenWAService
         }
 
         $out['sessions'] = array_map(static fn ($s) => [
-            'id' => (string) ($s['id'] ?? ''),
-            'name' => (string) ($s['name'] ?? ''),
-            'status' => (string) ($s['status'] ?? ''),
-            'phone' => (string) ($s['phone'] ?? ''),
-            'push_name' => (string) ($s['pushName'] ?? ''),
-            'last_error' => (string) ($s['lastError'] ?? ''),
+            'id' => is_scalar($s['id'] ?? null) ? (string) $s['id'] : '',
+            'name' => is_scalar($s['name'] ?? null) ? (string) $s['name'] : '',
+            'status' => is_scalar($s['status'] ?? null) ? (string) $s['status'] : '',
+            'phone' => is_scalar($s['phone'] ?? null) ? (string) $s['phone'] : '',
+            'push_name' => is_scalar($s['pushName'] ?? null) ? (string) $s['pushName'] : '',
+            'last_error' => is_scalar($s['lastError'] ?? null) ? (string) $s['lastError'] : '',
             'restriction' => $s['restriction'] ?? null,
         ], $sessions);
 
@@ -628,14 +633,15 @@ class OpenWAService
         // bisa object pada framework lain — normalkan ke teks tunggal.
         $message = is_array($body) ? ($body['message'] ?? '') : '';
         if (is_array($message)) {
-            $message = implode('; ', array_map('strval', $message));
+            $message = implode('; ', array_map(static fn ($v): string => is_scalar($v) ? (string) $v : '', $message));
         }
-        $message = trim((string) $message);
-        $detail = $message !== '' ? $message : ($body['error'] ?? '');
+        $message = trim(is_scalar($message) ? (string) $message : '');
+        $detail = $message !== '' ? $message : (is_array($body) ? ($body['error'] ?? '') : '');
 
         if (is_object($detail) || is_array($detail)) {
             $detail = json_encode($detail);
         }
+        $detail = is_scalar($detail) ? (string) $detail : '';
 
         return match ($code) {
             401 => 'API Key ditolak OpenWA. Salin ulang kunci dari dashboard OpenWA atau file data/.api-key.',

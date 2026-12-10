@@ -39,7 +39,7 @@ trait KepsekAccessHelpers
                     ->select('tugas_tambahan')
                     ->where('id', $userId)
                     ->first();
-                if ($row && isset($row->tugas_tambahan) && strtolower(trim((string) $row->tugas_tambahan)) === 'kepala sekolah') {
+                if ($row && isset($row->tugas_tambahan) && strtolower(trim(static::strVal($row->tugas_tambahan))) === 'kepala sekolah') {
                     return true;
                 }
             }
@@ -52,7 +52,7 @@ trait KepsekAccessHelpers
                     ->select('tugas_tambahan')
                     ->where('id_user', $userId)
                     ->first();
-                if ($row && isset($row->tugas_tambahan) && strtolower(trim((string) $row->tugas_tambahan)) === 'kepala sekolah') {
+                if ($row && isset($row->tugas_tambahan) && strtolower(trim(static::strVal($row->tugas_tambahan))) === 'kepala sekolah') {
                     return true;
                 }
             }
@@ -67,7 +67,7 @@ trait KepsekAccessHelpers
                     ->leftJoin('level_guru as lg', 'lg.id_level', '=', 'jg.id_jabatan')
                     ->where('a.id_user', $userId)
                     ->first();
-                $jabatan = strtolower(trim((string) ($row->jabatan ?? '')));
+                $jabatan = strtolower(trim(static::strVal($row->jabatan ?? '')));
                 if ($jabatan !== '' && (str_contains($jabatan, 'kepala sekolah') || str_contains($jabatan, 'kepsek'))) {
                     return true;
                 }
@@ -78,10 +78,10 @@ trait KepsekAccessHelpers
         try {
             $dashboardModel = new DashboardModel;
             $globalSetting = $this->getSettingRow();
-            $kepsekNama = strtolower(trim((string) ($globalSetting->kepsek ?? '')));
+            $kepsekNama = strtolower(trim(static::strVal($globalSetting->kepsek ?? '')));
             if ($kepsekNama !== '' && Schema::hasTable('master_guru')) {
                 $guru = $db->table('master_guru')->select('nama_guru')->where('id_user', $userId)->first();
-                $namaGuru = strtolower(trim((string) ($guru->nama_guru ?? '')));
+                $namaGuru = strtolower(trim(static::strVal($guru->nama_guru ?? '')));
                 if ($namaGuru !== '' && $namaGuru === $kepsekNama) {
                     return true;
                 }

@@ -94,9 +94,9 @@ class KartuSiswaController extends BaseController
         try {
             $db = DB::connection();
             $guru = $db->table('master_guru')
-                ->select('id_guru')->where('id_user', (int) $user->id)
+                ->select('id_guru')->where('id_user', static::intVal($user->id))
                 ->get()->map(fn ($r) => (array) $r)->first();
-            $idGuru = (int) ($guru['id_guru'] ?? 0);
+            $idGuru = static::intVal($guru['id_guru'] ?? 0);
             if ($idGuru <= 0) {
                 return [];
             }
@@ -108,13 +108,13 @@ class KartuSiswaController extends BaseController
             if (Schema::hasTable('master_kelas') && Schema::hasColumn('master_kelas', 'guru_id')) {
                 $q = $db->table('master_kelas')->select('id_kelas')->where('guru_id', $idGuru);
                 if ($tp && Schema::hasColumn('master_kelas', 'id_tp')) {
-                    $q->where('id_tp', (int) $tp->id_tp);
+                    $q->where('id_tp', static::intVal($tp->id_tp));
                 }
                 if ($smt && Schema::hasColumn('master_kelas', 'id_smt')) {
-                    $q->where('id_smt', (int) $smt->id_smt);
+                    $q->where('id_smt', static::intVal($smt->id_smt));
                 }
                 foreach ($q->get()->map(fn ($r) => (array) $r)->all() as $r) {
-                    $ids[] = (int) $r['id_kelas'];
+                    $ids[] = static::intVal($r['id_kelas']);
                 }
             }
 
@@ -123,13 +123,13 @@ class KartuSiswaController extends BaseController
                 $q = $db->table('jabatan_guru')->select('id_kelas')
                     ->where('id_guru', $idGuru)->where('id_jabatan', 4);
                 if ($tp && Schema::hasColumn('jabatan_guru', 'id_tp')) {
-                    $q->where('id_tp', (int) $tp->id_tp);
+                    $q->where('id_tp', static::intVal($tp->id_tp));
                 }
                 if ($smt && Schema::hasColumn('jabatan_guru', 'id_smt')) {
-                    $q->where('id_smt', (int) $smt->id_smt);
+                    $q->where('id_smt', static::intVal($smt->id_smt));
                 }
                 foreach ($q->get()->map(fn ($r) => (array) $r)->all() as $r) {
-                    $ids[] = (int) $r['id_kelas'];
+                    $ids[] = static::intVal($r['id_kelas']);
                 }
             }
         } catch (\Throwable $e) {
@@ -151,8 +151,8 @@ class KartuSiswaController extends BaseController
     private function periodeKartu(): array
     {
         $tpSmt = $this->getTpSmt();
-        $idTp = (int) ($tpSmt->tp->id_tp ?? 0);
-        $idSmt = (int) ($tpSmt->smt->id_smt ?? 0);
+        $idTp = static::intVal($tpSmt->tp->id_tp ?? 0);
+        $idSmt = static::intVal($tpSmt->smt->id_smt ?? 0);
 
         $catatan = '';
         if ($idTp <= 0 || $idSmt <= 0) {
@@ -332,13 +332,13 @@ class KartuSiswaController extends BaseController
             // Jika belum pilih kelas tapi ada kelas tersedia, default pilih kelas pertama yang berisi siswa
             if ($idKelas === 0 && ! empty($kelases)) {
                 foreach ($kelases as $k) {
-                    if ((int) ($k->jumlah_siswa ?? 0) > 0) {
-                        $idKelas = (int) $k->id_kelas;
+                    if (static::intVal($k->jumlah_siswa ?? 0) > 0) {
+                        $idKelas = static::intVal($k->id_kelas);
                         break;
                     }
                 }
                 if ($idKelas === 0) {
-                    $idKelas = (int) $kelases[0]->id_kelas;
+                    $idKelas = static::intVal($kelases[0]->id_kelas);
                 }
             }
 
@@ -556,7 +556,7 @@ class KartuSiswaController extends BaseController
         $namaKelasPilih = 'Semua Kelas';
         // Satu siswa: kelas diambil dari row-nya sendiri, jadi akurat walau
         // id_kelas tidak ikut dikirim (tanpa ini judulnya salah "Semua Kelas").
-        $namaKelasSiswa = count($siswaList) === 1 ? trim((string) ($siswaList[0]->nama_kelas ?? '')) : '';
+        $namaKelasSiswa = count($siswaList) === 1 ? trim(static::strVal($siswaList[0]->nama_kelas ?? '')) : '';
         if ($namaKelasSiswa !== '') {
             $namaKelasPilih = 'Kelas '.$namaKelasSiswa;
         } elseif ($idKelas > 0) {
@@ -704,18 +704,18 @@ class KartuSiswaController extends BaseController
      */
     public static function nomorKartuSiswa(object $row): string
     {
-        $rfid = trim((string) ($row->nomor_rfid ?? ''));
+        $rfid = trim(static::strVal($row->nomor_rfid ?? ''));
         if ($rfid !== '') {
             return $rfid;
         }
         if (! empty($row->nis)) {
-            return trim((string) $row->nis);
+            return trim(static::strVal($row->nis));
         }
         if (! empty($row->nisn)) {
-            return trim((string) $row->nisn);
+            return trim(static::strVal($row->nisn));
         }
 
-        return (string) ($row->id_siswa ?? '');
+        return static::strVal($row->id_siswa ?? '');
     }
 
     /**
@@ -725,7 +725,7 @@ class KartuSiswaController extends BaseController
     {
         $defaultAvatar = url('assets/img/siswa.png');
 
-        if (! empty($foto) && ! in_array(strtolower(trim($foto)), ['siswa.png', 'default.png', 'null'], true)) {
+        if (! empty($foto) && ! in_array(strtolower(trim(static::strVal($foto))), ['siswa.png', 'default.png', 'null'], true)) {
             $cleanFoto = ltrim($foto, '/');
             if (file_exists(public_path().'/'.$cleanFoto)) {
                 return url($cleanFoto);
@@ -742,7 +742,7 @@ class KartuSiswaController extends BaseController
         }
 
         if (! empty($nis)) {
-            $cleanNis = trim($nis);
+            $cleanNis = trim(static::strVal($nis));
             if (file_exists(public_path().'/'.'uploads/foto_siswa/_'.$cleanNis.'.png')) {
                 return url('uploads/foto_siswa/_'.$cleanNis.'.png');
             }
@@ -794,7 +794,7 @@ class KartuSiswaController extends BaseController
             return null;
         }
 
-        $clean = ltrim(str_replace('\\', '/', (string) $setting->stampel), '/');
+        $clean = ltrim(str_replace('\\', '/', static::strVal($setting->stampel)), '/');
         if (strpos($clean, '..') !== false) {
             return null;
         }
@@ -840,7 +840,7 @@ class KartuSiswaController extends BaseController
         $bgDepan = self::resolveKartuBgUrl($setting, 'kartu_bg_depan');
         $bgBelakang = self::resolveKartuBgUrl($setting, 'kartu_bg_belakang');
 
-        $template = strtolower(trim((string) ($param ?? 'vektor')));
+        $template = strtolower(trim(static::strVal($param ?? 'vektor')));
         if (! in_array($template, ['vektor', 'png'], true)) {
             $template = 'vektor';
         }

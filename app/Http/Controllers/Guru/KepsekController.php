@@ -61,7 +61,7 @@ class KepsekController extends BaseController
     {
         $approver = (int) (auth()->id() ?? 0);
 
-        return $approver > 0 && (int) ($row->user_id ?? 0) === $approver;
+        return $approver > 0 && is_object($row) && static::intVal($row->user_id ?? 0) === $approver;
     }
 
     /**
@@ -75,14 +75,14 @@ class KepsekController extends BaseController
             if ($val instanceof \DateTimeInterface) {
                 return $val->format('Y-m-d');
             }
-            if (is_int($val) || (is_string($val) && ctype_digit(trim($val)))) {
-                return date('Y-m-d', (int) $val);
+            if (is_int($val) || (is_string($val) && ctype_digit(trim(static::strVal($val))))) {
+                return date('Y-m-d', static::intVal($val));
             }
-            $s = trim((string) ($val !== null && $val !== '' ? $val : $fallback));
+            $s = trim(static::strVal($val !== null && $val !== '' ? $val : $fallback));
             if ($s !== '' && preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $s, $m) === 1) {
                 return "{$m[1]}-{$m[2]}-{$m[3]}";
             }
-            $ts = $s !== '' ? strtotime($s) : false;
+            $ts = $s !== '' ? strtotime(static::strVal($s)) : false;
             if ($ts !== false) {
                 return date('Y-m-d', $ts);
             }
@@ -96,7 +96,7 @@ class KepsekController extends BaseController
     private function tglIzinLabel(mixed $val, string $fallback = ''): string
     {
         $ymd = $this->tglIzinYmd($val, $fallback);
-        $ts = strtotime($ymd);
+        $ts = strtotime(static::strVal($ymd));
 
         return $ts !== false ? date('d/m/Y', $ts) : $ymd;
     }
@@ -111,7 +111,7 @@ class KepsekController extends BaseController
         $ymd = $this->tglIzinYmd($val, $fallback);
         $parts = explode('-', $ymd);
 
-        return [(int) $parts[0], (int) ($parts[1] ?? date('n'))];
+        return [static::intVal($parts[0]), (int) ($parts[1] ?? date('n'))];
     }
 
     public function kepsekDinasPage(): mixed
@@ -121,16 +121,11 @@ class KepsekController extends BaseController
             return $guard;
         }
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         $pending = [];
         try {
-            if ($db && Schema::hasTable('absensi_harian')) {
+            if (Schema::hasTable('absensi_harian')) {
                 $builder = $db->table('absensi_harian as a')
                     ->select('a.*')
                     ->orderBy('a.created_at', 'desc')
@@ -169,14 +164,9 @@ class KepsekController extends BaseController
             return $this->respond(false, 'Status sudah diproses sebelumnya');
         }
 
-        $catatan = (string) ($this->request->input('catatan') ?? '');
+        $catatan = static::strVal($this->request->input('catatan') ?? '');
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         if ($this->adalahPemohon($attendance)) {
             return $this->respond(false, 'Anda tidak dapat menyetujui pengajuan Anda sendiri', null, null, 403);
@@ -184,7 +174,7 @@ class KepsekController extends BaseController
 
         $absenSettingModel = new AttendanceSettingModel;
         $setting = $absenSettingModel->first();
-        $pointHadir = (int) ($setting->point_hadir ?? 10);
+        $pointHadir = static::intVal($setting->point_hadir ?? 10);
 
         $data = [
             'status_masuk' => 'DINAS_APPROVED',
@@ -195,7 +185,7 @@ class KepsekController extends BaseController
             'telat_menit' => 0,
             'pulang_cepat_menit' => 0,
         ];
-        if ($db && Schema::hasTable('absensi_harian')) {
+        if (Schema::hasTable('absensi_harian')) {
             if (Schema::hasColumn('absensi_harian', 'verifikasi_catatan')) {
                 $data['verifikasi_catatan'] = $catatan;
             }
@@ -220,10 +210,10 @@ class KepsekController extends BaseController
         // Jalur admin mencatat keputusan dinas di audit log; jalur kepsek
         // sebelumnya diam total, padahal yang menyetujui di sini kepsek.
         try {
-            (new AuditLogModel)->log('absensi_harian', (int) $id, 'KEPSEK_APPROVE_DINAS',
-                (int) ($attendance->user_id ?? 0), (int) (auth()->id() ?? 0),
-                ['status_masuk' => (string) ($attendance->status_masuk ?? '')],
-                ['status_masuk' => 'DINAS_APPROVED', 'catatan' => (string) $catatan],
+            (new AuditLogModel)->log('absensi_harian', static::intVal($id), 'KEPSEK_APPROVE_DINAS',
+                static::intVal($attendance->user_id ?? 0), (int) (auth()->id() ?? 0),
+                ['status_masuk' => static::strVal($attendance->status_masuk ?? '')],
+                ['status_masuk' => 'DINAS_APPROVED', 'catatan' => static::strVal($catatan)],
                 'Dinas disetujui kepsek');
         } catch (\Throwable $ex) {
             Log::error('Audit kepsekApproveDinas gagal: '.$ex->getMessage());
@@ -232,19 +222,17 @@ class KepsekController extends BaseController
         // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
         try {
             $tglDinas = $attendance->tgl ?? date('Y-m-d');
-            $blnDinas = (int) date('n', (strtotime($tglDinas) ?: time()));
-            $thnDinas = (int) date('Y', (strtotime($tglDinas) ?: time()));
+            $blnDinas = (int) date('n', (strtotime(static::strVal($tglDinas)) ?: time()));
+            $thnDinas = (int) date('Y', (strtotime(static::strVal($tglDinas)) ?: time()));
             $penaltySvc = new AttendancePenaltyService;
-            $penaltySvc->syncSuratTeguranOnAttendanceChange((int) ($attendance->user_id ?? 0), $blnDinas, $thnDinas, $setting);
+            $penaltySvc->syncSuratTeguranOnAttendanceChange(static::intVal($attendance->user_id ?? 0), $blnDinas, $thnDinas, $setting);
         } catch (\Throwable $ex) {
         }
 
         // Kabari guru + grup (best-effort, setelah penyimpanan selesai).
         try {
-            $dinasUserId = (int) ($attendance->user_id ?? 0);
-            $guruRow = $db
-                ? $db->table('master_guru')->select('nama_guru')->where('id_user', $dinasUserId)->first()
-                : null;
+            $dinasUserId = static::intVal($attendance->user_id ?? 0);
+            $guruRow = $db->table('master_guru')->select('nama_guru')->where('id_user', $dinasUserId)->first();
             (new NotificationService)->notifyDinasApproved(
                 $guruRow->nama_guru ?? 'Guru',
                 (string) ($attendance->tgl ?? date('Y-m-d')),
@@ -273,14 +261,9 @@ class KepsekController extends BaseController
             return $this->respond(false, 'Status sudah diproses sebelumnya');
         }
 
-        $catatan = (string) ($this->request->input('catatan') ?? '');
+        $catatan = static::strVal($this->request->input('catatan') ?? '');
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         if ($this->adalahPemohon($attendance)) {
             return $this->respond(false, 'Anda tidak dapat menolak pengajuan Anda sendiri', null, null, 403);
@@ -295,7 +278,7 @@ class KepsekController extends BaseController
             'telat_menit' => 0,
             'pulang_cepat_menit' => 0,
         ];
-        if ($db && Schema::hasTable('absensi_harian')) {
+        if (Schema::hasTable('absensi_harian')) {
             if (Schema::hasColumn('absensi_harian', 'verifikasi_catatan')) {
                 $data['verifikasi_catatan'] = $catatan;
             }
@@ -318,10 +301,10 @@ class KepsekController extends BaseController
         (new PoinHistoryModel)->syncAttendancePoint($id);
 
         try {
-            (new AuditLogModel)->log('absensi_harian', (int) $id, 'KEPSEK_REJECT_DINAS',
-                (int) ($attendance->user_id ?? 0), (int) (auth()->id() ?? 0),
-                ['status_masuk' => (string) ($attendance->status_masuk ?? '')],
-                ['status_masuk' => 'DINAS_REJECTED', 'catatan' => (string) $catatan],
+            (new AuditLogModel)->log('absensi_harian', static::intVal($id), 'KEPSEK_REJECT_DINAS',
+                static::intVal($attendance->user_id ?? 0), (int) (auth()->id() ?? 0),
+                ['status_masuk' => static::strVal($attendance->status_masuk ?? '')],
+                ['status_masuk' => 'DINAS_REJECTED', 'catatan' => static::strVal($catatan)],
                 'Dinas ditolak kepsek');
         } catch (\Throwable $ex) {
             Log::error('Audit kepsekRejectDinas gagal: '.$ex->getMessage());
@@ -330,10 +313,8 @@ class KepsekController extends BaseController
         // Kabari guru + grup (best-effort). Sama seperti versi admin, alasan
         // penolakan ikut dikirim agar guru tahu dasar keputusannya.
         try {
-            $dinasUserId = (int) ($attendance->user_id ?? 0);
-            $guruRow = $db
-                ? $db->table('master_guru')->select('nama_guru')->where('id_user', $dinasUserId)->first()
-                : null;
+            $dinasUserId = static::intVal($attendance->user_id ?? 0);
+            $guruRow = $db->table('master_guru')->select('nama_guru')->where('id_user', $dinasUserId)->first();
             (new NotificationService)->notifyDinasRejected(
                 $guruRow->nama_guru ?? 'Guru',
                 (string) ($attendance->tgl ?? date('Y-m-d')),
@@ -354,16 +335,11 @@ class KepsekController extends BaseController
             return $guard;
         }
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         $permits = [];
         try {
-            if ($db && Schema::hasTable('absensi_izin')) {
+            if (Schema::hasTable('absensi_izin')) {
                 $builder = $db->table('absensi_izin as i')
                     ->select('i.*')
                     ->orderBy('i.created_at', 'desc')
@@ -397,21 +373,16 @@ class KepsekController extends BaseController
             return $this->respond(false, 'Status sudah diproses sebelumnya');
         }
 
-        $catatan = (string) ($this->request->input('catatan') ?? '');
+        $catatan = static::strVal($this->request->input('catatan') ?? '');
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         if ($this->adalahPemohon($permit)) {
             return $this->respond(false, 'Anda tidak dapat menyetujui pengajuan Anda sendiri', null, null, 403);
         }
 
         $update = ['status' => 'approved'];
-        if ($db && Schema::hasTable('absensi_izin')) {
+        if (Schema::hasTable('absensi_izin')) {
             if (Schema::hasColumn('absensi_izin', 'verifikasi_catatan')) {
                 $update['verifikasi_catatan'] = $catatan;
             }
@@ -423,13 +394,13 @@ class KepsekController extends BaseController
             }
         }
 
-        if ($db && Schema::hasTable('absensi_harian')) {
-            $start = strtotime((string) $permit->tgl_mulai) ?: time();
-            $end = strtotime((string) $permit->tgl_selesai) ?: time();
+        if (Schema::hasTable('absensi_harian')) {
+            $start = strtotime(static::strVal($permit->tgl_mulai)) ?: time();
+            $end = strtotime(static::strVal($permit->tgl_selesai)) ?: time();
 
             // Samakan enum dengan Admin\PresensiAdmin::approvePermit ('IJIN', bukan 'IZIN')
             $statusMasuk = 'IJIN';
-            $jenisLower = strtolower(trim((string) ($permit->jenis ?? '')));
+            $jenisLower = strtolower(trim(static::strVal($permit->jenis ?? '')));
             if ($jenisLower === 'sakit') {
                 $statusMasuk = 'SAKIT';
             } elseif ($jenisLower === 'cuti') {
@@ -444,11 +415,11 @@ class KepsekController extends BaseController
             if ($statusMasuk === 'DINAS_APPROVED') {
                 $point = (int) ($globalSetting->point_hadir_ontime ?? $globalSetting->point_hadir ?? 10);
             } elseif ($statusMasuk === 'SAKIT') {
-                $point = (int) ($globalSetting->point_sakit ?? 0);
+                $point = static::intVal($globalSetting->point_sakit ?? 0);
             } elseif ($statusMasuk === 'IJIN') {
-                $point = (int) ($globalSetting->point_izin ?? 0);
+                $point = static::intVal($globalSetting->point_izin ?? 0);
             } elseif ($statusMasuk === 'CUTI') {
-                $point = (int) ($globalSetting->point_cuti ?? 0);
+                $point = static::intVal($globalSetting->point_cuti ?? 0);
             }
 
             $hasKeterangan = Schema::hasColumn('absensi_harian', 'keterangan');
@@ -505,7 +476,7 @@ class KepsekController extends BaseController
 
                     $tambahan = [];
                     if ($punyaIzinId) {
-                        $tambahan['izin_id'] = (int) $id;
+                        $tambahan['izin_id'] = static::intVal($id);
                     }
 
                     if ($exist) {
@@ -520,7 +491,7 @@ class KepsekController extends BaseController
                             'updated_at' => date('Y-m-d H:i:s'),
                         ] + $tambahan;
                         if ($hasKeterangan) {
-                            $updateAbsen['keterangan'] = (string) ($permit->keterangan ?? '');
+                            $updateAbsen['keterangan'] = static::strVal($permit->keterangan ?? '');
                         }
                         if ($isAbsenNetral) {
                             $updateAbsen['jam_masuk'] = null;
@@ -530,8 +501,8 @@ class KepsekController extends BaseController
                         (new PoinHistoryModel)->syncAttendancePoint($exist->id);
                     } else {
                         $insert = [
-                            'user_id' => (int) $permit->user_id,
-                            'id_guru' => (int) ($permit->id_guru ?? 0),
+                            'user_id' => static::intVal($permit->user_id),
+                            'id_guru' => static::intVal($permit->id_guru ?? 0),
                             'tgl' => $dateStr,
                             'jam_masuk' => null,
                             'jam_pulang' => null,
@@ -546,19 +517,19 @@ class KepsekController extends BaseController
                             'updated_at' => date('Y-m-d H:i:s'),
                         ] + $tambahan;
                         if ($hasKeterangan) {
-                            $insert['keterangan'] = (string) ($permit->keterangan ?? '');
+                            $insert['keterangan'] = static::strVal($permit->keterangan ?? '');
                         }
                         $db->table('absensi_harian')->insert($insert);
                         $newId = DB::getPdo()->lastInsertId();
-                        (new PoinHistoryModel)->syncAttendancePoint((int) $newId);
+                        (new PoinHistoryModel)->syncAttendancePoint(static::intVal($newId));
                     }
                 }
                 DB::commit();
 
                 try {
-                    (new AuditLogModel)->log('absensi_izin', (int) $id, 'KEPSEK_APPROVE',
-                        (int) ($permit->user_id ?? 0), (int) (auth()->id() ?? 0),
-                        ['status' => (string) ($permit->status ?? '')],
+                    (new AuditLogModel)->log('absensi_izin', static::intVal($id), 'KEPSEK_APPROVE',
+                        static::intVal($permit->user_id ?? 0), (int) (auth()->id() ?? 0),
+                        ['status' => static::strVal($permit->status ?? '')],
                         [
                             'status' => 'approved',
                             'hari_dilewati' => $dilewatiKecak,
@@ -577,15 +548,15 @@ class KepsekController extends BaseController
             // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
             try {
                 $penaltySvc = new AttendancePenaltyService;
-                [$thnPermit, $blnPermit] = $this->tahunBulanIzin($start, (string) ($permit->tgl_mulai ?? ''));
-                $penaltySvc->syncSuratTeguranOnAttendanceChange((int) $permit->user_id, $blnPermit, $thnPermit, $globalSetting);
+                [$thnPermit, $blnPermit] = $this->tahunBulanIzin($start, static::strVal($permit->tgl_mulai ?? ''));
+                $penaltySvc->syncSuratTeguranOnAttendanceChange(static::intVal($permit->user_id), $blnPermit, $thnPermit, $globalSetting);
             } catch (\Throwable $ex) {
             }
         }
         // Kabari guru + grup. Best-effort, setelah transaksi selesai.
         try {
             $notif = new NotificationService;
-            $permitUserId = (int) ($permit->user_id ?? 0);
+            $permitUserId = static::intVal($permit->user_id ?? 0);
             $guruRow = $db->table('master_guru')->select('nama_guru')
                 ->where('id_user', $permitUserId)->first();
             $namaGuru = $guruRow->nama_guru ?? 'Guru';
@@ -595,9 +566,9 @@ class KepsekController extends BaseController
             // TypeError untuk DateTime — pernah tercatat di log).
             $notif->notifyPermitApproved(
                 $namaGuru,
-                (string) ($permit->jenis ?? ''),
-                $this->tglIzinLabel($start ?? null, (string) ($permit->tgl_mulai ?? '')),
-                $this->tglIzinLabel($end ?? null, (string) ($permit->tgl_selesai ?? '')),
+                static::strVal($permit->jenis ?? ''),
+                $this->tglIzinLabel($start ?? null, static::strVal($permit->tgl_mulai ?? '')),
+                $this->tglIzinLabel($end ?? null, static::strVal($permit->tgl_selesai ?? '')),
                 $permitUserId,
                 empty($dilewatiKecak)
                     ? $catatan
@@ -634,17 +605,9 @@ class KepsekController extends BaseController
             return $this->respond(false, 'Status sudah diproses sebelumnya');
         }
 
-        $catatan = (string) ($this->request->input('catatan') ?? '');
+        $catatan = static::strVal($this->request->input('catatan') ?? '');
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
-        if (! $db) {
-            return $this->respond(false, 'Koneksi database gagal', null, null, 500);
-        }
+        $db = $this->db;
 
         if ($this->adalahPemohon($permit)) {
             return $this->respond(false, 'Anda tidak dapat menolak pengajuan Anda sendiri', null, null, 403);
@@ -691,13 +654,13 @@ class KepsekController extends BaseController
 
             $setTolak = $this->settingModel->first() ?? (object) [];
             $flatAlpha = (float) ($setTolak->denda_alpha_per_hari ?? 5000);
-            $poinAlpha = abs((int) ($setTolak->point_alpa ?? 5));
+            $poinAlpha = abs(static::intVal($setTolak->point_alpa ?? 5));
             $svcTolak = new AttendancePenaltyService;
-            $mulai = strtotime((string) ($permit->tgl_mulai ?? ''));
-            $selesai = strtotime((string) ($permit->tgl_selesai ?? ''));
+            $mulai = strtotime(static::strVal($permit->tgl_mulai ?? ''));
+            $selesai = strtotime(static::strVal($permit->tgl_selesai ?? ''));
             $svcLibur = new IzinKuotaService;
-            $permitStatusTolak = $svcTolak->normalizeIzinStatus((string) ($permit->jenis ?? ''));
-            $pernahDisetujuiTolak = strtolower(trim((string) ($permit->status ?? ''))) === 'approved';
+            $permitStatusTolak = $svcTolak->normalizeIzinStatus(static::strVal($permit->jenis ?? ''));
+            $pernahDisetujuiTolak = strtolower(trim(static::strVal($permit->status ?? ''))) === 'approved';
             $blnSentuh = [];
             if ($pernahDisetujuiTolak && $mulai && $selesai && $mulai <= $selesai) {
                 for ($i = $mulai; $i <= $selesai; $i = strtotime('+1 day', $i)) {
@@ -710,38 +673,38 @@ class KepsekController extends BaseController
                     if (! $baris) {
                         continue;
                     }
-                    $st = strtoupper((string) ($baris->status_masuk ?? ''));
+                    $st = strtoupper(static::strVal($baris->status_masuk ?? ''));
                     if (! in_array($st, ['IJIN', 'IZIN', 'SAKIT', 'CUTI', 'DINAS_APPROVED', 'DINAS'], true) && strpos($st, 'DINAS') !== 0) {
                         continue;
                     }
                     // Hanya baris milik pengajuan ini yang jadi ALPHA —
                     // lihat catatan pada Admin\PresensiAdmin::rejectPermit.
-                    if (! AttendanceModel::apakahMilikIzin($baris, (int) $id, $permitStatusTolak)) {
+                    if (! AttendanceModel::apakahMilikIzin($baris, static::intVal($id), $permitStatusTolak)) {
                         continue;
                     }
-                    $cap = $svcTolak->applyMonthlyCap((int) $permit->user_id, $tglStr, $flatAlpha, $setTolak, (int) $baris->id, true);
+                    $cap = $svcTolak->applyMonthlyCap(static::intVal($permit->user_id), $tglStr, $flatAlpha, $setTolak, static::intVal($baris->id), true);
                     $db->table('absensi_harian')->where('id', $baris->id)->update([
                         'status_masuk' => 'ALPHA',
                         'status_pulang' => 'ALPHA',
                         'points' => -$poinAlpha,
-                        'denda' => (float) $cap['total'],
-                        'keterangan_denda' => 'Alpa (Rp '.number_format($flatAlpha, 0, ',', '.').')'.($cap['capped'] ? ' (dibatasi cap bulanan Rp '.number_format((float) $cap['total'], 0, ',', '.').')' : ''),
+                        'denda' => static::floatVal($cap['total']),
+                        'keterangan_denda' => 'Alpa (Rp '.number_format($flatAlpha, 0, ',', '.').')'.($cap['capped'] ? ' (dibatasi cap bulanan Rp '.number_format(static::floatVal($cap['total']), 0, ',', '.').')' : ''),
                         'keterangan' => 'Ditolak: '.$catatan,
                         'updated_at' => date('Y-m-d H:i:s'),
                     ]);
                     (new PoinHistoryModel)->syncAttendancePoint($baris->id);
-                    $blnSentuh[substr($tglStr, 0, 7)] = true;
+                    $blnSentuh[substr(static::strVal($tglStr), 0, 7)] = true;
                 }
             }
             DB::commit();
 
             try {
-                (new AuditLogModel)->log('absensi_izin', (int) $id, 'KEPSEK_REJECT',
-                    (int) ($permit->user_id ?? 0), (int) (auth()->id() ?? 0),
-                    ['status' => (string) ($permit->status ?? '')],
+                (new AuditLogModel)->log('absensi_izin', static::intVal($id), 'KEPSEK_REJECT',
+                    static::intVal($permit->user_id ?? 0), (int) (auth()->id() ?? 0),
+                    ['status' => static::strVal($permit->status ?? '')],
                     [
                         'status' => 'rejected',
-                        'alasan' => (string) $catatan,
+                        'alasan' => static::strVal($catatan),
                         'bulan_terpengaruh' => array_keys($blnSentuh),
                     ],
                     'Izin ditolak kepsek: '.$permit->jenis);
@@ -752,7 +715,7 @@ class KepsekController extends BaseController
             foreach (array_keys($blnSentuh) as $ym) {
                 try {
                     [$thS, $blS] = array_map('intval', explode('-', $ym));
-                    $svcTolak->syncSuratTeguranOnAttendanceChange((int) $permit->user_id, $blS, $thS, $setTolak);
+                    $svcTolak->syncSuratTeguranOnAttendanceChange(static::intVal($permit->user_id), $blS, $thS, $setTolak);
                 } catch (\Throwable $ex2) {
                 }
             }
@@ -769,13 +732,13 @@ class KepsekController extends BaseController
         // Kabari guru + grup. Best-effort, tidak boleh menggagalkan penolakan.
         try {
             $notif = new NotificationService;
-            $permitUserId = (int) ($permit->user_id ?? 0);
+            $permitUserId = static::intVal($permit->user_id ?? 0);
             $guruRow = $db->table('master_guru')->select('nama_guru')
                 ->where('id_user', $permitUserId)->first();
             $namaGuru = $guruRow->nama_guru ?? 'Guru';
             $notif->notifyPermitRejected(
                 $namaGuru,
-                (string) ($permit->jenis ?? ''),
+                static::strVal($permit->jenis ?? ''),
                 $permitUserId,
                 $catatan
             );
@@ -796,16 +759,11 @@ class KepsekController extends BaseController
         $bulan = (int) ($this->request->query('bulan') ?? date('n'));
         $tahun = (int) ($this->request->query('tahun') ?? date('Y'));
 
-        $db = null;
-        try {
-            $db = DB::connection();
-        } catch (\Throwable $e) {
-            $db = null;
-        }
+        $db = $this->db;
 
         $letters = [];
         try {
-            if ($db && Schema::hasTable('absensi_surat_teguran')) {
+            if (Schema::hasTable('absensi_surat_teguran')) {
                 $builder = $db->table('absensi_surat_teguran as a')
                     ->select('a.*')
                     ->orderBy('a.created_at', 'desc')
@@ -867,21 +825,21 @@ class KepsekController extends BaseController
         }
 
         // Gunakan snapshot jumlah_alpha dari database agar dokumen arsip konsisten
-        $jumlahAlpha = (int) ($letter->jumlah_alpha ?? 0);
+        $jumlahAlpha = static::intVal($letter->jumlah_alpha ?? 0);
         if ($jumlahAlpha <= 0) {
             try {
-                $letterUserId = (int) ($letter->id_user ?? 0);
+                $letterUserId = static::intVal($letter->id_user ?? 0);
                 if ($letterUserId <= 0 && ! empty($letter->id_guru) && Schema::hasTable('master_guru')) {
                     $grow = $db->table('master_guru')->where('id_guru', $letter->id_guru)->first();
                     if ($grow && ! empty($grow->id_user)) {
-                        $letterUserId = (int) $grow->id_user;
+                        $letterUserId = static::intVal($grow->id_user);
                     }
                 }
                 if ($letterUserId > 0) {
                     $calcAlpha = $this->alphaForLetterPeriod(
                         $letterUserId, (int) ($letter->bulan ?? date('n')), (int) ($letter->tahun ?? date('Y')), $setting
                     );
-                    $jumlahAlpha = max((int) ($letter->level ?? 0), $calcAlpha);
+                    $jumlahAlpha = max(static::intVal($letter->level ?? 0), $calcAlpha);
                 } else {
                     $jumlahAlpha = (int) ($letter->level ?? 3);
                 }
@@ -891,16 +849,16 @@ class KepsekController extends BaseController
             }
         }
 
-        $teguranText = SuratTeguranLevel::label((int) ($letter->level ?? 0));
+        $teguranText = SuratTeguranLevel::label(static::intVal($letter->level ?? 0));
 
         // Rincian tanggal alpha untuk kalimat rincian di badan surat.
         $alphaDates = [];
         try {
-            $uidSurat = (int) ($letter->id_user ?? 0);
+            $uidSurat = static::intVal($letter->id_user ?? 0);
             if ($uidSurat <= 0 && ! empty($letter->id_guru) && Schema::hasTable('master_guru')) {
                 $grow2 = $db->table('master_guru')->where('id_guru', $letter->id_guru)->first();
                 if ($grow2 && ! empty($grow2->id_user)) {
-                    $uidSurat = (int) $grow2->id_user;
+                    $uidSurat = static::intVal($grow2->id_user);
                 }
             }
             if ($uidSurat > 0) {
@@ -912,16 +870,16 @@ class KepsekController extends BaseController
             Log::error('kepsekDownloadTeguran alpha dates gagal: '.$e->getMessage());
         }
 
-        $logoBase64 = CetakGambar::dataUri($setting->logo_kiri ?? null);
-        $kopBase64 = CetakGambar::dataUri($setting->kopsekolah ?? null);
+        $logoBase64 = CetakGambar::dataUri(is_scalar($setting->logo_kiri ?? null) ? (string) $setting->logo_kiri : null);
+        $kopBase64 = CetakGambar::dataUri(is_scalar($setting->kopsekolah ?? null) ? (string) $setting->kopsekolah : null);
 
         $nomorSurat = SuratNomor::build(
-            (int) ($letter->nomor_urut ?? 0),
+            static::intVal($letter->nomor_urut ?? 0),
             (int) ($letter->bulan ?? date('n')),
             (int) ($letter->tahun ?? date('Y')),
             $setting,
-            (int) ($letter->level ?? 0),
-            $letter->created_at ? date('d-m-Y', strtotime($letter->created_at)) : null
+            static::intVal($letter->level ?? 0),
+            $letter->created_at ? date('d-m-Y', (strtotime(static::strVal($letter->created_at)) ?: time())) : null
         );
 
         $viewData = [
@@ -938,7 +896,7 @@ class KepsekController extends BaseController
             'periode_bulan' => (int) ($letter->bulan ?? date('n')),
             'periode_tahun' => (int) ($letter->tahun ?? date('Y')),
             // Tanggal surat = tanggal terbit arsip, bukan tanggal cetak.
-            'tanggal_terbit' => ! empty($letter->created_at) ? (string) $letter->created_at : null,
+            'tanggal_terbit' => ! empty($letter->created_at) ? static::strVal($letter->created_at) : null,
             // Daftar tanggal alpha periode surat untuk rincian di badan surat.
             'alpha_dates' => $alphaDates,
         ];

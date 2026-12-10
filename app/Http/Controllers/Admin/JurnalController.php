@@ -91,8 +91,8 @@ class JurnalController extends BaseController
         $guruMengajar = [];
         $kelasTercakup = [];
         foreach ($jurnals as $j) {
-            $guruMengajar[(int) ($j->id_guru ?? 0)] = true;
-            $kelasTercakup[(int) ($j->id_kelas ?? 0)] = true;
+            $guruMengajar[static::intVal($j->id_guru ?? 0)] = true;
+            $kelasTercakup[static::intVal($j->id_kelas ?? 0)] = true;
         }
         $totalSesi = count($jurnals);
         $totalGuruMengajar = count($guruMengajar);
@@ -104,14 +104,14 @@ class JurnalController extends BaseController
         $mulai = $modeBulanan
             ? sprintf('%04d-%02d-01', $p['tahun'], $p['bulan'])
             : $p['tanggal'];
-        $selesai = $modeBulanan ? date('Y-m-t', (strtotime($mulai) ?: time())) : $p['tanggal'];
+        $selesai = $modeBulanan ? date('Y-m-t', (strtotime(static::strVal($mulai)) ?: time())) : $p['tanggal'];
         $presensiRows = $this->presensiRange($mulai, $selesai);
 
         $guruHadirMap = [];
         $guruHadirList = [];
         foreach ($presensiRows as $ph) {
-            $gid = (int) ($ph->id_guru ?? 0);
-            $tgl = (string) ($ph->tgl ?? '');
+            $gid = static::intVal($ph->id_guru ?? 0);
+            $tgl = static::strVal($ph->tgl ?? '');
             $guruHadirMap[$tgl.'|'.$gid] = $ph;
 
             if (! $modeBulanan && $this->hasCheckIn($ph) && $gid > 0 && ! isset($guruHadirList[$gid])) {
@@ -142,7 +142,7 @@ class JurnalController extends BaseController
             $scheduledSessions = $this->scheduledSessions($idTp, $idSmt, $p);
             $totalTerjadwal = count($scheduledSessions);
             foreach ($scheduledSessions as $sesi) {
-                $gid = (int) ($sesi['id_guru'] ?? 0);
+                $gid = static::intVal($sesi['id_guru'] ?? 0);
                 if ($gid > 0) {
                     $guruWajibJurnal[$gid] = true;
                 }
@@ -199,7 +199,7 @@ class JurnalController extends BaseController
                 }
             }
             usort($guruBelumJurnal, static function ($a, $b) {
-                return strcmp((string) ($a->nama_guru ?? ''), (string) ($b->nama_guru ?? ''));
+                return strcmp(static::strVal($a->nama_guru ?? ''), static::strVal($b->nama_guru ?? ''));
             });
         }
 
@@ -211,7 +211,7 @@ class JurnalController extends BaseController
                 $idTp,
                 $idSmt,
                 $mulai,
-                min(date('Y-m-t', (strtotime($mulai) ?: time())), date('Y-m-d'))
+                min(date('Y-m-t', (strtotime(static::strVal($mulai)) ?: time())), date('Y-m-d'))
             );
             $wajibBulanan = array_keys($scheduledBulan['per_guru']);
             $penulisBulanan = [];
@@ -222,7 +222,7 @@ class JurnalController extends BaseController
                 ->where('tanggal', '<=', $selesai)
                 ->groupBy('id_guru')
                 ->get() as $row) {
-                $penulisBulanan[(int) $row->id_guru] = true;
+                $penulisBulanan[static::intVal($row->id_guru)] = true;
             }
             $totalGuruWajibJurnal = count($wajibBulanan);
             $totalGuruSudahJurnal = count(array_filter(
@@ -243,7 +243,7 @@ class JurnalController extends BaseController
 
         $periodeLabel = $modeBulanan
             ? IndonesianDate::buatTanggal(date('F Y', (mktime(0, 0, 0, $p['bulan'], 1, $p['tahun']) ?: time())))
-            : IndonesianDate::buatTanggal(date('l, d F Y', (strtotime($p['tanggal']) ?: time())));
+            : IndonesianDate::buatTanggal(date('l, d F Y', (strtotime(static::strVal($p['tanggal'])) ?: time())));
 
         $data = [
             'title' => 'Monitoring Jurnal Mengajar',
@@ -314,7 +314,7 @@ class JurnalController extends BaseController
             return [];
         }
 
-        $weekday = (int) date('N', (strtotime($tanggal) ?: time()));
+        $weekday = (int) date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $db = DB::connection();
 
         $builder = $db->table('kelas_jadwal_mapel as jm')
@@ -327,10 +327,10 @@ class JurnalController extends BaseController
             ->where('jm.id_mapel', '>', 0);
 
         if (! empty($p['id_kelas'])) {
-            $builder->where('jm.id_kelas', (int) $p['id_kelas']);
+            $builder->where('jm.id_kelas', static::intVal($p['id_kelas']));
         }
         if (! empty($p['id_mapel'])) {
-            $builder->where('jm.id_mapel', (int) $p['id_mapel']);
+            $builder->where('jm.id_mapel', static::intVal($p['id_mapel']));
         }
 
         $rows = $builder->orderBy('jm.dari', 'asc')->get();
@@ -354,9 +354,9 @@ class JurnalController extends BaseController
             ->where('tanggal', $tanggal)
             ->orderBy('id_jurnal', 'asc')
             ->get() as $j) {
-            $jurnalByGuru[(int) $j->id_guru][] = $j;
+            $jurnalByGuru[static::intVal($j->id_guru)][] = $j;
             if ($kolomValidasi) {
-                $validasiByJurnal[(int) $j->id_jurnal] = strtoupper(trim((string) ($j->validasi_status ?? '')));
+                $validasiByJurnal[static::intVal($j->id_jurnal)] = strtoupper(trim(static::strVal($j->validasi_status ?? '')));
             }
         }
 
@@ -366,24 +366,24 @@ class JurnalController extends BaseController
         $namaByGuru = [];
 
         foreach ($rows as $row) {
-            $key = (int) $row->id_kelas.':'.(int) $row->id_mapel;
+            $key = static::intVal($row->id_kelas).':'.static::intVal($row->id_mapel);
             $teachers = $assignments[$key] ?? [];
 
             $base = [
-                'id_jadwal' => (int) $row->id_jadwal,
+                'id_jadwal' => static::intVal($row->id_jadwal),
                 'id_guru' => 0,
                 'nama_guru' => '',
-                'id_kelas' => (int) $row->id_kelas,
-                'nama_kelas' => (string) ($row->nama_kelas ?? ''),
-                'id_mapel' => (int) $row->id_mapel,
-                'nama_mapel' => (string) ($row->nama_mapel ?? ''),
-                'jam_ke' => (int) $row->jam_ke,
-                'dari' => substr((string) $row->dari, 0, 5),
-                'sampai' => substr((string) $row->sampai, 0, 5),
+                'id_kelas' => static::intVal($row->id_kelas),
+                'nama_kelas' => static::strVal($row->nama_kelas ?? ''),
+                'id_mapel' => static::intVal($row->id_mapel),
+                'nama_mapel' => static::strVal($row->nama_mapel ?? ''),
+                'jam_ke' => static::intVal($row->jam_ke),
+                'dari' => substr(static::strVal($row->dari), 0, 5),
+                'sampai' => substr(static::strVal($row->sampai), 0, 5),
                 'terisi' => false,
                 'id_jurnal' => 0,
                 'validasi_status' => '',
-                'berjalan' => $this->sesiSudahMulai($tanggal, substr((string) $row->dari, 0, 5), substr((string) $row->sampai, 0, 5)),
+                'berjalan' => $this->sesiSudahMulai($tanggal, substr(static::strVal($row->dari), 0, 5), substr(static::strVal($row->sampai), 0, 5)),
             ];
 
             if (empty($teachers)) {
@@ -395,21 +395,21 @@ class JurnalController extends BaseController
             }
 
             foreach ($teachers as $idGuru => $namaGuru) {
-                $idGuru = (int) $idGuru;
-                if (! empty($p['id_guru']) && $idGuru !== (int) $p['id_guru']) {
+                $idGuru = static::intVal($idGuru);
+                if (! empty($p['id_guru']) && $idGuru !== static::intVal($p['id_guru'])) {
                     continue;
                 }
 
-                $namaByGuru[$idGuru] = (string) $namaGuru;
+                $namaByGuru[$idGuru] = static::strVal($namaGuru);
                 $slotsByGuru[$idGuru][] = (object) [
-                    'id_jadwal' => (int) $row->id_jadwal,
-                    'id_kelas' => (int) $row->id_kelas,
-                    'id_mapel' => (int) $row->id_mapel,
-                    'jam_ke' => (int) $row->jam_ke,
-                    'dari' => substr((string) $row->dari, 0, 5),
-                    'sampai' => substr((string) $row->sampai, 0, 5),
-                    'nama_kelas' => (string) ($row->nama_kelas ?? ''),
-                    'nama_mapel' => (string) ($row->nama_mapel ?? ''),
+                    'id_jadwal' => static::intVal($row->id_jadwal),
+                    'id_kelas' => static::intVal($row->id_kelas),
+                    'id_mapel' => static::intVal($row->id_mapel),
+                    'jam_ke' => static::intVal($row->jam_ke),
+                    'dari' => substr(static::strVal($row->dari), 0, 5),
+                    'sampai' => substr(static::strVal($row->sampai), 0, 5),
+                    'nama_kelas' => static::strVal($row->nama_kelas ?? ''),
+                    'nama_mapel' => static::strVal($row->nama_mapel ?? ''),
                 ];
             }
         }
@@ -418,24 +418,24 @@ class JurnalController extends BaseController
             $status = JurnalGuruModel::cocokkanJurnalKeSlot($slots, $jurnalByGuru[$idGuru] ?? []);
             foreach ($status as $row) {
                 $slot = $row['slot'];
-                $dari = (string) ($slot->dari ?? '');
-                $sampai = (string) ($slot->sampai ?? '');
-                $validasi = (string) ($validasiByJurnal[(int) $row['id_jurnal']] ?? '');
+                $dari = static::strVal($slot->dari ?? '');
+                $sampai = static::strVal($slot->sampai ?? '');
+                $validasi = (string) ($validasiByJurnal[static::intVal($row['id_jurnal'])] ?? '');
                 $terisi = ! empty($row['sudah_dijurnal']);
 
                 $sessions[] = [
-                    'id_jadwal' => (int) ($slot->id_jadwal ?? 0),
+                    'id_jadwal' => static::intVal($slot->id_jadwal ?? 0),
                     'id_guru' => $idGuru,
                     'nama_guru' => $namaByGuru[$idGuru] ?? '',
-                    'id_kelas' => (int) ($slot->id_kelas ?? 0),
-                    'nama_kelas' => (string) ($slot->nama_kelas ?? ''),
-                    'id_mapel' => (int) ($slot->id_mapel ?? 0),
-                    'nama_mapel' => (string) ($slot->nama_mapel ?? ''),
-                    'jam_ke' => (int) ($slot->jam_ke ?? 0),
+                    'id_kelas' => static::intVal($slot->id_kelas ?? 0),
+                    'nama_kelas' => static::strVal($slot->nama_kelas ?? ''),
+                    'id_mapel' => static::intVal($slot->id_mapel ?? 0),
+                    'nama_mapel' => static::strVal($slot->nama_mapel ?? ''),
+                    'jam_ke' => static::intVal($slot->jam_ke ?? 0),
                     'dari' => $dari,
                     'sampai' => $sampai,
                     'terisi' => $terisi,
-                    'id_jurnal' => (int) $row['id_jurnal'],
+                    'id_jurnal' => static::intVal($row['id_jurnal']),
                     // Jurnal terisi tapi belum disetujui piket: dihitung belum
                     // memenuhi kewajiban selama mode ketat aktif, sama seperti
                     // gerbang absen pulang guru.
@@ -469,13 +469,13 @@ class JurnalController extends BaseController
     private function sesiBelumLabel(array $sesi): array
     {
         return [
-            'jam_ke' => (int) ($sesi['jam_ke'] ?? 0),
-            'dari' => (string) ($sesi['dari'] ?? ''),
-            'sampai' => (string) ($sesi['sampai'] ?? ''),
-            'nama_kelas' => (string) ($sesi['nama_kelas'] ?? ''),
-            'nama_mapel' => (string) ($sesi['nama_mapel'] ?? ''),
-            'id_jurnal' => (int) ($sesi['id_jurnal'] ?? 0),
-            'validasi_status' => (string) ($sesi['validasi_status'] ?? ''),
+            'jam_ke' => static::intVal($sesi['jam_ke'] ?? 0),
+            'dari' => static::strVal($sesi['dari'] ?? ''),
+            'sampai' => static::strVal($sesi['sampai'] ?? ''),
+            'nama_kelas' => static::strVal($sesi['nama_kelas'] ?? ''),
+            'nama_mapel' => static::strVal($sesi['nama_mapel'] ?? ''),
+            'id_jurnal' => static::intVal($sesi['id_jurnal'] ?? 0),
+            'validasi_status' => static::strVal($sesi['validasi_status'] ?? ''),
             'menunggu_validasi' => ! empty($sesi['menunggu_validasi']),
         ];
     }
@@ -524,7 +524,7 @@ class JurnalController extends BaseController
         }
 
         $dayCounts = [];
-        for ($ts = (strtotime($firstDay) ?: time()); $ts <= strtotime($endDay); $ts = (strtotime('+1 day', $ts) ?: time())) {
+        for ($ts = (strtotime(static::strVal($firstDay)) ?: time()); $ts <= strtotime(static::strVal($endDay)); $ts = (strtotime('+1 day', $ts) ?: time())) {
             $w = (int) date('N', $ts);
             if ($w <= 6) {
                 $dayCounts[$w] = ($dayCounts[$w] ?? 0) + 1;
@@ -547,14 +547,14 @@ class JurnalController extends BaseController
 
         $assignmentMap = $this->elearningModel->getGuruAssignmentMap($idTp, $idSmt);
         foreach ($slots as $slot) {
-            $mult = $dayCounts[(int) $slot->id_hari] ?? 0;
+            $mult = $dayCounts[static::intVal($slot->id_hari)] ?? 0;
             if ($mult <= 0) {
                 continue;
             }
 
-            $teachers = $assignmentMap[(int) $slot->id_kelas.':'.(int) $slot->id_mapel] ?? [];
+            $teachers = $assignmentMap[static::intVal($slot->id_kelas).':'.static::intVal($slot->id_mapel)] ?? [];
             foreach (array_keys($teachers) as $idGuru) {
-                $out['per_guru'][(int) $idGuru] = ($out['per_guru'][(int) $idGuru] ?? 0) + $mult;
+                $out['per_guru'][static::intVal($idGuru)] = ($out['per_guru'][static::intVal($idGuru)] ?? 0) + $mult;
                 $out['total'] += $mult;
             }
         }
@@ -622,7 +622,7 @@ class JurnalController extends BaseController
     /** Status validasi baris jurnal; kolom kosong (data lama) = belum divalidasi. */
     private function normalisasiValidasi(mixed $status): string
     {
-        $st = strtoupper(trim((string) ($status ?? '')));
+        $st = strtoupper(trim(static::strVal($status ?? '')));
 
         return in_array($st, JurnalGuruModel::validasiStatusList(), true)
             ? $st
@@ -663,7 +663,7 @@ class JurnalController extends BaseController
         if ($p['mode_bulanan']) {
             $mulai = sprintf('%04d-%02d-01', $p['tahun'], $p['bulan']);
             $builder->where('j.tanggal', '>=', $mulai)
-                ->where('j.tanggal', '<=', date('Y-m-t', (strtotime($mulai) ?: time())));
+                ->where('j.tanggal', '<=', date('Y-m-t', (strtotime(static::strVal($mulai)) ?: time())));
         } else {
             $builder->where('j.tanggal', $p['tanggal']);
         }
@@ -764,7 +764,7 @@ class JurnalController extends BaseController
             return false;
         }
 
-        $jam = trim((string) ($row->jam_masuk ?? ''));
+        $jam = trim(static::strVal($row->jam_masuk ?? ''));
 
         return $jam !== '' && $jam !== '00:00:00' && ! str_starts_with($jam, '0000-00-00');
     }
@@ -776,10 +776,10 @@ class JurnalController extends BaseController
             return 'Belum Absen';
         }
 
-        $status = strtoupper(trim((string) ($row->status_masuk ?? '')));
+        $status = strtoupper(trim(static::strVal($row->status_masuk ?? '')));
         if ($this->hasCheckIn($row)) {
-            $jam = (string) $row->jam_masuk;
-            $clock = strlen($jam) >= 16 ? substr($jam, 11, 5) : substr($jam, 0, 5);
+            $jam = static::strVal($row->jam_masuk);
+            $clock = strlen(static::strVal($jam)) >= 16 ? substr(static::strVal($jam), 11, 5) : substr(static::strVal($jam), 0, 5);
 
             return 'Hadir ('.$clock.')';
         }
@@ -821,11 +821,11 @@ class JurnalController extends BaseController
         $mulai = $p['mode_bulanan']
             ? sprintf('%04d-%02d-01', $p['tahun'], $p['bulan'])
             : $p['tanggal'];
-        $selesai = $p['mode_bulanan'] ? date('Y-m-t', (strtotime($mulai) ?: time())) : $p['tanggal'];
+        $selesai = $p['mode_bulanan'] ? date('Y-m-t', (strtotime(static::strVal($mulai)) ?: time())) : $p['tanggal'];
 
         $hadirMap = [];
         foreach ($this->presensiRange($mulai, $selesai) as $ph) {
-            $hadirMap[$ph->tgl.'|'.(int) $ph->id_guru] = $ph;
+            $hadirMap[$ph->tgl.'|'.static::intVal($ph->id_guru)] = $ph;
         }
 
         $kolomValidasi = $this->adaKolomValidasi();
@@ -845,14 +845,15 @@ class JurnalController extends BaseController
 
         $hari = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
         foreach ($jurnals as $j) {
-            $profil = ! empty($j->profil_pancasila)
-                ? (implode(', ', json_decode((string) $j->profil_pancasila, true) ?: []))
+            $profilDecoded = json_decode(static::strVal($j->profil_pancasila), true);
+            $profil = ! empty($j->profil_pancasila) && is_array($profilDecoded)
+                ? implode(', ', array_map(static fn ($v): string => static::strVal($v), $profilDecoded))
                 : '';
-            $hadir = $hadirMap[$j->tanggal.'|'.(int) $j->id_guru] ?? null;
+            $hadir = $hadirMap[$j->tanggal.'|'.static::intVal($j->id_guru)] ?? null;
 
             $baris = array_map([$this, 'csvSafe'], [
                 $j->tanggal,
-                $hari[(int) date('N', strtotime($j->tanggal))],
+                $hari[(int) date('N', (strtotime(static::strVal($j->tanggal)) ?: time()))],
                 $j->jam_ke,
                 $j->nama_guru,
                 $j->nip,
@@ -879,9 +880,9 @@ class JurnalController extends BaseController
                         : ($status === JurnalGuruModel::VALIDASI_REJECTED ? 'Ditolak' : 'Menunggu validasi'),
                     $status === JurnalGuruModel::VALIDASI_PENDING
                         ? ''
-                        : ($namaValidator[(int) ($j->validasi_oleh ?? 0)] ?? ''),
-                    (string) ($j->validasi_pada ?? ''),
-                    (string) ($j->validasi_catatan ?? ''),
+                        : ($namaValidator[static::intVal($j->validasi_oleh ?? 0)] ?? ''),
+                    static::strVal($j->validasi_pada ?? ''),
+                    static::strVal($j->validasi_catatan ?? ''),
                 ]));
             }
 
@@ -912,7 +913,7 @@ class JurnalController extends BaseController
     {
         $ids = [];
         foreach ($jurnals as $j) {
-            $oleh = (int) ($j->validasi_oleh ?? 0);
+            $oleh = static::intVal($j->validasi_oleh ?? 0);
             if ($oleh > 0) {
                 $ids[$oleh] = true;
             }
@@ -930,7 +931,7 @@ class JurnalController extends BaseController
                 ->whereIn('id', array_keys($ids))
                 ->get();
             foreach ($rows as $r) {
-                $nama[(int) $r->id] = trim((string) ($r->nama ?? ''));
+                $nama[static::intVal($r->id)] = trim(static::strVal($r->nama ?? ''));
             }
         } catch (\Throwable $e) {
             Log::error('[Admin\Jurnal] nama validator gagal dimuat: '.$e->getMessage());
@@ -942,7 +943,7 @@ class JurnalController extends BaseController
     /** Cegah formula injection saat CSV dibuka di spreadsheet. */
     private function csvSafe(mixed $value): string
     {
-        $value = (string) ($value ?? '');
+        $value = static::strVal($value ?? '');
         // '-' tunggal hanya penanda kosong, bukan awal formula.
         if ($value === '-' || $value === '') {
             return $value;
@@ -964,7 +965,7 @@ class JurnalController extends BaseController
             return redirect()->to('dashboard')->with('error', 'Akses ditolak');
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return redirect()->to('admin/jurnal')->with('error', 'Jurnal tidak ditemukan.');
         }
@@ -1011,7 +1012,7 @@ class JurnalController extends BaseController
             'ada_validasi' => $kolomValidasi,
             'status_validasi' => $statusValidasi,
             'nama_validator' => $kolomValidasi && $statusValidasi !== JurnalGuruModel::VALIDASI_PENDING
-                ? ($this->validatorNames([$jurnal])[(int) ($jurnal->validasi_oleh ?? 0)] ?? '')
+                ? ($this->validatorNames([$jurnal])[static::intVal($jurnal->validasi_oleh ?? 0)] ?? '')
                 : '',
             'profil_list' => ! empty($jurnal->profil_pancasila)
                 ? (json_decode($jurnal->profil_pancasila, true) ?: [])
@@ -1067,7 +1068,7 @@ class JurnalController extends BaseController
     /**
      * Data rekap yang dipakai halaman, CSV, dan cetak.
      *
-     * @return array<string, mixed>
+     * @return array{tp: ?\stdClass, smt: ?\stdClass, bulan: string, tahun: int, q: string, hanyaBelum: bool, gurus: array<array-key, \stdClass>, statMap: array<int, \stdClass>, scheduledMap: array<int, int>, totalScheduled: int, totalGuru: int, guruMengisi: int, totalJurnal: int, kolomValidasi: bool, modeKetat: bool, totalDisetujui: int, totalMenunggu: int, totalDitolak: int}
      */
     private function rekapData(): array
     {
@@ -1117,18 +1118,18 @@ class JurnalController extends BaseController
         $totalDisetujui = 0;
         $totalDitolak = 0;
         foreach ($statRows as $row) {
-            $statMap[(int) $row->id_guru] = $row;
-            $totalJurnal += (int) $row->total_jurnal;
+            $statMap[static::intVal($row->id_guru)] = $row;
+            $totalJurnal += static::intVal($row->total_jurnal);
             if ($kolomValidasi) {
-                $totalDisetujui += (int) ($row->jumlah_disetujui ?? 0);
-                $totalDitolak += (int) ($row->jumlah_ditolak ?? 0);
+                $totalDisetujui += static::intVal($row->jumlah_disetujui ?? 0);
+                $totalDitolak += static::intVal($row->jumlah_ditolak ?? 0);
             }
         }
         $totalMenunggu = $kolomValidasi ? max(0, $totalJurnal - $totalDisetujui - $totalDitolak) : 0;
 
         // Sesi terjadwal bulan terpilih, dihitung per guru hingga hari ini.
         $firstDay = $tahun.'-'.$bulan.'-01';
-        $endDay = min(date('Y-m-t', (strtotime($firstDay) ?: time())), date('Y-m-d'));
+        $endDay = min(date('Y-m-t', (strtotime(static::strVal($firstDay)) ?: time())), date('Y-m-d'));
         $scheduled = $this->scheduledCountPerGuru($idTp, $idSmt, $firstDay, $endDay);
         $scheduledMap = $scheduled['per_guru'];
         $totalScheduled = $scheduled['total'];
@@ -1136,13 +1137,13 @@ class JurnalController extends BaseController
         $gurus = $allGurus->all();
         if ($q !== '') {
             $gurus = array_values(array_filter($gurus, static function ($g) use ($q) {
-                return mb_stripos((string) $g->nama_guru, $q) !== false
-                    || mb_stripos((string) ($g->nip ?? ''), $q) !== false;
+                return mb_stripos(static::strVal($g->nama_guru), $q) !== false
+                    || mb_stripos(static::strVal($g->nip ?? ''), $q) !== false;
             }));
         }
         if ($hanyaBelum) {
             $gurus = array_values(array_filter($gurus, static function ($g) use ($statMap) {
-                return ! isset($statMap[(int) $g->id_guru]);
+                return ! isset($statMap[static::intVal($g->id_guru)]);
             }));
         }
 
@@ -1194,9 +1195,9 @@ class JurnalController extends BaseController
 
         $no = 1;
         foreach ($r['gurus'] as $g) {
-            $stat = $r['statMap'][(int) $g->id_guru] ?? null;
-            $jurnal = $stat ? (int) $stat->total_jurnal : 0;
-            $terjadwal = (int) ($r['scheduledMap'][(int) $g->id_guru] ?? 0);
+            $stat = $r['statMap'][static::intVal($g->id_guru)] ?? null;
+            $jurnal = $stat ? static::intVal($stat->total_jurnal) : 0;
+            $terjadwal = static::intVal($r['scheduledMap'][static::intVal($g->id_guru)] ?? 0);
             $kepatuhan = $terjadwal > 0 ? min(100, (int) round($jurnal / $terjadwal * 100)) : null;
             $baris = [
                 $no++,
@@ -1205,14 +1206,14 @@ class JurnalController extends BaseController
                 $terjadwal,
                 $jurnal,
                 $kepatuhan === null ? '-' : $kepatuhan,
-                $stat ? (int) $stat->hari_aktif : 0,
+                $stat ? static::intVal($stat->hari_aktif) : 0,
                 $stat && ! empty($stat->last_tanggal)
-                    ? date('d/m/Y', strtotime($stat->last_tanggal))
+                    ? date('d/m/Y', (strtotime(static::strVal($stat->last_tanggal)) ?: time()))
                     : '-',
             ];
             if ($r['kolomValidasi']) {
-                $disetujui = $stat ? (int) ($stat->jumlah_disetujui ?? 0) : 0;
-                $ditolak = $stat ? (int) ($stat->jumlah_ditolak ?? 0) : 0;
+                $disetujui = $stat ? static::intVal($stat->jumlah_disetujui ?? 0) : 0;
+                $ditolak = $stat ? static::intVal($stat->jumlah_ditolak ?? 0) : 0;
                 $baris[] = $disetujui;
                 $baris[] = max(0, $jurnal - $disetujui - $ditolak);
                 $baris[] = $ditolak;
@@ -1411,7 +1412,7 @@ class JurnalController extends BaseController
 
         $kelas = null;
         foreach ($kelases as $k) {
-            if ((int) $k->id_kelas === $idKelas) {
+            if (static::intVal($k->id_kelas) === $idKelas) {
                 $kelas = $k;
 
                 break;
@@ -1419,7 +1420,7 @@ class JurnalController extends BaseController
         }
         if (! $kelas && ! empty($kelases)) {
             $kelas = $kelases[0];
-            $idKelas = (int) $kelas->id_kelas;
+            $idKelas = static::intVal($kelas->id_kelas);
         }
 
         $jurnals = [];
@@ -1449,25 +1450,25 @@ class JurnalController extends BaseController
         $perGuru = [];
         $mapelKelas = [];
         foreach ($jurnals as $j) {
-            $gid = (int) $j->id_guru;
+            $gid = static::intVal($j->id_guru);
             if (! isset($perGuru[$gid])) {
                 $perGuru[$gid] = [
                     'id_guru' => $gid,
-                    'nama' => (string) ($j->nama_guru ?? ''),
-                    'nip' => (string) ($j->nip ?? ''),
+                    'nama' => static::strVal($j->nama_guru ?? ''),
+                    'nip' => static::strVal($j->nip ?? ''),
                     'mapel' => [],
                     'pertemuan' => 0,
                     'terakhir' => '',
                 ];
             }
-            $namaMapel = trim((string) ($j->nama_mapel ?? ''));
+            $namaMapel = trim(static::strVal($j->nama_mapel ?? ''));
             if ($namaMapel !== '') {
                 $perGuru[$gid]['mapel'][$namaMapel] = true;
                 $mapelKelas[$namaMapel] = true;
             }
             $perGuru[$gid]['pertemuan']++;
-            if ((string) $j->tanggal > $perGuru[$gid]['terakhir']) {
-                $perGuru[$gid]['terakhir'] = (string) $j->tanggal;
+            if (static::strVal($j->tanggal) > $perGuru[$gid]['terakhir']) {
+                $perGuru[$gid]['terakhir'] = static::strVal($j->tanggal);
             }
         }
         foreach ($perGuru as $gid => $row) {
@@ -1491,7 +1492,7 @@ class JurnalController extends BaseController
             'total_pertemuan' => count($jurnals),
             'total_guru' => count($perGuru),
             'total_mapel' => count($mapelKelas),
-            'fase' => $this->faseKelas((string) ($kelas->nama_kelas ?? '')),
+            'fase' => $this->faseKelas(static::strVal($kelas->nama_kelas ?? '')),
             'absenMap' => $this->namaSiswaAbsen($jurnals),
         ];
     }
@@ -1501,7 +1502,7 @@ class JurnalController extends BaseController
      */
     private function faseKelas(string $namaKelas): string
     {
-        $nama = strtoupper(trim($namaKelas));
+        $nama = strtoupper(trim(static::strVal($namaKelas)));
         if (preg_match('/^(XII|XI|X|12|11|10|9|8|7)\b/', $nama, $m) !== 1) {
             return '-';
         }
@@ -1524,7 +1525,7 @@ class JurnalController extends BaseController
     {
         $ids = [];
         foreach ($jurnals as $j) {
-            $raw = trim((string) ($j->siswa_absent ?? ''));
+            $raw = trim(static::strVal($j->siswa_absent ?? ''));
             if ($raw === '') {
                 continue;
             }
@@ -1533,8 +1534,8 @@ class JurnalController extends BaseController
                 continue;
             }
             foreach ($decoded as $sid) {
-                if ((int) $sid > 0) {
-                    $ids[(int) $sid] = true;
+                if (static::intVal($sid) > 0) {
+                    $ids[static::intVal($sid)] = true;
                 }
             }
         }
@@ -1548,7 +1549,7 @@ class JurnalController extends BaseController
                 ->select('id_siswa', 'nama')
                 ->whereIn('id_siswa', array_keys($ids))
                 ->get() as $s) {
-                $map[(int) $s->id_siswa] = (string) $s->nama;
+                $map[static::intVal($s->id_siswa)] = static::strVal($s->nama);
             }
         } catch (\Throwable $e) {
             Log::error('[Admin\\Jurnal] gagal membaca nama siswa tidak hadir: '.$e->getMessage());

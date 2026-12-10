@@ -369,10 +369,10 @@ class PoinSiswaModel extends Model
      */
     public function saveKategori(array $data, ?int $id = null): array
     {
-        $nama = trim((string) ($data['nama'] ?? ''));
-        $jenis = strtoupper(trim((string) ($data['jenis'] ?? '')));
-        $bobot = (int) ($data['bobot'] ?? 0);
-        $active = (int) ($data['is_active'] ?? 1) === 1 ? 1 : 0;
+        $nama = trim(is_scalar($data['nama'] ?? null) ? (string) $data['nama'] : '');
+        $jenis = strtoupper(trim(is_scalar($data['jenis'] ?? null) ? (string) $data['jenis'] : ''));
+        $bobot = is_numeric($data['bobot'] ?? null) ? (int) $data['bobot'] : 0;
+        $active = (is_numeric($data['is_active'] ?? null) ? (int) $data['is_active'] : 1) === 1 ? 1 : 0;
 
         if (mb_strlen($nama) < 3 || mb_strlen($nama) > 100) {
             return ['status' => false, 'message' => 'Nama kategori 3–100 karakter'];

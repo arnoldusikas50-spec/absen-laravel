@@ -55,7 +55,7 @@ class IzinKoreksiController extends BaseController
             $db = DB::connection();
             $setting = $this->settingModel->first();
 
-            $wfhEnabled = $setting && (int) ($setting->wfh_enabled ?? 0) === 1;
+            $wfhEnabled = $setting && static::intVal($setting->wfh_enabled ?? 0) === 1;
             $maxWfh = (int) ($setting->wfh_max_per_bulan ?? 5);
 
             $wfhCount = 0;
@@ -74,14 +74,14 @@ class IzinKoreksiController extends BaseController
                 ->where('tgl', $today)
                 ->first();
             $alreadyCheckedIn = ! empty($todayRecord);
-            $todayIsWfh = $alreadyCheckedIn && (int) ($todayRecord->is_wfh ?? 0) === 1;
+            $todayIsWfh = $alreadyCheckedIn && static::intVal($todayRecord->is_wfh ?? 0) === 1;
 
             // Cek apakah sudah check-in dan bukan WFH — tidak bisa WFH lagi
             $alreadyCheckedInNonWfh = $alreadyCheckedIn && ! $todayIsWfh;
 
             return $this->respond(true, 'Kuota WFH', [
                 'wfh_enabled' => $wfhEnabled,
-                'wfh_count' => (int) $wfhCount,
+                'wfh_count' => static::intVal($wfhCount),
                 'wfh_max' => $maxWfh,
                 'wfh_remaining' => max(0, $maxWfh - $wfhCount),
                 'already_checked_in' => $alreadyCheckedIn,
@@ -120,7 +120,7 @@ class IzinKoreksiController extends BaseController
         // Check Duration
         $tglMulai = $this->request->input('tgl_mulai');
         $tglSelesai = $this->request->input('tgl_selesai');
-        $jenis = strtolower(trim((string) $this->request->input('jenis')));
+        $jenis = strtolower(trim(static::strVal($this->request->input('jenis'))));
 
         // Validasi format tanggal & jenis (dulu: DateTime mentah bisa 500,
         // tgl_mulai > tgl_selesai tetap dihitung positif, jenis bebas vs ENUM DB)
@@ -132,13 +132,13 @@ class IzinKoreksiController extends BaseController
             $jenis = 'ijin'; // normalisasi ke ENUM absensi_izin
         }
         try {
-            $start = new \DateTime($tglMulai);
-            $end = new \DateTime($tglSelesai);
+            $start = new \DateTime(static::strVal($tglMulai));
+            $end = new \DateTime(static::strVal($tglSelesai));
         } catch (\Throwable $e) {
             return $this->respond(false, 'Format tanggal tidak valid (YYYY-MM-DD).');
         }
-        if ($start->format('Y-m-d') !== substr((string) $tglMulai, 0, 10)
-            || $end->format('Y-m-d') !== substr((string) $tglSelesai, 0, 10)) {
+        if ($start->format('Y-m-d') !== substr(static::strVal($tglMulai), 0, 10)
+            || $end->format('Y-m-d') !== substr(static::strVal($tglSelesai), 0, 10)) {
             return $this->respond(false, 'Format tanggal tidak valid (YYYY-MM-DD).');
         }
         if ($start > $end) {
@@ -172,7 +172,7 @@ class IzinKoreksiController extends BaseController
         // pegawai non-ASN: cuti generik yang memotong kuota cuti tahunan.
         $kategoriCuti = null;
         if ($jenis === 'cuti') {
-            $kategoriCuti = strtolower(trim((string) $this->request->input('kategori_cuti')));
+            $kategoriCuti = strtolower(trim(static::strVal($this->request->input('kategori_cuti'))));
             if ($kategoriCuti !== '' && ! CutiKategoriService::valid($kategoriCuti)) {
                 return $this->respond(false, 'Kategori cuti tidak valid.');
             }
@@ -181,7 +181,7 @@ class IzinKoreksiController extends BaseController
             } else {
                 // Eligibilitas: status kepegawaian, jenis kelamin, dan
                 // masa kerja (TMT) dibaca langsung dari master_guru.
-                $profilCuti = CutiKategoriService::profil((int) $userId);
+                $profilCuti = CutiKategoriService::profil(static::intVal($userId));
                 $cekElig = CutiKategoriService::cekEligibilitas($kategoriCuti, $profilCuti, $tglMulai);
                 if (! $cekElig['ok']) {
                     return $this->respond(false, $cekElig['pesan']);
@@ -202,10 +202,10 @@ class IzinKoreksiController extends BaseController
                 // Peminjam Cuti Besar hangus hak Cuti Tahunan pada tahun
                 // yang berjalan — pengajuan kategori tahunan/generik pada
                 // tahun yang sama ditolak.
-                if (CutiKategoriService::pakaiKuotaTahunan((string) $kategoriCuti)
+                if (CutiKategoriService::pakaiKuotaTahunan(static::strVal($kategoriCuti))
                     && CutiKategoriService::besarAktifTahun(
-                        (int) $userId,
-                        (int) substr($tglMulai, 0, 4)
+                        static::intVal($userId),
+                        (int) substr(static::strVal($tglMulai), 0, 4)
                     )) {
                     return $this->respond(false, 'Anda sedang/akan menjalankan Cuti Besar pada tahun ini, sehingga Cuti Tahunan tahun berjalan tidak dapat diajukan.');
                 }
@@ -255,7 +255,7 @@ class IzinKoreksiController extends BaseController
             // Content-Type kiriman browser: berkas skrip yang mengaku image/jpeg
             // dulu lolos whitelist klien, lalu getRandomName() memakai MIME asli
             // sehingga berkas yang tersimpan di uploads/izin ikut berekstensi php.
-            if (! in_array(strtolower($fileBukti->guessExtension()), ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            if (! in_array(strtolower($fileBukti->guessExtension() ?? ''), ['pdf', 'jpg', 'jpeg', 'png'], true)) {
                 return $this->respond(false, 'Bukti harus berupa PDF/JPG/PNG.');
             }
             if ($fileBukti->getSize() > 2 * 1024 * 1024) {
@@ -314,7 +314,7 @@ class IzinKoreksiController extends BaseController
             // adalah nilai saat lock didapat, bukan hasil baca di luar.
             // Kategori khusus (besar/melahirkan/cap) tidak makan kuota
             // tahunan — batasnya sudah divalidasi di atas.
-            $cek = $kuota->cek((int) $userId, $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
+            $cek = $kuota->cek(static::intVal($userId), $jenis, $tglMulai, $tglSelesai, 0, $kategoriCuti);
             if (! $cek['ok']) {
                 DB::rollBack();
 
@@ -335,7 +335,7 @@ class IzinKoreksiController extends BaseController
 
             $this->leaveModel->newQuery()->insert([
                 'user_id' => $userId,
-                'id_guru' => $this->resolveIdGuru((int) $userId),
+                'id_guru' => $this->resolveIdGuru(static::intVal($userId)),
                 'tgl_mulai' => $tglMulai,
                 'tgl_selesai' => $tglSelesai,
                 'jenis' => $jenis,
@@ -372,13 +372,13 @@ class IzinKoreksiController extends BaseController
                 $end->format('d/m/Y'),
                 // Hari kerja efektif, bukan hari kalender: inilah angka
                 // yang akan memotong kuota dan menghasilkan baris absensi.
-                (int) $cek['hari'],
+                static::intVal($cek['hari']),
                 // Kategori disertakan ke jalur notifikasi agar verifikator
                 // tahu hak mana yang dipakai tanpa membuka DB.
                 trim(($kategoriCuti !== null && CutiKategoriService::valid($kategoriCuti)
                         ? '['.CutiKategoriService::label($kategoriCuti).'] '
-                        : '').(string) ($this->request->input('keterangan') ?? '')),
-                (int) $userId
+                        : '').static::strVal($this->request->input('keterangan') ?? '')),
+                static::intVal($userId)
             );
         } catch (\Throwable $e) {
             Log::error('Notifikasi pengajuan izin gagal: '.$e->getMessage());
@@ -466,10 +466,10 @@ class IzinKoreksiController extends BaseController
 
             // Alasan koreksi wajib bermakna — "a"/"." tidak bisa ditelusuri
             // admin saat memutuskan, dan sering jadi pengajuan iseng.
-            if (mb_strlen(trim((string) $reason)) < 5) {
+            if (mb_strlen(trim(static::strVal($reason))) < 5) {
                 return $this->respond(false, 'Alasan koreksi minimal 5 karakter.');
             }
-            if (mb_strlen(trim((string) $reason)) > 1000) {
+            if (mb_strlen(trim(static::strVal($reason))) > 1000) {
                 return $this->respond(false, 'Alasan koreksi maksimal 1000 karakter.');
             }
 
@@ -485,8 +485,8 @@ class IzinKoreksiController extends BaseController
             // Validasi format jam HH:MM / HH:MM:SS — ambil token terakhir
             // supaya input "YYYY-MM-DD HH:MM" ikut terbaca, tapi tanggalnya
             // tidak dipercaya (disimpan ulang mengikuti tanggal absensi).
-            $timeOnly = trim((string) $newValue);
-            if (strlen($timeOnly) > 8) {
+            $timeOnly = trim(static::strVal($newValue));
+            if (strlen(static::strVal($timeOnly)) > 8) {
                 $parts = explode(' ', $timeOnly);
                 $timeOnly = end($parts);
             }
@@ -494,7 +494,7 @@ class IzinKoreksiController extends BaseController
                 return $this->respond(false, 'Format jam tidak valid. Gunakan HH:MM (00:00–23:59).');
             }
             // Normalisasi ke HH:MM:SS supaya nilai tersimpan seragam.
-            if (strlen($timeOnly) === 5) {
+            if (strlen(static::strVal($timeOnly)) === 5) {
                 $timeOnly .= ':00';
             }
 
@@ -541,7 +541,7 @@ class IzinKoreksiController extends BaseController
             }
 
             // Verify the attendance belongs to the user
-            $attendance = $this->attendanceModel->find((int) $attendanceId);
+            $attendance = $this->attendanceModel->find(static::intVal($attendanceId));
             if (! $attendance || $attendance->user_id != auth()->id()) {
                 return $this->respond(false, 'Data absensi tidak ditemukan');
             }
@@ -549,7 +549,7 @@ class IzinKoreksiController extends BaseController
             // Batas umur koreksi: absensi lebih tua dari 30 hari kalender
             // tidak bisa dikoreksi mandiri (hindari ubah arsip; ajukan via
             // admin dengan bukti). Batas longgar & terdokumentasi.
-            $tglAbsen = substr((string) ($attendance->tgl ?? ''), 0, 10);
+            $tglAbsen = substr(static::strVal($attendance->tgl ?? ''), 0, 10);
             if ($tglAbsen !== '' && $tglAbsen < date('Y-m-d', strtotime('-30 days'))) {
                 return $this->respond(false, 'Koreksi mandiri hanya untuk absensi maksimal 30 hari ke belakang. Hubungi admin untuk absensi lebih lama.');
             }
@@ -559,7 +559,7 @@ class IzinKoreksiController extends BaseController
 
             // Tolak pengajuan yang tidak mengubah apa pun — hanya membuang
             // kuota harian/bulanan dan antrean admin.
-            $oldTime = $oldValue ? date('H:i:s', (strtotime((string) $oldValue) ?: time())) : null;
+            $oldTime = $oldValue ? date('H:i:s', (strtotime(static::strVal($oldValue)) ?: time())) : null;
             if ($oldTime !== null && $oldTime === $timeOnly) {
                 return $this->respond(false, 'Jam baru sama dengan jam yang tercatat saat ini.');
             }
@@ -579,7 +579,7 @@ class IzinKoreksiController extends BaseController
             $pasangan = $fieldName === 'jam_masuk' ? 'jam_pulang' : 'jam_masuk';
             $pasanganValue = $attendance->{$pasangan} ?? null;
             if ($pasanganValue) {
-                $pasanganTime = date('H:i:s', (strtotime((string) $pasanganValue) ?: time()));
+                $pasanganTime = date('H:i:s', (strtotime(static::strVal($pasanganValue)) ?: time()));
                 $newTs = strtotime($tglAbsen.' '.$timeOnly);
                 $pasanganTs = strtotime($tglAbsen.' '.$pasanganTime);
                 $invalid = ($fieldName === 'jam_pulang' && $newTs <= $pasanganTs)
@@ -618,17 +618,17 @@ class IzinKoreksiController extends BaseController
                 $guruRow = $db->table('master_guru')->select('nama_guru')
                     ->where('id_user', $userId)->first();
                 $namaGuru = $guruRow->nama_guru ?? ('User '.$userId);
-                $tanggal = $oldValue && preg_match('/(\d{4}-\d{2}-\d{2})/', (string) $oldValue, $m) === 1
-                    ? date('d/m/Y', (strtotime($m[1]) ?: time()))
+                $tanggal = $oldValue && preg_match('/(\d{4}-\d{2}-\d{2})/', static::strVal($oldValue), $m) === 1
+                    ? date('d/m/Y', (strtotime(static::strVal($m[1])) ?: time()))
                     : date('d/m/Y');
                 $notif->notifyKoreksiSubmitted(
                     $namaGuru,
                     $tanggal,
                     $notif->koreksiFieldLabel($fieldName),
-                    $notif->normalizeKoreksiValue((string) ($oldValue ?? '')),
-                    $notif->normalizeKoreksiValue((string) $formattedNewValue),
-                    (string) $reason,
-                    (int) $userId
+                    $notif->normalizeKoreksiValue(static::strVal($oldValue ?? '')),
+                    $notif->normalizeKoreksiValue(static::strVal($formattedNewValue)),
+                    static::strVal($reason),
+                    static::intVal($userId)
                 );
             } catch (\Throwable $e) {
                 Log::error('Notifikasi pengajuan koreksi gagal: '.$e->getMessage());
@@ -671,8 +671,8 @@ class IzinKoreksiController extends BaseController
      */
     private function barisAbsensiTerlindungi(array $row): bool
     {
-        $statusMasuk = strtoupper((string) ($row['status_masuk'] ?? ''));
-        $statusPulang = strtoupper((string) ($row['status_pulang'] ?? ''));
+        $statusMasuk = strtoupper(static::strVal($row['status_masuk'] ?? ''));
+        $statusPulang = strtoupper(static::strVal($row['status_pulang'] ?? ''));
         $isWfh = ! empty($row['is_wfh']) || $statusMasuk === 'WFH' || $statusPulang === 'WFH';
         $isLeave = in_array($statusMasuk, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true)
             || in_array($statusPulang, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true);
@@ -712,7 +712,7 @@ class IzinKoreksiController extends BaseController
                 ->get();
 
             foreach ($corrections as $corr) {
-                $koreksiPerField[(int) $corr->attendance_id][(string) $corr->field_name] = (string) $corr->status;
+                $koreksiPerField[static::intVal($corr->attendance_id)][static::strVal($corr->field_name)] = static::strVal($corr->status);
             }
         }
 
@@ -724,7 +724,7 @@ class IzinKoreksiController extends BaseController
             $row['tgl'] = $rec->getRawOriginal('tgl');
             $row['jam_masuk'] = $rec->getRawOriginal('jam_masuk');
             $row['jam_pulang'] = $rec->getRawOriginal('jam_pulang');
-            $fields = $koreksiPerField[(int) $rec->id] ?? [];
+            $fields = $koreksiPerField[static::intVal($rec->id)] ?? [];
             $row['koreksi_fields'] = array_keys($fields);
             $row['koreksi_status'] = $fields;
             $row['bisa_dikoreksi'] = ! $this->barisAbsensiTerlindungi($row);

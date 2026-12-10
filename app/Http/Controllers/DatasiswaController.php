@@ -37,7 +37,7 @@ class DatasiswaController extends BaseController
      */
     public static function normalisasiTanggalTerima(string $raw): ?string
     {
-        $raw = trim($raw);
+        $raw = trim(static::strVal($raw));
         if ($raw === '') {
             return null;
         }
@@ -46,7 +46,7 @@ class DatasiswaController extends BaseController
         // admin yang mengetik manual sering menulis "2026-1-5", dan akibatnya
         // form menolak siswa yang datanya sebenarnya sah.
         if (preg_match('/^(\d{1,4})-(\d{1,2})-(\d{1,2})$/', $raw, $m) === 1) {
-            [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+            [$y, $mo, $d] = [static::intVal($m[1]), static::intVal($m[2]), static::intVal($m[3])];
             if (checkdate($mo, $d, $y)) {
                 return sprintf('%04d-%02d-%02d', $y, $mo, $d);
             }
@@ -56,7 +56,7 @@ class DatasiswaController extends BaseController
 
         // Tahun saja -> 1 Januari.
         if (preg_match('/^\d{4}$/', $raw) === 1) {
-            $y = (int) $raw;
+            $y = static::intVal($raw);
             if ($y >= 1900 && $y <= 2100) {
                 return sprintf('%04d-01-01', $y);
             }
@@ -66,7 +66,7 @@ class DatasiswaController extends BaseController
 
         // Slash sebagai pemisah — sering diketik manual.
         if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $raw, $m) === 1) {
-            [$d, $mo, $y] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+            [$d, $mo, $y] = [static::intVal($m[1]), static::intVal($m[2]), static::intVal($m[3])];
             if (checkdate($mo, $d, $y)) {
                 return sprintf('%04d-%02d-%02d', $y, $mo, $d);
             }
@@ -94,7 +94,7 @@ class DatasiswaController extends BaseController
         // Pesan validator bisa memakai "already been taken" atau "unique".
         // Keduanya ditangani agar teksnya tetap ramah pengguna.
         foreach (['nis' => 'NIS', 'nisn' => 'NISN', 'username' => 'Username'] as $field => $label) {
-            $msg = strtolower((string) ($errors[$field] ?? ''));
+            $msg = strtolower(static::strVal($errors[$field] ?? ''));
             if (str_contains($msg, 'unique') || str_contains($msg, 'already been taken')) {
                 return "{$label} sudah dipakai siswa lain.";
             }
@@ -102,7 +102,7 @@ class DatasiswaController extends BaseController
 
         $pesan = ['Periksa kembali isian berikut:'];
         foreach ($errors as $field => $err) {
-            $pesan[] = ucfirst(str_replace('_', ' ', (string) $field)).': '.$err;
+            $pesan[] = ucfirst(str_replace('_', ' ', static::strVal($field))).': '.$err;
         }
 
         return implode('<br>', $pesan);
@@ -146,8 +146,8 @@ class DatasiswaController extends BaseController
         $smt = DB::table('master_smt')->where('active', 1)->first();
 
         $stats = $this->masterModel->getSiswaStats(
-            $tp ? (int) $tp->id_tp : 0,
-            $smt ? (int) $smt->id_smt : 0
+            $tp ? static::intVal($tp->id_tp) : 0,
+            $smt ? static::intVal($smt->id_smt) : 0
         );
 
         $data = [
@@ -175,25 +175,25 @@ class DatasiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak.']);
         }
 
-        $page = max(1, (int) ($this->request->input('page') ?? 1));
-        $limit = (int) ($this->request->input('limit') ?? 10);
+        $page = max(1, static::intVal($this->request->input('page') ?? 1));
+        $limit = static::intVal($this->request->input('limit') ?? 10);
         if (! in_array($limit, [10, 25, 50, 100], true)) {
             $limit = 10;
         }
 
-        $search = trim((string) ($this->request->input('search') ?? ''));
+        $search = trim(static::strVal($this->request->input('search') ?? ''));
         $search = $search !== '' ? mb_substr($search, 0, 100) : null;
 
-        $status = (string) ($this->request->input('status') ?? '0');
+        $status = static::strVal($this->request->input('status') ?? '0');
         if (! in_array($status, ['0', '1', '2', '3', '4', '5'], true)) {
             $status = '0';
         }
 
-        $kelasRaw = trim((string) ($this->request->input('kelas') ?? ''));
+        $kelasRaw = trim(static::strVal($this->request->input('kelas') ?? ''));
         // 'tanpa' = filter siswa yang belum ditempatkan di kelas TP/SMT aktif.
         $tanpaKelas = ($kelasRaw === 'tanpa');
-        $kelas = (! $tanpaKelas && ctype_digit($kelasRaw) && (int) $kelasRaw > 0)
-            ? (int) $kelasRaw
+        $kelas = (! $tanpaKelas && ctype_digit($kelasRaw) && static::intVal($kelasRaw) > 0)
+            ? static::intVal($kelasRaw)
             : null;
         if ($tanpaKelas) {
             $kelas = null;
@@ -217,8 +217,8 @@ class DatasiswaController extends BaseController
         }
 
         $offset = ($page - 1) * $limit;
-        $count_siswa = $this->masterModel->getSiswaTotalPage((int) $tp->id_tp, (int) $smt->id_smt, $status, $kelas, $search, $tanpaKelas);
-        $lists = $this->masterModel->getSiswaPage((int) $tp->id_tp, (int) $smt->id_smt, $offset, $limit, $status, $kelas, $search, $tanpaKelas);
+        $count_siswa = $this->masterModel->getSiswaTotalPage(static::intVal($tp->id_tp), static::intVal($smt->id_smt), $status, $kelas, $search, $tanpaKelas);
+        $lists = $this->masterModel->getSiswaPage(static::intVal($tp->id_tp), static::intVal($smt->id_smt), $offset, $limit, $status, $kelas, $search, $tanpaKelas);
 
         foreach ($lists as $list) {
             $list->foto = $list->foto != null && $list->foto != '' && file_exists(public_path().'/'.$list->foto)
@@ -235,7 +235,7 @@ class DatasiswaController extends BaseController
             'status_filter' => $status,
             'kelas' => $kelas,
             'tanpa_kelas' => $tanpaKelas,
-            'stats' => $this->masterModel->getSiswaStats((int) $tp->id_tp, (int) $smt->id_smt),
+            'stats' => $this->masterModel->getSiswaStats(static::intVal($tp->id_tp), static::intVal($smt->id_smt)),
         ];
 
         return $this->response->json($data);
@@ -283,7 +283,7 @@ class DatasiswaController extends BaseController
         // tahun-saja & "5/10/2026" yang sengaja diterima untuk data
         // lama, jadi keduanya dikembalikan null dulu lalu dibaca dari hasil
         // normalisasi.
-        $tanggalMasukRaw = trim((string) ($this->request->input('tahun_masuk') ?? ''));
+        $tanggalMasukRaw = trim(static::strVal($this->request->input('tahun_masuk') ?? ''));
         $tanggalMasuk = self::normalisasiTanggalTerima($tanggalMasukRaw);
 
         $rules = [
@@ -318,29 +318,29 @@ class DatasiswaController extends BaseController
             ]);
         }
 
-        $nama_siswa = trim((string) $this->request->input('nama_siswa'));
+        $nama_siswa = trim(static::strVal($this->request->input('nama_siswa')));
         $namaArr = preg_split('/\s+/', $nama_siswa, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $first_name = $namaArr[0] ?? $nama_siswa;
         $last_name = count($namaArr) > 1 ? implode(' ', array_slice($namaArr, 1)) : '';
 
-        $nis = trim((string) $this->request->input('nis'));
-        $jk = strtoupper(trim((string) $this->request->input('jenis_kelamin')));
-        $plainPassword = (string) $this->request->input('password');
+        $nis = trim(static::strVal($this->request->input('nis')));
+        $jk = strtoupper(trim(static::strVal($this->request->input('jenis_kelamin'))));
+        $plainPassword = static::strVal($this->request->input('password'));
         $insert = [
-            'nama' => strtoupper($nama_siswa),
+            'nama' => strtoupper(static::strVal($nama_siswa)),
             'nis' => $nis,
-            'nisn' => trim((string) $this->request->input('nisn')),
+            'nisn' => trim(static::strVal($this->request->input('nisn'))),
             'jenis_kelamin' => in_array($jk, ['L', 'P'], true) ? $jk : null,
-            'agama' => mb_substr(trim((string) $this->request->input('agama')), 0, 30),
-            'kelas_awal' => mb_substr(trim((string) $this->request->input('kelas_awal')), 0, 50),
+            'agama' => mb_substr(trim(static::strVal($this->request->input('agama'))), 0, 30),
+            'kelas_awal' => mb_substr(trim(static::strVal($this->request->input('kelas_awal'))), 0, 50),
             'tahun_masuk' => $tanggalMasuk,
-            'username' => trim((string) $this->request->input('username')),
+            'username' => trim(static::strVal($this->request->input('username'))),
             'foto' => null,
         ];
 
         $insert['uid'] = bin2hex(random_bytes(16));
 
-        $rfidInput = strtoupper(str_replace([':', ' ', '-'], '', trim((string) $this->request->input('nomor_rfid'))));
+        $rfidInput = strtoupper(str_replace([':', ' ', '-'], '', trim(static::strVal($this->request->input('nomor_rfid')))));
         if ($rfidInput !== '') {
             $insert['nomor_rfid'] = $rfidInput;
         }
@@ -417,18 +417,18 @@ class DatasiswaController extends BaseController
         $kelasSiswaNama = null;
         $kelasList = [];
         if ($tp && $smt) {
-            $kelasList = $this->masterModel->getAllKelas((int) $tp->id_tp, (int) $smt->id_smt);
+            $kelasList = $this->masterModel->getAllKelas(static::intVal($tp->id_tp), static::intVal($smt->id_smt));
             $db = DB::connection();
             try {
                 $row = $db->table('kelas_siswa as ks')
                     ->select('ks.id_kelas', 'c.nama_kelas')
                     ->leftJoin('master_kelas as c', 'c.id_kelas', '=', 'ks.id_kelas')
-                    ->where('ks.id_siswa', (int) $id)
-                    ->where('ks.id_tp', (int) $tp->id_tp)
-                    ->where('ks.id_smt', (int) $smt->id_smt)
+                    ->where('ks.id_siswa', static::intVal($id))
+                    ->where('ks.id_tp', static::intVal($tp->id_tp))
+                    ->where('ks.id_smt', static::intVal($smt->id_smt))
                     ->first();
                 if ($row) {
-                    $kelasSiswaId = (int) $row->id_kelas ?: null;
+                    $kelasSiswaId = static::intVal($row->id_kelas) ?: null;
                     $kelasSiswaNama = $row->nama_kelas ?? null;
                 }
             } catch (\Throwable $e) {
@@ -534,9 +534,9 @@ class DatasiswaController extends BaseController
             return $this->response->statusCode(403)->json(['insert' => false, 'text' => 'Akses ditolak']);
         }
 
-        $id_siswa = (int) $this->request->input('id_siswa');
-        $nis = trim((string) $this->request->input('nis'));
-        $nisn = trim((string) $this->request->input('nisn'));
+        $id_siswa = static::intVal($this->request->input('id_siswa'));
+        $nis = trim(static::strVal($this->request->input('nis')));
+        $nisn = trim(static::strVal($this->request->input('nisn')));
 
         if ($id_siswa <= 0) {
             return $this->response->json(['insert' => false, 'text' => 'ID siswa tidak valid']);
@@ -565,21 +565,21 @@ class DatasiswaController extends BaseController
         }
 
         // Whitelist + cap panjang (blokir timpa username/password/foto via POST)
-        $raw = $this->request->input();
+        $raw = $this->request->all();
         $input = [];
         foreach (self::UPDATEABLE_SISWA_FIELDS as $field => $maxLen) {
             if (array_key_exists($field, $raw)) {
-                $val = trim((string) $raw[$field]);
+                $val = trim(static::strVal($raw[$field]));
                 if ($field === 'nama') {
-                    $val = strtoupper($val);
+                    $val = strtoupper(static::strVal($val));
                 }
-                if (mb_strlen($val) > $maxLen) {
+                if (mb_strlen(static::strVal($val)) > $maxLen) {
                     return $this->response->json(['insert' => false, 'text' => "Field {$field} terlalu panjang (maks {$maxLen})"]);
                 }
                 $input[$field] = $val !== '' ? $val : null;
             }
         }
-        $jk = strtoupper((string) ($input['jenis_kelamin'] ?? ''));
+        $jk = strtoupper(static::strVal($input['jenis_kelamin'] ?? ''));
         if (isset($input['jenis_kelamin']) && ! in_array($jk, ['L', 'P', ''], true)) {
             return $this->response->json(['insert' => false, 'text' => 'Jenis kelamin tidak valid']);
         }
@@ -588,7 +588,7 @@ class DatasiswaController extends BaseController
         // Kalau tidak, edit bisa menyimpan "2026-1-5" atau "05/01/2026" apa
         // adanya, dan kolomnya jadi tidak seragam.
         if (array_key_exists('tahun_masuk', $input)) {
-            $rawTanggal = (string) ($input['tahun_masuk'] ?? '');
+            $rawTanggal = static::strVal($input['tahun_masuk'] ?? '');
             $tanggal = self::normalisasiTanggalTerima($rawTanggal);
 
             // Kalau isiannya tidak kosong tapi tidak terbaca sebagai tanggal,
@@ -608,16 +608,16 @@ class DatasiswaController extends BaseController
 
         // Update status di buku_induk (1=AKTIF, 2=LULUS, 3=PINDAH, 4=KELUAR — sesuai opsi form)
         $status = $this->request->input('status');
-        if ($status !== null && $status !== '' && in_array((string) $status, ['1', '2', '3', '4'], true)) {
+        if ($status !== null && $status !== '' && in_array(static::strVal($status), ['1', '2', '3', '4'], true)) {
             $db = DB::connection();
             $exists = $db->table('buku_induk')->where('id_siswa', $id_siswa)->count() > 0;
             if ($exists) {
-                $this->updateMasterData('buku_induk', ['status' => (string) $status], 'id_siswa', $id_siswa);
+                $this->updateMasterData('buku_induk', ['status' => static::strVal($status)], 'id_siswa', $id_siswa);
             } else {
                 $this->masterModel->create('buku_induk', [
                     'id_siswa' => $id_siswa,
                     'uid' => bin2hex(random_bytes(16)),
-                    'status' => (string) $status,
+                    'status' => static::strVal($status),
                 ]);
             }
         }
@@ -631,11 +631,11 @@ class DatasiswaController extends BaseController
             if (! $tpAktif || ! $smtAktif) {
                 return $this->response->json(['insert' => false, 'text' => 'TP/SMT aktif belum diset, kelas tidak dapat diubah']);
             }
-            $idTp = (int) $tpAktif->id_tp;
-            $idSmt = (int) $smtAktif->id_smt;
+            $idTp = static::intVal($tpAktif->id_tp);
+            $idSmt = static::intVal($smtAktif->id_smt);
             $db = DB::connection();
 
-            $kelasStr = trim((string) $rawKelas);
+            $kelasStr = trim(static::strVal($rawKelas));
             if ($kelasStr === '' || $kelasStr === '0') {
                 // Keluarkan siswa dari kelas pada TP/SMT aktif
                 // When leaving a class, just delete the kelas_siswa record.
@@ -650,7 +650,7 @@ class DatasiswaController extends BaseController
                 if (! ctype_digit($kelasStr)) {
                     return $this->response->json(['insert' => false, 'text' => 'ID kelas tidak valid']);
                 }
-                $idKelas = (int) $kelasStr;
+                $idKelas = static::intVal($kelasStr);
                 $kelasOk = $db->table('master_kelas')
                     ->where('id_kelas', $idKelas)
                     ->where('id_tp', $idTp)
@@ -702,7 +702,8 @@ class DatasiswaController extends BaseController
             return $this->respond(false, 'Authorized Access');
         }
 
-        $chk = $this->request->input('checked');
+        $chkRaw = $this->request->input('checked');
+        $chk = is_array($chkRaw) ? $chkRaw : [];
         $aksi = $this->request->input('aksi');
 
         if (! $chk) {
@@ -715,6 +716,7 @@ class DatasiswaController extends BaseController
         if ($aksi == 'pindah' || $aksi == 'keluar') {
             $valStatus = $aksi == 'pindah' ? '3' : '4';
             foreach ($chk as $id) {
+                $id = static::intVal($id);
                 // Get current class name for record
                 $siswa = $this->masterModel->getSiswaById($id);
                 // Here we might need a more complex query to get current class,
@@ -745,7 +747,7 @@ class DatasiswaController extends BaseController
                 }
             }
         } elseif ($aksi == 'hapus') {
-            $idSiswa = array_values(array_filter(array_map('intval', (array) $chk), static fn ($i) => $i > 0));
+            $idSiswa = array_values(array_filter(array_map(static fn ($v): int => static::intVal($v), (array) $chk), static fn ($i) => $i > 0));
             if ($idSiswa === []) {
                 return $this->respond(false, 'Siswa yang dipilih tidak valid — tidak ada yang dihapus.');
             }
@@ -820,12 +822,15 @@ class DatasiswaController extends BaseController
 
         // Handle JSON input to avoid max_input_vars limit
         $contentType = $this->request->header('Content-Type');
-        if (strpos($contentType, 'application/json') !== false) {
+        if (strpos(static::strVal($contentType), 'application/json') !== false) {
             $jsonInput = json_decode($this->request->getContent(), true);
-            $id_kelas = (int) ($jsonInput['id_kelas'] ?? 0);
+            if (! is_array($jsonInput)) {
+                $jsonInput = [];
+            }
+            $id_kelas = static::intVal($jsonInput['id_kelas'] ?? 0);
             $input = $jsonInput['siswa'] ?? [];
         } else {
-            $id_kelas = (int) ($this->request->input('id_kelas') ?? 0);
+            $id_kelas = static::intVal($this->request->input('id_kelas') ?? 0);
             $input = $this->request->input('siswa'); // Expecting array of student data
         }
 
@@ -866,10 +871,10 @@ class DatasiswaController extends BaseController
             foreach ($kelasWithKode as $k) {
                 // Mapping berdasarkan kode_kelas dan juga nama_kelas untuk fleksibilitas
                 if (! empty($k->kode_kelas)) {
-                    $kelasMapping[strtoupper(trim($k->kode_kelas))] = $k->id_kelas;
+                    $kelasMapping[strtoupper(trim(static::strVal($k->kode_kelas)))] = $k->id_kelas;
                 }
                 // Juga mapping nama_kelas sebagai fallback
-                $kelasMapping[strtoupper(trim($k->nama_kelas))] = $k->id_kelas;
+                $kelasMapping[strtoupper(trim(static::strVal($k->nama_kelas)))] = $k->id_kelas;
             }
         }
 
@@ -878,18 +883,18 @@ class DatasiswaController extends BaseController
         try {
             foreach ($db->table('master_siswa')->select('nis', 'nisn', 'username')->get() as $r) {
                 if ($r->nis !== null && $r->nis !== '') {
-                    $existNis[trim((string) $r->nis)] = true;
+                    $existNis[trim(static::strVal($r->nis))] = true;
                 }
                 if ($r->nisn !== null && $r->nisn !== '') {
-                    $existNisn[trim((string) $r->nisn)] = true;
+                    $existNisn[trim(static::strVal($r->nisn))] = true;
                 }
                 if ($r->username !== null && $r->username !== '') {
-                    $existUser[trim((string) $r->username)] = true;
+                    $existUser[trim(static::strVal($r->username))] = true;
                 }
             }
             foreach ($db->table('users')->select('username')->get() as $r) {
                 if ($r->username !== null && $r->username !== '') {
-                    $existUser[trim((string) $r->username)] = true;
+                    $existUser[trim(static::strVal($r->username))] = true;
                 }
             }
         } catch (\Throwable $e) {
@@ -909,19 +914,19 @@ class DatasiswaController extends BaseController
 
                 continue;
             }
-            $nama = mb_substr(trim((string) ($value['nama'] ?? '')), 0, 100);
-            $nis = trim((string) ($value['nis'] ?? ''));
-            $nisn = trim((string) ($value['nisn'] ?? ''));
-            $username = mb_substr(trim((string) ($value['username'] ?? $nis)), 0, 30);
-            $password = (string) ($value['password'] ?? $nis);
-            $jk = strtoupper(trim((string) ($value['jenis_kelamin'] ?? '')));
+            $nama = mb_substr(trim(static::strVal($value['nama'] ?? '')), 0, 100);
+            $nis = trim(static::strVal($value['nis'] ?? ''));
+            $nisn = trim(static::strVal($value['nisn'] ?? ''));
+            $username = mb_substr(trim(static::strVal($value['username'] ?? $nis)), 0, 30);
+            $password = static::strVal($value['password'] ?? $nis);
+            $jk = strtoupper(trim(static::strVal($value['jenis_kelamin'] ?? '')));
             $label = $nama !== '' ? "Baris {$rowNo} ({$nama})" : "Baris {$rowNo}";
 
             // Lewati baris kosong total tanpa pesan
-            if ($nama === '' && $nis === '' && $nisn === '' && $username === '' && trim($password) === '') {
+            if ($nama === '' && $nis === '' && $nisn === '' && $username === '' && trim(static::strVal($password)) === '') {
                 continue;
             }
-            if ($nama === '' || mb_strlen($nama) < 3) {
+            if ($nama === '' || mb_strlen(static::strVal($nama)) < 3) {
                 $skipped++;
                 if (count($errorRows) < 50) {
                     $errorRows[] = "{$label}: nama minimal 3 karakter";
@@ -968,18 +973,18 @@ class DatasiswaController extends BaseController
             }
             $batchUser[$username] = true;
 
-            $kelas_awal = mb_substr(trim((string) ($value['kelas_awal'] ?? '')), 0, 50);
+            $kelas_awal = mb_substr(trim(static::strVal($value['kelas_awal'] ?? '')), 0, 50);
 
             $clean[] = [
                 'uid' => bin2hex(random_bytes(16)),
-                'nama' => strtoupper($nama),
+                'nama' => strtoupper(static::strVal($nama)),
                 'nis' => $nis,
                 'nisn' => $nisn !== '' ? $nisn : null,
                 'jenis_kelamin' => in_array($jk, ['L', 'P'], true) ? $jk : null,
                 'username' => $username,
                 'password' => mb_substr($password !== '' ? $password : $nis, 0, 72),
                 'kelas_awal' => $kelas_awal,
-                'tahun_masuk' => self::normalisasiTanggalTerima((string) ($value['tahun_masuk'] ?? '')),
+                'tahun_masuk' => self::normalisasiTanggalTerima(static::strVal($value['tahun_masuk'] ?? '')),
                 'foto' => null,
                 'target_kelas' => $kelas_awal, // Simpan untuk mapping kelas
             ];
@@ -1034,7 +1039,7 @@ class DatasiswaController extends BaseController
 
                 if ($src && ! empty($src['target_kelas']) && $tp && $smt) {
                     // Cek apakah kelas_awal cocok dengan kelas yang ada di database
-                    $kelasKey = strtoupper(trim($src['target_kelas']));
+                    $kelasKey = strtoupper(trim(static::strVal($src['target_kelas'])));
                     if (isset($kelasMapping[$kelasKey])) {
                         $targetKelasId = $kelasMapping[$kelasKey];
                     }
@@ -1213,7 +1218,7 @@ class DatasiswaController extends BaseController
             ->join('master_kelas as c', 'ks.id_kelas', '=', 'c.id_kelas')
             ->where('ks.id_tp', $tp->id_tp)
             ->where('ks.id_smt', $smt->id_smt)
-            ->where('ks.id_kelas', (int) $id_kelas)
+            ->where('ks.id_kelas', static::intVal($id_kelas))
             ->get();
 
         foreach ($siswas as $ind => $siswa) {
@@ -1249,7 +1254,7 @@ class DatasiswaController extends BaseController
         $allRows = [];
         try {
             foreach ($db->table('master_siswa')->select('id_siswa', 'nis', 'nisn')->get() as $r) {
-                $allRows[(int) $r->id_siswa] = ['nis' => trim((string) $r->nis), 'nisn' => trim((string) $r->nisn)];
+                $allRows[static::intVal($r->id_siswa)] = ['nis' => trim(static::strVal($r->nis)), 'nisn' => trim(static::strVal($r->nisn))];
             }
         } catch (\Throwable $e) {
             Log::error('[updateAll] preload: '.$e->getMessage());
@@ -1261,7 +1266,7 @@ class DatasiswaController extends BaseController
 
                 continue;
             }
-            $idSiswa = (int) $row['id_siswa'];
+            $idSiswa = static::intVal($row['id_siswa']);
             if (! isset($allRows[$idSiswa])) {
                 $skipped++;
 
@@ -1271,8 +1276,8 @@ class DatasiswaController extends BaseController
             $valid = true;
             foreach ($allowed as $field => $maxLen) {
                 if (array_key_exists($field, $row)) {
-                    $val = trim((string) $row[$field]);
-                    if ($field === 'nama' && ($val === '' || mb_strlen($val) < 3)) {
+                    $val = trim(static::strVal($row[$field]));
+                    if ($field === 'nama' && ($val === '' || mb_strlen(static::strVal($val)) < 3)) {
                         $valid = false;
                         break;
                     }
@@ -1280,7 +1285,7 @@ class DatasiswaController extends BaseController
                         $valid = false;
                         break;
                     }
-                    if (mb_strlen($val) > $maxLen) {
+                    if (mb_strlen(static::strVal($val)) > $maxLen) {
                         $valid = false;
                         break;
                     }
@@ -1352,7 +1357,7 @@ class DatasiswaController extends BaseController
         $validIds = [];
         try {
             foreach ($db->table('master_siswa')->select('id_siswa')->get() as $r) {
-                $validIds[(int) $r->id_siswa] = true;
+                $validIds[static::intVal($r->id_siswa)] = true;
             }
         } catch (\Throwable $e) {
             Log::error('[update_foto] preload: '.$e->getMessage());
@@ -1361,28 +1366,28 @@ class DatasiswaController extends BaseController
         $siswas = [];
         $skipped = 0;
         foreach ($input as $value) {
-            if (! is_array($value) || empty($value['id_siswa']) || ! isset($validIds[(int) $value['id_siswa']])) {
+            if (! is_array($value) || empty($value['id_siswa']) || ! isset($validIds[static::intVal($value['id_siswa'])])) {
                 $skipped++;
 
                 continue;
             }
-            $idSiswa = (int) $value['id_siswa'];
-            $safeNis = preg_replace('/[^0-9A-Za-z\-_]/', '', trim((string) ($value['nis'] ?? 'siswa'.$idSiswa)));
+            $idSiswa = static::intVal($value['id_siswa']);
+            $safeNis = preg_replace('/[^0-9A-Za-z\-_]/', '', trim(static::strVal($value['nis'] ?? 'siswa'.$idSiswa)));
             if ($safeNis === '') {
                 $safeNis = 'siswa'.$idSiswa;
             }
             $fotoPath = 'uploads/foto_siswa/'.$safeNis.'.jpg';
 
             if (! empty($value['foto'])) {
-                $ext = strtolower(trim((string) ($value['ext'] ?? 'jpg')));
+                $ext = strtolower(trim(static::strVal($value['ext'] ?? 'jpg')));
                 // Hanya jpg/png — ekstensi lain (mis. php) ditolak mentah-mentah
                 if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
                     $skipped++;
 
                     continue;
                 }
-                $raw = base64_decode((string) $value['foto'], true);
-                if ($raw === false || strlen($raw) > 2 * 1024 * 1024) {
+                $raw = base64_decode(static::strVal($value['foto']), true);
+                if ($raw === false || strlen(static::strVal($raw)) > 2 * 1024 * 1024) {
                     $skipped++;
 
                     continue;
@@ -1441,20 +1446,20 @@ class DatasiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $siswa = $this->masterModel->getSiswaById((int) $id_siswa);
+        $siswa = $this->masterModel->getSiswaById(static::intVal($id_siswa));
         if (! $siswa) {
             return $this->response->json(['status' => false, 'message' => 'Siswa tidak ditemukan']);
         }
 
         if (! empty($siswa->foto)) {
-            $rel = ltrim((string) $siswa->foto, '/');
+            $rel = ltrim(static::strVal($siswa->foto), '/');
             // Hanya hapus file di dalam uploads/foto_siswa (jangan sentuh assets)
             if (strpos($rel, 'uploads/foto_siswa/') === 0 && strpos($rel, '..') === false && file_exists(public_path().'/'.$rel)) {
                 @unlink(public_path().'/'.$rel);
             }
         }
 
-        $this->updateMasterData('master_siswa', ['foto' => null], 'id_siswa', (int) $id_siswa);
+        $this->updateMasterData('master_siswa', ['foto' => null], 'id_siswa', static::intVal($id_siswa));
 
         return $this->response->json(['status' => true, 'message' => 'Foto dihapus, kembali ke default']);
     }
@@ -1465,10 +1470,10 @@ class DatasiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id_siswa = (int) $this->request->input('id_siswa');
-        $password = (string) $this->request->input('password');
+        $id_siswa = static::intVal($this->request->input('id_siswa'));
+        $password = static::strVal($this->request->input('password'));
 
-        if (strlen($password) < 6 || strlen($password) > 72) {
+        if (strlen(static::strVal($password)) < 6 || strlen(static::strVal($password)) > 72) {
             return $this->response->json(['status' => false, 'message' => 'Password 6–72 karakter']);
         }
 
@@ -1504,8 +1509,8 @@ class DatasiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idSiswa = (int) $this->request->input('id_siswa');
-        $rfidRaw = trim((string) $this->request->input('nomor_rfid'));
+        $idSiswa = static::intVal($this->request->input('id_siswa'));
+        $rfidRaw = trim(static::strVal($this->request->input('nomor_rfid')));
         $rfid = strtoupper(str_replace([':', ' ', '-'], '', $rfidRaw));
 
         if ($idSiswa <= 0) {
@@ -1534,7 +1539,7 @@ class DatasiswaController extends BaseController
             ->where(function ($q) use ($rfid, $rfidRaw) {
                 $q->where('nomor_rfid', $rfid)
                     ->orWhere('nomor_rfid', $rfidRaw)
-                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower($rfid)]);
+                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower(static::strVal($rfid))]);
             })
             ->first();
 
@@ -1551,7 +1556,7 @@ class DatasiswaController extends BaseController
                 ->where(function ($q) use ($rfid, $rfidRaw) {
                     $q->where('nomor_rfid', $rfid)
                         ->orWhere('nomor_rfid', $rfidRaw)
-                        ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower($rfid)]);
+                        ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(nomor_rfid, ':', ''), ' ', ''), '-', '')) = ?", [strtolower(static::strVal($rfid))]);
                 })
                 ->first();
 
@@ -1590,15 +1595,15 @@ class DatasiswaController extends BaseController
             return $this->response->json(['status' => false, 'lists' => []]);
         }
 
-        $idKelas = (int) $idKelas;
+        $idKelas = static::intVal($idKelas);
         $db = DB::connection();
 
         $query = $db->table('master_siswa as a')
             ->select('a.id_siswa', 'a.nama', 'a.nis', 'a.nisn', 'a.nomor_rfid', 'f.nama_kelas', 'a.foto')
             ->leftJoin('kelas_siswa as d', function ($join) use ($tp, $smt) {
                 $join->on('d.id_siswa', '=', 'a.id_siswa')
-                    ->where('d.id_tp', '=', (int) $tp->id_tp)
-                    ->where('d.id_smt', '=', (int) $smt->id_smt);
+                    ->where('d.id_tp', '=', static::intVal($tp->id_tp))
+                    ->where('d.id_smt', '=', static::intVal($smt->id_smt));
             })
             ->leftJoin('master_kelas as f', 'f.id_kelas', '=', 'd.id_kelas')
             ->orderBy('a.nama', 'asc');

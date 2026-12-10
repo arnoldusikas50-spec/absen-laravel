@@ -108,12 +108,14 @@ class AuthModel extends Model
     public function user(?int $id = null): ?User
     {
         $currentUser = auth()->user();
-        $userId = $id ?? ($currentUser === null ? 0 : (int) $currentUser->getAuthIdentifier());
+        $currentIdRaw = $currentUser?->getAuthIdentifier();
+        $currentId = is_numeric($currentIdRaw) ? (int) $currentIdRaw : 0;
+        $userId = $id ?? $currentId;
         if ($userId <= 0) {
             return null;
         }
 
-        $user = $currentUser !== null && (int) $currentUser->getAuthIdentifier() === $userId
+        $user = $currentUser !== null && $currentId === $userId
             ? $currentUser
             : User::find($userId);
 
@@ -164,7 +166,7 @@ class AuthModel extends Model
      */
     public function register(array $data, string $group): int
     {
-        $username = trim((string) ($data['username'] ?? ''));
+        $username = trim(is_scalar($data['username'] ?? null) ? (string) $data['username'] : '');
         if ($username === '') {
             Log::error('[AuthModel::register] username kosong — akun tidak dibuat');
 

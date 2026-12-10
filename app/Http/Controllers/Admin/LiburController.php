@@ -80,7 +80,7 @@ class LiburController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $result = (new HariLiburService)->delete((int) ($this->request->input('id') ?? 0));
+        $result = (new HariLiburService)->delete(static::intVal($this->request->input('id') ?? 0));
 
         return $this->respond($result['status'], $result['message']);
     }
@@ -91,7 +91,7 @@ class LiburController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $result = (new HariLiburService)->sync((string) ($this->request->input('year') ?? ''));
+        $result = (new HariLiburService)->sync(static::strVal($this->request->input('year') ?? ''));
 
         // Perilaku lama jalur presensi: status false bila ada entri yang dilewati.
         return $this->respond($result['status'] && $result['skipped'] === 0, $result['message']);

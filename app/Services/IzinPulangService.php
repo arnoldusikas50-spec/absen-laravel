@@ -325,7 +325,7 @@ class IzinPulangService
     /**
      * Validasi baris absensi sebelum diputuskan.
      *
-     * @return array{row: ?\stdClass, error: ?array{status: bool, message: string, code: int}}
+     * @return array{row: null, error: array{status: bool, message: string, code: int}}|array{row: \stdClass, error: null}
      */
     private function validatePendingRow(int $id, int $actorUserId, bool $allowSelf): array
     {

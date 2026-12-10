@@ -1316,4 +1316,8 @@ window.submitKoreksi = function () { AbsensiApp.submitKoreksi(); };
 window.loadHistory = function () { AbsensiApp.loadHistory(); };
 window.loadKoreksiData = function () { AbsensiApp.loadKoreksiData(); };
 
-;window.AbsensiApp = AbsensiApp;
+;window.AbsensiApp = AbsensiApp;// Modul dimuat sebagai ES module (defer): kabari skrip inline di halaman
+// bahwa AbsensiApp sudah siap dipakai.
+if (typeof document !== 'undefined') {
+    document.dispatchEvent(new CustomEvent('absensi:ready'));
+}

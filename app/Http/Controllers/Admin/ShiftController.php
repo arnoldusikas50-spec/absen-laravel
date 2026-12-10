@@ -95,20 +95,20 @@ class ShiftController extends BaseController
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
-        $id = (int) ($this->request->input('id') ?? 0);
-        $nama = trim((string) ($this->request->input('nama') ?? ''));
-        $jamMasuk = (string) ($this->request->input('jam_masuk') ?? '');
-        $jamPulang = (string) ($this->request->input('jam_pulang') ?? '');
-        $graceRaw = trim((string) ($this->request->input('grace_menit') ?? ''));
+        $id = static::intVal($this->request->input('id') ?? 0);
+        $nama = trim(static::strVal($this->request->input('nama') ?? ''));
+        $jamMasuk = static::strVal($this->request->input('jam_masuk') ?? '');
+        $jamPulang = static::strVal($this->request->input('jam_pulang') ?? '');
+        $graceRaw = trim(static::strVal($this->request->input('grace_menit') ?? ''));
 
-        if ($nama === '' || mb_strlen($nama) > 100) {
+        if ($nama === '' || mb_strlen(static::strVal($nama)) > 100) {
             return $this->respond(false, 'Nama shift wajib diisi (maks 100 karakter).');
         }
         // Cegah nama shift kembar (case-insensitive, abaikan diri sendiri saat edit).
         $dupSql = 'SELECT COUNT(*) AS c FROM `absensi_shift` WHERE LOWER(nama) = ?'.($id > 0 ? ' AND id != ?' : '');
-        $dupParams = $id > 0 ? [strtolower($nama), $id] : [strtolower($nama)];
+        $dupParams = $id > 0 ? [strtolower(static::strVal($nama)), $id] : [strtolower(static::strVal($nama))];
         $dupRow = $db->select($dupSql, $dupParams)[0] ?? null;
-        $dupCount = (int) ($dupRow->c ?? 0);
+        $dupCount = static::intVal($dupRow->c ?? 0);
         if ($dupCount > 0) {
             return $this->respond(false, 'Nama shift "'.$nama.'" sudah dipakai. Gunakan nama lain.');
         }
@@ -119,17 +119,17 @@ class ShiftController extends BaseController
         }
         // Shift malam/overnight belum didukung threshold (jam_pulang harus >
         // jam_masuk di hari yang sama; dulu: lolos lalu merusak status).
-        $masukLen = strlen($jamMasuk) === 5 ? $jamMasuk.':00' : $jamMasuk;
-        $pulangLen = strlen($jamPulang) === 5 ? $jamPulang.':00' : $jamPulang;
-        if (strtotime($pulangLen) <= strtotime($masukLen)) {
+        $masukLen = strlen(static::strVal($jamMasuk)) === 5 ? $jamMasuk.':00' : $jamMasuk;
+        $pulangLen = strlen(static::strVal($jamPulang)) === 5 ? $jamPulang.':00' : $jamPulang;
+        if (strtotime(static::strVal($pulangLen)) <= strtotime(static::strVal($masukLen))) {
             return $this->respond(false, 'Jam pulang harus setelah jam masuk (shift overnight belum didukung).');
         }
         $grace = null;
         if ($graceRaw !== '') {
-            if (! ctype_digit($graceRaw) || (int) $graceRaw > 120) {
+            if (! ctype_digit($graceRaw) || static::intVal($graceRaw) > 120) {
                 return $this->respond(false, 'Toleransi 0–120 menit, atau kosongkan untuk ikut global.');
             }
-            $grace = (int) $graceRaw;
+            $grace = static::intVal($graceRaw);
         }
 
         $data = [
@@ -162,7 +162,7 @@ class ShiftController extends BaseController
         }
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
-        $id = (int) ($this->request->input('id') ?? 0);
+        $id = static::intVal($this->request->input('id') ?? 0);
         if ($id <= 0) {
             return $this->respond(false, 'ID shift tidak valid.');
         }
@@ -200,9 +200,9 @@ class ShiftController extends BaseController
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
-        $shiftId = (int) ($this->request->input('shift_id') ?? 0);
-        $userId = (int) ($this->request->input('user_id') ?? 0);
-        $hari = (int) ($this->request->input('hari') ?? 0);
+        $shiftId = static::intVal($this->request->input('shift_id') ?? 0);
+        $userId = static::intVal($this->request->input('user_id') ?? 0);
+        $hari = static::intVal($this->request->input('hari') ?? 0);
 
         if ($shiftId <= 0 || $userId <= 0) {
             return $this->respond(false, 'Shift dan guru wajib dipilih.');
@@ -271,7 +271,7 @@ class ShiftController extends BaseController
         }
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
-        $id = (int) ($this->request->input('id') ?? 0);
+        $id = static::intVal($this->request->input('id') ?? 0);
         if ($id <= 0) {
             return $this->respond(false, 'ID penugasan tidak valid.');
         }
@@ -294,7 +294,7 @@ class ShiftController extends BaseController
         }
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
-        $id = (int) ($this->request->input('id') ?? 0);
+        $id = static::intVal($this->request->input('id') ?? 0);
         $active = $this->request->input('active') ? 1 : 0;
         if ($id <= 0) {
             return $this->respond(false, 'ID shift tidak valid.');

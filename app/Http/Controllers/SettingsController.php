@@ -143,7 +143,7 @@ class SettingsController extends BaseController
             if ($lastBackup === null || $mtime > $lastBackup) {
                 $lastBackup = $mtime;
             }
-            $lower = strtolower($filename);
+            $lower = strtolower(static::strVal($filename));
             $isSql = str_ends_with($lower, '.sql');
             if (str_starts_with($lower, 'db_backup_')) {
                 $kind = 'database';
@@ -243,7 +243,7 @@ class SettingsController extends BaseController
         if ($abs === false || $root === false || strpos($abs, $root) !== 0 || ! is_file($abs)) {
             return null;
         }
-        $out = substr($abs, strlen(rtrim(public_path(), '/\\')) + 1);
+        $out = substr(static::strVal($abs), strlen(rtrim(public_path(), '/\\')) + 1);
         $out = str_replace('\\', '/', $out);
 
         return strpos($out, 'uploads/settings/') === 0 ? $out : null;
@@ -398,7 +398,7 @@ class SettingsController extends BaseController
 
         $deletedFile = false;
         if (! empty($src)) {
-            $rel = $this->resolveMediaPath($src);
+            $rel = $this->resolveMediaPath(is_scalar($src) ? (string) $src : null);
             if ($rel !== null && is_file(public_path($rel))) {
                 @unlink(public_path($rel));
                 $deletedFile = true;
@@ -442,14 +442,14 @@ class SettingsController extends BaseController
      */
     private function normalizeWaMode(mixed $mode): string
     {
-        $mode = strtolower(trim((string) $mode));
+        $mode = strtolower(trim(static::strVal($mode)));
 
         return in_array($mode, ['off', 'openwa', 'fonnte'], true) ? $mode : 'off';
     }
 
     private function normalizeMediaPath(mixed $path): string
     {
-        $path = trim((string) $path);
+        $path = trim(static::strVal($path));
         if ($path === '') {
             return '';
         }
@@ -468,7 +468,7 @@ class SettingsController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $input = $this->request->input();
+        $input = $this->request->all();
 
         // Handle ba_waktu transformation
         $ba_waktu = null;
@@ -476,7 +476,7 @@ class SettingsController extends BaseController
             // Usually datetime-local input sends format like '2025-01-01T12:00'
             // We want to store as 'Y-m-d H:i:s'
             try {
-                $dt = new \DateTime($input['ba_waktu']);
+                $dt = new \DateTime(static::strVal($input['ba_waktu']));
                 $ba_waktu = $dt->format('Y-m-d H:i:s');
             } catch (\Exception $e) {
                 // Ignore parsing error or set to null
@@ -484,8 +484,8 @@ class SettingsController extends BaseController
         }
 
         // Sanitize phone and postal code
-        $telp = isset($input['tlp']) ? preg_replace('/[^0-9]/', '', $input['tlp']) : null;
-        $kodepos = isset($input['kode_pos']) ? preg_replace('/[^0-9]/', '', $input['kode_pos']) : null;
+        $telp = isset($input['tlp']) ? preg_replace('/[^0-9]/', '', static::strVal($input['tlp'])) : null;
+        $kodepos = isset($input['kode_pos']) ? preg_replace('/[^0-9]/', '', static::strVal($input['kode_pos'])) : null;
 
         $updateData = [
             'nama_aplikasi' => $input['nama_aplikasi'] ?? '',
@@ -508,8 +508,8 @@ class SettingsController extends BaseController
             'nss' => $input['nss'] ?? '',
             'npsn' => $input['npsn'] ?? '',
             // Penomoran Surat Teguran
-            'kode_sekolah' => trim((string) ($input['kode_sekolah'] ?? '')),
-            'surat_teguran_format' => SuratNomor::sanitizeTemplate($input['surat_teguran_format'] ?? null),
+            'kode_sekolah' => trim(static::strVal($input['kode_sekolah'] ?? '')),
+            'surat_teguran_format' => SuratNomor::sanitizeTemplate(is_scalar($input['surat_teguran_format'] ?? null) ? (string) $input['surat_teguran_format'] : null),
             'surat_teguran_padding' => $this->normalizeTeguranPadding($input['surat_teguran_padding'] ?? null),
             'alamat' => $input['alamat'] ?? '',
             'desa' => $input['desa'] ?? '',
@@ -524,9 +524,9 @@ class SettingsController extends BaseController
             'wa_token' => $input['wa_token'] ?? '',
             'wa_target_number' => $input['wa_target_number'] ?? '',
             'wa_gateway_mode' => $this->normalizeWaMode($input['wa_gateway_mode'] ?? ''),
-            'wa_base_url' => trim((string) ($input['wa_base_url'] ?? '')),
-            'wa_api_key' => trim((string) ($input['wa_api_key'] ?? '')),
-            'wa_session_name' => trim((string) ($input['wa_session_name'] ?? '')),
+            'wa_base_url' => trim(static::strVal($input['wa_base_url'] ?? '')),
+            'wa_api_key' => trim(static::strVal($input['wa_api_key'] ?? '')),
+            'wa_session_name' => trim(static::strVal($input['wa_session_name'] ?? '')),
             // MikroTik Settings
             'mikrotik_host' => $input['mikrotik_host'] ?? '',
             'mikrotik_port' => $input['mikrotik_port'] ?? '8728',
@@ -569,7 +569,7 @@ class SettingsController extends BaseController
         $notifData = [];
         foreach ($notifKeys as $k) {
             if (array_key_exists($k, $input)) {
-                $v = is_string($input[$k]) ? trim($input[$k]) : $input[$k];
+                $v = is_string($input[$k]) ? trim(static::strVal($input[$k])) : $input[$k];
                 // Kanal WA disamakan dengan nilai di form: mode tak dikenal
                 // turun ke 'off'. Tanpa ini absensi_setting (sumber yang dibaca
                 // NotificationService) bisa berisi 'modeAneh' dan menebak
@@ -617,7 +617,7 @@ class SettingsController extends BaseController
         $dendaTersimpan = null;
         if (isset($input['grace_period'])) {
             $db = DB::connection();
-            $gp = (int) $input['grace_period'];
+            $gp = static::intVal($input['grace_period']);
             $mainId = Schema::hasTable('absensi_setting') ? $this->mainAbsensiSettingId($db) : 0;
             if ($mainId > 0) {
                 $graceTersimpan = $db->table('absensi_setting')->where('id', $mainId)->update(['grace_period' => $gp]);
@@ -636,7 +636,7 @@ class SettingsController extends BaseController
         if (isset($input['denda_alpha_per_hari'])) {
             $db = DB::connection();
             $alphaData = [
-                'denda_alpha_per_hari' => (int) $input['denda_alpha_per_hari'],
+                'denda_alpha_per_hari' => static::intVal($input['denda_alpha_per_hari']),
             ];
             $mainId = Schema::hasTable('absensi_setting') ? $this->mainAbsensiSettingId($db) : 0;
             if ($mainId > 0) {
@@ -688,7 +688,7 @@ class SettingsController extends BaseController
             $row = $db->table('absensi_setting')->select('id')
                 ->orderBy('id', 'asc')->limit(1)->first();
 
-            return (int) ($row->id ?? 0);
+            return static::intVal($row->id ?? 0);
         } catch (\Throwable $e) {
             return 0;
         }
@@ -707,7 +707,7 @@ class SettingsController extends BaseController
         }
 
         $input = null;
-        if (stripos($this->request->header('Content-Type'), 'application/json') !== false) {
+        if (stripos((string) $this->request->header('Content-Type'), 'application/json') !== false) {
             try {
                 $input = $this->request->json()->all();
             } catch (\Throwable $e) {
@@ -715,15 +715,15 @@ class SettingsController extends BaseController
             }
         }
         if (! is_array($input)) {
-            $input = $this->request->input();
+            $input = $this->request->all();
         }
 
-        $preset = strtolower(trim((string) ($input['preset'] ?? Theme::DEFAULT_PRESET)));
+        $preset = strtolower(trim(static::strVal($input['preset'] ?? Theme::DEFAULT_PRESET)));
         if (! in_array($preset, Theme::presetKeys(), true)) {
             return $this->response->json(['status' => false, 'message' => 'Preset tema tidak dikenal']);
         }
 
-        $custom = Theme::normalizeHex($input['custom'] ?? null);
+        $custom = Theme::normalizeHex(is_scalar($input['custom'] ?? null) ? (string) $input['custom'] : null);
         if ($preset === 'custom' && $custom === null) {
             return $this->response->json(['status' => false, 'message' => 'Warna dasar custom tidak valid']);
         }
@@ -837,7 +837,7 @@ class SettingsController extends BaseController
      */
     private function normalizeTeguranPadding(mixed $value): int
     {
-        $pad = (int) $value;
+        $pad = static::intVal($value);
         if ($pad < 1 || $pad > 6) {
             return SuratNomor::DEFAULT_PADDING;
         }
@@ -959,7 +959,7 @@ class SettingsController extends BaseController
                             // dan tanpa kutip angka itu menjadi literal numerik saat
                             // restore, sehingga semua angka 0 di depan hilang.
                             // PDO::quote() sudah menambahkan kutip sekaligus
-                            $values[] = $db->getPdo()->quote((string) $val);
+                            $values[] = $db->getPdo()->quote(static::strVal($val));
                         }
                     }
                     $rows[] = '('.implode(',', $values).')';
@@ -994,7 +994,7 @@ class SettingsController extends BaseController
     private function catatLog(int $aktivitas, string $keterangan): void
     {
         try {
-            (new LogModel)->saveLog($aktivitas, substr($keterangan, 0, 240), $this->getUserId());
+            (new LogModel)->saveLog($aktivitas, substr(static::strVal($keterangan), 0, 240), $this->getUserId());
         } catch (\Throwable $e) {
             Log::error('[Settings::catatLog] '.$e->getMessage());
         }
@@ -1012,14 +1012,14 @@ class SettingsController extends BaseController
      */
     private function resolveBackupFile(?string $src, ?array $ekstensiDiizinkan = null, ?array $prefiksDiizinkan = null): ?string
     {
-        if ($src === null || $src === '' || strlen($src) > 200) {
+        if ($src === null || $src === '' || strlen(static::strVal($src)) > 200) {
             return null;
         }
         if (! preg_match('/^[a-zA-Z0-9_\-\.]+$/', $src) || str_contains($src, '..')) {
             return null;
         }
 
-        $lower = strtolower($src);
+        $lower = strtolower(static::strVal($src));
         $lolosPrefiks = false;
         foreach ($prefiksDiizinkan ?? self::BACKUP_PREFIXES as $prefiks) {
             if (str_starts_with($lower, $prefiks)) {
@@ -1034,7 +1034,7 @@ class SettingsController extends BaseController
         if ($ekstensiDiizinkan !== null) {
             $lolosEkstensi = false;
             foreach ($ekstensiDiizinkan as $ekstensi) {
-                if (str_ends_with($lower, strtolower($ekstensi))) {
+                if (str_ends_with($lower, strtolower(static::strVal($ekstensi)))) {
                     $lolosEkstensi = true;
                     break;
                 }
@@ -1097,9 +1097,15 @@ class SettingsController extends BaseController
 
         $dimasukkan = 0;
         foreach ($files as $name => $file) {
+            if (! $file instanceof \SplFileInfo) {
+                continue;
+            }
             if (! $file->isDir()) {
                 $filePath = $file->getRealPath();
-                $relativePath = substr($filePath, strlen($srcPath));
+                if ($filePath === false) {
+                    continue;
+                }
+                $relativePath = substr(static::strVal($filePath), strlen(static::strVal($srcPath)));
                 $zip->addFile($filePath, $relativePath);
                 $dimasukkan++;
             }
@@ -1230,7 +1236,7 @@ class SettingsController extends BaseController
             return $this->response->statusCode(405);
         }
 
-        $src = trim((string) $this->request->input('src'));
+        $src = trim(static::strVal($this->request->input('src')));
         if ($src === '') {
             return $this->response->json(['status' => false, 'message' => 'Nama file tidak boleh kosong']);
         }
@@ -1274,7 +1280,7 @@ class SettingsController extends BaseController
         $statements = [];
         $current = '';
         $quote = null;
-        $len = strlen($sql);
+        $len = strlen(static::strVal($sql));
 
         for ($i = 0; $i < $len; $i++) {
             $ch = $sql[$i];
@@ -1307,7 +1313,7 @@ class SettingsController extends BaseController
             }
 
             if (($ch === '#' || ($ch === '-' && ($sql[$i + 1] ?? '') === '-'))
-                && ($ch === '#' || preg_match('/^--(\s|$)/', substr($sql, $i, 3)))) {
+                && ($ch === '#' || preg_match('/^--(\s|$)/', substr(static::strVal($sql), $i, 3)))) {
                 while ($i < $len && $sql[$i] !== "\n") {
                     $i++;
                 }
@@ -1324,7 +1330,7 @@ class SettingsController extends BaseController
             }
 
             if ($ch === ';') {
-                $trim = trim($current);
+                $trim = trim(static::strVal($current));
                 if ($trim !== '') {
                     $statements[] = $trim;
                 }
@@ -1336,7 +1342,7 @@ class SettingsController extends BaseController
             $current .= $ch;
         }
 
-        $trim = trim($current);
+        $trim = trim(static::strVal($current));
         if ($trim !== '') {
             $statements[] = $trim;
         }
@@ -1359,7 +1365,7 @@ class SettingsController extends BaseController
         // Konfirmasi ketik RESTORE: menahan klik-kecelakaan, klik ganda, dan
         // form autofill; restore menimpa seluruh database sehingga konfirmasi
         // sadar (bukan sekadar tombol OK) wajib.
-        if (strtoupper(trim((string) $this->request->input('konfirmasi'))) !== 'RESTORE') {
+        if (strtoupper(trim(static::strVal($this->request->input('konfirmasi')))) !== 'RESTORE') {
             return $this->response->json([
                 'status' => false,
                 'message' => 'Konfirmasi diperlukan: ketik RESTORE pada kolom konfirmasi.',
@@ -1370,7 +1376,7 @@ class SettingsController extends BaseController
 
         // Throttle: satu restore per 2 menit, supaya spam/klik ganda tidak
         // menghajar server dan admin sempat menyadari restore yang salah kirim.
-        $terakhir = (int) Cache::get('absen_restore_terakhir', 0);
+        $terakhir = static::intVal(Cache::get('absen_restore_terakhir', 0));
         if ($terakhir > 0 && time() - $terakhir < 120) {
             return $this->response->json([
                 'status' => false,
@@ -1380,7 +1386,7 @@ class SettingsController extends BaseController
             ]);
         }
 
-        $src = trim((string) $this->request->input('src'));
+        $src = trim(static::strVal($this->request->input('src')));
 
         // resolveBackupFile() menahan path traversal (realpath), whitelist
         // awalan nama file, dan membatasi ekstensi ke .sql — arsip terkompresi
@@ -1397,7 +1403,7 @@ class SettingsController extends BaseController
         }
 
         $sql = file_get_contents($filepath);
-        if ($sql === false || trim($sql) === '') {
+        if ($sql === false || trim(static::strVal($sql)) === '') {
             return $this->response->json(['status' => false, 'message' => 'File backup kosong atau tidak bisa dibaca']);
         }
 
@@ -1452,7 +1458,7 @@ class SettingsController extends BaseController
                 // GRANT/CREATE USER/LOAD DATA dll. bukan bagian dump sekolah;
                 // menolaknya mencegah privilege/OS diserang lewat file backup.
                 $ditolak++;
-                Log::warning('[Settings::restore] statement ditolak (di luar whitelist): '.substr($stmt, 0, 120));
+                Log::warning('[Settings::restore] statement ditolak (di luar whitelist): '.substr(static::strVal($stmt), 0, 120));
 
                 continue;
             }
@@ -1507,7 +1513,7 @@ class SettingsController extends BaseController
         preg_match('/^[A-Za-z]+/', ltrim($stmt), $m);
 
         return in_array(
-            strtoupper($m[0] ?? ''),
+            strtoupper(static::strVal($m[0] ?? '')),
             ['SET', 'USE', 'DROP', 'CREATE', 'ALTER', 'INSERT', 'REPLACE', 'DELETE', 'UPDATE', 'TRUNCATE', 'LOCK', 'UNLOCK', 'RENAME', 'START', 'BEGIN', 'COMMIT', 'ROLLBACK', 'ANALYZE', 'OPTIMIZE'],
             true
         );

@@ -263,6 +263,9 @@ class DashboardModel extends Model
         if ($batch) {
             // di-update satu per satu berdasarkan kunci primernya.
             foreach ($data as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
                 DB::table($table)->where($pk, $row[$pk] ?? null)->update($row);
             }
 

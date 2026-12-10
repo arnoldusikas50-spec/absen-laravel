@@ -52,6 +52,13 @@ class PoinHistoryModel extends Model
         });
     }
 
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @param  T  $default
+     * @return T
+     */
     private function safeQuery(callable $fn, mixed $default = null): mixed
     {
         try {

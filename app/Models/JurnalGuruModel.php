@@ -346,6 +346,10 @@ class JurnalGuruModel extends Model
             [$mulai, $selesai, $today, $mingguMulai, $today, $idGuru, $idTp, $idSmt]
         );
 
+        if (! $row instanceof \stdClass) {
+            $row = null;
+        }
+
         return $row ?? (object) ['total_bulan' => null, 'jurnal_hari_ini' => null, 'minggu_ini' => null];
     }
 
@@ -357,7 +361,7 @@ class JurnalGuruModel extends Model
      */
     public function getByIds(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $ids = array_values(array_unique(array_filter(array_map(static fn ($v): int => is_numeric($v) ? (int) $v : 0, $ids))));
         if (empty($ids)) {
             return [];
         }
@@ -688,7 +692,7 @@ class JurnalGuruModel extends Model
      */
     public static function normalizeJamKe(mixed $value): string
     {
-        $jam = trim((string) $value);
+        $jam = trim(is_scalar($value) ? (string) $value : '');
         if ($jam === '' || $jam === '-') {
             return '';
         }
@@ -697,7 +701,7 @@ class JurnalGuruModel extends Model
             return (string) (int) $match[0];
         }
 
-        return mb_strtolower(preg_replace('/\s+/', '', $jam));
+        return mb_strtolower(preg_replace('/\s+/', '', $jam) ?? '');
     }
 
     /**

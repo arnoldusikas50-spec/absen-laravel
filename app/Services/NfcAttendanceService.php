@@ -36,11 +36,11 @@ class NfcAttendanceService
 
         $tanggal = date('Y-m-d');
         $jam = date('H:i:s');
-        $lat = $options['lat'] ?? null;
-        $lng = $options['lng'] ?? null;
-        $accuracy = $options['accuracy'] ?? null;
-        $deviceId = $options['device_id'] ?? null;
-        $ip = $options['ip'] ?? null;
+        $lat = is_numeric($options['lat'] ?? null) ? (float) $options['lat'] : null;
+        $lng = is_numeric($options['lng'] ?? null) ? (float) $options['lng'] : null;
+        $accuracy = is_numeric($options['accuracy'] ?? null) ? (int) $options['accuracy'] : null;
+        $deviceId = is_string($options['device_id'] ?? null) ? $options['device_id'] : null;
+        $ip = is_string($options['ip'] ?? null) ? $options['ip'] : null;
 
         // 1. Cari user berdasarkan NFC UID
         $user = $this->findUserByNfcUid($nfcUid);
@@ -164,18 +164,20 @@ class NfcAttendanceService
 
         // 7. Catat log dengan status hasil yang sebenarnya
         $berhasil = ($result['status'] ?? 'ERROR') === 'SUCCESS';
+        $pesanHasil = is_scalar($result['message'] ?? null) ? (string) $result['message'] : 'Berhasil';
+        $presensiIdHasil = $berhasil && is_scalar($result['presensi_id'] ?? null) ? (string) $result['presensi_id'] : null;
         $this->logScan(
             $nfcUid, $tipeUser, $userId, $referenceId, $jenisScan, $tanggal, $jam,
             $lat, $lng, $accuracy, $deviceId, $ip, $berhasil,
-            $result['message'] ?? 'Berhasil',
-            $berhasil ? ($result['presensi_id'] ?? null) : null,
+            $pesanHasil,
+            $presensiIdHasil,
             $nama
         );
 
         // 8. Kirim notifikasi (jika telat)
         if ($berhasil && ! empty($result['telat_menit']) && $result['telat_menit'] > 0) {
             try {
-                NotifyLateCheckinJob::send($nama, $jam, (int) $result['telat_menit'], $userId);
+                NotifyLateCheckinJob::send($nama, $jam, is_numeric($result['telat_menit']) ? (int) $result['telat_menit'] : 0, $userId);
             } catch (\Throwable $e) {
                 Log::error('[NfcAttendanceService] Notifikasi gagal: '.$e->getMessage());
             }

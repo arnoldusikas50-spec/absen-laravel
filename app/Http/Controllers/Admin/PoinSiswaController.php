@@ -18,8 +18,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class PoinSiswaController extends BaseController
 {
-    protected $db;
-
     protected MasterModel $masterModel;
 
     protected DashboardModel $dashboardModel;
@@ -56,7 +54,7 @@ class PoinSiswaController extends BaseController
         $kelasList = [];
         if ($tp && $smt) {
             try {
-                $kelasList = $this->masterModel->getAllKelas((int) $tp->id_tp, (int) $smt->id_smt);
+                $kelasList = $this->masterModel->getAllKelas(static::intVal($tp->id_tp), static::intVal($smt->id_smt));
             } catch (\Throwable $e) {
                 $kelasList = [];
             }
@@ -113,7 +111,7 @@ class PoinSiswaController extends BaseController
             return redirect()->to('dashboard')->with('error', 'Akses ditolak');
         }
 
-        $idSiswa = (int) $idSiswa;
+        $idSiswa = static::intVal($idSiswa);
         $siswa = $this->masterModel->getSiswaById($idSiswa);
         if (! $siswa) {
             return redirect()->to('admin/poin-siswa')->with('error', 'Siswa tidak ditemukan');
@@ -148,9 +146,9 @@ class PoinSiswaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
         $res = $this->poinModel->recordManual(
-            (int) $this->request->input('id_siswa'),
-            (int) $this->request->input('kategori_id'),
-            (string) ($this->request->input('keterangan') ?? ''),
+            static::intVal($this->request->input('id_siswa')),
+            static::intVal($this->request->input('kategori_id')),
+            static::strVal($this->request->input('keterangan') ?? ''),
             $this->getUserId()
         );
 
@@ -165,12 +163,12 @@ class PoinSiswaController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $id = ($this->request->input('id') ?? '') !== '' ? (int) $this->request->input('id') : null;
+        $id = ($this->request->input('id') ?? '') !== '' ? static::intVal($this->request->input('id')) : null;
         $res = $this->poinModel->saveKategori([
-            'nama' => (string) ($this->request->input('nama') ?? ''),
-            'jenis' => (string) ($this->request->input('jenis') ?? ''),
-            'bobot' => (int) ($this->request->input('bobot') ?? 0),
-            'is_active' => (int) ($this->request->input('is_active') ?? 1),
+            'nama' => static::strVal($this->request->input('nama') ?? ''),
+            'jenis' => static::strVal($this->request->input('jenis') ?? ''),
+            'bobot' => static::intVal($this->request->input('bobot') ?? 0),
+            'is_active' => static::intVal($this->request->input('is_active') ?? 1),
         ], $id);
 
         return $this->respond($res['status'], $res['message']);
@@ -181,7 +179,7 @@ class PoinSiswaController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $res = $this->poinModel->deleteKategori((int) $this->request->input('id'));
+        $res = $this->poinModel->deleteKategori(static::intVal($this->request->input('id')));
 
         return $this->respond($res['status'], $res['message']);
     }
@@ -198,8 +196,8 @@ class PoinSiswaController extends BaseController
         $limit = max(10, min($limit, 100));
 
         return $this->respond(true, 'OK', [
-            'skor' => $this->poinModel->getSkor((int) $idSiswa),
-            'history' => $this->poinModel->getRiwayat((int) $idSiswa, $limit),
+            'skor' => $this->poinModel->getSkor(static::intVal($idSiswa)),
+            'history' => $this->poinModel->getRiwayat(static::intVal($idSiswa), $limit),
         ]);
     }
 
@@ -214,9 +212,9 @@ class PoinSiswaController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $bulan = (int) ($this->request->input('bulan') ?? date('n'));
-        $tahun = (int) ($this->request->input('tahun') ?? date('Y'));
-        $idKelas = (int) ($this->request->input('id_kelas') ?? 0);
+        $bulan = static::intVal($this->request->input('bulan') ?? date('n'));
+        $tahun = static::intVal($this->request->input('tahun') ?? date('Y'));
+        $idKelas = static::intVal($this->request->input('id_kelas') ?? 0);
         if ($bulan < 1 || $bulan > 12 || $tahun < 2020 || $tahun > (int) date('Y') + 1) {
             return $this->respond(false, 'Bulan/tahun tidak valid');
         }
@@ -301,7 +299,7 @@ class PoinSiswaController extends BaseController
             return true;
         }
 
-        if ((int) ($row->l ?? 0) === 1) {
+        if (static::intVal($row->l ?? 0) === 1) {
             return true;
         }
 

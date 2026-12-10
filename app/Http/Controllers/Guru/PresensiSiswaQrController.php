@@ -8,6 +8,7 @@ use App\Models\PiketModel;
 use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Models\SiswaPresensiModel;
+use App\Models\User;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\AvatarService;
@@ -17,6 +18,7 @@ use App\Services\WajibJurnalPulangService;
 use App\Support\Geo;
 use Illuminate\Database\Connection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -79,7 +81,7 @@ class PresensiSiswaQrController extends BaseController
     public static function generateHash(int $userId, ?string $date = null): string
     {
         $date = $date ?: date('Y-m-d');
-        $salt = 'Asia/Makassar'.(config('app.key') ?? 'absen_ikas_secret_salt_2026');
+        $salt = 'Asia/Makassar'.(config('app.key') === null ? 'absen_ikas_secret_salt_2026' : static::strVal(config('app.key')));
 
         return substr(hash_hmac('sha256', "presensi-siswa:{$userId}:{$date}", $salt), 0, 32);
     }
@@ -92,8 +94,8 @@ class PresensiSiswaQrController extends BaseController
      */
     public static function isValidHash(?string $hash, int $userId): bool
     {
-        $hash = trim((string) ($hash ?? ''));
-        if ($hash === '' || strlen($hash) < 8 || strlen($hash) > 64) {
+        $hash = trim(static::strVal($hash ?? ''));
+        if ($hash === '' || strlen(static::strVal($hash)) < 8 || strlen(static::strVal($hash)) > 64) {
             return false;
         }
         $expected = self::generateHash($userId);
@@ -101,7 +103,7 @@ class PresensiSiswaQrController extends BaseController
             return true;
         }
         // Legacy 16-char: prefix dari hash baru, hanya bila panjangnya tepat 16.
-        if (strlen($hash) === 16 && hash_equals(substr($expected, 0, 16), $hash)) {
+        if (strlen(static::strVal($hash)) === 16 && hash_equals(substr(static::strVal($expected), 0, 16), $hash)) {
             return true;
         }
 
@@ -122,8 +124,8 @@ class PresensiSiswaQrController extends BaseController
         } catch (\Throwable $e) {
         }
 
-        return trim((string) ($this->request->input('h') ?? $this->request->query('h')
-            ?? $this->request->input('token') ?? $this->request->query('token') ?? ''));
+        return trim(static::strVal($this->request->input('h') ?? $this->request->query('h')
+            ?? $this->request->input('token') ?? $this->request->query('token')));
     }
 
     /**
@@ -183,7 +185,7 @@ class PresensiSiswaQrController extends BaseController
             $row = $db->table('absensi_setting')
                 ->select('qr_kiosk_token')->orderBy('id', 'asc')->limit(1)->first();
 
-            $token = trim((string) ($row->qr_kiosk_token ?? ''));
+            $token = trim(static::strVal($row->qr_kiosk_token ?? ''));
             if ($token === '') {
                 // Sekali per request cycle: pengingat bahwa jalur publik kini
                 // terkunci sampai admin mengisi token kiosk.
@@ -221,7 +223,7 @@ class PresensiSiswaQrController extends BaseController
         } catch (\Throwable $e) {
         }
 
-        $langsung = trim((string) ($this->request->input('k') ?? $this->request->query('k') ?? ''));
+        $langsung = trim(static::strVal($this->request->input('k') ?? $this->request->query('k')));
         if ($langsung !== '') {
             return $langsung;
         }
@@ -237,7 +239,7 @@ class PresensiSiswaQrController extends BaseController
     /** Nilai turunan token untuk cookie gerbang (deterministik, tanpa penyimpanan). */
     public static function kioskGateVerifier(string $token): string
     {
-        $salt = (string) (config('app.key') ?? 'absen_ikas_secret_salt_2026');
+        $salt = config('app.key') === null ? 'absen_ikas_secret_salt_2026' : static::strVal(config('app.key'));
 
         return hash_hmac('sha256', 'kiosk-gate:'.$token, $salt);
     }
@@ -261,7 +263,7 @@ class PresensiSiswaQrController extends BaseController
      * cookie perangkat tidak membocorkan rahasia yang dipakai admin untuk
      * mendaftarkan perangkat lain.
      */
-    protected function pasangKioskGate(mixed $response, string $token): void
+    protected function pasangKioskGate(Response|JsonResponse|RedirectResponse $response, string $token): void
     {
         $response->cookie(
             self::KIOSK_GATE_COOKIE,
@@ -280,7 +282,7 @@ class PresensiSiswaQrController extends BaseController
     protected function urlKiosk(?int $idKelas = null): string
     {
         $path = str_contains(request()->path(), 'kiosk') ? 'kiosk' : 'scanner';
-        $id = (int) ($idKelas ?? 0);
+        $id = static::intVal($idKelas ?? 0);
         if ($id > 0) {
             $path .= '/'.$id;
         }
@@ -291,13 +293,13 @@ class PresensiSiswaQrController extends BaseController
     /** Samarkan identifier untuk log (hindari NIS penuh di file log). */
     protected static function maskQrForLog(string $qr): string
     {
-        $qr = trim($qr);
-        $len = strlen($qr);
+        $qr = trim(static::strVal($qr));
+        $len = strlen(static::strVal($qr));
         if ($len <= 4) {
             return str_repeat('*', max($len, 0));
         }
 
-        return substr($qr, 0, 2).str_repeat('*', $len - 4).substr($qr, -2);
+        return substr(static::strVal($qr), 0, 2).str_repeat('*', $len - 4).substr(static::strVal($qr), -2);
     }
 
     /**
@@ -310,8 +312,8 @@ class PresensiSiswaQrController extends BaseController
         }
         $hash = self::generateHash($userId);
         $path = 'guru/presensi-siswa';
-        if ($idKelas && (int) $idKelas > 0) {
-            $path .= '/kelas/'.(int) $idKelas;
+        if ($idKelas && static::intVal($idKelas) > 0) {
+            $path .= '/kelas/'.static::intVal($idKelas);
         }
 
         return url($path.'?h='.$hash);
@@ -322,7 +324,7 @@ class PresensiSiswaQrController extends BaseController
      * Mengembalikan array dengan info otorisasi.
      * Wali kelas hanya diberi akses terbatas pada kelas perwaliannya (wali_kelas = [id_kelas...]).
      *
-     * @return array<string, mixed>
+     * @return array{authorized: bool, is_admin: bool, is_kepsek: bool, is_piket: bool, is_wali: bool, wali_kelas: array<int, int>, user: ?User, guru: ?\stdClass, reason: string, message: string}
      */
     public function checkAuthorization(): array
     {
@@ -358,7 +360,8 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 1. Cek Admin
-        if ($this->isAdmin() || $this->inGroup('admin') || (string) optional(auth()->user())->role === '1') {
+        $roleRaw = $this->authUserModel()?->role;
+        if ($this->isAdmin() || $this->inGroup('admin') || (string) ($roleRaw ?? '') === '1') {
             return [
                 'authorized' => true,
                 'is_admin' => true,
@@ -374,7 +377,8 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 1b. Cek Kepala Sekolah — group/role kepsek langsung lolos
-        $roleName = strtolower(trim((string) (optional(auth()->user())->role_name ?? '')));
+        $roleNameRaw = $this->authUserModel()?->role_name;
+        $roleName = strtolower(trim((string) ($roleNameRaw ?? '')));
         if ($this->inGroup('kepsek') || in_array($roleName, ['kepsek', 'kepala sekolah', 'kepala_sekolah'], true)) {
             return [
                 'authorized' => true,
@@ -391,7 +395,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 1c. Cek guru yang menjabat Kepala Sekolah (tugas tambahan / jabatan / data setting sekolah)
-        if ($this->isKepalaSekolah((int) $user->id)) {
+        if ($this->isKepalaSekolah(static::intVal($user->id))) {
             return [
                 'authorized' => true,
                 'is_admin' => false,
@@ -431,7 +435,7 @@ class PresensiSiswaQrController extends BaseController
             ];
         }
 
-        $idGuru = (int) $guru->id_guru;
+        $idGuru = static::intVal($guru->id_guru);
         $hariIni = self::getHariIndo(date('l'));
         try {
             $tp = DB::table('master_tp')->where('active', 1)->first();
@@ -464,7 +468,8 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // c. Cek group / role piket
-        if (! $isPiket && ($this->inGroup('piket') || (string) optional(auth()->user())->role_name === 'piket')) {
+        $roleNameRaw = $this->authUserModel()?->role_name;
+        if (! $isPiket && ($this->inGroup('piket') || (string) ($roleNameRaw ?? '') === 'piket')) {
             $isPiket = true;
         }
 
@@ -495,7 +500,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 3. Cek Wali Kelas — akses terbatas hanya pada kelas perwaliannya
-        $waliKelas = $this->getWaliKelasIds($idGuru, (int) $user->id);
+        $waliKelas = $this->getWaliKelasIds($idGuru, static::intVal($user->id));
         if (! empty($waliKelas)) {
             return [
                 'authorized' => true,
@@ -559,8 +564,8 @@ class PresensiSiswaQrController extends BaseController
                     $builder->where('id_smt', $smt->id_smt);
                 }
                 foreach ($builder->get() as $r) {
-                    if ((int) ($r->id_kelas ?? 0) > 0) {
-                        $ids[] = (int) $r->id_kelas;
+                    if (static::intVal($r->id_kelas ?? 0) > 0) {
+                        $ids[] = static::intVal($r->id_kelas);
                     }
                 }
             }
@@ -578,8 +583,8 @@ class PresensiSiswaQrController extends BaseController
                     $builder->where('id_smt', $smt->id_smt);
                 }
                 foreach ($builder->get() as $r) {
-                    if ((int) ($r->id_kelas ?? 0) > 0) {
-                        $ids[] = (int) $r->id_kelas;
+                    if (static::intVal($r->id_kelas ?? 0) > 0) {
+                        $ids[] = static::intVal($r->id_kelas);
                     }
                 }
             }
@@ -608,7 +613,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         $containsKepsek = static function (?string $v): bool {
-            $v = strtolower(trim((string) $v));
+            $v = strtolower(trim(static::strVal($v)));
 
             return $v !== '' && (str_contains($v, 'kepala sekolah') || str_contains($v, 'kepsek'));
         };
@@ -648,9 +653,9 @@ class PresensiSiswaQrController extends BaseController
         // 3. Jabatan struktural (id_jabatan = 1 atau level mengandung kepsek)
         try {
             if (Schema::hasTable('jabatan_guru') && $guruRow && ! empty($guruRow->id_guru)) {
-                $jg = $db->table('jabatan_guru')->select('id_jabatan')->where('id_guru', (int) $guruRow->id_guru)->get();
+                $jg = $db->table('jabatan_guru')->select('id_jabatan')->where('id_guru', static::intVal($guruRow->id_guru))->get();
                 foreach ($jg as $r) {
-                    if ((int) ($r->id_jabatan ?? 0) === 1) {
+                    if (static::intVal($r->id_jabatan ?? 0) === 1) {
                         return true;
                     }
                 }
@@ -672,14 +677,14 @@ class PresensiSiswaQrController extends BaseController
         // 4. Kecocokan nama / NIP dengan setting profil sekolah
         try {
             $setting = $this->getSettingRow();
-            $kepsekNama = strtolower(trim((string) ($setting->kepsek ?? '')));
-            $kepsekNip = trim((string) ($setting->nip ?? ''));
+            $kepsekNama = strtolower(trim(static::strVal($setting->kepsek ?? '')));
+            $kepsekNip = trim(static::strVal($setting->nip ?? ''));
             if ($guruRow) {
-                $namaGuru = strtolower(trim((string) ($guruRow->nama_guru ?? '')));
+                $namaGuru = strtolower(trim(static::strVal($guruRow->nama_guru ?? '')));
                 if ($kepsekNama !== '' && $namaGuru !== '' && ($namaGuru === $kepsekNama || str_contains($namaGuru, $kepsekNama) || str_contains($kepsekNama, $namaGuru))) {
                     return true;
                 }
-                $guruNip = trim((string) ($guruRow->nip ?? ''));
+                $guruNip = trim(static::strVal($guruRow->nip ?? ''));
                 if ($kepsekNip !== '' && $guruNip !== '' && $guruNip === $kepsekNip) {
                     return true;
                 }
@@ -703,7 +708,8 @@ class PresensiSiswaQrController extends BaseController
             if ($auth['reason'] === 'unauthenticated') {
                 return redirect()->to('auth')->with('error', $auth['message']);
             }
-            $target = ($this->inGroup('guru') || (string) optional(auth()->user())->role === '2') ? 'presensi' : 'dashboard';
+            $roleRaw = $this->authUserModel()?->role;
+            $target = ($this->inGroup('guru') || (string) ($roleRaw ?? '') === '2') ? 'presensi' : 'dashboard';
             session()->flash('error', $auth['message']);
 
             return redirect()->to($target)->with('error', $auth['message']);
@@ -711,12 +717,12 @@ class PresensiSiswaQrController extends BaseController
 
         $user = $auth['user'];
         $isAdmin = $auth['is_admin'];
-        $isKepsek = $auth['is_kepsek'] ?? false;
+        $isKepsek = $auth['is_kepsek'];
         $isPiket = $auth['is_piket'];
-        $isWali = $auth['is_wali'] ?? false;
-        $waliKelas = array_values(array_unique(array_map('intval', (array) ($auth['wali_kelas'] ?? []))));
+        $isWali = $auth['is_wali'];
+        $waliKelas = array_values(array_unique(array_map(static fn ($v): int => static::intVal($v), (array) ($auth['wali_kelas']))));
         $guru = $auth['guru'];
-        $selectedKelasId = $idKelas !== null ? (int) $idKelas : 0;
+        $selectedKelasId = $idKelas !== null ? static::intVal($idKelas) : 0;
 
         // 1b. Wali kelas dikunci pada kelas perwaliannya — tolak / paksa scope sejak URL
         if ($isWali && ! empty($waliKelas)) {
@@ -724,7 +730,7 @@ class PresensiSiswaQrController extends BaseController
                 $selectedKelasId = $waliKelas[0];
                 $params = $this->request->query();
                 unset($params['h'], $params['token']);
-                $params['h'] = self::generateHash($user->id);
+                $params['h'] = self::generateHash(static::intVal($user?->id));
 
                 return redirect()->to(url('guru/presensi-siswa/kelas/'.$selectedKelasId.'?'.http_build_query($params)));
             }
@@ -734,11 +740,11 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 2. Hash Pengaman pada URL
-        $validHash = self::generateHash($user->id);
+        $validHash = self::generateHash(static::intVal($user?->id));
         $urlHash = trim((string) ($this->request->query('h') ?? $this->request->query('token') ?? ''));
 
         // Jika hash belum ada di URL atau tidak cocok, redirect ke URL dengan hash resmi
-        if (! self::isValidHash($urlHash, $user->id)) {
+        if (! self::isValidHash($urlHash, static::intVal($user?->id))) {
             $path = 'guru/presensi-siswa'.($selectedKelasId ? '/kelas/'.$selectedKelasId : '');
             $params = $this->request->query();
             unset($params['h'], $params['token']);
@@ -752,7 +758,9 @@ class PresensiSiswaQrController extends BaseController
         $smt = DB::table('master_smt')->where('active', 1)->first();
 
         // Nama guru pencatat / petugas
-        $namaGuru = optional($guru)->nama_guru ?? ($user->first_name ?? ($isAdmin ? 'Administrator' : ($isKepsek ? 'Kepala Sekolah' : ($isWali ? 'Wali Kelas' : 'Guru Piket'))));
+        $namaGuruRaw = $guru?->nama_guru;
+        $firstNameRaw = $user?->first_name;
+        $namaGuru = $namaGuruRaw ?? ($firstNameRaw ?? ($isAdmin ? 'Administrator' : ($isKepsek ? 'Kepala Sekolah' : ($isWali ? 'Wali Kelas' : 'Guru Piket'))));
 
         // Tanggal & kelas terpilih
         $tanggal = date('Y-m-d');
@@ -780,7 +788,7 @@ class PresensiSiswaQrController extends BaseController
         // Wali kelas hanya melihat kelas perwaliannya di dropdown
         if ($isWali && ! empty($waliKelas)) {
             $kelasList = collect($kelasList)->filter(static function ($k) use ($waliKelas) {
-                return in_array((int) ($k->id_kelas ?? 0), $waliKelas, true);
+                return in_array(static::intVal($k->id_kelas ?? 0), $waliKelas, true);
             })->values();
         }
 
@@ -831,7 +839,7 @@ class PresensiSiswaQrController extends BaseController
     private function wantMobileView(): bool
     {
         $req = request();
-        $force = strtolower(trim((string) ($req->input('view') ?? $req->query('view') ?? '')));
+        $force = strtolower(trim(static::strVal($req->input('view') ?? $req->query('view'))));
         if ($force === 'mobile') {
             return true;
         }
@@ -887,7 +895,7 @@ class PresensiSiswaQrController extends BaseController
                 return $this->response->statusCode(403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                     'judul' => 'Scanner QR Terkunci',
                     'action' => $this->urlKiosk($idKelas),
-                    'pesan' => (string) (session()->get('kiosk_kunci_gagal') ?? ''),
+                    'pesan' => static::strVal(session()->get('kiosk_kunci_gagal')),
                 ]));
             }
         }
@@ -906,7 +914,9 @@ class PresensiSiswaQrController extends BaseController
                     ->select('nama_guru')
                     ->where('id_user', $user->id)
                     ->first();
-                $namaGuru = optional($guruRow)->nama_guru ?? ($user->first_name ?? 'Administrator');
+                $namaGuruRaw = $guruRow?->nama_guru;
+                $firstNameRaw = $user->first_name;
+                $namaGuru = $namaGuruRaw ?? ($firstNameRaw ?? 'Administrator');
             } catch (\Throwable $e) {
                 $namaGuru = $user->first_name ?? 'Administrator';
             }
@@ -915,7 +925,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         $tanggal = date('Y-m-d');
-        $selectedKelasId = $idKelas !== null ? (int) $idKelas : 0;
+        $selectedKelasId = $idKelas !== null ? static::intVal($idKelas) : 0;
         if ($selectedKelasId > 0) {
             try {
                 $exists = DB::connection()->table('master_kelas')
@@ -954,9 +964,9 @@ class PresensiSiswaQrController extends BaseController
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
                 $ar = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-                if ($ar && (int) ($ar->qr_scan_aktif ?? 0) === 1) {
-                    $qrWindow = substr((string) ($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
-                        .'–'.substr((string) ($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
+                if ($ar && static::intVal($ar->qr_scan_aktif ?? 0) === 1) {
+                    $qrWindow = substr(static::strVal($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
+                        .'–'.substr(static::strVal($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
                 }
             }
         } catch (\Throwable $e) {
@@ -1032,7 +1042,7 @@ class PresensiSiswaQrController extends BaseController
                 return $this->response->statusCode(403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                     'judul' => 'Kiosk RFID / NFC Terkunci',
                     'action' => $this->urlKiosk($idKelas),
-                    'pesan' => (string) (session()->get('kiosk_kunci_gagal') ?? ''),
+                    'pesan' => static::strVal(session()->get('kiosk_kunci_gagal')),
                 ]));
             }
         }
@@ -1050,7 +1060,9 @@ class PresensiSiswaQrController extends BaseController
                     ->select('nama_guru')
                     ->where('id_user', $user->id)
                     ->first();
-                $namaGuru = optional($guruRow)->nama_guru ?? ($user->first_name ?? 'Administrator');
+                $namaGuruRaw = $guruRow?->nama_guru;
+                $firstNameRaw = $user->first_name;
+                $namaGuru = $namaGuruRaw ?? ($firstNameRaw ?? 'Administrator');
             } catch (\Throwable $e) {
                 $namaGuru = $user->first_name ?? 'Administrator';
             }
@@ -1059,7 +1071,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         $tanggal = date('Y-m-d');
-        $selectedKelasId = $idKelas !== null ? (int) $idKelas : 0;
+        $selectedKelasId = $idKelas !== null ? static::intVal($idKelas) : 0;
         if ($selectedKelasId > 0) {
             try {
                 $exists = DB::connection()->table('master_kelas')
@@ -1096,9 +1108,9 @@ class PresensiSiswaQrController extends BaseController
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
                 $ar = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-                if ($ar && (int) ($ar->qr_scan_aktif ?? 0) === 1) {
-                    $qrWindow = substr((string) ($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
-                        .'–'.substr((string) ($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
+                if ($ar && static::intVal($ar->qr_scan_aktif ?? 0) === 1) {
+                    $qrWindow = substr(static::strVal($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
+                        .'–'.substr(static::strVal($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
                 }
             }
         } catch (\Throwable $e) {
@@ -1151,7 +1163,7 @@ class PresensiSiswaQrController extends BaseController
             return redirect()->to($target)->with('kiosk_kunci_gagal', 'Token kiosk belum diatur admin. Scanner publik belum dapat diaktifkan.');
         }
 
-        $token = trim((string) ($this->request->input('k') ?? ''));
+        $token = trim(static::strVal($this->request->input('k') ?? ''));
         if ($token === '' || ! hash_equals($tokenKiosk, $token)) {
             try {
                 Log::warning('[PresensiSiswaQr] percobaan buka kunci kiosk gagal ip={ip}', [
@@ -1179,7 +1191,7 @@ class PresensiSiswaQrController extends BaseController
         // Rate limit: kiosk bersama 1 IP — 240/menit (~4 scan/detik) agar antrean padat tak terblokir
         try {
 
-            if ($this->throttleCheck('qrscan_'.md5($this->request->ip()), 240, 60) === false) {
+            if ($this->throttleCheck('qrscan_'.md5((string) $this->request->ip()), 240, 60) === false) {
                 return $this->response->statusCode(429)->json([
                     'status' => false, 'type' => 'error',
                     'message' => 'Terlalu banyak scan. Tunggu sebentar lalu coba lagi.',
@@ -1202,9 +1214,9 @@ class PresensiSiswaQrController extends BaseController
                 ]);
             }
             $hash = $this->requestHash();
-            if (! self::isValidHash($hash, (int) $auth['user']->id)) {
+            if (! self::isValidHash($hash, static::intVal($auth['user']?->id))) {
                 try {
-                    Log::warning('[PresensiSiswaQr::scanQr] hash invalid ip={ip} user={u}', ['ip' => $this->request->ip(), 'u' => (int) $auth['user']->id]);
+                    Log::warning('[PresensiSiswaQr::scanQr] hash invalid ip={ip} user={u}', ['ip' => $this->request->ip(), 'u' => static::intVal($auth['user']?->id)]);
                 } catch (\Throwable $e) {
                 }
 
@@ -1225,19 +1237,19 @@ class PresensiSiswaQrController extends BaseController
             }
         }
 
-        $rawQr = trim((string) ($this->request->input('qr_value') ?? ''));
+        $rawQr = trim(static::strVal($this->request->input('qr_value') ?? ''));
         // Scanner kadang menambahkan newline/spasi — ambil token pertama saja.
         $rawQr = preg_split('/\s+/', $rawQr, 2)[0] ?? '';
-        $qrValue = mb_substr(trim($rawQr), 0, 50);
-        $mode = strtolower(trim((string) ($this->request->input('mode') ?? 'masuk')));
-        $idKelas = (int) ($this->request->input('id_kelas') ?? 0);
+        $qrValue = mb_substr(trim(static::strVal($rawQr)), 0, 50);
+        $mode = strtolower(trim(static::strVal($this->request->input('mode') ?? 'masuk')));
+        $idKelas = static::intVal($this->request->input('id_kelas') ?? 0);
         $tanggal = date('Y-m-d');
 
         // ── RFID ────────────────────────────────────────────────────────
         // RFID reader (USB keyboard wedge / Wiegand via ponte) mengirim
         // UID kartu sebagai rfid_value. Jika dikirim, gunakan sebagai
         // identifier utama dan abaikan qr_value.
-        $rfidValue = trim((string) ($this->request->input('rfid_value') ?? ''));
+        $rfidValue = trim(static::strVal($this->request->input('rfid_value') ?? ''));
         $rfidValue = preg_split('/\s+/', $rfidValue, 2)[0] ?? '';
         $useRfid = $rfidValue !== '';
 
@@ -1247,12 +1259,12 @@ class PresensiSiswaQrController extends BaseController
             // dengan urutan lookup yang identik — nomor_rfid → NIS → NISN → id.
             $siswa = $this->findSiswaByRfid($rfidValue) ?? $this->findSiswaByQr($rfidValue);
             if ($siswa) {
-                $metode = (! empty($siswa->nomor_rfid) && strcasecmp(trim((string) $siswa->nomor_rfid), $rfidValue) === 0)
+                $metode = (! empty($siswa->nomor_rfid) && strcasecmp(trim(static::strVal($siswa->nomor_rfid)), $rfidValue) === 0)
                     ? 'rfid' : 'qr';
                 // Validasi geofence & jam operasional sebelum proses siswa.
-                $lat = $this->request->input('lat');
-                $lng = $this->request->input('lng');
-                $accuracy = $this->request->input('accuracy');
+                $lat = static::floatVal($this->request->input('lat'));
+                $lng = static::floatVal($this->request->input('lng'));
+                $accuracy = static::floatVal($this->request->input('accuracy'));
                 $geoCheck = $this->checkScanLokasi($lat, $lng, $accuracy);
                 if (! $geoCheck['ok']) {
                     return $this->response->json(['status' => false, 'type' => 'error', 'message' => $geoCheck['message']]);
@@ -1275,11 +1287,11 @@ class PresensiSiswaQrController extends BaseController
                     ->where('id_siswa', $siswa->id_siswa)
                     ->where('tgl', $tanggal)
                     ->first();
-                if ($existing && (int) ($existing->id_kelas ?? 0) > 0) {
-                    $idKelas = (int) $existing->id_kelas;
+                if ($existing && static::intVal($existing->id_kelas ?? 0) > 0) {
+                    $idKelas = static::intVal($existing->id_kelas);
                 }
                 if ($idKelas <= 0) {
-                    $idKelas = $this->getKelasAktifSiswa((int) $siswa->id_siswa);
+                    $idKelas = $this->getKelasAktifSiswa(static::intVal($siswa->id_siswa));
                 }
                 if ($idKelas <= 0) {
                     return $this->response->json([
@@ -1290,7 +1302,7 @@ class PresensiSiswaQrController extends BaseController
                     ]);
                 }
 
-                if (! self::isSiswaAktif((int) $siswa->id_siswa)) {
+                if (! self::isSiswaAktif(static::intVal($siswa->id_siswa))) {
                     return $this->response->json([
                         'status' => false,
                         'type' => 'error',
@@ -1316,13 +1328,13 @@ class PresensiSiswaQrController extends BaseController
             // Fallback: cek guru/GTK dengan nomor yang sama (nomor_rfid → NIP → kode_guru → username).
             $guru = $this->findGuruByRfid($rfidValue) ?? $this->findGuruByQr($rfidValue);
             if ($guru) {
-                $guruMetode = (! empty($guru->nomor_rfid) && strcasecmp(trim((string) $guru->nomor_rfid), $rfidValue) === 0)
+                $guruMetode = (! empty($guru->nomor_rfid) && strcasecmp(trim(static::strVal($guru->nomor_rfid)), $rfidValue) === 0)
                     ? 'rfid' : 'qr';
 
                 return $this->processGuruScan($guru, $mode, $tanggal, [
-                    'lat' => $this->request->input('lat'),
-                    'lng' => $this->request->input('lng'),
-                    'akurasi' => $this->request->input('accuracy'),
+                    'lat' => static::floatVal($this->request->input('lat')),
+                    'lng' => static::floatVal($this->request->input('lng')),
+                    'akurasi' => static::floatVal($this->request->input('accuracy')),
                     'lokasi_id' => null,
                 ], $guruMetode);
             }
@@ -1337,7 +1349,7 @@ class PresensiSiswaQrController extends BaseController
         // ── Fingerprint (GEISA GX330 via HTTP Push) ───────────────────────
         // Mesin sidik jari mengirim UID/UserID sebagai fingerprint_uid
         // (atau user_id). Jika dikirim, gunakan sebagai identifier utama.
-        $fpUid = trim((string) ($this->request->input('fingerprint_uid') ?? $this->request->input('user_id') ?? ''));
+        $fpUid = trim(static::strVal($this->request->input('fingerprint_uid') ?? $this->request->input('user_id')));
         $fpUid = preg_split('/\s+/', $fpUid, 2)[0] ?? '';
         $useFp = $fpUid !== '';
 
@@ -1346,9 +1358,9 @@ class PresensiSiswaQrController extends BaseController
             $siswa = $this->findSiswaByFingerprint($fpUid);
             if ($siswa) {
                 // Validasi geofence & jam operasional sebelum proses siswa.
-                $lat = $this->request->input('lat');
-                $lng = $this->request->input('lng');
-                $accuracy = $this->request->input('accuracy');
+                $lat = static::floatVal($this->request->input('lat'));
+                $lng = static::floatVal($this->request->input('lng'));
+                $accuracy = static::floatVal($this->request->input('accuracy'));
                 $geoCheck = $this->checkScanLokasi($lat, $lng, $accuracy);
                 if (! $geoCheck['ok']) {
                     return $this->response->json(['status' => false, 'type' => 'error', 'message' => $geoCheck['message']]);
@@ -1371,11 +1383,11 @@ class PresensiSiswaQrController extends BaseController
                     ->where('id_siswa', $siswa->id_siswa)
                     ->where('tgl', $tanggal)
                     ->first();
-                if ($existing && (int) ($existing->id_kelas ?? 0) > 0) {
-                    $idKelas = (int) $existing->id_kelas;
+                if ($existing && static::intVal($existing->id_kelas ?? 0) > 0) {
+                    $idKelas = static::intVal($existing->id_kelas);
                 }
                 if ($idKelas <= 0) {
-                    $idKelas = $this->getKelasAktifSiswa((int) $siswa->id_siswa);
+                    $idKelas = $this->getKelasAktifSiswa(static::intVal($siswa->id_siswa));
                 }
                 if ($idKelas <= 0) {
                     return $this->response->json([
@@ -1386,7 +1398,7 @@ class PresensiSiswaQrController extends BaseController
                     ]);
                 }
 
-                if (! self::isSiswaAktif((int) $siswa->id_siswa)) {
+                if (! self::isSiswaAktif(static::intVal($siswa->id_siswa))) {
                     return $this->response->json([
                         'status' => false,
                         'type' => 'error',
@@ -1413,9 +1425,9 @@ class PresensiSiswaQrController extends BaseController
             $guru = $this->findGuruByFingerprint($fpUid);
             if ($guru) {
                 return $this->processGuruScan($guru, $mode, $tanggal, [
-                    'lat' => $this->request->input('lat'),
-                    'lng' => $this->request->input('lng'),
-                    'akurasi' => $this->request->input('accuracy'),
+                    'lat' => static::floatVal($this->request->input('lat')),
+                    'lng' => static::floatVal($this->request->input('lng')),
+                    'akurasi' => static::floatVal($this->request->input('accuracy')),
                     'lokasi_id' => null,
                 ]);
             }
@@ -1438,9 +1450,9 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // ── GEOFENCE: koordinat perangkat pemindai (kiosk) wajib di area sekolah ──
-        $lat = $this->request->input('lat');
-        $lng = $this->request->input('lng');
-        $accuracy = $this->request->input('accuracy');
+        $lat = static::floatVal($this->request->input('lat'));
+        $lng = static::floatVal($this->request->input('lng'));
+        $accuracy = static::floatVal($this->request->input('accuracy'));
         $geoCheck = $this->checkScanLokasi($lat, $lng, $accuracy);
         if (! $geoCheck['ok']) {
             return $this->response->json(['status' => false, 'type' => 'error', 'message' => $geoCheck['message']]);
@@ -1466,7 +1478,7 @@ class PresensiSiswaQrController extends BaseController
         $scanLoc = ['lat' => $scanLat, 'lng' => $scanLng, 'akurasi' => $scanAcc, 'lokasi_id' => $lokasiId];
 
         // Wali kelas tidak boleh mencatat presensi guru/GTK via endpoint siswa.
-        $isWaliScanner = ($auth && ($auth['reason'] ?? '') === 'wali_kelas');
+        $isWaliScanner = ($auth && $auth['reason'] === 'wali_kelas');
 
         // 1. Cek prefix eksplisit guru (misal GURU:xxx atau GTK:xxx)
         $isExplicitGuru = (stripos($qrValue, 'GURU:') === 0 || stripos($qrValue, 'GTK:') === 0);
@@ -1527,7 +1539,7 @@ class PresensiSiswaQrController extends BaseController
 
         // Hanya siswa AKTIF (buku_induk.status = '1') boleh diabsen.
         // LULUS (2) / PINDAH (3) / KELUAR (4) ditolak di semua jalur scan.
-        if (! self::isSiswaAktif((int) $siswa->id_siswa)) {
+        if (! self::isSiswaAktif(static::intVal($siswa->id_siswa))) {
             return $this->response->json([
                 'status' => false,
                 'type' => 'error',
@@ -1538,7 +1550,7 @@ class PresensiSiswaQrController extends BaseController
 
         // Jika id_kelas tidak dikirim, coba ambil dari data kelas siswa
         if ($idKelas <= 0) {
-            $idKelas = $this->getKelasAktifSiswa((int) $siswa->id_siswa);
+            $idKelas = $this->getKelasAktifSiswa(static::intVal($siswa->id_siswa));
         }
         if ($idKelas <= 0) {
             return $this->response->json([
@@ -1549,8 +1561,8 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // Wali kelas hanya boleh scan siswa dari kelas perwaliannya
-        if ($auth && ($auth['reason'] ?? '') === 'wali_kelas') {
-            $allowedKelas = array_values(array_unique(array_map('intval', (array) ($auth['wali_kelas'] ?? []))));
+        if ($auth && $auth['reason'] === 'wali_kelas') {
+            $allowedKelas = array_values(array_unique(array_map(static fn ($v): int => static::intVal($v), (array) ($auth['wali_kelas']))));
             if (! in_array($idKelas, $allowedKelas, true)) {
                 return $this->response->statusCode(403)->json([
                     'status' => false,
@@ -1574,13 +1586,13 @@ class PresensiSiswaQrController extends BaseController
                 ->where('id_siswa', $siswa->id_siswa)
                 ->where('tgl', $tanggal)
                 ->first();
-            if ($existing && (int) ($existing->id_kelas ?? 0) > 0) {
+            if ($existing && static::intVal($existing->id_kelas ?? 0) > 0) {
                 // Kunci ke kelas yang sudah tercatat; jangan percaya id_kelas POST.
-                $idKelas = (int) $existing->id_kelas;
+                $idKelas = static::intVal($existing->id_kelas);
             }
 
             // Deteksi sumber pemindaian (apakah cocok nomor_rfid atau QR biasa)
-            $source = (! empty($siswa->nomor_rfid) && strcasecmp(trim((string) $siswa->nomor_rfid), $qrValue) === 0) ? 'rfid' : 'qr';
+            $source = (! empty($siswa->nomor_rfid) && strcasecmp(trim(static::strVal($siswa->nomor_rfid)), $qrValue) === 0) ? 'rfid' : 'qr';
 
             if ($mode === 'masuk') {
                 // Batasan jadwal masuk ala absen wajah (buka 1 jam sebelum
@@ -1615,7 +1627,7 @@ class PresensiSiswaQrController extends BaseController
      */
     private function checkScanLokasi(float $lat, float $lng, float $accuracy): array
     {
-        $acc = (int) $accuracy;
+        $acc = static::intVal($accuracy);
 
         if (($lat === 0.0 && $lng === 0.0) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
             return ['ok' => false, 'message' => 'Koordinat GPS tidak valid. Pindah ke area terbuka lalu scan ulang.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
@@ -1653,9 +1665,9 @@ class PresensiSiswaQrController extends BaseController
                 if ($radius <= 0) {
                     continue;
                 }
-                $dist = Geo::distanceMeter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
+                $dist = Geo::distanceMeter($lat, $lng, static::floatVal($loc->lat), static::floatVal($loc->lng));
                 if ($dist <= $radius && ($best === null || $dist < $best['jarak'])) {
-                    $best = ['lokasi_id' => (int) $loc->id, 'jarak' => $dist];
+                    $best = ['lokasi_id' => static::intVal($loc->id), 'jarak' => $dist];
                 }
             }
 
@@ -1703,12 +1715,12 @@ class PresensiSiswaQrController extends BaseController
             if (! $row) {
                 return null;
             }
-            if ((int) ($row->qr_scan_aktif ?? 0) !== 1) {
+            if (static::intVal($row->qr_scan_aktif ?? 0) !== 1) {
                 return null;
             }
 
-            $mulai = substr((string) ($row->qr_scan_mulai ?? '05:30:00'), 0, 5);
-            $selesai = substr((string) ($row->qr_scan_selesai ?? '18:00:00'), 0, 5);
+            $mulai = substr(static::strVal($row->qr_scan_mulai ?? '05:30:00'), 0, 5);
+            $selesai = substr(static::strVal($row->qr_scan_selesai ?? '18:00:00'), 0, 5);
             if ($mulai === '' || $selesai === '' || $mulai >= $selesai) {
                 return null;
             }
@@ -1753,19 +1765,19 @@ class PresensiSiswaQrController extends BaseController
         try {
             $jadwal = $this->getJadwalEfektifSiswa($tanggal);
             $jamMasuk = $jadwal['jam_masuk'];
-            $bukaMasuk = date('H:i:s', strtotime($jamMasuk) - 3600);
-            $tutupMasuk = date('H:i:s', strtotime($jamMasuk) + (3 * 3600));
+            $bukaMasuk = date('H:i:s', strtotime(static::strVal($jamMasuk)) - 3600);
+            $tutupMasuk = date('H:i:s', strtotime(static::strVal($jamMasuk)) + (3 * 3600));
             $now = $jamSekarang ?? date('H:i:s');
             // Normalisasi ke H:i:s bila pemanggil mengirim H:i
-            if (strlen($now) === 5) {
+            if (strlen(static::strVal($now)) === 5) {
                 $now .= ':00';
             }
             if ($now < $bukaMasuk) {
-                return 'Absen Masuk belum dibuka. Jadwal: '.substr($jamMasuk, 0, 5)
-                    .' (Dibuka '.substr($bukaMasuk, 0, 5).')';
+                return 'Absen Masuk belum dibuka. Jadwal: '.substr(static::strVal($jamMasuk), 0, 5)
+                    .' (Dibuka '.substr(static::strVal($bukaMasuk), 0, 5).')';
             }
             if ($now > $tutupMasuk) {
-                return 'Waktu Absen Masuk habis. Batas: '.substr($tutupMasuk, 0, 5);
+                return 'Waktu Absen Masuk habis. Batas: '.substr(static::strVal($tutupMasuk), 0, 5);
             }
         } catch (\Throwable $e) {
             // Gagal hitung → jangan blokir
@@ -1786,9 +1798,9 @@ class PresensiSiswaQrController extends BaseController
     private function getBukaPulangEfektifSiswa(string $tanggal): string
     {
         $jadwal = $this->getJadwalEfektifSiswa($tanggal);
-        $tutup = date('H:i:s', strtotime($jadwal['jam_masuk']) + (3 * 3600));
+        $tutup = date('H:i:s', strtotime(static::strVal($jadwal['jam_masuk'])) + (3 * 3600));
         $plg = $jadwal['jam_pulang'];
-        if (strlen($plg) === 5) {
+        if (strlen(static::strVal($plg)) === 5) {
             $plg .= ':00';
         }
 
@@ -1806,11 +1818,11 @@ class PresensiSiswaQrController extends BaseController
         try {
             $buka = $this->getBukaPulangEfektifSiswa($tanggal);
             $now = $jamSekarang ?? date('H:i:s');
-            if (strlen($now) === 5) {
+            if (strlen(static::strVal($now)) === 5) {
                 $now .= ':00';
             }
             if ($now < $buka) {
-                return 'Belum waktunya pulang. Pulang dibuka pukul '.substr($buka, 0, 5).'.';
+                return 'Belum waktunya pulang. Pulang dibuka pukul '.substr(static::strVal($buka), 0, 5).'.';
             }
         } catch (\Throwable $e) {
             // Gagal hitung → jangan blokir
@@ -1833,22 +1845,22 @@ class PresensiSiswaQrController extends BaseController
     private function getModeTabState(string $tanggal, ?string $nowHms = null): array
     {
         $now = $nowHms ?? date('H:i:s');
-        if (strlen($now) === 5) {
+        if (strlen(static::strVal($now)) === 5) {
             $now .= ':00';
         }
         $jadwal = $this->getJadwalEfektifSiswa($tanggal);
         $jamMasuk = $jadwal['jam_masuk'];
         $jamPulang = $jadwal['jam_pulang'];
-        $bukaMasuk = date('H:i:s', strtotime($jamMasuk) - 3600);
-        $tutupMasuk = date('H:i:s', strtotime($jamMasuk) + (3 * 3600));
+        $bukaMasuk = date('H:i:s', strtotime(static::strVal($jamMasuk)) - 3600);
+        $tutupMasuk = date('H:i:s', strtotime(static::strVal($jamMasuk)) + (3 * 3600));
 
         $masukOpen = ($now >= $bukaMasuk && $now <= $tutupMasuk);
         $masukMsg = '';
         if ($now < $bukaMasuk) {
-            $masukMsg = 'Absen Masuk belum dibuka. Jadwal: '.substr($jamMasuk, 0, 5)
-                .' (Dibuka '.substr($bukaMasuk, 0, 5).')';
+            $masukMsg = 'Absen Masuk belum dibuka. Jadwal: '.substr(static::strVal($jamMasuk), 0, 5)
+                .' (Dibuka '.substr(static::strVal($bukaMasuk), 0, 5).')';
         } elseif ($now > $tutupMasuk) {
-            $masukMsg = 'Waktu Absen Masuk habis. Batas: '.substr($tutupMasuk, 0, 5);
+            $masukMsg = 'Waktu Absen Masuk habis. Batas: '.substr(static::strVal($tutupMasuk), 0, 5);
         }
         // Lapisan jendela operasional qr_scan_* (khusus masuk) + datanya
         // untuk hitung ulang di browser (auto-switch tanpa reload).
@@ -1859,10 +1871,10 @@ class PresensiSiswaQrController extends BaseController
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
                 $row = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-                if ($row && (int) ($row->qr_scan_aktif ?? 0) === 1) {
+                if ($row && static::intVal($row->qr_scan_aktif ?? 0) === 1) {
                     $qrAktif = true;
-                    $qrMulai = substr((string) ($row->qr_scan_mulai ?? '05:30:00'), 0, 5);
-                    $qrSelesai = substr((string) ($row->qr_scan_selesai ?? '18:00:00'), 0, 5);
+                    $qrMulai = substr(static::strVal($row->qr_scan_mulai ?? '05:30:00'), 0, 5);
+                    $qrSelesai = substr(static::strVal($row->qr_scan_selesai ?? '18:00:00'), 0, 5);
                     if ($qrMulai === '' || $qrSelesai === '' || $qrMulai >= $qrSelesai) {
                         $qrAktif = false;
                     }
@@ -1877,7 +1889,7 @@ class PresensiSiswaQrController extends BaseController
 
         $bukaPulang = $this->getBukaPulangEfektifSiswa($tanggal);
         $pulangOpen = ($now >= $bukaPulang);
-        $pulangMsg = $pulangOpen ? '' : 'Belum waktunya pulang. Pulang dibuka pukul '.substr($bukaPulang, 0, 5).'.';
+        $pulangMsg = $pulangOpen ? '' : 'Belum waktunya pulang. Pulang dibuka pukul '.substr(static::strVal($bukaPulang), 0, 5).'.';
         // Tab pulang dulu hanya punya batas bawah, jadi scanner yang ditinggal
         // menyala tetap membuka tab pulang sampai lewat tengah malam. Jendela
         // operasional yang sama dengan tab masuk sekarang ikut menutupnya.
@@ -1887,16 +1899,16 @@ class PresensiSiswaQrController extends BaseController
         }
 
         return [
-            'jam_masuk' => substr($jamMasuk, 0, 5),
-            'jam_pulang' => substr($jamPulang, 0, 5),
-            'buka_masuk' => substr($bukaMasuk, 0, 5),
-            'tutup_masuk' => substr($tutupMasuk, 0, 5),
-            'buka_pulang' => substr($bukaPulang, 0, 5),
+            'jam_masuk' => substr(static::strVal($jamMasuk), 0, 5),
+            'jam_pulang' => substr(static::strVal($jamPulang), 0, 5),
+            'buka_masuk' => substr(static::strVal($bukaMasuk), 0, 5),
+            'tutup_masuk' => substr(static::strVal($tutupMasuk), 0, 5),
+            'buka_pulang' => substr(static::strVal($bukaPulang), 0, 5),
             'masuk_open' => $masukOpen,
             'pulang_open' => $pulangOpen,
             'masuk_msg' => $masukMsg,
             'pulang_msg' => $pulangMsg,
-            'now' => substr($now, 0, 5),
+            'now' => substr(static::strVal($now), 0, 5),
             'default_mode' => (! $masukOpen && $pulangOpen) ? 'keluar' : 'masuk',
             'qr_aktif' => $qrAktif,
             'qr_mulai' => $qrMulai,
@@ -1944,7 +1956,7 @@ class PresensiSiswaQrController extends BaseController
                 ]);
             }
             $hash = $this->requestHash();
-            if (! self::isValidHash($hash, (int) $auth['user']->id)) {
+            if (! self::isValidHash($hash, static::intVal($auth['user']?->id))) {
                 return $this->response->statusCode(403)->json([
                     'status' => false,
                     'data' => [],
@@ -1954,7 +1966,7 @@ class PresensiSiswaQrController extends BaseController
         } else {
             // Jalur publik: throttle ringan + token kiosk bila diaktifkan.
             try {
-                if ($this->throttleCheck('qrhist_'.md5($this->request->ip()), 120, 60) === false) {
+                if ($this->throttleCheck('qrhist_'.md5((string) $this->request->ip()), 120, 60) === false) {
                     return $this->response->statusCode(429)->json(['status' => false, 'data' => [], 'message' => 'Terlalu banyak permintaan. Coba lagi.']);
                 }
             } catch (\Throwable $e) {
@@ -1988,8 +2000,8 @@ class PresensiSiswaQrController extends BaseController
         $fetch = $offset + $limit + 1;
 
         // Wali kelas hanya boleh melihat riwayat kelas perwaliannya
-        $isWali = $auth && ($auth['reason'] ?? '') === 'wali_kelas';
-        $allowedKelas = $isWali ? array_values(array_unique(array_map('intval', (array) ($auth['wali_kelas'] ?? [])))) : [];
+        $isWali = $auth && $auth['reason'] === 'wali_kelas';
+        $allowedKelas = $isWali ? array_values(array_unique(array_map(static fn ($v): int => static::intVal($v), (array) ($auth['wali_kelas'])))) : [];
         if ($isWali) {
             if ($idKelas > 0 && ! in_array($idKelas, $allowedKelas, true)) {
                 return $this->response->statusCode(403)->json([
@@ -2036,10 +2048,10 @@ class PresensiSiswaQrController extends BaseController
                     $r->foto = $this->resolveAvatar((object) ['foto' => $r->foto, 'nama' => $r->nama]);
                     $r->role = 'siswa';
                     if (! empty($r->jam_masuk)) {
-                        $r->jam_masuk = substr((string) $r->jam_masuk, 0, 5);
+                        $r->jam_masuk = substr(static::strVal($r->jam_masuk), 0, 5);
                     }
                     if (! empty($r->jam_keluar)) {
-                        $r->jam_keluar = substr((string) $r->jam_keluar, 0, 5);
+                        $r->jam_keluar = substr(static::strVal($r->jam_keluar), 0, 5);
                     }
                     $rows[] = $r;
                 }
@@ -2064,14 +2076,14 @@ class PresensiSiswaQrController extends BaseController
                     $gr->foto = $this->resolveGuruAvatar((object) ['foto' => $gr->foto, 'nama_guru' => $gr->nama]);
                     $gr->role = 'guru';
                     if (! empty($gr->jam_masuk)) {
-                        $gr->jam_masuk = strlen((string) $gr->jam_masuk) >= 16
-                            ? substr((string) $gr->jam_masuk, 11, 5)
-                            : substr((string) $gr->jam_masuk, 0, 5);
+                        $gr->jam_masuk = strlen(static::strVal($gr->jam_masuk)) >= 16
+                            ? substr(static::strVal($gr->jam_masuk), 11, 5)
+                            : substr(static::strVal($gr->jam_masuk), 0, 5);
                     }
                     if (! empty($gr->jam_keluar)) {
-                        $gr->jam_keluar = strlen((string) $gr->jam_keluar) >= 16
-                            ? substr((string) $gr->jam_keluar, 11, 5)
-                            : substr((string) $gr->jam_keluar, 0, 5);
+                        $gr->jam_keluar = strlen(static::strVal($gr->jam_keluar)) >= 16
+                            ? substr(static::strVal($gr->jam_keluar), 11, 5)
+                            : substr(static::strVal($gr->jam_keluar), 0, 5);
                     }
                     $rows[] = $gr;
                 }
@@ -2079,7 +2091,7 @@ class PresensiSiswaQrController extends BaseController
 
             // Urutkan gabungan dari yang paling baru
             usort($rows, function ($a, $b) {
-                return strcmp((string) ($b->updated_at ?? ''), (string) ($a->updated_at ?? ''));
+                return strcmp(static::strVal($b->updated_at ?? ''), static::strVal($a->updated_at ?? ''));
             });
             $hasMore = count($rows) > ($offset + $limit);
             $rows = array_slice($rows, $offset, $limit);
@@ -2103,7 +2115,7 @@ class PresensiSiswaQrController extends BaseController
                 foreach ($allowedKelas as $kId) {
                     $s = $this->getStatsHariIni($tanggal, $kId);
                     foreach ($stats as $key => $val) {
-                        $stats[$key] = $val + (int) ($s[$key] ?? 0);
+                        $stats[$key] = $val + static::intVal($s[$key] ?? 0);
                     }
                 }
             } else {
@@ -2161,7 +2173,7 @@ class PresensiSiswaQrController extends BaseController
             // sebagai QR/barcode, dan UID numerik tidak boleh tertukar dengan
             // id_siswa yang kebetulan angkanya sama.
             if (! $row && Schema::hasColumn('master_siswa', 'nomor_rfid') && ! empty($qrValue)) {
-                $cleanQr = strtolower(str_replace([':', ' ', '-'], '', trim($qrValue)));
+                $cleanQr = strtolower(str_replace([':', ' ', '-'], '', trim(static::strVal($qrValue))));
                 $row = $db->table('master_siswa')
                     ->select($cols)
                     ->where('nomor_rfid', $qrValue)
@@ -2173,10 +2185,10 @@ class PresensiSiswaQrController extends BaseController
                     ->first();
             }
 
-            if (! $row && is_numeric($qrValue) && (int) $qrValue > 0) {
+            if (! $row && is_numeric($qrValue) && static::intVal($qrValue) > 0) {
                 $row = $db->table('master_siswa')
                     ->select($cols)
-                    ->where('id_siswa', (int) $qrValue)
+                    ->where('id_siswa', static::intVal($qrValue))
                     ->first();
             }
 
@@ -2196,7 +2208,7 @@ class PresensiSiswaQrController extends BaseController
             if (! Schema::hasTable('master_siswa') || ! Schema::hasColumn('master_siswa', 'nomor_rfid')) {
                 return null;
             }
-            $cleanVal = strtolower(str_replace([':', ' ', '-'], '', trim($rfidValue)));
+            $cleanVal = strtolower(str_replace([':', ' ', '-'], '', trim(static::strVal($rfidValue))));
             $query = $db->table('master_siswa')
                 ->select('id_siswa', 'nama', 'nis', 'nisn', 'foto', 'jenis_kelamin', 'nomor_rfid')
                 ->where('nomor_rfid', $rfidValue);
@@ -2233,7 +2245,7 @@ class PresensiSiswaQrController extends BaseController
                 return true;
             }
 
-            return (string) ($row->status ?? '1') === '1';
+            return static::strVal($row->status ?? '1') === '1';
         } catch (\Throwable $e) {
             return true;
         }
@@ -2257,7 +2269,7 @@ class PresensiSiswaQrController extends BaseController
                 ->where('id_smt', $smt->id_smt)
                 ->first();
 
-            return $row ? (int) $row->id_kelas : 0;
+            return $row ? static::intVal($row->id_kelas) : 0;
         } catch (\Throwable $e) {
             return 0;
         }
@@ -2275,7 +2287,7 @@ class PresensiSiswaQrController extends BaseController
                 ->where('id_kelas', $idKelas)
                 ->first();
 
-            return optional($row)->nama_kelas ?? '';
+            return $row === null ? '' : static::strVal($row->nama_kelas ?? null);
         } catch (\Throwable $e) {
             return '';
         }
@@ -2294,7 +2306,7 @@ class PresensiSiswaQrController extends BaseController
                 ->where('id_user', $uid)
                 ->first();
 
-            return $row ? (int) $row->id_guru : null;
+            return $row ? static::intVal($row->id_guru) : null;
         } catch (\Throwable $e) {
             return null;
         }
@@ -2321,7 +2333,7 @@ class PresensiSiswaQrController extends BaseController
                 $locCols['sumber_masuk'] = $source;
             }
             if ($ip !== '' && Schema::hasColumn('presensi_siswa', 'ip_masuk')) {
-                $locCols['ip_masuk'] = substr($ip, 0, 45);
+                $locCols['ip_masuk'] = substr(static::strVal($ip), 0, 45);
             }
         } catch (\Throwable $e) {
         }
@@ -2331,7 +2343,7 @@ class PresensiSiswaQrController extends BaseController
                 return $this->response->json([
                     'status' => false,
                     'type' => 'already_in',
-                    'message' => "{$siswa->nama} sudah absen masuk pukul ".substr($existing->jam_masuk, 0, 5).'.',
+                    'message' => "{$siswa->nama} sudah absen masuk pukul ".substr(static::strVal($existing->jam_masuk), 0, 5).'.',
                     'siswa' => $this->formatSiswaInfo($siswa, $existing, $idKelas),
                 ]);
             }
@@ -2370,11 +2382,11 @@ class PresensiSiswaQrController extends BaseController
                     'siswa' => $this->formatSiswaInfo($siswa, $existing, $idKelas),
                 ]);
             }
-            PresensiSiswaSyncService::sinkron((int) $existing->id);
+            PresensiSiswaSyncService::sinkron(static::intVal($existing->id));
             // Sinkron otomatis status TELAT ke arsip piket (best-effort):
             // hanya mengisi bila piket belum mencatat siswa ini.
             try {
-                (new PiketModel)->syncTelatOtomatis($tanggal, $idKelas, [(int) $siswa->id_siswa]);
+                (new PiketModel)->syncTelatOtomatis($tanggal, $idKelas, [static::intVal($siswa->id_siswa)]);
             } catch (\Throwable $e) {
                 Log::error('[PresensiSiswaQr::processCheckIn] sync telat: '.$e->getMessage());
             }
@@ -2416,7 +2428,7 @@ class PresensiSiswaQrController extends BaseController
             // Sinkron otomatis status TELAT ke arsip piket (best-effort):
             // hanya mengisi bila piket belum mencatat siswa ini.
             try {
-                (new PiketModel)->syncTelatOtomatis($tanggal, $idKelas, [(int) $siswa->id_siswa]);
+                (new PiketModel)->syncTelatOtomatis($tanggal, $idKelas, [static::intVal($siswa->id_siswa)]);
             } catch (\Throwable $e2) {
                 Log::error('[PresensiSiswaQr::processCheckIn] sync telat: '.$e2->getMessage());
             }
@@ -2443,9 +2455,9 @@ class PresensiSiswaQrController extends BaseController
             'status' => true,
             'type' => 'check_in',
             'metode' => $source,
-            'message' => "{$siswa->nama} berhasil absen masuk pukul ".substr($jam, 0, 5).'.'
+            'message' => "{$siswa->nama} berhasil absen masuk pukul ".substr(static::strVal($jam), 0, 5).'.'
                 .($telatMenit > 0 ? ' Terlambat '.$telatMenit.' menit (batas '.$batasMasukLabel.').' : ''),
-            'jam_masuk' => substr($jam, 0, 5),
+            'jam_masuk' => substr(static::strVal($jam), 0, 5),
             'telat' => $telatMenit > 0,
             'telat_menit' => $telatMenit,
             'siswa' => $this->formatSiswaInfo($siswa, $existing, $idKelas),
@@ -2470,7 +2482,7 @@ class PresensiSiswaQrController extends BaseController
             return $this->response->json([
                 'status' => false,
                 'type' => 'already_out',
-                'message' => "{$siswa->nama} sudah absen keluar pukul ".substr($existing->jam_keluar, 0, 5).'.',
+                'message' => "{$siswa->nama} sudah absen keluar pukul ".substr(static::strVal($existing->jam_keluar), 0, 5).'.',
                 'siswa' => $this->formatSiswaInfo($siswa, $existing, $idKelas),
             ]);
         }
@@ -2490,7 +2502,7 @@ class PresensiSiswaQrController extends BaseController
                 $locOut['sumber_keluar'] = $source;
             }
             if ($ipOut !== '' && Schema::hasColumn('presensi_siswa', 'ip_keluar')) {
-                $locOut['ip_keluar'] = substr($ipOut, 0, 45);
+                $locOut['ip_keluar'] = substr(static::strVal($ipOut), 0, 45);
             }
             // Jam keluar akhirnya tercatat → penanda cron tidak berlaku lagi.
             if (Schema::hasColumn('presensi_siswa', 'pulang_tidak_tercatat')) {
@@ -2511,7 +2523,7 @@ class PresensiSiswaQrController extends BaseController
             ] + $locOut);
         if ($terupdate === 0) {
             $finalOut = $db->table('presensi_siswa')->select('jam_keluar')->where('id', $existing->id)->first();
-            $shown = ! empty($finalOut->jam_keluar) ? substr($finalOut->jam_keluar, 0, 5) : substr($jam, 0, 5);
+            $shown = ! empty($finalOut->jam_keluar) ? substr(static::strVal($finalOut->jam_keluar), 0, 5) : substr(static::strVal($jam), 0, 5);
 
             return $this->response->json([
                 'status' => false,
@@ -2521,7 +2533,7 @@ class PresensiSiswaQrController extends BaseController
             ]);
         }
         try {
-            PresensiSiswaSyncService::sinkron((int) $existing->id);
+            PresensiSiswaSyncService::sinkron(static::intVal($existing->id));
         } catch (\Throwable $e) {
             Log::error('[PresensiSiswaQr::processCheckOut] sinkron poin: '.$e->getMessage());
         }
@@ -2532,8 +2544,8 @@ class PresensiSiswaQrController extends BaseController
             'status' => true,
             'type' => 'check_out',
             'metode' => $source,
-            'message' => "{$siswa->nama} berhasil absen keluar pukul ".substr($jam, 0, 5).'.',
-            'jam_keluar' => substr($jam, 0, 5),
+            'message' => "{$siswa->nama} berhasil absen keluar pukul ".substr(static::strVal($jam), 0, 5).'.',
+            'jam_keluar' => substr(static::strVal($jam), 0, 5),
             'siswa' => $this->formatSiswaInfo($siswa, $existing, $idKelas),
         ]);
     }
@@ -2545,24 +2557,24 @@ class PresensiSiswaQrController extends BaseController
      */
     private function formatSiswaInfo(\stdClass $siswa, ?\stdClass $presensi = null, int $idKelas = 0): array
     {
-        $resolvedKelasId = $idKelas > 0 ? $idKelas : (int) ($presensi->id_kelas ?? 0);
+        $resolvedKelasId = $idKelas > 0 ? $idKelas : static::intVal($presensi->id_kelas ?? 0);
         $namaKelas = $resolvedKelasId > 0 ? $this->getKelasName($resolvedKelasId) : '';
         if ($namaKelas === '') {
-            $kId = $this->getKelasAktifSiswa((int) $siswa->id_siswa);
+            $kId = $this->getKelasAktifSiswa(static::intVal($siswa->id_siswa));
             if ($kId > 0) {
                 $namaKelas = $this->getKelasName($kId);
             }
         }
 
         return [
-            'id_siswa' => (int) $siswa->id_siswa,
-            'nama' => (string) $siswa->nama,
-            'nis' => (string) ($siswa->nis ?? ''),
-            'nisn' => (string) ($siswa->nisn ?? ''),
+            'id_siswa' => static::intVal($siswa->id_siswa),
+            'nama' => static::strVal($siswa->nama),
+            'nis' => static::strVal($siswa->nis ?? ''),
+            'nisn' => static::strVal($siswa->nisn ?? ''),
             'nama_kelas' => $namaKelas,
             'foto' => $this->resolveAvatar($siswa),
-            'jam_masuk' => $presensi ? substr((string) ($presensi->jam_masuk ?? ''), 0, 5) : null,
-            'jam_keluar' => $presensi ? substr((string) ($presensi->jam_keluar ?? ''), 0, 5) : null,
+            'jam_masuk' => $presensi ? substr(static::strVal($presensi->jam_masuk ?? ''), 0, 5) : null,
+            'jam_keluar' => $presensi ? substr(static::strVal($presensi->jam_keluar ?? ''), 0, 5) : null,
             'status' => $presensi ? ($presensi->status ?? null) : null,
         ];
     }
@@ -2601,11 +2613,11 @@ class PresensiSiswaQrController extends BaseController
 
             $row = $builder->first();
 
-            $totalSiswa = (int) ($row->total ?? 0);
-            $hadirSiswa = (int) ($row->hadir ?? 0);
-            $masukSiswa = (int) ($row->masuk ?? 0);
-            $keluarSiswa = (int) ($row->keluar ?? 0);
-            $terlambatSiswa = (int) ($row->terlambat ?? 0);
+            $totalSiswa = static::intVal($row->total ?? 0);
+            $hadirSiswa = static::intVal($row->hadir ?? 0);
+            $masukSiswa = static::intVal($row->masuk ?? 0);
+            $keluarSiswa = static::intVal($row->keluar ?? 0);
+            $terlambatSiswa = static::intVal($row->terlambat ?? 0);
 
             $guruHadir = 0;
             $guruMasuk = 0;
@@ -2623,10 +2635,10 @@ class PresensiSiswaQrController extends BaseController
                         ->first();
                     if ($gRow) {
                         // Hadir = sudah jam_masuk (bukan sekadar row ada).
-                        $guruMasuk = (int) ($gRow->masuk ?? 0);
-                        $guruHadir = $guruMasuk > 0 ? $guruMasuk : (int) ($gRow->total ?? 0);
-                        $guruKeluar = (int) ($gRow->keluar ?? 0);
-                        $guruTerlambat = (int) ($gRow->terlambat ?? 0);
+                        $guruMasuk = static::intVal($gRow->masuk ?? 0);
+                        $guruHadir = $guruMasuk > 0 ? $guruMasuk : static::intVal($gRow->total ?? 0);
+                        $guruKeluar = static::intVal($gRow->keluar ?? 0);
+                        $guruTerlambat = static::intVal($gRow->terlambat ?? 0);
                     }
                 }
             }
@@ -2654,9 +2666,9 @@ class PresensiSiswaQrController extends BaseController
      */
     private function findGuruByQr(string $qrValue): ?\stdClass
     {
-        $clean = trim($qrValue);
+        $clean = trim(static::strVal($qrValue));
         if (stripos($clean, 'GURU:') === 0 || stripos($clean, 'GTK:') === 0) {
-            $clean = trim(substr($clean, strpos($clean, ':') + 1));
+            $clean = trim(substr(static::strVal($clean), strpos($clean, ':') + 1));
         }
 
         if ($clean === '') {
@@ -2715,12 +2727,12 @@ class PresensiSiswaQrController extends BaseController
             }
 
             // 7. Angka: id_guru atau id_user
-            if (is_numeric($clean) && (int) $clean > 0) {
-                $row = (clone $builder)->where('id_guru', (int) $clean)->first();
+            if (is_numeric($clean) && static::intVal($clean) > 0) {
+                $row = (clone $builder)->where('id_guru', static::intVal($clean))->first();
                 if ($row) {
                     return $row;
                 }
-                $row = (clone $builder)->where('id_user', (int) $clean)->first();
+                $row = (clone $builder)->where('id_user', static::intVal($clean))->first();
                 if ($row) {
                     return $row;
                 }
@@ -2742,7 +2754,7 @@ class PresensiSiswaQrController extends BaseController
             if (! Schema::hasTable('master_guru') || ! Schema::hasColumn('master_guru', 'nomor_rfid')) {
                 return null;
             }
-            $cleanVal = strtolower(str_replace([':', ' ', '-'], '', trim($rfidValue)));
+            $cleanVal = strtolower(str_replace([':', ' ', '-'], '', trim(static::strVal($rfidValue))));
             $query = $db->table('master_guru')
                 ->select('id_guru', 'id_user', 'nama_guru', 'nip', 'kode_guru', 'username', 'foto', 'nomor_rfid')
                 ->where('nomor_rfid', $rfidValue);
@@ -2817,11 +2829,11 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // Resolve userId
-        $userId = (int) ($guru->id_user ?? 0);
+        $userId = static::intVal($guru->id_user ?? 0);
         if ($userId <= 0 && ! empty($guru->username) && Schema::hasTable('users')) {
             $uRow = $db->table('users')->where('username', $guru->username)->first();
             if ($uRow) {
-                $userId = (int) $uRow->id;
+                $userId = static::intVal($uRow->id);
             }
         }
         if ($userId <= 0) {
@@ -2867,9 +2879,9 @@ class PresensiSiswaQrController extends BaseController
         string $tanggal, string $jam, string $recordedTime, array $scanLoc = [], string $source = 'qr'
     ): JsonResponse {
         if ($existing && ! empty($existing->jam_masuk)) {
-            $masukStr = strlen((string) $existing->jam_masuk) >= 16
-                ? substr((string) $existing->jam_masuk, 11, 5)
-                : substr((string) $existing->jam_masuk, 0, 5);
+            $masukStr = strlen(static::strVal($existing->jam_masuk)) >= 16
+                ? substr(static::strVal($existing->jam_masuk), 11, 5)
+                : substr(static::strVal($existing->jam_masuk), 0, 5);
 
             return $this->response->json([
                 'status' => false,
@@ -2882,7 +2894,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // Resolusi jadwal kerja & shift
-        $dayIso = (int) date('N', (strtotime($tanggal) ?: time()));
+        $dayIso = (int) date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwalHarian = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalHarian = $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first();
@@ -2930,15 +2942,15 @@ class PresensiSiswaQrController extends BaseController
         if ($statusMasuk === 'LATE') {
             $calc = $penaltyService->calculatePenalty($telatMenit, $attSetting, 'Telat Masuk');
             $points = -1 * $calc['points'];
-            $denda = (float) $calc['denda'];
+            $denda = static::floatVal($calc['denda']);
             $keteranganDenda = $calc['keterangan'];
         }
 
         if ($denda > 0) {
             $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $denda, $attSetting);
-            $denda = (float) $capped['total'];
+            $denda = static::floatVal($capped['total']);
             if ($capped['capped']) {
-                $capRp = number_format((float) ($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
+                $capRp = number_format(static::floatVal($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
                 $keteranganDenda = trim(($keteranganDenda ?? '')." (dibatasi cap bulanan Rp{$capRp})");
             }
         }
@@ -2948,7 +2960,7 @@ class PresensiSiswaQrController extends BaseController
 
         $rawRow = [
             'user_id' => $userId,
-            'id_guru' => (int) $guru->id_guru,
+            'id_guru' => static::intVal($guru->id_guru),
             'tgl' => $tanggal,
             'jam_masuk' => $recordedTime,
             'lat_masuk' => $scanLoc['lat'] ?? null,
@@ -2978,7 +2990,7 @@ class PresensiSiswaQrController extends BaseController
         try {
             if ($existing) {
                 $db->table('absensi_harian')->where('id', $existing->id)->update($insertData);
-                $insertedId = (int) $existing->id;
+                $insertedId = static::intVal($existing->id);
             } else {
                 $db->table('absensi_harian')->insert($insertData);
                 $insertedId = (int) DB::getPdo()->lastInsertId();
@@ -3023,7 +3035,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         $resGuru = (object) array_merge((array) ($existing ?? []), $insertData);
-        $waktuStr = substr($jam, 0, 5);
+        $waktuStr = substr(static::strVal($jam), 0, 5);
 
         $statusKet = ($statusMasuk === 'LATE') ? " (Terlambat {$telatMenit} mnt)" : ' (Tepat Waktu)';
 
@@ -3057,9 +3069,9 @@ class PresensiSiswaQrController extends BaseController
         }
 
         if (! empty($existing->jam_pulang)) {
-            $pulangStr = strlen((string) $existing->jam_pulang) >= 16
-                ? substr((string) $existing->jam_pulang, 11, 5)
-                : substr((string) $existing->jam_pulang, 0, 5);
+            $pulangStr = strlen(static::strVal($existing->jam_pulang)) >= 16
+                ? substr(static::strVal($existing->jam_pulang), 11, 5)
+                : substr(static::strVal($existing->jam_pulang), 0, 5);
 
             return $this->response->json([
                 'status' => false,
@@ -3081,11 +3093,11 @@ class PresensiSiswaQrController extends BaseController
 
         if (! $isDinasScan) {
             $gate = WajibJurnalPulangService::gate(
-                (int) ($guru->id_guru ?? 0),
+                static::intVal($guru->id_guru ?? 0),
                 $tanggal,
                 AttendancePolicy::setting(),
                 $jam,
-                (string) ($guru->nama_guru ?? '')
+                static::strVal($guru->nama_guru ?? '')
             );
 
             if ($gate !== null) {
@@ -3105,7 +3117,7 @@ class PresensiSiswaQrController extends BaseController
         // --- END WAJIB JURNAL ---
 
         // Resolusi jadwal kerja & shift untuk jam pulang
-        $dayIso = (int) date('N', (strtotime($tanggal) ?: time()));
+        $dayIso = (int) date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwalHarian = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalHarian = $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first();
@@ -3130,15 +3142,15 @@ class PresensiSiswaQrController extends BaseController
         $jamPulangLimit = $workSchedule['jam_pulang'];
 
         $threshold = strtotime($tanggal.' '.$jamPulangLimit);
-        $checkTime = strtotime($recordedTime);
+        $checkTime = strtotime(static::strVal($recordedTime));
 
         $pulangCepatMenit = 0;
         $pulangAkhirMenit = 0;
         $penaltyService = new AttendancePenaltyService;
 
-        $curPoints = (int) ($existing->points ?? 0);
-        $curDenda = (float) ($existing->denda ?? 0.0);
-        $curKet = (string) ($existing->keterangan_denda ?? '');
+        $curPoints = static::intVal($existing->points ?? 0);
+        $curDenda = static::floatVal($existing->denda ?? 0.0);
+        $curKet = static::strVal($existing->keterangan_denda ?? '');
 
         // Jadwal/jam yang tidak terbaca membuat strtotime() false (0); selisihnya
         // lalu menjadi epoch dan lembur ~29 juta menit. Perlakukan sebagai tepat
@@ -3160,7 +3172,7 @@ class PresensiSiswaQrController extends BaseController
             $pulangCepatMenit = (int) ceil($diffVal / 60);
             $calc = $penaltyService->calculatePenalty($pulangCepatMenit, $attSetting, 'Pulang Awal');
             $curPoints -= $calc['points'];
-            $curDenda += (float) $calc['denda'];
+            $curDenda += static::floatVal($calc['denda']);
             $curKet = trim($curKet.' '.$calc['keterangan']);
         }
 
@@ -3173,10 +3185,10 @@ class PresensiSiswaQrController extends BaseController
         // diterima bendahara. excludeId = baris ini sendiri, karena $curDenda
         // sudah memuat denda check-in yang tersimpan di baris yang sama.
         if ($curDenda > 0) {
-            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, (int) $existing->id);
-            $curDenda = (float) $capped['total'];
+            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, static::intVal($existing->id));
+            $curDenda = static::floatVal($capped['total']);
             if ($capped['capped']) {
-                $capRp = number_format((float) ($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
+                $capRp = number_format(static::floatVal($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
                 $curKet = trim($curKet." (dibatasi cap bulanan Rp{$capRp})");
             }
         }
@@ -3209,9 +3221,9 @@ class PresensiSiswaQrController extends BaseController
         if ($terupdate === 0) {
             $setelah = $db->table('absensi_harian')->where('id', $existing->id)->first();
             $pulangTersimpan = $setelah && ! empty($setelah->jam_pulang)
-                ? (strlen((string) $setelah->jam_pulang) >= 16
-                    ? substr((string) $setelah->jam_pulang, 11, 5)
-                    : substr((string) $setelah->jam_pulang, 0, 5))
+                ? (strlen(static::strVal($setelah->jam_pulang)) >= 16
+                    ? substr(static::strVal($setelah->jam_pulang), 11, 5)
+                    : substr(static::strVal($setelah->jam_pulang), 0, 5))
                 : null;
 
             return $this->response->json([
@@ -3235,7 +3247,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         $resGuru = (object) array_merge((array) $existing, $updateData);
-        $waktuStr = substr($jam, 0, 5);
+        $waktuStr = substr(static::strVal($jam), 0, 5);
 
         $statusKet = ($statusPulang === 'EARLY') ? " (Pulang lebih awal {$pulangCepatMenit} mnt)" : ' (Tepat Waktu)';
 
@@ -3259,22 +3271,22 @@ class PresensiSiswaQrController extends BaseController
     {
         $jamMasuk = null;
         if (! empty($presensi->jam_masuk)) {
-            $jamMasuk = strlen((string) $presensi->jam_masuk) >= 16
-                ? substr((string) $presensi->jam_masuk, 11, 5)
-                : substr((string) $presensi->jam_masuk, 0, 5);
+            $jamMasuk = strlen(static::strVal($presensi->jam_masuk)) >= 16
+                ? substr(static::strVal($presensi->jam_masuk), 11, 5)
+                : substr(static::strVal($presensi->jam_masuk), 0, 5);
         }
         $jamKeluar = null;
         if (! empty($presensi->jam_pulang)) {
-            $jamKeluar = strlen((string) $presensi->jam_pulang) >= 16
-                ? substr((string) $presensi->jam_pulang, 11, 5)
-                : substr((string) $presensi->jam_pulang, 0, 5);
+            $jamKeluar = strlen(static::strVal($presensi->jam_pulang)) >= 16
+                ? substr(static::strVal($presensi->jam_pulang), 11, 5)
+                : substr(static::strVal($presensi->jam_pulang), 0, 5);
         }
 
         return [
-            'id_guru' => (int) $guru->id_guru,
-            'nama' => (string) $guru->nama_guru,
-            'nip' => (string) ($guru->nip ?? ''),
-            'kode_guru' => (string) ($guru->kode_guru ?? ''),
+            'id_guru' => static::intVal($guru->id_guru),
+            'nama' => static::strVal($guru->nama_guru),
+            'nip' => static::strVal($guru->nip ?? ''),
+            'kode_guru' => static::strVal($guru->kode_guru ?? ''),
             'jabatan' => 'GURU / GTK',
             'nama_kelas' => 'GURU / GTK',
             'role' => 'guru',
@@ -3289,8 +3301,8 @@ class PresensiSiswaQrController extends BaseController
     private function resolveGuruAvatar(\stdClass $guru): string
     {
         return AvatarService::tampilan(
-            (string) ($guru->foto ?? ''),
-            (string) ($guru->nama_guru ?? 'Guru'),
+            static::strVal($guru->foto ?? ''),
+            static::strVal($guru->nama_guru ?? 'Guru'),
             '#7c3aed'
         );
     }

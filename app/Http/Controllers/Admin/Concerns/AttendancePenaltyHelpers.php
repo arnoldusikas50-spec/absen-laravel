@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  */
 trait AttendancePenaltyHelpers
 {
-    private function calculateProgressiveRewardPoints(int $minutes, mixed $setting): int
+    /** @param  object|array<string, mixed>|null  $setting */
+    private function calculateProgressiveRewardPoints(int $minutes, object|array|null $setting): int
     {
         // Sumber tunggal di AttendancePenaltyService.
         if (is_array($setting)) {
@@ -24,8 +25,11 @@ trait AttendancePenaltyHelpers
         return (new AttendancePenaltyService)->calculateReward($minutes, $setting);
     }
 
-    /** @return array{points: int, denda: float, keterangan: string} */
-    private function calculateProgressivePenalty(int $minutes, mixed $setting, string $type = 'Telat'): array
+    /**
+     * @param  object|array<string, mixed>|null  $setting
+     * @return array{points: int, denda: float, keterangan: string}
+     */
+    private function calculateProgressivePenalty(int $minutes, object|array|null $setting, string $type = 'Telat'): array
     {
         // Sumber tunggal di AttendancePenaltyService (dulu duplikat di 2 controller).
         if (is_array($setting)) {
@@ -50,7 +54,7 @@ trait AttendancePenaltyHelpers
         if (! is_object($row)) {
             return false;
         }
-        $st = strtolower(trim((string) ($row->izin_pulang_status ?? '')));
+        $st = strtolower(trim(static::strVal($row->izin_pulang_status ?? '')));
 
         return in_array($st, ['pending', 'approved'], true);
     }
@@ -77,7 +81,7 @@ trait AttendancePenaltyHelpers
         bool $adaKolom,
         array &$update
     ): int {
-        if (! $adaKolom || (int) ($r->pulang_tidak_tercatat ?? 0) !== 1) {
+        if (! $adaKolom || static::intVal($r->pulang_tidak_tercatat ?? 0) !== 1) {
             return $points;
         }
 
@@ -85,7 +89,7 @@ trait AttendancePenaltyHelpers
             // Hari masih tanpa absen pulang: potongan dipakai lagi, nilainya
             // diambil dari baris (tarif pengaturan bisa sudah berubah sejak
             // penalti itu jatuh).
-            return $points - max(0, (int) ($r->poin_penalti_pulang ?? 0));
+            return $points - max(0, static::intVal($r->poin_penalti_pulang ?? 0));
         }
 
         $update['pulang_tidak_tercatat'] = 0;
@@ -99,7 +103,7 @@ trait AttendancePenaltyHelpers
     {
         $key = $userId.'|'.$bulan.'|'.$tahun;
         if (isset($cache[$key])) {
-            return (float) $cache[$key];
+            return static::floatVal($cache[$key]);
         }
 
         $total = 0.0;
@@ -114,9 +118,9 @@ trait AttendancePenaltyHelpers
                     ->where('status', '!=', 'batal')
                     ->get();
                 foreach ($rows as $r) {
-                    $nominal = (float) ($r->nominal_bayar ?? 0);
+                    $nominal = static::floatVal($r->nominal_bayar ?? 0);
                     if ($nominal <= 0) {
-                        $nominal = (float) ($r->total_denda ?? 0);
+                        $nominal = static::floatVal($r->total_denda ?? 0);
                     }
                     $total += $nominal;
                 }
@@ -148,15 +152,15 @@ trait AttendancePenaltyHelpers
         if (! array_key_exists('status_pulang', $update)) {
             return $update;
         }
-        if (($update['status_pulang'] ?? null) === 'EARLY' && (int) ($update['pulang_cepat_menit'] ?? 0) > 0) {
+        if (($update['status_pulang'] ?? null) === 'EARLY' && static::intVal($update['pulang_cepat_menit'] ?? 0) > 0) {
             return $update;
         }
         if ($row === null) {
             return $update;
         }
         $stLama = is_array($row)
-            ? strtolower(trim((string) ($row['izin_pulang_status'] ?? '')))
-            : strtolower(trim((string) ($row->izin_pulang_status ?? '')));
+            ? strtolower(trim(static::strVal($row['izin_pulang_status'] ?? '')))
+            : strtolower(trim(static::strVal($row->izin_pulang_status ?? '')));
         if ($stLama !== 'pending') {
             return $update;
         }

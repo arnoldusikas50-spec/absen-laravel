@@ -218,7 +218,7 @@ class CutiKategoriService
             return substr($tmt, 0, 10);
         }
 
-        $nip = preg_replace('/\D/', '', (string) $nip);
+        $nip = preg_replace('/\D/', '', (string) $nip) ?? '';
         if ($nip === '' || strlen($nip) !== 18) {
             return '';
         }

@@ -91,9 +91,9 @@ class PresensiAdminController extends BaseController
         }
 
         // --- NEW: Monthly Recap for Table Columns ---
-        $bulanIni = date('Y-m', (strtotime($date) ?: time()));
+        $bulanIni = date('Y-m', (strtotime(static::strVal($date)) ?: time()));
         $bulanAwal = $bulanIni.'-01';
-        $bulanAkhir = date('Y-m-t', (strtotime($bulanAwal) ?: time()));
+        $bulanAkhir = date('Y-m-t', (strtotime(static::strVal($bulanAwal)) ?: time()));
         $rekapRaw = $db->table('absensi_harian')
             ->select('user_id', 'status_masuk')
             ->selectRaw('COUNT(*) as jumlah')
@@ -118,7 +118,7 @@ class PresensiAdminController extends BaseController
                 ];
             }
             // Map status to category (semua enum; dulu IZIN/CUTI/ALPHA/PENDING hilang)
-            $st = strtoupper((string) $r->status_masuk);
+            $st = strtoupper(static::strVal($r->status_masuk));
             if ($st == 'ONTIME') {
                 $rekapBulanan[$r->user_id]['hadir'] += $r->jumlah;
             } elseif ($st == 'LATE') {
@@ -188,7 +188,7 @@ class PresensiAdminController extends BaseController
                 continue;
             }
 
-            $st = strtoupper(trim((string) ($att->status_masuk ?? '')));
+            $st = strtoupper(trim(static::strVal($att->status_masuk ?? '')));
             if ($st === 'ONTIME') {
                 $rekapHari['tepat']++;
             } elseif ($st === 'LATE') {
@@ -294,9 +294,9 @@ class PresensiAdminController extends BaseController
         try {
             $alphaFilteredMap = $this->filteredAlphaMonthMap($monthStart, $monthEnd, $absenSetting);
             foreach ($alphaFilteredMap as $uId => $aInfo) {
-                $alphaMap[$uId] = (int) $aInfo['count'];
-                $alphaMissingMap[$uId] = (int) $aInfo['missing_count'];
-                $alphaDendaMap[$uId] = (float) $aInfo['total_denda'];
+                $alphaMap[$uId] = static::intVal($aInfo['count']);
+                $alphaMissingMap[$uId] = static::intVal($aInfo['missing_count']);
+                $alphaDendaMap[$uId] = static::floatVal($aInfo['total_denda']);
             }
         } catch (\Throwable $e) {
         }
@@ -312,7 +312,7 @@ class PresensiAdminController extends BaseController
                 ->groupBy('user_id')
                 ->get();
             foreach ($dendaRaw as $p) {
-                $dendaMap[$p->user_id] = (float) $p->total_denda;
+                $dendaMap[$p->user_id] = static::floatVal($p->total_denda);
             }
         } catch (\Throwable $e) {
             $dendaMap = [];
@@ -321,21 +321,21 @@ class PresensiAdminController extends BaseController
         // Denda tampil = denda tercatat + estimasi alpha yang belum punya baris.
         $dendaTotalMap = $dendaMap;
         foreach ($alphaDendaMap as $uId => $est) {
-            $dendaTotalMap[$uId] = ($dendaTotalMap[$uId] ?? 0) + (float) $est;
+            $dendaTotalMap[$uId] = ($dendaTotalMap[$uId] ?? 0) + static::floatVal($est);
         }
 
         // 3. Alert Persentase Kehadiran (standar SMA: min 90%), mengikuti bulan yang dilihat
         $alertKehadiran = [];
         $minPersen = (float) ($absenSetting->min_kehadiran_persen ?? 90.0);
-        $bulanAngka = (int) date('n', (strtotime($bulanAwal) ?: time()));
-        $tahunAngka = (int) date('Y', (strtotime($bulanAwal) ?: time()));
+        $bulanAngka = (int) date('n', (strtotime(static::strVal($bulanAwal)) ?: time()));
+        $tahunAngka = (int) date('Y', (strtotime(static::strVal($bulanAwal)) ?: time()));
         $bulanSudahMulai = $bulanAwal <= date('Y-m-d');
         if ((int) ($absenSetting->alert_kehadiran_enabled ?? 1) === 1 && $bulanSudahMulai) {
             $penaltyService = new AttendancePenaltyService;
 
             foreach ($users as $u) {
                 $result = $penaltyService->hitungPersentaseKehadiran(
-                    (int) $u->id, $bulanAngka, $tahunAngka, $minPersen
+                    static::intVal($u->id), $bulanAngka, $tahunAngka, $minPersen
                 );
                 if ($result['status'] !== 'aman') {
                     $alertKehadiran[] = [
@@ -429,7 +429,9 @@ class PresensiAdminController extends BaseController
                         ->where('status_masuk', 'LATE')
                         ->where('tgl', 'like', $month.'%')
                         ->first();
-                    $result->total_menit = 0;
+                    if ($result !== null) {
+                        $result->total_menit = 0;
+                    }
                 }
             } catch (\Throwable $e) {
                 $result = (object) ['total_late' => 0, 'total_menit' => 0];
@@ -437,8 +439,8 @@ class PresensiAdminController extends BaseController
 
             $lateTrend[] = [
                 'month' => IndonesianDate::buatTanggal(date('M Y', (strtotime($month.'-01') ?: time()))),
-                'total_late' => (int) ($result->total_late ?? 0),
-                'total_menit' => (int) ($result->total_menit ?? 0),
+                'total_late' => static::intVal($result->total_late ?? 0),
+                'total_menit' => static::intVal($result->total_menit ?? 0),
             ];
         }
 

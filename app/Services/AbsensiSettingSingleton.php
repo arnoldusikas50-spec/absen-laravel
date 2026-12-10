@@ -94,9 +94,12 @@ class AbsensiSettingSingleton
         }
         DB::table('absensi_setting')->where('id', $id)->delete();
 
+        $jamLog = is_scalar($row['jam_masuk'] ?? null) ? (string) $row['jam_masuk'] : '?';
+        $liburLog = is_scalar($row['hari_libur_mingguan'] ?? null) ? (string) $row['hari_libur_mingguan'] : '?';
+        $dendaLog = is_scalar($row['denda_alpha_per_hari'] ?? null) ? (string) $row['denda_alpha_per_hari'] : '?';
         Log::warning('[absensi_setting] baris duplikat id '.$id
-            .' (jam_masuk '.($row['jam_masuk'] ?? '?').', hari libur '.($row['hari_libur_mingguan'] ?? '?')
-            .', denda alpha '.($row['denda_alpha_per_hari'] ?? '?').') diarsipkan ke '.self::BACKUP_TABLE);
+            .' (jam_masuk '.$jamLog.', hari libur '.$liburLog
+            .', denda alpha '.$dendaLog.') diarsipkan ke '.self::BACKUP_TABLE);
 
         return $id;
     }

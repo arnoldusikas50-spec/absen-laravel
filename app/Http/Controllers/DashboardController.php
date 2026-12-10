@@ -66,7 +66,7 @@ class DashboardController extends BaseController
         $role = $this->getUserRole();
 
         // Siswa memiliki halaman presensi mandiri
-        if (strtolower($role ?? '') === 'siswa') {
+        if (strtolower(static::strVal($role ?? '')) === 'siswa') {
             $redirect = redirect()->to('siswa/presensi');
             if ($err = session('error')) {
                 $redirect->with('error', $err);
@@ -79,7 +79,7 @@ class DashboardController extends BaseController
         }
 
         // Route based on role
-        switch (strtolower($role ?? '')) {
+        switch (strtolower(static::strVal($role ?? ''))) {
             case 'guru':
                 // Guru tidak boleh masuk halaman /dashboard (milik admin);
                 // halaman utama guru adalah /presensi (sama seperti redirect setelah login)
@@ -332,7 +332,7 @@ class DashboardController extends BaseController
                 $rows = $db->table('absensi_harian')->select('status_masuk')->where('tgl', $tanggal)->get();
                 $recordedUsers = count($rows);
                 foreach ($rows as $r) {
-                    $st = strtoupper($r->status_masuk ?? '');
+                    $st = strtoupper(static::strVal($r->status_masuk ?? ''));
                     if ($st === 'DINAS_REJECTED') {
                         continue;
                     }
@@ -428,7 +428,7 @@ class DashboardController extends BaseController
                 $out['recorded'] = count($rows);
 
                 foreach ($rows as $r) {
-                    $st = strtoupper(trim((string) ($r->status ?? '')));
+                    $st = strtoupper(trim(static::strVal($r->status ?? '')));
                     if ($st === '') {
                         continue;
                     }
@@ -477,7 +477,7 @@ class DashboardController extends BaseController
             $rows = $db->table('absensi_harian')->select('status_masuk')->where('tgl', $tanggal)->get();
             $n = 0;
             foreach ($rows as $r) {
-                $st = strtoupper($r->status_masuk ?? '');
+                $st = strtoupper(static::strVal($r->status_masuk ?? ''));
                 if ($st === 'DINAS_REJECTED') {
                     continue;
                 }
@@ -546,7 +546,7 @@ class DashboardController extends BaseController
             $berikut = $hariService->hariSekolahBerikutnya($today);
             if ($berikut !== null) {
                 $piketHari = $hariService->namaHari($berikut);
-                $piketHint = 'Jadwal '.$piketHari.', '.(int) date('j', (strtotime($berikut) ?: time())).' '.date('M', ((strtotime($berikut) ?: time()) ?: time()));
+                $piketHint = 'Jadwal '.$piketHari.', '.(int) date('j', (strtotime(static::strVal($berikut)) ?: time())).' '.date('M', ((strtotime(static::strVal($berikut)) ?: time()) ?: time()));
             }
         }
         try {
@@ -774,17 +774,17 @@ class DashboardController extends BaseController
             $kepada = '0'; // Public
             $kelas = null;
 
-            if (strtolower($role) === 'siswa') {
+            if (strtolower(static::strVal($role)) === 'siswa') {
                 $tp = DB::table('master_tp')->where('active', 1)->first();
                 $smt = DB::table('master_smt')->where('active', 1)->first();
 
                 // Safety check for TP/SMT
                 if ($tp && $smt) {
-                    $siswa = $this->dashboardModel->getDataSiswa($user->username, $tp->id_tp, $smt->id_smt);
+                    $siswa = $this->dashboardModel->getDataSiswa(static::strVal($user->username ?? ''), $tp->id_tp, $smt->id_smt);
                     $kelas = $siswa ? $siswa->id_kelas : null;
                 }
                 $kepada = "'siswa'";
-            } elseif (strtolower($role) === 'guru') {
+            } elseif (strtolower(static::strVal($role)) === 'guru') {
                 $kepada = "'guru'";
             }
 
@@ -887,31 +887,31 @@ class DashboardController extends BaseController
      */
     private function gantiPeriodeAktif(string $pk, string $kolomLabel, string $tabel, string $nama, int $maksLabel): mixed
     {
-        $aktif = (int) ($this->request->input('active') ?? 0);
+        $aktif = static::intVal($this->request->input('active') ?? 0);
         $ids = $this->request->input($pk) ?? [];
         $label = $this->request->input($kolomLabel) ?? [];
         if (! is_array($ids) || ! is_array($label)) {
-            return $this->response->json(['status' => false, 'msg' => 'Data '.strtolower($nama).' tidak terbaca — tidak ada yang diubah.']);
+            return $this->response->json(['status' => false, 'msg' => 'Data '.strtolower(static::strVal($nama)).' tidak terbaca — tidak ada yang diubah.']);
         }
 
         $update = [];
         foreach ($ids as $i => $idRaw) {
-            $id = (int) $idRaw;
+            $id = static::intVal($idRaw);
             if ($id <= 0) {
                 continue;
             }
-            $nilaiLabel = trim((string) ($label[$i] ?? ''));
-            if ($nilaiLabel === '' || mb_strlen($nilaiLabel) > $maksLabel) {
+            $nilaiLabel = trim(static::strVal($label[$i] ?? ''));
+            if ($nilaiLabel === '' || mb_strlen(static::strVal($nilaiLabel)) > $maksLabel) {
                 return $this->response->json([
                     'status' => false,
-                    'msg' => 'Label '.strtolower($nama).' kosong atau lebih dari '.$maksLabel.' karakter — tidak ada yang diubah.',
+                    'msg' => 'Label '.strtolower(static::strVal($nama)).' kosong atau lebih dari '.$maksLabel.' karakter — tidak ada yang diubah.',
                 ]);
             }
             $update[$id] = [$pk => $id, $kolomLabel => $nilaiLabel, 'active' => $id === $aktif ? 1 : 0];
         }
 
         if ($update === []) {
-            return $this->response->json(['status' => false, 'msg' => 'Tidak ada '.strtolower($nama).' yang valid — tidak ada yang diubah.']);
+            return $this->response->json(['status' => false, 'msg' => 'Tidak ada '.strtolower(static::strVal($nama)).' yang valid — tidak ada yang diubah.']);
         }
         if (! isset($update[$aktif])) {
             return $this->response->json(['status' => false, 'msg' => $nama.' yang ingin diaktifkan tidak ada di daftar — tidak ada yang diubah.']);
@@ -1039,7 +1039,7 @@ class DashboardController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID log tidak valid');
         }

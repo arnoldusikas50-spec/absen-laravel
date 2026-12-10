@@ -45,11 +45,11 @@ trait CheckoutHelpers
                 $db = DB::connection();
                 if ($idGuru > 0) {
                     $row = $db->table('master_guru')->select('nama_guru')->where('id_guru', $idGuru)->first();
-                    $namaGuru = trim((string) ($row->nama_guru ?? ''));
+                    $namaGuru = trim(static::strVal($row->nama_guru ?? ''));
                 }
                 if ($namaGuru === '') {
                     $row = $db->table('users')->select('first_name', 'last_name')->where('id', $userId)->first();
-                    $namaGuru = trim(((string) ($row->first_name ?? '')).' '.((string) ($row->last_name ?? '')));
+                    $namaGuru = trim((static::strVal($row->first_name ?? '')).' '.(static::strVal($row->last_name ?? '')));
                 }
             } catch (\Throwable $e) {
                 $namaGuru = '';
@@ -139,7 +139,7 @@ trait CheckoutHelpers
         $db = DB::connection();
 
         $threshold = strtotime($checkOutDate.' '.$jamPulangLimit);
-        $checkTime = strtotime($recordedTime);
+        $checkTime = strtotime(static::strVal($recordedTime));
 
         $earlyPoints = 0;
         $earlyDenda = 0;
@@ -190,11 +190,11 @@ trait CheckoutHelpers
         }
 
         // Accumulate with existing check-in points
-        $existingPoints = (int) ($todayAttendance->points ?? 0);
+        $existingPoints = static::intVal($todayAttendance->points ?? 0);
         $totalPoints = $isDinas ? $existingPoints : ($existingPoints + $earlyPoints + $rewardPointsOut);
 
         // Accumulate with existing denda (Dinas never gets charged denda)
-        $existingDenda = (float) ($todayAttendance->denda ?? 0);
+        $existingDenda = static::floatVal($todayAttendance->denda ?? 0);
         $totalDenda = $isDinas ? 0 : ($existingDenda + $earlyDenda);
 
         // Update keterangan denda
@@ -215,7 +215,7 @@ trait CheckoutHelpers
         try {
             if (! $isDinas && $totalDenda > 0) {
                 $penaltyService = new AttendancePenaltyService;
-                $capped = $penaltyService->applyMonthlyCap($userId, $checkOutDate, (float) $totalDenda, $setting, (int) $todayAttendance->id, true);
+                $capped = $penaltyService->applyMonthlyCap($userId, $checkOutDate, static::floatVal($totalDenda), $setting, static::intVal($todayAttendance->id), true);
                 if ($capped['capped']) {
                     $totalDenda = $capped['total'];
                     $capNote = '(dibatasi cap bulanan Rp '.number_format($totalDenda, 0, ',', '.').')';
@@ -225,8 +225,8 @@ trait CheckoutHelpers
 
             // Jangan hapus alasan/keterangan dari check-in (izin, dinas,
             // WFH) saat absen pulang tidak membawa keterangan baru.
-            $ketLama = trim((string) ($todayAttendance->keterangan ?? ''));
-            $ketBaru = trim((string) ($keterangan ?? ''));
+            $ketLama = trim(static::strVal($todayAttendance->keterangan ?? ''));
+            $ketBaru = trim(static::strVal($keterangan ?? ''));
             $keteranganFinal = ($ketBaru === '') ? ($ketLama !== '' ? $ketLama : null)
                 : ($ketLama !== '' && strpos($ketLama, $ketBaru) === false ? $ketLama.' | Pulang: '.$ketBaru : $ketBaru);
 
@@ -254,7 +254,7 @@ trait CheckoutHelpers
                 // membersihkan sisa flag agar tidak ada pengajuan yatim.
                 $updateData['izin_pulang_status'] = $izinPulangPending ? 'pending' : null;
                 $updateData['izin_pulang_keterangan'] = $izinPulangPending
-                    ? mb_substr(trim((string) ($keterangan ?? '')), 0, 500)
+                    ? mb_substr(trim(static::strVal($keterangan ?? '')), 0, 500)
                     : null;
                 $updateData['izin_pulang_decided_at'] = null;
             }
@@ -316,8 +316,8 @@ trait CheckoutHelpers
             'ok' => true,
             'message' => '',
             'status_pulang' => $statusPulang,
-            'pulang_cepat_menit' => (int) $pulangCepatMenit,
-            'total_denda' => (float) $totalDenda,
+            'pulang_cepat_menit' => static::intVal($pulangCepatMenit),
+            'total_denda' => static::floatVal($totalDenda),
             'existing_denda' => $existingDenda,
             'izin_pulang_pending' => $izinPulangPending,
         ];

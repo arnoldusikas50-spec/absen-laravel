@@ -69,20 +69,20 @@ class PresensiSiswaController extends BaseController
 
     private function validJam(?string $jam): bool
     {
-        return is_string($jam) && (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', trim($jam));
+        return is_string($jam) && (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', trim(static::strVal($jam)));
     }
 
     private function normJam(string $jam): string
     {
-        $jam = trim($jam);
+        $jam = trim(static::strVal($jam));
 
-        return strlen($jam) === 5 ? $jam.':00' : $jam;
+        return strlen(static::strVal($jam)) === 5 ? $jam.':00' : $jam;
     }
 
     /** Normalisasi "HH:MM:SS"/"HH:MM" → "HH:MM", fallback bila kosong/tak valid. */
     private static function jamPendek(mixed $jam, string $fallback): string
     {
-        $s = substr(trim((string) ($jam ?? '')), 0, 5);
+        $s = substr(trim(static::strVal($jam ?? '')), 0, 5);
 
         return (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $s) ? $s : $fallback;
     }
@@ -98,7 +98,7 @@ class PresensiSiswaController extends BaseController
             $row = DB::connection()->table('master_guru')
                 ->select('id_guru')->where('id_user', $uid)->first();
 
-            return $row ? (int) $row->id_guru : null;
+            return $row ? static::intVal($row->id_guru) : null;
         } catch (\Throwable $e) {
             return null;
         }
@@ -152,7 +152,7 @@ class PresensiSiswaController extends BaseController
                 return true;
             }
 
-            return (string) ($row->status ?? '1') === '1';
+            return static::strVal($row->status ?? '1') === '1';
         } catch (\Throwable $e) {
             return true;
         }
@@ -217,8 +217,8 @@ class PresensiSiswaController extends BaseController
                     $adaPenugasan = true;
                 }
                 foreach ($rows as $r) {
-                    if ((int) ($r->id_kelas ?? 0) > 0) {
-                        $ids[] = (int) $r->id_kelas;
+                    if (static::intVal($r->id_kelas ?? 0) > 0) {
+                        $ids[] = static::intVal($r->id_kelas);
                     }
                     foreach (self::parseKelasMapel($r->mapel_kelas ?? null) as $kid) {
                         $ids[] = $kid;
@@ -240,7 +240,7 @@ class PresensiSiswaController extends BaseController
                         $adaPenugasan = true;
                     }
                     foreach ($walis as $r) {
-                        $ids[] = (int) $r->id_kelas;
+                        $ids[] = static::intVal($r->id_kelas);
                     }
                 }
             } catch (\Throwable $e) {
@@ -304,7 +304,10 @@ class PresensiSiswaController extends BaseController
                 continue;
             }
             foreach ($m['kelas_mapel'] as $km) {
-                $kid = (int) ($km['kelas'] ?? 0);
+                if (! is_array($km)) {
+                    continue;
+                }
+                $kid = static::intVal($km['kelas'] ?? 0);
                 if ($kid > 0) {
                     $ids[] = $kid;
                 }
@@ -335,11 +338,11 @@ class PresensiSiswaController extends BaseController
     private static function hitungStatHarian(array $data, ?object $stat): array
     {
         $totalSiswa = count($data);
-        $hadir = (int) ($stat->hadir ?? 0);
-        $sakit = (int) ($stat->sakit ?? 0);
-        $izin = (int) ($stat->izin ?? 0);
-        $alpa = (int) ($stat->alpa ?? 0);
-        $bdr = (int) ($stat->bdr ?? 0);
+        $hadir = static::intVal($stat->hadir ?? 0);
+        $sakit = static::intVal($stat->sakit ?? 0);
+        $izin = static::intVal($stat->izin ?? 0);
+        $alpa = static::intVal($stat->alpa ?? 0);
+        $bdr = static::intVal($stat->bdr ?? 0);
         $belum = max(0, $totalSiswa - $hadir - $sakit - $izin - $alpa - $bdr);
 
         return [
@@ -402,7 +405,7 @@ class PresensiSiswaController extends BaseController
             $dbSet = DB::connection();
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 foreach ($dbSet->table('absensi_jadwal_kerja')->select('hari', 'jam_masuk', 'jam_pulang')->get() as $j) {
-                    $h = (int) ($j->hari ?? 0);
+                    $h = static::intVal($j->hari ?? 0);
                     if ($h < 1 || $h > 7) {
                         continue;
                     }
@@ -439,7 +442,7 @@ class PresensiSiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idKelas = (int) $this->request->input('id_kelas');
+        $idKelas = static::intVal($this->request->input('id_kelas'));
 
         if (! $idKelas) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak lengkap']);
@@ -478,8 +481,8 @@ class PresensiSiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl');
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl'));
 
         if (! $idKelas || ! $this->validTgl($tgl)) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak lengkap']);
@@ -506,7 +509,7 @@ class PresensiSiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $tgl = (string) $this->request->input('tgl');
+        $tgl = static::strVal($this->request->input('tgl'));
         if (! $this->validTgl($tgl)) {
             return $this->response->json(['status' => false, 'message' => 'Tanggal tidak valid']);
         }
@@ -514,7 +517,7 @@ class PresensiSiswaController extends BaseController
         $peta = [];
         try {
             foreach ((new PresensiBdrService)->kelasTerdampak($tgl) as $idKelas => $evt) {
-                $peta[(string) $idKelas] = trim((string) ($evt->judul ?? '')) ?: 'Belajar dari rumah';
+                $peta[static::strVal($idKelas)] = trim(static::strVal($evt->judul ?? '')) ?: 'Belajar dari rumah';
             }
         } catch (\Throwable $e) {
             Log::error('[PresensiSiswa::getBdr] '.$e->getMessage());
@@ -535,9 +538,9 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
         }
 
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl');
-        $jamMasuk = $this->request->input('jam_masuk') ?: date('H:i:s');
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl'));
+        $jamMasuk = static::strVal($this->request->input('jam_masuk')) ?: date('H:i:s');
         $presensi = $this->request->input('presensi');
 
         if (! $idKelas || ! $this->validTgl($tgl) || empty($presensi) || ! is_array($presensi)) {
@@ -574,11 +577,16 @@ class PresensiSiswaController extends BaseController
 
         try {
             foreach ($presensi as $item) {
-                $idSiswa = (int) ($item['id_siswa'] ?? 0);
-                $status = strtoupper(trim($item['status'] ?? 'TANPA_KETERANGAN'));
-                $keterangan = mb_substr(trim((string) ($item['keterangan'] ?? '')), 0, 500);
-                $jamMasukItem = trim((string) ($item['jam_masuk'] ?? ''));
-                $jamKeluarItem = trim((string) ($item['jam_keluar'] ?? ''));
+                if (! is_array($item)) {
+                    $skipped++;
+
+                    continue;
+                }
+                $idSiswa = static::intVal($item['id_siswa'] ?? 0);
+                $status = strtoupper(trim(static::strVal($item['status'] ?? 'TANPA_KETERANGAN')));
+                $keterangan = mb_substr(trim(static::strVal($item['keterangan'] ?? '')), 0, 500);
+                $jamMasukItem = trim(static::strVal($item['jam_masuk'] ?? ''));
+                $jamKeluarItem = trim(static::strVal($item['jam_keluar'] ?? ''));
 
                 if (! $idSiswa || ! $this->isSiswaKelas($idSiswa, $idKelas)) {
                     $skipped++;
@@ -656,7 +664,7 @@ class PresensiSiswaController extends BaseController
                             }
                         }
                         $db->table('presensi_siswa')->where('id', $existing->id)->update($rowData);
-                        $savedIds[] = (int) $existing->id;
+                        $savedIds[] = static::intVal($existing->id);
                         $done = true;
                     } else {
                         $rowData['jam_masuk'] = $status === 'HADIR'
@@ -726,10 +734,10 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
         }
 
-        $idSiswa = (int) $this->request->input('id_siswa');
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl') ?: date('Y-m-d');
-        $jamMasuk = $this->request->input('jam_masuk') ?: date('H:i:s');
+        $idSiswa = static::intVal($this->request->input('id_siswa'));
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl')) ?: date('Y-m-d');
+        $jamMasuk = static::strVal($this->request->input('jam_masuk')) ?: date('H:i:s');
 
         if (! $idSiswa || ! $idKelas) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak lengkap']);
@@ -769,7 +777,7 @@ class PresensiSiswaController extends BaseController
                 if (! empty($existing->jam_masuk)) {
                     return $this->response->json([
                         'status' => false,
-                        'message' => 'Siswa sudah check-in pada '.substr($existing->jam_masuk, 0, 5),
+                        'message' => 'Siswa sudah check-in pada '.substr(static::strVal($existing->jam_masuk), 0, 5),
                     ]);
                 }
                 if (in_array($existing->status, ['SAKIT', 'IZIN', 'ALPA'], true)) {
@@ -783,7 +791,7 @@ class PresensiSiswaController extends BaseController
                     $manualIn['id_guru'] = $idGuru;
                 }
                 // Pindah kelas: kembalikan baris ke kelas aktif yang diminta.
-                if ((int) ($existing->id_kelas ?? 0) !== $idKelas) {
+                if (static::intVal($existing->id_kelas ?? 0) !== $idKelas) {
                     $manualIn['id_kelas'] = $idKelas;
                 }
                 try {
@@ -792,7 +800,7 @@ class PresensiSiswaController extends BaseController
                     }
                     $ipM = (string) $this->request->ip();
                     if ($ipM !== '' && Schema::hasColumn('presensi_siswa', 'ip_masuk')) {
-                        $manualIn['ip_masuk'] = substr($ipM, 0, 45);
+                        $manualIn['ip_masuk'] = substr(static::strVal($ipM), 0, 45);
                     }
                 } catch (\Throwable $e) {
                 }
@@ -810,7 +818,7 @@ class PresensiSiswaController extends BaseController
                         'message' => 'Siswa sudah check-in pada '.substr((string) ($finalIn->jam_masuk ?? $jamMasuk), 0, 5),
                     ]);
                 }
-                PresensiSiswaSyncService::sinkron((int) $existing->id);
+                PresensiSiswaSyncService::sinkron(static::intVal($existing->id));
             } else {
                 try {
                     $rowIn = [
@@ -830,7 +838,7 @@ class PresensiSiswaController extends BaseController
                         }
                         $ipM2 = (string) $this->request->ip();
                         if ($ipM2 !== '' && Schema::hasColumn('presensi_siswa', 'ip_masuk')) {
-                            $rowIn['ip_masuk'] = substr($ipM2, 0, 45);
+                            $rowIn['ip_masuk'] = substr(static::strVal($ipM2), 0, 45);
                         }
                     } catch (\Throwable $e) {
                     }
@@ -848,8 +856,8 @@ class PresensiSiswaController extends BaseController
 
             return $this->response->json([
                 'status' => true,
-                'message' => 'Check-in berhasil pukul '.substr($jamMasuk, 0, 5),
-                'jam_masuk' => substr($jamMasuk, 0, 5),
+                'message' => 'Check-in berhasil pukul '.substr(static::strVal($jamMasuk), 0, 5),
+                'jam_masuk' => substr(static::strVal($jamMasuk), 0, 5),
             ]);
 
         } catch (\Exception $e) {
@@ -870,10 +878,10 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
         }
 
-        $idSiswa = (int) $this->request->input('id_siswa');
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl') ?: date('Y-m-d');
-        $jamKeluar = $this->request->input('jam_keluar') ?: date('H:i:s');
+        $idSiswa = static::intVal($this->request->input('id_siswa'));
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl')) ?: date('Y-m-d');
+        $jamKeluar = static::strVal($this->request->input('jam_keluar')) ?: date('H:i:s');
 
         if (! $idSiswa || ! $idKelas) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak lengkap']);
@@ -933,21 +941,21 @@ class PresensiSiswaController extends BaseController
         if (! empty($existing->jam_keluar)) {
             return $this->response->json([
                 'status' => false,
-                'message' => 'Siswa sudah check-out pada '.substr($existing->jam_keluar, 0, 5),
+                'message' => 'Siswa sudah check-out pada '.substr(static::strVal($existing->jam_keluar), 0, 5),
             ]);
         }
 
-        if ($jamKeluar < substr($existing->jam_masuk, 0, 8)) {
+        if ($jamKeluar < substr(static::strVal($existing->jam_masuk), 0, 8)) {
             return $this->response->json([
                 'status' => false,
-                'message' => 'Jam keluar tidak boleh lebih awal dari jam masuk ('.substr($existing->jam_masuk, 0, 5).')',
+                'message' => 'Jam keluar tidak boleh lebih awal dari jam masuk ('.substr(static::strVal($existing->jam_masuk), 0, 5).')',
             ]);
         }
 
         try {
             $manualOut = ['jam_keluar' => $jamKeluar, 'updated_at' => date('Y-m-d H:i:s')];
             // Pindah kelas: kembalikan baris ke kelas aktif yang diminta.
-            if ((int) ($existing->id_kelas ?? 0) !== $idKelas) {
+            if (static::intVal($existing->id_kelas ?? 0) !== $idKelas) {
                 $manualOut['id_kelas'] = $idKelas;
             }
             try {
@@ -956,7 +964,7 @@ class PresensiSiswaController extends BaseController
                 }
                 $ipO = (string) $this->request->ip();
                 if ($ipO !== '' && Schema::hasColumn('presensi_siswa', 'ip_keluar')) {
-                    $manualOut['ip_keluar'] = substr($ipO, 0, 45);
+                    $manualOut['ip_keluar'] = substr(static::strVal($ipO), 0, 45);
                 }
                 // Koreksi manual melengkapi pulang yang tadi ditandai cron.
                 if (Schema::hasColumn('presensi_siswa', 'pulang_tidak_tercatat')) {
@@ -976,12 +984,12 @@ class PresensiSiswaController extends BaseController
                     'message' => 'Siswa sudah check-out (dicegah saat menyimpan)',
                 ]);
             }
-            PresensiSiswaSyncService::sinkron((int) $existing->id);
+            PresensiSiswaSyncService::sinkron(static::intVal($existing->id));
 
             return $this->response->json([
                 'status' => true,
-                'message' => 'Absen Pulang berhasil pukul '.substr($jamKeluar, 0, 5),
-                'jam_keluar' => substr($jamKeluar, 0, 5),
+                'message' => 'Absen Pulang berhasil pukul '.substr(static::strVal($jamKeluar), 0, 5),
+                'jam_keluar' => substr(static::strVal($jamKeluar), 0, 5),
             ]);
 
         } catch (\Exception $e) {
@@ -1002,11 +1010,11 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
         }
 
-        $idSiswa = (int) $this->request->input('id_siswa');
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl');
-        $jamMasuk = $this->request->input('jam_masuk');
-        $jamKeluar = $this->request->input('jam_keluar');
+        $idSiswa = static::intVal($this->request->input('id_siswa'));
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl'));
+        $jamMasuk = static::strVal($this->request->input('jam_masuk'));
+        $jamKeluar = static::strVal($this->request->input('jam_keluar'));
 
         if (! $idSiswa || ! $idKelas || ! $this->validTgl($tgl)) {
             return $this->response->json(['status' => false, 'message' => 'Parameter tidak lengkap']);
@@ -1017,13 +1025,13 @@ class PresensiSiswaController extends BaseController
         if ($tgl > date('Y-m-d')) {
             return $this->response->json(['status' => false, 'message' => 'Tanggal tidak valid']);
         }
-        if (($jamMasuk === null || $jamMasuk === '') && ($jamKeluar === null || $jamKeluar === '')) {
+        if ($jamMasuk === '' && $jamKeluar === '') {
             return $this->response->json(['status' => false, 'message' => 'Tidak ada jam yang diubah']);
         }
-        if ($jamMasuk !== null && $jamMasuk !== '' && ! $this->validJam($jamMasuk)) {
+        if ($jamMasuk !== '' && ! $this->validJam($jamMasuk)) {
             return $this->response->json(['status' => false, 'message' => 'Format jam masuk tidak valid']);
         }
-        if ($jamKeluar !== null && $jamKeluar !== '' && ! $this->validJam($jamKeluar)) {
+        if ($jamKeluar !== '' && ! $this->validJam($jamKeluar)) {
             return $this->response->json(['status' => false, 'message' => 'Format jam keluar tidak valid']);
         }
 
@@ -1058,8 +1066,8 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Tidak bisa mengatur jam untuk status '.$existing->status]);
         }
 
-        $effMasuk = ($jamMasuk !== null && $jamMasuk !== '') ? $this->normJam($jamMasuk) : substr((string) ($existing->jam_masuk ?? ''), 0, 8);
-        $effKeluar = ($jamKeluar !== null && $jamKeluar !== '') ? $this->normJam($jamKeluar) : substr((string) ($existing->jam_keluar ?? ''), 0, 8);
+        $effMasuk = ($jamMasuk !== '') ? $this->normJam($jamMasuk) : substr(static::strVal($existing->jam_masuk ?? ''), 0, 8);
+        $effKeluar = ($jamKeluar !== '') ? $this->normJam($jamKeluar) : substr(static::strVal($existing->jam_keluar ?? ''), 0, 8);
         if ($effMasuk !== '' && $effKeluar !== '' && $effKeluar < $effMasuk) {
             return $this->response->json(['status' => false, 'message' => 'Jam keluar tidak boleh lebih awal dari jam masuk']);
         }
@@ -1071,14 +1079,14 @@ class PresensiSiswaController extends BaseController
         $updateData = ['updated_at' => date('Y-m-d H:i:s')];
 
         // Pindah kelas: kembalikan baris ke kelas aktif yang diminta.
-        if ((int) ($existing->id_kelas ?? 0) !== $idKelas) {
+        if (static::intVal($existing->id_kelas ?? 0) !== $idKelas) {
             $updateData['id_kelas'] = $idKelas;
         }
 
-        if ($jamMasuk !== null && $jamMasuk !== '') {
+        if ($jamMasuk !== '') {
             $updateData['jam_masuk'] = $this->normJam($jamMasuk);
         }
-        if ($jamKeluar !== null && $jamKeluar !== '') {
+        if ($jamKeluar !== '') {
             $updateData['jam_keluar'] = $this->normJam($jamKeluar);
         }
 
@@ -1091,7 +1099,7 @@ class PresensiSiswaController extends BaseController
             $db->table('presensi_siswa')->where('id', $existing->id)->update($updateData);
 
             // Koreksi jam bisa mengubah status keterlambatan → poin dihitung ulang.
-            PresensiSiswaSyncService::sinkron((int) $existing->id);
+            PresensiSiswaSyncService::sinkron(static::intVal($existing->id));
 
             return $this->response->json(['status' => true, 'message' => 'Jam berhasil diperbarui', 'promoted' => ($updateData['status'] ?? null) === 'HADIR']);
         } catch (\Exception $e) {
@@ -1111,9 +1119,9 @@ class PresensiSiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idKelas = (int) $this->request->input('id_kelas');
-        $bulan = (int) $this->request->input('bulan');
-        $tahun = (int) $this->request->input('tahun');
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $bulan = static::intVal($this->request->input('bulan'));
+        $tahun = static::intVal($this->request->input('tahun'));
         $curYear = (int) date('Y');
 
         if (! $idKelas) {
@@ -1126,7 +1134,7 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Periode tidak valid']);
         }
 
-        $rekap = $this->presensiModel->getRekapBulanan($idKelas, (string) $bulan, (string) $tahun);
+        $rekap = $this->presensiModel->getRekapBulanan($idKelas, static::strVal($bulan), static::strVal($tahun));
 
         return $this->response->json(['status' => true, 'data' => $rekap]);
     }
@@ -1141,7 +1149,7 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
         }
 
-        $id = (int) $this->request->input('id');
+        $id = static::intVal($this->request->input('id'));
         if (! $id) {
             return $this->response->json(['status' => false, 'message' => 'ID tidak ditemukan']);
         }
@@ -1155,7 +1163,7 @@ class PresensiSiswaController extends BaseController
         if (! $db->table('master_kelas')->where('id_kelas', $row->id_kelas)->count()) {
             return $this->response->json(['status' => false, 'message' => 'Kelas pada data tidak valid']);
         }
-        if (! $this->kelasAllowed((int) $row->id_kelas)) {
+        if (! $this->kelasAllowed(static::intVal($row->id_kelas))) {
             return $this->response->json(['status' => false, 'message' => 'Anda tidak memiliki akses ke kelas ini']);
         }
         $deleted = $db->table('presensi_siswa')->where('id', ['id' => $id])->delete();
@@ -1187,7 +1195,7 @@ class PresensiSiswaController extends BaseController
 
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
-        $tgl = $this->request->query('tgl');
+        $tgl = static::strVal($this->request->query('tgl'));
         if (! $this->validTgl($tgl) || $tgl > date('Y-m-d')) {
             $tgl = date('Y-m-d');
         }
@@ -1223,8 +1231,8 @@ class PresensiSiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $idKelas = (int) $this->request->input('id_kelas');
-        $tgl = $this->request->input('tgl') ?: date('Y-m-d');
+        $idKelas = static::intVal($this->request->input('id_kelas'));
+        $tgl = static::strVal($this->request->input('tgl')) ?: date('Y-m-d');
 
         if (! $idKelas) {
             return $this->response->json(['status' => false, 'message' => 'Kelas wajib dipilih']);
@@ -1274,7 +1282,7 @@ class PresensiSiswaController extends BaseController
         }
 
         $idKelas = (int) ($this->request->query('id_kelas') ?? 0);
-        $tgl = $this->request->query('tgl') ?: date('Y-m-d');
+        $tgl = static::strVal($this->request->query('tgl')) ?: date('Y-m-d');
         if (! $idKelas || ! $this->validTgl($tgl) || $tgl > date('Y-m-d')) {
             return redirect()->to('admin/presensi/siswa/harian')->with('error', 'Pilih kelas dan tanggal yang valid terlebih dahulu');
         }
@@ -1319,10 +1327,10 @@ class PresensiSiswaController extends BaseController
 
     public static function resolveFotoSiswa(?string $foto, ?string $nis): ?string
     {
-        $foto = trim((string) $foto);
-        $nis = trim((string) $nis);
+        $foto = trim(static::strVal($foto));
+        $nis = trim(static::strVal($nis));
 
-        if ($foto !== '' && ! in_array(strtolower($foto), ['siswa.png', 'default.png', 'null'], true)) {
+        if ($foto !== '' && ! in_array(strtolower(static::strVal($foto)), ['siswa.png', 'default.png', 'null'], true)) {
             $cleanFoto = ltrim($foto, '/');
             if (file_exists(public_path().'/'.$cleanFoto) && is_file(public_path().'/'.$cleanFoto)) {
                 return url($cleanFoto);
@@ -1397,7 +1405,7 @@ class PresensiSiswaController extends BaseController
             return null;
         }
 
-        return max(0, (int) $raw);
+        return max(0, static::intVal($raw));
     }
 
     /**
@@ -1418,8 +1426,9 @@ class PresensiSiswaController extends BaseController
         }
 
         $data['user'] = $this->getUser();
-        $namaKelasClean = preg_replace('/[^a-zA-Z0-9_-]/', '_', $data['kelasInfo']->nama_kelas ?? 'Semua_Kelas');
-        $filename = "Rekap_Presensi_Siswa_{$namaKelasClean}_{$data['bulan']}-{$data['tahun']}.xls";
+        $kelasInfo = $data['kelasInfo'] ?? null;
+        $namaKelasClean = preg_replace('/[^a-zA-Z0-9_-]/', '_', is_object($kelasInfo) ? static::strVal($kelasInfo->nama_kelas ?? null) : 'Semua_Kelas');
+        $filename = 'Rekap_Presensi_Siswa_'.$namaKelasClean.'_'.static::strVal($data['bulan'] ?? null).'-'.static::strVal($data['tahun'] ?? null).'.xls';
 
         $body = view('admin.presensi.rekap_siswa_excel', $data);
 
@@ -1450,8 +1459,10 @@ class PresensiSiswaController extends BaseController
         }
 
         $data['user'] = $this->getUser();
-        $data['title'] = 'Rekap Presensi Siswa '.($data['kelasInfo']->nama_kelas ?? 'Semua Kelas')
-            .' - '.$data['bulan'].'/'.$data['tahun'];
+        $kelasInfoPdf = $data['kelasInfo'] ?? null;
+        $namaKelasPdf = is_object($kelasInfoPdf) ? static::strVal($kelasInfoPdf->nama_kelas ?? null) : '';
+        $data['title'] = 'Rekap Presensi Siswa '.($namaKelasPdf !== '' ? $namaKelasPdf : 'Semua Kelas')
+            .' - '.static::strVal($data['bulan'] ?? null).'/'.static::strVal($data['tahun'] ?? null);
 
         $html = view('admin.presensi.rekap_siswa_pdf', $data);
 
@@ -1461,7 +1472,7 @@ class PresensiSiswaController extends BaseController
         $dompdf->setPaper('A4', 'landscape');
         $dompdf->render();
 
-        $namaKelasClean = preg_replace('/[^a-zA-Z0-9_-]/', '_', $data['kelasInfo']->nama_kelas ?? 'Semua_Kelas');
+        $namaKelasClean = preg_replace('/[^a-zA-Z0-9_-]/', '_', is_object($kelasInfoPdf) ? static::strVal($kelasInfoPdf->nama_kelas ?? null) : 'Semua_Kelas');
         $filename = "Rekap_Presensi_Siswa_{$namaKelasClean}_{$bulan}-{$tahun}.pdf";
         $disposition = $this->request->query('download') ? 'attachment' : 'inline';
 
@@ -1501,9 +1512,9 @@ class PresensiSiswaController extends BaseController
         $items = [];
         foreach ($kelases as $k) {
             $items[] = [
-                'id' => (int) $k->id_kelas,
-                'nama' => (string) $k->nama_kelas,
-                'jumlah' => (int) ($k->jumlah_siswa ?? 0),
+                'id' => static::intVal($k->id_kelas),
+                'nama' => static::strVal($k->nama_kelas),
+                'jumlah' => static::intVal($k->jumlah_siswa ?? 0),
             ];
         }
 
@@ -1550,7 +1561,7 @@ class PresensiSiswaController extends BaseController
 
         $allowed = $this->allowedKelasIds();
         if ($allowed !== null) {
-            $kelases = array_values(array_filter($kelases, fn ($k) => in_array((int) $k->id_kelas, $allowed, true)));
+            $kelases = array_values(array_filter($kelases, fn ($k) => in_array(static::intVal($k->id_kelas), $allowed, true)));
         }
 
         return [$kelases, $allowed];
@@ -1567,16 +1578,16 @@ class PresensiSiswaController extends BaseController
 
         // Validasi periode: nilai cacat (mis. bulan=abc) tidak boleh menghasilkan
         // rentang tanggal "0000-00" yang membuat semua sel tampak alpha.
-        $bulanInt = (int) ($bulan ?? 0);
+        $bulanInt = static::intVal($bulan ?? 0);
         if ($bulanInt < 1 || $bulanInt > 12) {
             $bulanInt = (int) date('n');
         }
-        $tahunInt = (int) ($tahun ?? 0);
+        $tahunInt = static::intVal($tahun ?? 0);
         if ($tahunInt < 2000 || $tahunInt > 2100) {
             $tahunInt = (int) date('Y');
         }
         $bulan = sprintf('%02d', $bulanInt);
-        $tahun = (string) $tahunInt;
+        $tahun = static::strVal($tahunInt);
 
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
@@ -1604,7 +1615,7 @@ class PresensiSiswaController extends BaseController
         // "belum memilih" agar tidak menampilkan tabel kosong dengan label
         // "Semua Kelas".
         if ($allowed === null && $idKelas !== null && $idKelas > 0) {
-            $validKelasIds = array_map(static fn ($k) => (int) $k->id_kelas, $kelases);
+            $validKelasIds = array_map(static fn ($k) => static::intVal($k->id_kelas), $kelases);
             if (! in_array($idKelas, $validKelasIds, true)) {
                 $idKelas = null;
             }
@@ -1617,13 +1628,13 @@ class PresensiSiswaController extends BaseController
             $idKelas = 0;
             if (! empty($kelases)) {
                 foreach ($kelases as $k) {
-                    if ((int) ($k->jumlah_siswa ?? 0) > 0) {
-                        $idKelas = (int) $k->id_kelas;
+                    if (static::intVal($k->jumlah_siswa ?? 0) > 0) {
+                        $idKelas = static::intVal($k->id_kelas);
                         break;
                     }
                 }
                 if ($idKelas === 0) {
-                    $idKelas = (int) $kelases[0]->id_kelas;
+                    $idKelas = static::intVal($kelases[0]->id_kelas);
                 }
             }
         }
@@ -1635,7 +1646,7 @@ class PresensiSiswaController extends BaseController
         } elseif ($allowed !== null) {
             $scopeKelasIds = $allowed;
         } else {
-            $scopeKelasIds = array_map(static fn ($k) => (int) $k->id_kelas, $kelases);
+            $scopeKelasIds = array_map(static fn ($k) => static::intVal($k->id_kelas), $kelases);
         }
         $scopeKelasIds = array_values(array_unique(array_filter($scopeKelasIds)));
 
@@ -1643,7 +1654,7 @@ class PresensiSiswaController extends BaseController
         $kelasInfo = null;
         if ($idKelas > 0) {
             foreach ($kelases as $k) {
-                if ((int) $k->id_kelas === $idKelas) {
+                if (static::intVal($k->id_kelas) === $idKelas) {
                     $kelasInfo = $k;
                     break;
                 }
@@ -1702,7 +1713,7 @@ class PresensiSiswaController extends BaseController
         $students = $siswaBuilder->orderBy('mk.nama_kelas', 'asc')->orderBy('ms.nama', 'asc')->get();
 
         // Ambil presensi siswa selama 1 bulan
-        $daysInMonth = (int) date('t', (mktime(0, 0, 0, (int) $bulan, 1, (int) $tahun) ?: time()));
+        $daysInMonth = (int) date('t', (mktime(0, 0, 0, static::intVal($bulan), 1, static::intVal($tahun)) ?: time()));
         $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
         $tglAkhir = sprintf('%04d-%02d-%02d', $tahun, $bulan, $daysInMonth);
 
@@ -1756,8 +1767,8 @@ class PresensiSiswaController extends BaseController
         // maupun memicu surat panggilan. Idem SiswaDendaService.
         $tercatatByKelas = [];
         foreach ($attendances as $att) {
-            $kid = (int) ($att->id_kelas ?? 0);
-            $tercatatByKelas[$kid][substr((string) $att->tgl, 0, 10)] = true;
+            $kid = static::intVal($att->id_kelas ?? 0);
+            $tercatatByKelas[$kid][substr(static::strVal($att->tgl), 0, 10)] = true;
         }
 
         // Hari libur nasional + jadwal kerja: peta milik AttendancePolicy,
@@ -1814,7 +1825,7 @@ class PresensiSiswaController extends BaseController
                 }
                 // BDR di akhir pekan/libur nasional sudah tidak masuk hitungan
                 // dasar, jadi jangan dipotong dua kali.
-                if (AttendancePolicy::isLibur((string) $bdrDate)) {
+                if (AttendancePolicy::isLibur(static::strVal($bdrDate))) {
                     continue;
                 }
                 $cut++;
@@ -1856,8 +1867,8 @@ class PresensiSiswaController extends BaseController
         try {
             $dendaSvc = new SiswaDendaService;
             $dendaSiswa = $dendaSvc->ringkasBulan([
-                'bulan' => (int) $bulan,
-                'tahun' => (int) $tahun,
+                'bulan' => static::intVal($bulan),
+                'tahun' => static::intVal($tahun),
                 'students' => $students,
                 'mapBySiswa' => $mapBySiswa,
                 'bdrByKelas' => $bdrByKelas,
@@ -1868,8 +1879,8 @@ class PresensiSiswaController extends BaseController
         }
 
         return [
-            'bulan' => (int) $bulan,
-            'tahun' => (int) $tahun,
+            'bulan' => static::intVal($bulan),
+            'tahun' => static::intVal($tahun),
             'idKelas' => $idKelas,
             'kelasInfo' => $kelasInfo,
             'kelases' => $kelases,

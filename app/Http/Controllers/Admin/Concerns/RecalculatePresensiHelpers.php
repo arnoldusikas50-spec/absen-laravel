@@ -20,20 +20,20 @@ trait RecalculatePresensiHelpers
     use AttendancePenaltyHelpers;
 
     /** @param array<string, mixed> $update */
-    private function recalculateCheckin(Connection $db, object $setting, string $tanggal, string $jamMasuk, int $userId, array &$update): void
+    private function recalculateCheckin(Connection $db, ?object $setting, string $tanggal, string $jamMasuk, int $userId, array &$update): void
     {
-        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+        $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
         }
         // Jadwal efektif: shift per guru → jadwal harian → setting
         $shiftModel = new ShiftModel;
-        $sched = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+        $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
         $jamMasukBatas = $sched['jam_masuk'];
         $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-        $hit = AttendancePolicy::telat($tanggal, (string) $jamMasuk, [
+        $hit = AttendancePolicy::telat($tanggal, static::strVal($jamMasuk), [
             'jam_masuk' => $jamMasukBatas,
             'grace_menit' => $graceMins,
         ]);
@@ -56,16 +56,19 @@ trait RecalculatePresensiHelpers
     }
 
     /** @param array<string, mixed> $update */
-    private function recalculateCheckout(Connection $db, object $setting, string $tanggal, string $jamPulang, int $userId, array &$update, mixed $existing): void
+    private function recalculateCheckout(Connection $db, ?object $setting, string $tanggal, string $jamPulang, int $userId, array &$update, mixed $existing): void
     {
-        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+        if (! is_object($existing)) {
+            $existing = (object) [];
+        }
+        $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
         }
         // Jadwal efektif: shift per guru → jadwal harian → setting
         $shiftModel = new ShiftModel;
-        $sched = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+        $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
         $jamPulangLimit = $sched['jam_pulang'];
         $threshold = strtotime($tanggal.' '.$jamPulangLimit);
         $pulangTime = strtotime($tanggal.' '.$jamPulang);
@@ -104,23 +107,23 @@ trait RecalculatePresensiHelpers
             $effJamMasuk = $update['jam_masuk'] ?? ($existing->jam_masuk ?? null);
             if (! empty($effJamMasuk)) {
                 $tmpMasuk = [];
-                $this->recalculateCheckin($db, $setting, $tanggal, date('H:i:s', strtotime($effJamMasuk)), $userId, $tmpMasuk);
+                $this->recalculateCheckin($db, $setting, $tanggal, date('H:i:s', (strtotime(static::strVal($effJamMasuk)) ?: time())), $userId, $tmpMasuk);
                 foreach (['status_masuk', 'telat_menit', 'datang_awal_menit'] as $kMasuk) {
                     if (array_key_exists($kMasuk, $tmpMasuk)) {
                         $update[$kMasuk] = $tmpMasuk[$kMasuk];
                     }
                 }
-                $basePoints = (int) ($tmpMasuk['points'] ?? 0);
-                $baseDenda = (float) ($tmpMasuk['denda'] ?? 0);
+                $basePoints = static::intVal($tmpMasuk['points'] ?? 0);
+                $baseDenda = static::floatVal($tmpMasuk['denda'] ?? 0);
                 $baseKet = $tmpMasuk['keterangan_denda'] ?? null;
                 $update['points'] = $basePoints + $earlyPoints;
                 $update['denda'] = $baseDenda + $earlyDenda;
-                $update['keterangan_denda'] = $baseKet ? $baseKet.'; '.$keteranganDendaUpdate : $keteranganDendaUpdate;
+                $update['keterangan_denda'] = $baseKet ? static::strVal($baseKet).'; '.$keteranganDendaUpdate : $keteranganDendaUpdate;
             } else {
                 // Tanpa info jam masuk: pertahankan perilaku lama (akumulasi).
-                $existingPoints = isset($update['points']) ? $update['points'] : (int) ($existing->points ?? 0);
+                $existingPoints = isset($update['points']) ? static::intVal($update['points']) : static::intVal($existing->points ?? 0);
                 $update['points'] = $existingPoints + $earlyPoints;
-                $existingDenda = isset($update['denda']) ? $update['denda'] : (float) ($existing->denda ?? 0);
+                $existingDenda = isset($update['denda']) ? static::floatVal($update['denda']) : static::floatVal($existing->denda ?? 0);
                 $update['denda'] = $existingDenda + $earlyDenda;
 
                 // Append keterangan denda
@@ -142,7 +145,7 @@ trait RecalculatePresensiHelpers
                 $update['pulang_akhir_menit'] = $pulangAkhirMenit;
                 if ($pulangAkhirMenit > 0) {
                     $rewardPoints = $this->calculateProgressiveRewardPoints($pulangAkhirMenit, $setting);
-                    $existingPoints = isset($update['points']) ? $update['points'] : (int) ($existing->points ?? 0);
+                    $existingPoints = isset($update['points']) ? static::intVal($update['points']) : static::intVal($existing->points ?? 0);
                     $update['points'] = $existingPoints + $rewardPoints;
                 }
             }
@@ -158,7 +161,7 @@ trait RecalculatePresensiHelpers
         $settingModel = new AttendanceSettingModel;
         $setting = $settingModel->first();
 
-        $dayOfWeek = (int) date('N', (strtotime($date) ?: time()));
+        $dayOfWeek = (int) date('N', (strtotime(static::strVal($date)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -185,21 +188,21 @@ trait RecalculatePresensiHelpers
             foreach ($rows as $r) {
                 // Baris proteksi (dinas/izin/sakit/cuti/WFH/alpha) tidak pernah dihitung ulang,
                 // terlepas dari ada tidaknya jam_masuk. Kecuali: nolkan denda dinas yang terlanjur terisi.
-                $currentStatus = strtoupper((string) ($r->status_masuk ?? ''));
-                $currentPulang = strtoupper((string) ($r->status_pulang ?? ''));
-                $isWfhRow = (! empty($r->is_wfh) && (int) $r->is_wfh === 1) || $currentStatus === 'WFH' || $currentPulang === 'WFH';
+                $currentStatus = strtoupper(static::strVal($r->status_masuk ?? ''));
+                $currentPulang = strtoupper(static::strVal($r->status_pulang ?? ''));
+                $isWfhRow = (! empty($r->is_wfh) && static::intVal($r->is_wfh) === 1) || $currentStatus === 'WFH' || $currentPulang === 'WFH';
                 $isDinasRow = strpos($currentStatus, 'DINAS') === 0 || strpos($currentPulang, 'DINAS') === 0;
                 $isLeaveRow = in_array($currentStatus, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH', 'PENDING_VERIFICATION'], true)
                     || in_array($currentPulang, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH', 'PENDING_VERIFICATION'], true);
                 if ($isWfhRow || $isLeaveRow || in_array($currentStatus, ['ALPHA', 'ALPA'], true)) {
-                    if ($isDinasRow && (float) ($r->denda ?? 0) > 0) {
+                    if ($isDinasRow && static::floatVal($r->denda ?? 0) > 0) {
                         // Nol-kan denda dinas hanya bila bulan itu belum ada
                         // pembayaran; kalau sudah, menol-kannya membuka kredit
                         // hantu di ledger sisa denda (lihat guard di bawah).
                         $dibayarDinas = $this->totalDibayarBulan(
-                            (int) $r->user_id,
-                            (int) date('n', (strtotime($date) ?: time())),
-                            (int) date('Y', (strtotime($date) ?: time())),
+                            static::intVal($r->user_id),
+                            (int) date('n', (strtotime(static::strVal($date)) ?: time())),
+                            (int) date('Y', (strtotime(static::strVal($date)) ?: time())),
                             $dibayarCache
                         );
                         if ($dibayarDinas > 0) {
@@ -213,7 +216,7 @@ trait RecalculatePresensiHelpers
                     continue;
                 }
 
-                $sched = $shiftModel->getScheduleForUser((int) $r->user_id, $dayOfWeek, $jadwal, $setting);
+                $sched = $shiftModel->getScheduleForUser(static::intVal($r->user_id), $dayOfWeek, $jadwal, $setting);
                 $jamMasukBatas = $sched['jam_masuk'];
                 $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
@@ -234,7 +237,7 @@ trait RecalculatePresensiHelpers
                 // Rumus baku AttendancePolicy. Tanggal baris ikut dipakai, jadi
                 // recalculasi hari-hari lampau tidak lagi dibandingkan dengan
                 // ambang/jam milik hari ini.
-                $hit = AttendancePolicy::telat($date, $jamMasukTs ?? (string) $r->jam_masuk, [
+                $hit = AttendancePolicy::telat($date, $jamMasukTs ?? static::strVal($r->jam_masuk), [
                     'jam_masuk' => $jamMasukBatas,
                     'grace_menit' => $graceMins,
                 ]);
@@ -299,7 +302,7 @@ trait RecalculatePresensiHelpers
 
                 $rawDenda = (float) ($masukDenda + $pulangDenda);
                 // Tegakkan cap denda bulanan seperti jalur tulis lainnya (dengan lock).
-                $capped = $penaltySvc->applyMonthlyCap((int) $r->user_id, $date, $rawDenda, $setting, (int) $r->id, true);
+                $capped = $penaltySvc->applyMonthlyCap(static::intVal($r->user_id), $date, $rawDenda, $setting, static::intVal($r->id), true);
                 $effectiveDenda = $capped['total'];
                 if ($capped['capped']) {
                     $masukKetDenda = trim(($masukKetDenda ?? '').' (dibatasi cap bulanan Rp '.number_format($effectiveDenda, 0, ',', '.').')');
@@ -321,12 +324,12 @@ trait RecalculatePresensiHelpers
                 // sisa jadi negatif — kredit hantu yang bisa dipakai melunasi
                 // bulan lain. Status/jam/poin tetap dihitung ulang seperti biasa.
                 $dibayarBulan = $this->totalDibayarBulan(
-                    (int) $r->user_id,
-                    (int) date('n', (strtotime($date) ?: time())),
-                    (int) date('Y', (strtotime($date) ?: time())),
+                    static::intVal($r->user_id),
+                    (int) date('n', (strtotime(static::strVal($date)) ?: time())),
+                    (int) date('Y', (strtotime(static::strVal($date)) ?: time())),
                     $dibayarCache
                 );
-                if ($dibayarBulan > 0 && $effectiveDenda < (float) ($r->denda ?? 0)) {
+                if ($dibayarBulan > 0 && $effectiveDenda < static::floatVal($r->denda ?? 0)) {
                     unset($update['denda'], $update['keterangan_denda']);
                     $dipertahankan++;
                 } else {

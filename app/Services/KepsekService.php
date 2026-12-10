@@ -21,7 +21,8 @@ class KepsekService
     public static function check(?int $userId = null): bool
     {
         $currentUser = auth()->user();
-        $userId = $userId ?? ($currentUser === null ? 0 : (int) $currentUser->getAuthIdentifier());
+        $currentIdRaw = $currentUser?->getAuthIdentifier();
+        $userId = $userId ?? (is_numeric($currentIdRaw) ? (int) $currentIdRaw : 0);
         if ($userId <= 0) {
             return false;
         }
@@ -37,7 +38,7 @@ class KepsekService
             return $cache[$userId] = false;
         }
 
-        $target = $currentUser !== null && (int) $currentUser->getAuthIdentifier() === $userId
+        $target = $currentUser !== null && is_numeric($currentUser->getAuthIdentifier()) && (int) $currentUser->getAuthIdentifier() === $userId
             ? $currentUser
             : User::query()->find($userId);
         $roleName = $target instanceof User ? strtolower((string) ($target->role_name ?? '')) : '';

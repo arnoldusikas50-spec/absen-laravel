@@ -166,7 +166,7 @@ class SettingController extends BaseController
 
         // 1. Save Global Setting
         $data = [
-            'radius_meter' => (int) $this->request->input('radius_meter'),
+            'radius_meter' => static::intVal($this->request->input('radius_meter')),
             'foto_wajib' => $this->request->input('foto_wajib') ? 1 : 0,
             'libur_kalender' => $this->request->input('libur_kalender') ? 1 : 0,
             // Sakelar basis hitung kuota. Checkbox, jadi 0 (tidak dikirim)
@@ -177,48 +177,48 @@ class SettingController extends BaseController
             // dari absensi_jadwal_kerja.is_libur di syncWeeklyHolidayFromJadwal(),
             // jadi kolom ini tidak lagi punya jalur edit yang bisa menggagalkan.
             'hari_libur_mingguan' => $absenSettingRow->hari_libur_mingguan ?? 'Sun',
-            'max_izin_hari' => (int) $this->request->input('max_izin_hari'),
-            'max_cuti_hari' => (int) $this->request->input('max_cuti_hari'),
-            'max_sakit_hari' => (int) $this->request->input('max_sakit_hari'),
-            'max_izin_per_pengajuan' => (int) $this->request->input('max_izin_per_pengajuan'),
-            'max_cuti_per_pengajuan' => (int) $this->request->input('max_cuti_per_pengajuan'),
-            'max_sakit_per_pengajuan' => (int) $this->request->input('max_sakit_per_pengajuan'),
-            'max_dinas_per_pengajuan' => (int) $this->request->input('max_dinas_per_pengajuan'),
-            'point_telat' => (int) $this->request->input('point_telat'),
-            'point_alpa' => (int) $this->request->input('point_alpa'),
-            'point_pulang_awal' => (int) $this->request->input('point_pulang_awal'),
+            'max_izin_hari' => static::intVal($this->request->input('max_izin_hari')),
+            'max_cuti_hari' => static::intVal($this->request->input('max_cuti_hari')),
+            'max_sakit_hari' => static::intVal($this->request->input('max_sakit_hari')),
+            'max_izin_per_pengajuan' => static::intVal($this->request->input('max_izin_per_pengajuan')),
+            'max_cuti_per_pengajuan' => static::intVal($this->request->input('max_cuti_per_pengajuan')),
+            'max_sakit_per_pengajuan' => static::intVal($this->request->input('max_sakit_per_pengajuan')),
+            'max_dinas_per_pengajuan' => static::intVal($this->request->input('max_dinas_per_pengajuan')),
+            'point_telat' => static::intVal($this->request->input('point_telat')),
+            'point_alpa' => static::intVal($this->request->input('point_alpa')),
+            'point_pulang_awal' => static::intVal($this->request->input('point_pulang_awal')),
             // Pengurang poin guru yang masuk tapi tidak absen pulang. 0 = sekolah
             // tidak menerapkan aturan ini; cron membaca nilai ini dan melewat
             // seluruh langkahnya bila 0. Batas atas 100 cuma penjaga salah ketik
             // (satu digit_extra membuat poin setahun guru anjlok drastis).
-            'point_lupa_pulang' => max(0, min(100, (int) $this->request->input('point_lupa_pulang'))),
-            'denda_alpha_per_hari' => (int) $this->request->input('denda_alpha_per_hari'),
+            'point_lupa_pulang' => max(0, min(100, static::intVal($this->request->input('point_lupa_pulang')))),
+            'denda_alpha_per_hari' => static::intVal($this->request->input('denda_alpha_per_hari')),
             // Denda siswa: alpha (tidak masuk tanpa keterangan) dan bolos (masuk
             // tanpa absen pulang). 0 = tidak ditagih. Nominal negatif akan membuat
             // total bulanan siswa berkurang, jadi dipangkas di sisi server.
-            'denda_alpha_siswa_per_hari' => max(0, (int) $this->request->input('denda_alpha_siswa_per_hari')),
-            'denda_bolos_siswa_per_hari' => max(0, (int) $this->request->input('denda_bolos_siswa_per_hari')),
-            'max_denda_siswa_bulan' => max(0.0, (float) $this->request->input('max_denda_siswa_bulan')),
+            'denda_alpha_siswa_per_hari' => max(0, static::intVal($this->request->input('denda_alpha_siswa_per_hari'))),
+            'denda_bolos_siswa_per_hari' => max(0, static::intVal($this->request->input('denda_bolos_siswa_per_hari'))),
+            'max_denda_siswa_bulan' => max(0.0, static::floatVal($this->request->input('max_denda_siswa_bulan'))),
 
             // New Point Fields
-            'point_hadir' => (int) $this->request->input('point_hadir'),
-            'point_izin' => (int) $this->request->input('point_izin'),
-            'point_sakit' => (int) $this->request->input('point_sakit'),
-            'point_cuti' => (int) $this->request->input('point_cuti'),
+            'point_hadir' => static::intVal($this->request->input('point_hadir')),
+            'point_izin' => static::intVal($this->request->input('point_izin')),
+            'point_sakit' => static::intVal($this->request->input('point_sakit')),
+            'point_cuti' => static::intVal($this->request->input('point_cuti')),
 
-            'grace_period' => (int) $this->request->input('grace_period'),
-            'denda_per_point' => (float) $this->request->input('denda_per_point'),
-            'max_denda_bulan' => (float) $this->request->input('max_denda_bulan'),
-            'denda_tier_1' => (int) $this->request->input('denda_tier_1'),
-            'denda_tier_2' => (int) $this->request->input('denda_tier_2'),
-            'denda_tier_3' => (int) $this->request->input('denda_tier_3'),
-            'point_tier_1' => (int) ($this->request->input('point_tier_1') ?: 1),
-            'point_tier_2' => (int) ($this->request->input('point_tier_2') ?: 2),
-            'point_tier_3' => (int) ($this->request->input('point_tier_3') ?: 5),
-            'reward_point_tier_1' => (int) ($this->request->input('reward_point_tier_1') ?: 1),
-            'reward_point_tier_2' => (int) ($this->request->input('reward_point_tier_2') ?: 1),
-            'reward_point_tier_3' => (int) ($this->request->input('reward_point_tier_3') ?: 2),
-            'reward_cap_menit' => (int) ($this->request->input('reward_cap_menit') ?: 30),
+            'grace_period' => static::intVal($this->request->input('grace_period')),
+            'denda_per_point' => static::floatVal($this->request->input('denda_per_point')),
+            'max_denda_bulan' => static::floatVal($this->request->input('max_denda_bulan')),
+            'denda_tier_1' => static::intVal($this->request->input('denda_tier_1')),
+            'denda_tier_2' => static::intVal($this->request->input('denda_tier_2')),
+            'denda_tier_3' => static::intVal($this->request->input('denda_tier_3')),
+            'point_tier_1' => static::intVal($this->request->input('point_tier_1') ?: 1),
+            'point_tier_2' => static::intVal($this->request->input('point_tier_2') ?: 2),
+            'point_tier_3' => static::intVal($this->request->input('point_tier_3') ?: 5),
+            'reward_point_tier_1' => static::intVal($this->request->input('reward_point_tier_1') ?: 1),
+            'reward_point_tier_2' => static::intVal($this->request->input('reward_point_tier_2') ?: 1),
+            'reward_point_tier_3' => static::intVal($this->request->input('reward_point_tier_3') ?: 2),
+            'reward_cap_menit' => static::intVal($this->request->input('reward_cap_menit') ?: 30),
             // denda_per_menit & denda_pulang_awal SENGAJA tidak ikut ditulis lagi.
             // Keduanya tidak punya input di /settings dan tidak pernah dipakai
             // perhitungan mana pun — tarif yang berlaku adalah denda_tier_1/2/3
@@ -236,11 +236,11 @@ class SettingController extends BaseController
             // Gateway WhatsApp OpenWA. Default 'off' supaya instalasi lama yang
             // tidak menyentuhnya tidak tiba-tiba menembak gateway baru.
             'wa_gateway_mode' => $this->normalizeWaModeInput(),
-            'wa_base_url' => trim((string) ($this->request->input('wa_base_url') ?? '')),
-            'wa_api_key' => trim((string) ($this->request->input('wa_api_key') ?? '')),
-            'wa_session_name' => trim((string) ($this->request->input('wa_session_name') ?? '')),
+            'wa_base_url' => trim(static::strVal($this->request->input('wa_base_url') ?? '')),
+            'wa_api_key' => trim(static::strVal($this->request->input('wa_api_key') ?? '')),
+            'wa_session_name' => trim(static::strVal($this->request->input('wa_session_name') ?? '')),
             // Standar SMA — persentase kehadiran minimum
-            'min_kehadiran_persen' => (float) ($this->request->input('min_kehadiran_persen') ?: 90),
+            'min_kehadiran_persen' => static::floatVal($this->request->input('min_kehadiran_persen') ?: 90),
             'alert_kehadiran_enabled' => $this->request->input('alert_kehadiran_enabled') ? 1 : 0,
             // Tidak ada form control bernama ini, jadi getPost() selalu null dan
             // nilainya lama ditulis 0 di setiap penyimpanan — yang membuat cron
@@ -251,24 +251,24 @@ class SettingController extends BaseController
             'wfh_enabled' => $this->request->input('wfh_enabled') ? 1 : 0,
             'wfh_mulai' => $this->request->input('wfh_mulai') ?: '08:00:00',
             'wfh_selesai' => $this->request->input('wfh_selesai') ?: '16:00:00',
-            'wfh_max_per_bulan' => (int) ($this->request->input('wfh_max_per_bulan') ?: 5),
+            'wfh_max_per_bulan' => static::intVal($this->request->input('wfh_max_per_bulan') ?: 5),
             'wfh_wajib_wajah' => $this->request->input('wfh_wajib_wajah') ? 1 : 0,
             // Syarat jurnal sebelum absen pulang (checkbox)
             'wajib_jurnal_sebelum_pulang' => $this->request->input('wajib_jurnal_sebelum_pulang') ? 1 : 0,
             // Jurnal harus tervalidasi (hanya berlaku bila syarat jurnal di atas aktif)
             'wajib_jurnal_tervalidasi_sebelum_pulang' => $this->request->input('wajib_jurnal_tervalidasi_sebelum_pulang') ? 1 : 0,
             // Lembur
-            'point_lembur_per_jam' => (int) ($this->request->input('point_lembur_per_jam') ?: 5),
+            'point_lembur_per_jam' => static::intVal($this->request->input('point_lembur_per_jam') ?: 5),
             // Jam operasional scanner QR siswa (scan masuk di luar jendela ditolak)
             'qr_scan_aktif' => $this->request->input('qr_scan_aktif') ? 1 : 0,
             'qr_scan_mulai' => $this->normalizeScanTime($this->request->input('qr_scan_mulai'), '05:30:00'),
             'qr_scan_selesai' => $this->normalizeScanTime($this->request->input('qr_scan_selesai'), '18:00:00'),
             // Biometric Face Match
-            'face_threshold' => (float) ($this->request->input('face_threshold') ?: 0.72),
+            'face_threshold' => static::floatVal($this->request->input('face_threshold') ?: 0.72),
             'face_match_mode' => $this->request->input('face_match_mode') ?: 'ai_match',
             // Google OAuth Integration
-            'google_client_id' => trim($this->request->input('google_client_id') ?? ''),
-            'google_client_secret' => trim($this->request->input('google_client_secret') ?? ''),
+            'google_client_id' => trim(static::strVal($this->request->input('google_client_id') ?? '')),
+            'google_client_secret' => trim(static::strVal($this->request->input('google_client_secret') ?? '')),
             'google_login_enabled' => $this->request->input('google_login_enabled') ? 1 : 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
@@ -280,7 +280,7 @@ class SettingController extends BaseController
         // membuka kembali /scanner untuk umum. Mengosongkan sekarang harus lewat
         // checkbox khusus.
         $hapusToken = $this->request->input('qr_kiosk_token_hapus') !== null;
-        $tokenBaru = substr(trim((string) ($this->request->input('qr_kiosk_token') ?? '')), 0, 64);
+        $tokenBaru = substr(trim(static::strVal($this->request->input('qr_kiosk_token') ?? '')), 0, 64);
 
         if ($hapusToken && $tokenBaru !== '') {
             return $this->respond(false, 'Pilih salah satu: ganti token kiosk, atau hapus token kiosk.');
@@ -359,7 +359,7 @@ class SettingController extends BaseController
             if (! array_key_exists($kunci, $data)) {
                 continue;
             }
-            $nilai = (int) $data[$kunci];
+            $nilai = static::intVal($data[$kunci]);
             $data[$kunci] = max(0, min(365, $nilai));
         }
 
@@ -374,16 +374,18 @@ class SettingController extends BaseController
             }
         }
 
-        $jadwalData = $this->request->input('jadwal');
+        $jadwalRaw = $this->request->input('jadwal');
+        $jadwalData = is_array($jadwalRaw) ? $jadwalRaw : [];
+        $jadwalData1 = is_array($jadwalData[1] ?? null) ? $jadwalData[1] : [];
         if ($this->request->input('jam_masuk')) {
             $data['jam_masuk'] = $this->request->input('jam_masuk');
-        } elseif (! empty($jadwalData[1]['jam_masuk'])) {
-            $data['jam_masuk'] = $jadwalData[1]['jam_masuk'];
+        } elseif (! empty($jadwalData1['jam_masuk'])) {
+            $data['jam_masuk'] = $jadwalData1['jam_masuk'];
         }
         if ($this->request->input('jam_pulang')) {
             $data['jam_pulang'] = $this->request->input('jam_pulang');
-        } elseif (! empty($jadwalData[1]['jam_pulang'])) {
-            $data['jam_pulang'] = $jadwalData[1]['jam_pulang'];
+        } elseif (! empty($jadwalData1['jam_pulang'])) {
+            $data['jam_pulang'] = $jadwalData1['jam_pulang'];
         }
 
         // Jendela scan harus kronologis (tak dukung overnight)
@@ -404,7 +406,7 @@ class SettingController extends BaseController
             try {
                 (new AuditLogModel)->log(
                     'absensi_setting',
-                    (int) ($current->id ?? 0),
+                    static::intVal($current->id ?? 0),
                     'UPDATE',
                     null,
                     $this->getUserId(),
@@ -423,7 +425,7 @@ class SettingController extends BaseController
         // Ini sumber kebenaran status libur mingguan. Setelah ditulis,
         // hari_libur_mingguan diturunkan ulang supaya tidak ada lagi
         // dua tempat yang bisa berbeda pendapat soal "hari ini libur?"
-        if ($jadwalData && is_array($jadwalData)) {
+        if ($jadwalData) {
             foreach ($jadwalData as $hari => $val) {
                 if (! is_array($val)) {
                     continue;
@@ -443,7 +445,7 @@ class SettingController extends BaseController
                 if ($pul !== null && $pul !== '00:00:00') {
                     $upd['jam_pulang'] = $pul;
                 }
-                $db->table('absensi_jadwal_kerja')->where('hari', (int) $hari)->update($upd);
+                $db->table('absensi_jadwal_kerja')->where('hari', static::intVal($hari))->update($upd);
             }
         }
         $this->syncWeeklyHolidayFromJadwal($db);
@@ -467,7 +469,7 @@ class SettingController extends BaseController
      */
     private function normalizeScanTime(mixed $input, string $fallback): string
     {
-        $s = trim((string) ($input ?? ''));
+        $s = trim(static::strVal($input ?? ''));
         if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/', $s, $m)) {
             return $m[1].':'.$m[2].':'.($m[4] ?? '00');
         }
@@ -515,7 +517,7 @@ class SettingController extends BaseController
      */
     private function normalizeWaModeInput(): string
     {
-        $mode = strtolower(trim((string) ($this->request->input('wa_gateway_mode') ?? '')));
+        $mode = strtolower(trim(static::strVal($this->request->input('wa_gateway_mode') ?? '')));
 
         return in_array($mode, ['off', 'openwa', 'fonnte'], true) ? $mode : 'off';
     }
@@ -541,7 +543,7 @@ class SettingController extends BaseController
             $isoDariNama = ['Mon' => 1, 'Tue' => 2, 'Wed' => 3, 'Thu' => 4, 'Fri' => 5, 'Sat' => 6, 'Sun' => 7];
             $jadwal = [];
             foreach ($db->table('absensi_jadwal_kerja')->select('hari', 'is_libur')->get() as $r) {
-                $jadwal[(int) $r->hari] = ((int) $r->is_libur === 1);
+                $jadwal[static::intVal($r->hari)] = (static::intVal($r->is_libur) === 1);
             }
             $turunan = [];
             foreach ($isoDariNama as $nama => $iso) {

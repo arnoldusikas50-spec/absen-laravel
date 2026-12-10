@@ -55,7 +55,11 @@ class FaceDescriptorService
 
         $arr = json_decode($plain, true);
 
-        return is_array($arr) ? $arr : null;
+        if (! is_array($arr)) {
+            return null;
+        }
+
+        return array_map(static fn ($v): float => is_numeric($v) ? (float) $v : 0.0, array_values($arr));
     }
 
     /**

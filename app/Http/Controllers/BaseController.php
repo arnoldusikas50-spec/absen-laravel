@@ -45,8 +45,7 @@ class BaseController extends Controller
     /** @var ResponseBuilder */
     protected $response;
 
-    /** @var Connection|null */
-    protected $db;
+    protected Connection $db;
 
     protected AuthModel $authModel;
 
@@ -65,6 +64,7 @@ class BaseController extends Controller
         // controller, jadi cache request bisa basi pada request berikutnya
         // (mis. dua request dalam satu feature test). Lihat __get().
         $this->response = new ResponseBuilder;
+        $this->db = DB::connection();
 
         try {
             $this->authModel = new AuthModel;
@@ -81,24 +81,32 @@ class BaseController extends Controller
         return auth()->check();
     }
 
-    protected function getUserId(): ?int
+    protected function authUserModel(): ?User
     {
         $user = auth()->user();
 
-        return $user === null ? null : (int) $user->getAuthIdentifier();
+        return $user instanceof User ? $user : null;
+    }
+
+    protected function getUserId(): ?int
+    {
+        $user = $this->authUserModel();
+
+        return $user === null ? null : static::intVal($user->getAuthIdentifier());
     }
 
     protected function getUserRole(): ?string
     {
-        return optional(auth()->user())->role_name;
+        return $this->authUserModel()?->role_name;
     }
 
     /** @param string|list<string> $group */
     protected function inGroup(string|array $group): bool
     {
-        $role = strtolower((string) (optional(auth()->user())->role_name ?? ''));
+        $roleNameRaw = $this->authUserModel()?->role_name;
+        $role = strtolower((string) ($roleNameRaw ?? ''));
         $norm = static function (string|int $value): string {
-            return strtolower((string) $value);
+            return strtolower(static::strVal($value));
         };
         if (is_array($group)) {
             $group = array_map($norm, $group);
@@ -111,26 +119,32 @@ class BaseController extends Controller
 
     protected function isAdmin(): bool
     {
-        $user = auth()->user();
-        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
+        $user = $this->authUserModel();
+        $roleNameRaw = $user?->role_name;
+        $roleName = strtolower(trim((string) ($roleNameRaw ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'admin';
         }
 
-        return (int) (optional($user)->role ?? 0) === 1;
+        $roleRaw = $user?->role;
+
+        return (int) ($roleRaw ?? 0) === 1;
     }
 
     protected function isGuru(): bool
     {
-        $user = auth()->user();
-        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
+        $user = $this->authUserModel();
+        $roleNameRaw = $user?->role_name;
+        $roleName = strtolower(trim((string) ($roleNameRaw ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'guru';
         }
 
-        return (int) (optional($user)->role ?? 0) === 2;
+        $roleRaw = $user?->role;
+
+        return (int) ($roleRaw ?? 0) === 2;
     }
 
     protected function isKepsek(): bool
@@ -140,14 +154,17 @@ class BaseController extends Controller
 
     protected function isSiswa(): bool
     {
-        $user = auth()->user();
-        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
+        $user = $this->authUserModel();
+        $roleNameRaw = $user?->role_name;
+        $roleName = strtolower(trim((string) ($roleNameRaw ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'siswa';
         }
 
-        return (int) (optional($user)->role ?? 0) === 3;
+        $roleRaw = $user?->role;
+
+        return (int) ($roleRaw ?? 0) === 3;
     }
 
     protected function requireLogin(): mixed
@@ -178,7 +195,8 @@ class BaseController extends Controller
         // Nama grup yang diketahui tetapi tidak cocok = langsung ditolak.
         // Fallback id numerik di bawah hanya untuk user tanpa nama grup,
         // agar group_id=1 milik grup bernama lain tidak lolos sebagai admin.
-        if (trim((string) (optional(auth()->user())->role_name ?? '')) !== '') {
+        $roleNameRaw = $this->authUserModel()?->role_name;
+        if (trim((string) ($roleNameRaw ?? '')) !== '') {
             if ($this->request->ajax() || $this->request->expectsJson()) {
                 return response()->json([
                     'status' => false,
@@ -189,9 +207,10 @@ class BaseController extends Controller
             return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
         }
         $idMap = ['admin' => 1, 'guru' => 2, 'siswa' => 3];
-        $roleId = (int) (optional(auth()->user())->role ?? 0);
+        $roleRaw = $this->authUserModel()?->role;
+        $roleId = (int) ($roleRaw ?? 0);
         foreach ($roles as $r) {
-            $key = strtolower((string) $r);
+            $key = strtolower(static::strVal($r));
             if (isset($idMap[$key]) && $roleId === $idMap[$key]) {
                 return null;
             }
@@ -223,15 +242,15 @@ class BaseController extends Controller
 
     protected function getUser(): ?User
     {
-        $user = auth()->user();
+        $user = $this->authUserModel();
         if ($user === null) {
             return null;
         }
 
         // Jika first_name sudah berisi spasi (nama lengkap tersimpan di
         // salah field), jangan tambahkan last_name agar nama tidak ganda.
-        $first = trim((string) ($user->first_name ?? ''));
-        $last = trim((string) ($user->last_name ?? ''));
+        $first = trim(static::strVal($user->first_name ?? ''));
+        $last = trim(static::strVal($user->last_name ?? ''));
         if (! empty($first) && strpos($first, ' ') !== false) {
             $user->nama_lengkap = $first;
         } elseif ($first === $last) {
@@ -263,6 +282,24 @@ class BaseController extends Controller
     protected function maybe_unserialize(mixed $data): mixed
     {
         return SerializedData::decode($data);
+    }
+
+    /** Nilai campuran (input request/JSON/baris DB) menjadi string: skalar saja yang lolos. */
+    protected static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    /** Nilai campuran menjadi int: numerik saja, sisanya 0. */
+    protected static function intVal(mixed $v): int
+    {
+        return is_numeric($v) ? (int) $v : 0;
+    }
+
+    /** Nilai campuran menjadi float: numerik saja, sisanya 0.0. */
+    protected static function floatVal(mixed $v): float
+    {
+        return is_numeric($v) ? (float) $v : 0.0;
     }
 
     protected function getTpSmt(): \stdClass
@@ -397,7 +434,7 @@ class BaseController extends Controller
     /** @param array<string, mixed> $def */
     protected function addColumnDefinition(Blueprint $table, string $name, array $def): void
     {
-        $type = strtoupper((string) ($def['type'] ?? 'VARCHAR'));
+        $type = strtoupper(static::strVal($def['type'] ?? 'VARCHAR'));
         $constraint = $def['constraint'] ?? null;
         $nullable = ! empty($def['null']);
         $default = $def['default'] ?? null;
@@ -407,10 +444,10 @@ class BaseController extends Controller
 
         switch ($type) {
             case 'VARCHAR':
-                $col = $table->string($name, is_numeric($constraint) ? (int) $constraint : 255);
+                $col = $table->string($name, is_numeric($constraint) ? static::intVal($constraint) : 255);
                 break;
             case 'CHAR':
-                $col = $table->char($name, is_numeric($constraint) ? (int) $constraint : 255);
+                $col = $table->char($name, is_numeric($constraint) ? static::intVal($constraint) : 255);
                 break;
             case 'TEXT':
                 $col = $table->text($name);
@@ -442,7 +479,7 @@ class BaseController extends Controller
                 break;
             case 'DECIMAL':
                 $bits = is_string($constraint) ? explode(',', $constraint) : [10, 2];
-                $col = $table->decimal($name, (int) $bits[0], (int) ($bits[1] ?? 2));
+                $col = $table->decimal($name, static::intVal($bits[0]), (int) ($bits[1] ?? 2));
                 break;
             case 'BOOLEAN':
             case 'BOOL':
@@ -507,7 +544,7 @@ class BaseController extends Controller
             } else {
                 $ruleStr = $spec;
             }
-            $laravelRules[$field] = (string) $ruleStr;
+            $laravelRules[$field] = static::strVal($ruleStr);
         }
 
         $this->validator = Validator::make($this->request->all(), $laravelRules, $messages, $attributes);
@@ -682,7 +719,7 @@ class BaseController extends Controller
         if (preg_match('#^uploads/users/(\d+)/documents/([A-Za-z0-9._-]+)$#', $logical, $m) !== 1) {
             return null;
         }
-        $ownerId = (int) $m[1];
+        $ownerId = static::intVal($m[1]);
         $filename = $m[2];
 
         if ($userId !== null && $ownerId !== $userId) {

@@ -27,9 +27,9 @@ class HariLiburService
     public function save(array $input): array
     {
         $db = DB::connection();
-        $id = (int) ($input['id'] ?? 0);
+        $id = is_numeric($input['id'] ?? null) ? (int) $input['id'] : 0;
         $isRange = ($input['is_range'] ?? null) === '1' || ($input['is_range'] ?? null) === 1;
-        $keterangan = trim((string) ($input['keterangan'] ?? ''));
+        $keterangan = trim(is_scalar($input['keterangan'] ?? null) ? (string) $input['keterangan'] : '');
 
         if ($keterangan === '') {
             return ['status' => false, 'message' => 'Keterangan hari libur wajib diisi'];
@@ -43,7 +43,7 @@ class HariLiburService
                 return ['status' => false, 'message' => 'Data tidak ditemukan'];
             }
 
-            $tanggal = trim((string) ($input['tanggal'] ?? ''));
+            $tanggal = trim(is_scalar($input['tanggal'] ?? null) ? (string) $input['tanggal'] : '');
             if (! $this->validDate($tanggal)) {
                 return ['status' => false, 'message' => 'Format tanggal tidak valid'];
             }
@@ -66,8 +66,8 @@ class HariLiburService
 
         // Mode TAMBAH RENTANG
         if ($isRange) {
-            $tglMulai = trim((string) ($input['tanggal_mulai'] ?? ''));
-            $tglSelesai = trim((string) ($input['tanggal_selesai'] ?? ''));
+            $tglMulai = trim(is_scalar($input['tanggal_mulai'] ?? null) ? (string) $input['tanggal_mulai'] : '');
+            $tglSelesai = trim(is_scalar($input['tanggal_selesai'] ?? null) ? (string) $input['tanggal_selesai'] : '');
 
             if (! $this->validDate($tglMulai) || ! $this->validDate($tglSelesai)) {
                 return ['status' => false, 'message' => 'Tanggal mulai dan tanggal selesai harus diisi dengan format yang benar'];
@@ -123,7 +123,7 @@ class HariLiburService
         }
 
         // Mode TAMBAH SATU TANGGAL
-        $tanggal = trim((string) ($input['tanggal'] ?? ''));
+        $tanggal = trim(is_scalar($input['tanggal'] ?? null) ? (string) $input['tanggal'] : '');
         if (! $this->validDate($tanggal)) {
             return ['status' => false, 'message' => 'Format tanggal tidak valid'];
         }
@@ -297,7 +297,7 @@ class HariLiburService
 
     private function normalisasiTanggalApi(mixed $value): ?string
     {
-        $value = trim((string) $value);
+        $value = trim(is_scalar($value) ? (string) $value : '');
         if ($value === '') {
             return null;
         }

@@ -113,11 +113,12 @@ class ProfilsekolahController extends BaseController
             return $this->respond(false, 'File bukan gambar yang valid');
         }
 
-        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) (optional(auth()->user())->company ?? 'default')) ?: 'default';
+        $companyRaw = $this->authUserModel()?->company;
+        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', static::strVal($companyRaw)) ?: 'default';
         // $logo datang dari segmen URL (:segment) yang masih boleh berisi
         // backslash; di Windows '\' menyelesaikan path, jadi nama field dibersihkan
         // agar file tidak pernah bisa ditulis di luar uploads/settings/.
-        $logo = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $logo);
+        $logo = preg_replace('/[^a-zA-Z0-9_]/', '', static::strVal($logo));
         $newName = $logo.'_'.$school_uuid.'.'.$allowedExt[$mime];
 
         $uploadPath = public_path().'/'.'uploads/settings/';
@@ -148,8 +149,8 @@ class ProfilsekolahController extends BaseController
         if ($deny = $this->requireRole('admin')) {
             return $deny;
         }
-        $src = $this->request->input('src');
-        $file_name = str_replace(url('/'), '', $src ?? '');
+        $src = static::strVal($this->request->input('src'));
+        $file_name = str_replace(url('/'), '', $src);
         $file_name = ltrim($file_name, '/');
         // Batasi hanya di uploads/settings/ agar tidak bisa hapus file sembarang
         if (! str_starts_with($file_name, 'uploads/settings/') || str_contains($file_name, '..')) {
@@ -169,7 +170,7 @@ class ProfilsekolahController extends BaseController
      */
     private function normalizeMediaPath(?string $path): string
     {
-        $path = trim((string) $path);
+        $path = trim(static::strVal($path));
         if ($path === '') {
             return '';
         }
@@ -243,7 +244,7 @@ class ProfilsekolahController extends BaseController
             if ($raw === null) {
                 continue; // field tidak terkirim -> jangan kosongkan kolomnya
             }
-            $nilai = $this->bersihkanNilai((string) $raw, $jenis, $maks);
+            $nilai = $this->bersihkanNilai(static::strVal($raw), $jenis, $maks);
             if ($nilai === null) {
                 $salah[] = $labelWps[$kolom];
 
@@ -262,12 +263,12 @@ class ProfilsekolahController extends BaseController
         foreach ($mediaFields as $mf) {
             $val = $this->request->input($mf);
             if ($val !== null) {
-                $insert[$mf] = $this->normalizeMediaPath($val);
+                $insert[$mf] = $this->normalizeMediaPath(is_scalar($val) ? (string) $val : null);
             }
         }
 
         // Handle ba_waktu datetime
-        $ba_waktu_input = $this->request->input('ba_waktu');
+        $ba_waktu_input = static::strVal($this->request->input('ba_waktu'));
         if (! empty($ba_waktu_input)) {
             $dt = \DateTime::createFromFormat('Y-m-d\TH:i', $ba_waktu_input);
             if ($dt instanceof \DateTime) {
@@ -322,7 +323,7 @@ class ProfilsekolahController extends BaseController
     {
         if ($jenis === 'teks' || $jenis === 'angkaPendek') {
             // alamat/nama boleh punya baris; cukup pangkas spasi di ujung.
-            $nilai = trim($raw);
+            $nilai = trim(static::strVal($raw));
         } else {
             $nilai = trim(preg_replace('/\s+/u', ' ', $raw) ?? '');
         }
@@ -358,7 +359,7 @@ class ProfilsekolahController extends BaseController
                 break;
         }
 
-        if ($maks > 0 && mb_strlen($nilai) > $maks) {
+        if ($maks > 0 && mb_strlen(static::strVal($nilai)) > $maks) {
             return null;
         }
 

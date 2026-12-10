@@ -24,6 +24,18 @@ class DapodikSyncService
         $this->ensureDapodikSchema();
     }
 
+    /** Nilai payload API menjadi string: skalar saja yang lolos, sisanya ''. */
+    private static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    /** Nilai payload API menjadi int: numerik saja, sisanya 0. */
+    private static function intVal(mixed $v): int
+    {
+        return is_numeric($v) ? (int) $v : 0;
+    }
+
     /**
      * Memastikan tabel dan kolom integrasi Dapodik tersedia di database
      */
@@ -227,17 +239,17 @@ class DapodikSyncService
         }
 
         $mapping = [
-            'sekolah' => $sekolah['nama'] ?? '',
-            'npsn' => $sekolah['npsn'] ?? '',
-            'alamat' => $sekolah['alamat_jalan'] ?? '',
-            'desa' => $sekolah['desa_kelurahan'] ?? '',
-            'kecamatan' => str_replace('Kec. ', '', (string) ($sekolah['kecamatan'] ?? '')),
-            'kota' => str_replace('Kab. ', '', (string) ($sekolah['kabupaten_kota'] ?? '')),
-            'provinsi' => str_replace('Prov. ', '', (string) ($sekolah['provinsi'] ?? '')),
-            'kode_pos' => $sekolah['kode_pos'] ?? '',
-            'telp' => $sekolah['nomor_telepon'] ?? '',
-            'email' => $sekolah['email'] ?? '',
-            'web' => $sekolah['website'] ?? '',
+            'sekolah' => self::strVal($sekolah['nama'] ?? ''),
+            'npsn' => self::strVal($sekolah['npsn'] ?? ''),
+            'alamat' => self::strVal($sekolah['alamat_jalan'] ?? ''),
+            'desa' => self::strVal($sekolah['desa_kelurahan'] ?? ''),
+            'kecamatan' => str_replace('Kec. ', '', self::strVal($sekolah['kecamatan'] ?? '')),
+            'kota' => str_replace('Kab. ', '', self::strVal($sekolah['kabupaten_kota'] ?? '')),
+            'provinsi' => str_replace('Prov. ', '', self::strVal($sekolah['provinsi'] ?? '')),
+            'kode_pos' => self::strVal($sekolah['kode_pos'] ?? ''),
+            'telp' => self::strVal($sekolah['nomor_telepon'] ?? ''),
+            'email' => self::strVal($sekolah['email'] ?? ''),
+            'web' => self::strVal($sekolah['website'] ?? ''),
         ];
 
         // Tabel `setting` memakai kolom biasa (sekolah, npsn, dst.), bukan store key/value.
@@ -318,13 +330,16 @@ class DapodikSyncService
 
         foreach ($items as $item) {
             $processed++;
+            if (! is_array($item)) {
+                continue;
+            }
             try {
-                $dapoId = trim($item['ptk_terdaftar_id'] ?? $item['ptk_id'] ?? '');
-                $ptkId = trim($item['ptk_id'] ?? '');
-                $nama = strtoupper(trim($item['nama'] ?? $item['nama_lengkap'] ?? ''));
-                $nuptk = trim($item['nuptk'] ?? '');
-                $nik = trim($item['nik'] ?? '');
-                $nip = trim($item['nip'] ?? '');
+                $dapoId = trim(self::strVal($item['ptk_terdaftar_id'] ?? $item['ptk_id'] ?? ''));
+                $ptkId = trim(self::strVal($item['ptk_id'] ?? ''));
+                $nama = strtoupper(trim(self::strVal($item['nama'] ?? $item['nama_lengkap'] ?? '')));
+                $nuptk = trim(self::strVal($item['nuptk'] ?? ''));
+                $nik = trim(self::strVal($item['nik'] ?? ''));
+                $nip = trim(self::strVal($item['nip'] ?? ''));
 
                 if (empty($nama)) {
                     continue;
@@ -372,39 +387,39 @@ class DapodikSyncService
                     $existing = $ketemu;
                 }
 
-                $gender = strtoupper(trim($item['jenis_kelamin'] ?? 'L'));
+                $gender = strtoupper(trim(self::strVal($item['jenis_kelamin'] ?? 'L')));
                 if (! in_array($gender, ['L', 'P'])) {
                     $gender = 'L';
                 }
 
                 // Map all available GTK fields from Dapodik payload
-                $tempatLahir = trim($item['tempat_lahir'] ?? '');
-                $tanggalLahir = trim($item['tanggal_lahir'] ?? $item['tgl_lahir'] ?? '');
+                $tempatLahir = trim(self::strVal($item['tempat_lahir'] ?? ''));
+                $tanggalLahir = trim(self::strVal($item['tanggal_lahir'] ?? $item['tgl_lahir'] ?? ''));
                 $agama = $this->parseAgama($item);
-                $email = trim($item['email'] ?? '');
-                $noHp = trim($item['nomor_telepon_seluler'] ?? $item['no_hp'] ?? $item['telepon'] ?? $item['hp'] ?? '');
-                $alamatJalan = trim($item['alamat_jalan'] ?? $item['alamat'] ?? '');
-                $rt = trim($item['rt'] ?? '');
-                $rw = trim($item['rw'] ?? '');
-                $rtRw = (! empty($rt) || ! empty($rw)) ? trim($rt.'/'.$rw, '/') : trim($item['rt_rw'] ?? '');
-                $dusun = trim($item['dusun'] ?? '');
-                $kelurahan = trim($item['desa_kelurahan'] ?? $item['kelurahan'] ?? '');
-                $kecamatan = trim($item['kecamatan'] ?? '');
-                $kabupaten = trim($item['kabupaten_kota'] ?? $item['kabupaten'] ?? '');
-                $provinsi = trim($item['provinsi'] ?? '');
-                $kodePos = trim($item['kode_pos'] ?? '');
-                $kewarganegaraan = trim($item['kewarganegaraan'] ?? $item['warga_negara'] ?? '');
+                $email = trim(self::strVal($item['email'] ?? ''));
+                $noHp = trim(self::strVal($item['nomor_telepon_seluler'] ?? $item['no_hp'] ?? $item['telepon'] ?? $item['hp'] ?? ''));
+                $alamatJalan = trim(self::strVal($item['alamat_jalan'] ?? $item['alamat'] ?? ''));
+                $rt = trim(self::strVal($item['rt'] ?? ''));
+                $rw = trim(self::strVal($item['rw'] ?? ''));
+                $rtRw = (! empty($rt) || ! empty($rw)) ? trim($rt.'/'.$rw, '/') : trim(self::strVal($item['rt_rw'] ?? ''));
+                $dusun = trim(self::strVal($item['dusun'] ?? ''));
+                $kelurahan = trim(self::strVal($item['desa_kelurahan'] ?? $item['kelurahan'] ?? ''));
+                $kecamatan = trim(self::strVal($item['kecamatan'] ?? ''));
+                $kabupaten = trim(self::strVal($item['kabupaten_kota'] ?? $item['kabupaten'] ?? ''));
+                $provinsi = trim(self::strVal($item['provinsi'] ?? ''));
+                $kodePos = trim(self::strVal($item['kode_pos'] ?? ''));
+                $kewarganegaraan = trim(self::strVal($item['kewarganegaraan'] ?? $item['warga_negara'] ?? ''));
 
-                $jenisPtk = trim($item['jenis_ptk_id_str'] ?? $item['jenis_ptk'] ?? '');
-                $tgsTambahan = trim($item['tugas_tambahan_id_str'] ?? $item['tgs_tambahan'] ?? '');
-                $statusPegawai = trim($item['status_kepegawaian_id_str'] ?? $item['status_pegawai'] ?? '');
-                $statusAktif = trim($item['status_aktif'] ?? $item['status_keaktifan_id_str'] ?? '');
-                $statusNikah = trim($item['status_perkawinan'] ?? $item['status_nikah'] ?? '');
-                $tmt = trim($item['tmt_pengangkatan'] ?? $item['tmt'] ?? '');
-                $npwp = trim($item['npwp'] ?? '');
-                $pendidikan = trim($item['pendidikan'] ?? $item['pendidikan_terakhir'] ?? $item['pendidikan_terakhir_id_str'] ?? '');
+                $jenisPtk = trim(self::strVal($item['jenis_ptk_id_str'] ?? $item['jenis_ptk'] ?? ''));
+                $tgsTambahan = trim(self::strVal($item['tugas_tambahan_id_str'] ?? $item['tgs_tambahan'] ?? ''));
+                $statusPegawai = trim(self::strVal($item['status_kepegawaian_id_str'] ?? $item['status_pegawai'] ?? ''));
+                $statusAktif = trim(self::strVal($item['status_aktif'] ?? $item['status_keaktifan_id_str'] ?? ''));
+                $statusNikah = trim(self::strVal($item['status_perkawinan'] ?? $item['status_nikah'] ?? ''));
+                $tmt = trim(self::strVal($item['tmt_pengangkatan'] ?? $item['tmt'] ?? ''));
+                $npwp = trim(self::strVal($item['npwp'] ?? ''));
+                $pendidikan = trim(self::strVal($item['pendidikan'] ?? $item['pendidikan_terakhir'] ?? $item['pendidikan_terakhir_id_str'] ?? ''));
 
-                $baseUsername = ! empty($nip) ? $nip : (! empty($nuptk) ? $nuptk : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $nama)));
+                $baseUsername = ! empty($nip) ? $nip : (! empty($nuptk) ? $nuptk : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $nama) ?? ''));
                 if (empty($baseUsername)) {
                     $baseUsername = 'guru'.rand(100, 999);
                 }
@@ -417,8 +432,8 @@ class DapodikSyncService
                     $counter++;
                 }
 
-                $gelarDepan = trim($item['gelar_depan'] ?? '');
-                $gelarBelakang = trim($item['gelar_belakang'] ?? '');
+                $gelarDepan = trim(self::strVal($item['gelar_depan'] ?? ''));
+                $gelarBelakang = trim(self::strVal($item['gelar_belakang'] ?? ''));
 
                 $namaWithGelar = $nama;
                 if (! empty($gelarDepan) && ! str_starts_with($namaWithGelar, $gelarDepan)) {
@@ -539,7 +554,7 @@ class DapodikSyncService
                 }
             } catch (\Throwable $e) {
                 $gagal++;
-                $pesanGagal[] = 'GTK: '.substr(trim((string) ($item['nama'] ?? '?')), 0, 40);
+                $pesanGagal[] = 'GTK: '.substr(trim(self::strVal($item['nama'] ?? '?')), 0, 40);
                 Log::error('DapodikSync GTK Error: '.$e->getMessage());
             }
         }
@@ -595,11 +610,14 @@ class DapodikSyncService
 
         foreach ($items as $item) {
             $processed++;
+            if (! is_array($item)) {
+                continue;
+            }
             try {
-                $dapoId = trim($item['peserta_didik_id'] ?? '');
-                $nama = strtoupper(trim($item['nama'] ?? $item['nama_lengkap'] ?? ''));
-                $nisn = trim($item['nisn'] ?? '');
-                $nis = trim($item['nipd'] ?? $item['nis'] ?? '');
+                $dapoId = trim(self::strVal($item['peserta_didik_id'] ?? ''));
+                $nama = strtoupper(trim(self::strVal($item['nama'] ?? $item['nama_lengkap'] ?? '')));
+                $nisn = trim(self::strVal($item['nisn'] ?? ''));
+                $nis = trim(self::strVal($item['nipd'] ?? $item['nis'] ?? ''));
 
                 if (empty($nama)) {
                     continue;
@@ -623,49 +641,49 @@ class DapodikSyncService
                     $existing = $ketemu;
                 }
 
-                $gender = strtoupper(trim($item['jenis_kelamin'] ?? 'L'));
+                $gender = strtoupper(trim(self::strVal($item['jenis_kelamin'] ?? 'L')));
                 if (! in_array($gender, ['L', 'P'])) {
                     $gender = 'L';
                 }
 
                 // Map all available student fields from Dapodik payload
-                $tempatLahir = trim($item['tempat_lahir'] ?? '');
-                $tanggalLahir = trim($item['tanggal_lahir'] ?? $item['tgl_lahir'] ?? '');
-                $nik = trim($item['nik'] ?? '');
+                $tempatLahir = trim(self::strVal($item['tempat_lahir'] ?? ''));
+                $tanggalLahir = trim(self::strVal($item['tanggal_lahir'] ?? $item['tgl_lahir'] ?? ''));
+                $nik = trim(self::strVal($item['nik'] ?? ''));
                 $agama = $this->parseAgama($item);
-                $alamat = trim($item['alamat_jalan'] ?? $item['alamat'] ?? '');
-                $rt = trim($item['rt'] ?? '');
-                $rw = trim($item['rw'] ?? '');
-                $dusun = trim($item['dusun'] ?? '');
-                $kelurahan = trim($item['desa_kelurahan'] ?? $item['kelurahan'] ?? '');
-                $kecamatan = trim($item['kecamatan'] ?? '');
-                $kabupaten = trim($item['kabupaten_kota'] ?? $item['kabupaten'] ?? '');
-                $provinsi = trim($item['provinsi'] ?? '');
-                $kodePos = trim($item['kode_pos'] ?? '');
+                $alamat = trim(self::strVal($item['alamat_jalan'] ?? $item['alamat'] ?? ''));
+                $rt = trim(self::strVal($item['rt'] ?? ''));
+                $rw = trim(self::strVal($item['rw'] ?? ''));
+                $dusun = trim(self::strVal($item['dusun'] ?? ''));
+                $kelurahan = trim(self::strVal($item['desa_kelurahan'] ?? $item['kelurahan'] ?? ''));
+                $kecamatan = trim(self::strVal($item['kecamatan'] ?? ''));
+                $kabupaten = trim(self::strVal($item['kabupaten_kota'] ?? $item['kabupaten'] ?? ''));
+                $provinsi = trim(self::strVal($item['provinsi'] ?? ''));
+                $kodePos = trim(self::strVal($item['kode_pos'] ?? ''));
 
                 // Parents & Guardian Data
-                $namaAyah = trim($item['nama_ayah'] ?? '');
-                $tglLahirAyah = trim($item['tgl_lahir_ayah'] ?? '');
-                $pendidikanAyah = trim($item['pendidikan_ayah_id_str'] ?? $item['pendidikan_ayah'] ?? '');
-                $pekerjaanAyah = trim($item['pekerjaan_ayah_id_str'] ?? $item['pekerjaan_ayah'] ?? '');
-                $nohpAyah = trim($item['nohp_ayah'] ?? $item['no_telepon_ayah'] ?? '');
+                $namaAyah = trim(self::strVal($item['nama_ayah'] ?? ''));
+                $tglLahirAyah = trim(self::strVal($item['tgl_lahir_ayah'] ?? ''));
+                $pendidikanAyah = trim(self::strVal($item['pendidikan_ayah_id_str'] ?? $item['pendidikan_ayah'] ?? ''));
+                $pekerjaanAyah = trim(self::strVal($item['pekerjaan_ayah_id_str'] ?? $item['pekerjaan_ayah'] ?? ''));
+                $nohpAyah = trim(self::strVal($item['nohp_ayah'] ?? $item['no_telepon_ayah'] ?? ''));
 
-                $namaIbu = trim($item['nama_ibu_kandung'] ?? $item['nama_ibu'] ?? '');
-                $tglLahirIbu = trim($item['tgl_lahir_ibu'] ?? '');
-                $pendidikanIbu = trim($item['pendidikan_ibu_id_str'] ?? $item['pendidikan_ibu'] ?? '');
-                $pekerjaanIbu = trim($item['pekerjaan_ibu_id_str'] ?? $item['pekerjaan_ibu'] ?? '');
-                $nohpIbu = trim($item['nohp_ibu'] ?? $item['no_telepon_ibu'] ?? '');
+                $namaIbu = trim(self::strVal($item['nama_ibu_kandung'] ?? $item['nama_ibu'] ?? ''));
+                $tglLahirIbu = trim(self::strVal($item['tgl_lahir_ibu'] ?? ''));
+                $pendidikanIbu = trim(self::strVal($item['pendidikan_ibu_id_str'] ?? $item['pendidikan_ibu'] ?? ''));
+                $pekerjaanIbu = trim(self::strVal($item['pekerjaan_ibu_id_str'] ?? $item['pekerjaan_ibu'] ?? ''));
+                $nohpIbu = trim(self::strVal($item['nohp_ibu'] ?? $item['no_telepon_ibu'] ?? ''));
 
-                $namaWali = trim($item['nama_wali'] ?? '');
-                $tglLahirWali = trim($item['tgl_lahir_wali'] ?? '');
-                $pendidikanWali = trim($item['pendidikan_wali_id_str'] ?? $item['pendidikan_wali'] ?? '');
-                $pekerjaanWali = trim($item['pekerjaan_wali_id_str'] ?? $item['pekerjaan_wali'] ?? '');
-                $nohpWali = trim($item['nohp_wali'] ?? $item['no_telepon_wali'] ?? '');
+                $namaWali = trim(self::strVal($item['nama_wali'] ?? ''));
+                $tglLahirWali = trim(self::strVal($item['tgl_lahir_wali'] ?? ''));
+                $pendidikanWali = trim(self::strVal($item['pendidikan_wali_id_str'] ?? $item['pendidikan_wali'] ?? ''));
+                $pekerjaanWali = trim(self::strVal($item['pekerjaan_wali_id_str'] ?? $item['pekerjaan_wali'] ?? ''));
+                $nohpWali = trim(self::strVal($item['nohp_wali'] ?? $item['no_telepon_wali'] ?? ''));
 
-                $hp = trim($item['nomor_telepon_seluler'] ?? $item['hp'] ?? $item['no_hp'] ?? '');
-                $email = trim($item['email'] ?? '');
+                $hp = trim(self::strVal($item['nomor_telepon_seluler'] ?? $item['hp'] ?? $item['no_hp'] ?? ''));
+                $email = trim(self::strVal($item['email'] ?? ''));
 
-                $baseUsername = ! empty($nisn) ? $nisn : (! empty($nis) ? $nis : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $nama)));
+                $baseUsername = ! empty($nisn) ? $nisn : (! empty($nis) ? $nis : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $nama) ?? ''));
                 if (empty($baseUsername)) {
                     $baseUsername = 'siswa'.rand(100, 999);
                 }
@@ -844,7 +862,7 @@ class DapodikSyncService
                     }
 
                     $kelas = (array) DB::table('master_kelas')
-                        ->whereRaw('LOWER(nama_kelas) = ?', [strtolower($this->normalizeKelasName($rombelNama))])
+                        ->whereRaw('LOWER(nama_kelas) = ?', [strtolower($this->normalizeKelasName(self::strVal($rombelNama)))])
                         ->where('id_tp', $tpAktif)
                         ->where('id_smt', $smtAktif)
                         ->first();
@@ -855,7 +873,7 @@ class DapodikSyncService
                 }
             } catch (\Throwable $e) {
                 $gagal++;
-                $pesanGagal[] = 'Siswa: '.substr(trim((string) ($item['nama'] ?? '?')), 0, 40);
+                $pesanGagal[] = 'Siswa: '.substr(trim(self::strVal($item['nama'] ?? '?')), 0, 40);
                 Log::error('DapodikSync Siswa Error: '.$e->getMessage());
             }
         }
@@ -926,17 +944,20 @@ class DapodikSyncService
 
         foreach ($items as $item) {
             $processed++;
+            if (! is_array($item)) {
+                continue;
+            }
             try {
                 // Hanya rombel kelas reguler (jenis_rombel=1 "Kelas") yang dijadikan master_kelas.
                 // Rombel mapel pilihan (jenis=16, dst.) dilewati agar tidak membuat kelas fiktif.
-                if (! empty($item['jenis_rombel']) && (int) $item['jenis_rombel'] !== 1) {
+                if (! empty($item['jenis_rombel']) && self::intVal($item['jenis_rombel']) !== 1) {
                     $skipped++;
 
                     continue;
                 }
 
-                $dapoId = trim($item['rombongan_belajar_id'] ?? '');
-                $nama = trim($item['nama'] ?? $item['nama_rombel'] ?? '');
+                $dapoId = trim(self::strVal($item['rombongan_belajar_id'] ?? ''));
+                $nama = trim(self::strVal($item['nama'] ?? $item['nama_rombel'] ?? ''));
 
                 if (empty($nama)) {
                     continue;
@@ -957,11 +978,11 @@ class DapodikSyncService
                 }
 
                 // Level kelas dari tingkat_pendidikan_id (10/11/12 → id level 10/11/12)
-                $levelId = $this->resolveLevelId(trim($item['tingkat_pendidikan_id'] ?? ''), $levelCache);
+                $levelId = $this->resolveLevelId(trim(self::strVal($item['tingkat_pendidikan_id'] ?? '')), $levelCache);
 
                 // Jurusan dari rombel (jurusan_id/jurusan_id_str), resolusi + cache
-                $jurusanDapoId = trim($item['jurusan_id'] ?? '');
-                $jurusanNama = trim($item['jurusan_id_str'] ?? '');
+                $jurusanDapoId = trim(self::strVal($item['jurusan_id'] ?? ''));
+                $jurusanNama = trim(self::strVal($item['jurusan_id_str'] ?? ''));
                 $jurusanKey = $jurusanNama !== '' ? $jurusanNama : $jurusanDapoId;
                 if ($jurusanKey === '' || ! isset($jurusanCache[$jurusanKey])) {
                     $jurusanCache[$jurusanKey] = (int) $this->resolveJurusanId($jurusanDapoId, $jurusanNama)['id'];
@@ -970,7 +991,7 @@ class DapodikSyncService
 
                 // Wali kelas dari ptk_id rombel → master_guru
                 $guruId = 0;
-                $waliPtkId = trim($item['ptk_id'] ?? '');
+                $waliPtkId = trim(self::strVal($item['ptk_id'] ?? ''));
                 if ($waliPtkId !== '') {
                     $wali = (array) DB::table('master_guru')
                         ->where('ptk_id', $waliPtkId)
@@ -1031,8 +1052,11 @@ class DapodikSyncService
                 $anggotaIds = [];
                 if (! empty($kelasId) && ! empty($anggotaRombel)) {
                     foreach ($anggotaRombel as $anggota) {
-                        $pdId = trim($anggota['peserta_didik_id'] ?? '');
-                        $nisn = trim($anggota['nisn'] ?? '');
+                        if (! is_array($anggota)) {
+                            continue;
+                        }
+                        $pdId = trim(self::strVal($anggota['peserta_didik_id'] ?? ''));
+                        $nisn = trim(self::strVal($anggota['nisn'] ?? ''));
                         if (empty($pdId) && empty($nisn)) {
                             continue;
                         }
@@ -1061,7 +1085,7 @@ class DapodikSyncService
                 }
             } catch (\Throwable $e) {
                 $gagal++;
-                $pesanGagal[] = 'Rombel: '.substr(trim((string) ($item['nama'] ?? '?')), 0, 40);
+                $pesanGagal[] = 'Rombel: '.substr(trim(self::strVal($item['nama'] ?? '?')), 0, 40);
                 Log::error('DapodikSync Rombel Error: '.$e->getMessage());
             }
         }
@@ -1169,6 +1193,9 @@ class DapodikSyncService
                 $rombelRows = $resRombel['data']['rows'] ?? $resRombel['data'];
                 if (is_array($rombelRows)) {
                     foreach ($rombelRows as $rombel) {
+                        if (! is_array($rombel)) {
+                            continue;
+                        }
                         if (isset($rombel['pembelajaran']) && is_array($rombel['pembelajaran'])) {
                             foreach ($rombel['pembelajaran'] as $pembelajaran) {
                                 $addMapel((array) $pembelajaran);
@@ -1206,10 +1233,13 @@ class DapodikSyncService
 
         foreach ($items as $item) {
             $processed++;
+            if (! is_array($item)) {
+                continue;
+            }
             try {
-                $dapoId = trim($item['dapo_id'] ?? $item['mata_pelajaran_id'] ?? '');
-                $nama = trim($item['nama'] ?? $item['nama_mata_pelajaran'] ?? '');
-                $kelompok = trim($item['kelompok'] ?? '');
+                $dapoId = trim(self::strVal($item['dapo_id'] ?? $item['mata_pelajaran_id'] ?? ''));
+                $nama = trim(self::strVal($item['nama'] ?? $item['nama_mata_pelajaran'] ?? ''));
+                $kelompok = trim(self::strVal($item['kelompok'] ?? ''));
 
                 if (empty($nama)) {
                     continue;
@@ -1292,12 +1322,15 @@ class DapodikSyncService
         try {
             $seen = [];
             foreach ($rombelItems as $item) {
-                if (! empty($item['jenis_rombel']) && (int) $item['jenis_rombel'] !== 1) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                if (! empty($item['jenis_rombel']) && self::intVal($item['jenis_rombel']) !== 1) {
                     continue;
                 }
 
-                $dapoId = trim($item['jurusan_id'] ?? '');
-                $nama = trim($item['jurusan_id_str'] ?? '');
+                $dapoId = trim(self::strVal($item['jurusan_id'] ?? ''));
+                $nama = trim(self::strVal($item['jurusan_id_str'] ?? ''));
                 if ($nama === '' && $dapoId === '') {
                     continue;
                 }
@@ -1349,7 +1382,7 @@ class DapodikSyncService
                 return ['status' => false, 'message' => 'Format file JSON tidak valid.'];
             }
 
-            $items = $json['rows'] ?? $json['data'] ?? $json;
+            $items = is_array($json) ? ($json['rows'] ?? $json['data'] ?? $json) : null;
             if (! is_array($items)) {
                 return ['status' => false, 'message' => 'Struktur data JSON tidak valid.'];
             }
@@ -1361,6 +1394,9 @@ class DapodikSyncService
                     return $this->processSiswaItems($items, 'offline_json', $userId);
                 case 'rombel':
                     foreach ($items as &$rombelItem) {
+                        if (! is_array($rombelItem)) {
+                            continue;
+                        }
                         if (isset($rombelItem['anggota_rombel']) && is_string($rombelItem['anggota_rombel'])) {
                             $decoded = json_decode($rombelItem['anggota_rombel'], true);
                             if (is_array($decoded)) {
@@ -1511,7 +1547,7 @@ class DapodikSyncService
             return ['id' => (int) $existing['id_jurusan'], 'created' => false];
         }
 
-        $kodeFinal = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $kode !== '' ? $kode : $nama), 0, 10));
+        $kodeFinal = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $kode !== '' ? $kode : $nama) ?? '', 0, 10));
         if ($kodeFinal === '') {
             $kodeFinal = 'JRS';
         }
@@ -1726,7 +1762,7 @@ class DapodikSyncService
      */
     private function parseAgama(array $item): string
     {
-        $val = trim((string) ($item['agama_id_str'] ?? $item['agama'] ?? $item['nama_agama'] ?? $item['agama_id'] ?? ''));
+        $val = trim(self::strVal($item['agama_id_str'] ?? $item['agama'] ?? $item['nama_agama'] ?? $item['agama_id'] ?? ''));
 
         // Standar ID Referensi Web Service Dapodik Kemendikbud
         $map = [
@@ -1780,8 +1816,8 @@ class DapodikSyncService
     private function normalizeMapelKey(string $name): string
     {
         $clean = strtolower(trim($name));
-        $clean = preg_replace('/\([^)]*\)/', '', $clean);
-        $clean = preg_replace('/[^a-z0-9]/', '', $clean);
+        $clean = preg_replace('/\([^)]*\)/', '', $clean) ?? '';
+        $clean = preg_replace('/[^a-z0-9]/', '', $clean) ?? '';
 
         $synonyms = [
             'pendidikanagama' => 'agama',
@@ -1844,7 +1880,10 @@ class DapodikSyncService
 
         $assignments = [];
         foreach ($items as $item) {
-            $ptkId = $item['ptk_id'] ?? $item['ptk_terdaftar_id'] ?? null;
+            if (! is_array($item)) {
+                continue;
+            }
+            $ptkId = self::strVal($item['ptk_id'] ?? $item['ptk_terdaftar_id'] ?? null);
             if (! $ptkId) {
                 continue;
             }
@@ -1951,9 +1990,12 @@ class DapodikSyncService
         }
 
         foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
             $ruangId = $item['ruang_id'] ?? $item['id_ruang'] ?? $item['prasarana_id'] ?? null;
-            $namaRuang = $item['nama_ruang'] ?? $item['nama'] ?? '';
-            $kodeRuang = $item['kode_ruang'] ?? substr(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $namaRuang)), 0, 10);
+            $namaRuang = self::strVal($item['nama_ruang'] ?? $item['nama'] ?? null);
+            $kodeRuang = $item['kode_ruang'] ?? substr(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $namaRuang) ?? ''), 0, 10);
 
             if (empty($namaRuang)) {
                 continue;
@@ -1993,15 +2035,15 @@ class DapodikSyncService
     protected function cleanTeacherName(string $name): string
     {
         // Remove leading titles like Drs. / Dra. / H. / Hj.
-        $name = preg_replace('/^(drs|dra|h|hj)\.?\s+/i', '', $name);
+        $name = preg_replace('/^(drs|dra|h|hj)\.?\s+/i', '', $name) ?? '';
         // Remove trailing degrees after comma, e.g. ", S.Pd.,Gr" or ", S.IP" or ", SE"
-        $name = preg_replace('/,\s*(s\.?\w+|m\.?\w+|a\.?md|se|st|gr)\.?.*/i', '', $name);
+        $name = preg_replace('/,\s*(s\.?\w+|m\.?\w+|a\.?md|se|st|gr)\.?.*/i', '', $name) ?? '';
         // Remove standalone degree tokens
-        $name = preg_replace('/\b(s\.?pd|s\.?ip|s\.?e|s\.?t|s\.?kom|s\.?ag|s\.?si|m\.?pd|m\.?si|m\.?m|a\.?md|gr)\b/i', '', $name);
+        $name = preg_replace('/\b(s\.?pd|s\.?ip|s\.?e|s\.?t|s\.?kom|s\.?ag|s\.?si|m\.?pd|m\.?si|m\.?m|a\.?md|gr)\b/i', '', $name) ?? '';
         // Remove non-alphanumeric except spaces
-        $name = preg_replace('/[^a-zA-Z0-9\s]/', '', $name);
+        $name = preg_replace('/[^a-zA-Z0-9\s]/', '', $name) ?? '';
 
-        return strtolower(trim(preg_replace('/\s+/', ' ', $name)));
+        return strtolower(trim(preg_replace('/\s+/', ' ', $name) ?? ''));
     }
 
     /**
@@ -2044,12 +2086,12 @@ class DapodikSyncService
                 if ($k === $kolomNama || ! Schema::hasColumn($tabel, $k)) {
                     continue;
                 }
-                if (trim((string) ($baris[$k] ?? '')) !== '') {
+                if (trim(self::strVal($baris[$k] ?? '')) !== '') {
                     continue 2; // baris sudah punya identitas resmi
                 }
             }
 
-            $kunci = $this->kunciNama((string) ($baris[$kolomNama] ?? ''));
+            $kunci = $this->kunciNama(self::strVal($baris[$kolomNama] ?? ''));
             if ($kunci === '') {
                 continue;
             }

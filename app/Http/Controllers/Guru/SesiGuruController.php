@@ -59,8 +59,8 @@ class SesiGuruController extends BaseController
 
     public function loginAuth(): mixed
     {
-        $username = trim((string) $this->request->input('username'));
-        $password = (string) ($this->request->input('password') ?? '');
+        $username = trim(static::strVal($this->request->input('username')));
+        $password = static::strVal($this->request->input('password') ?? '');
 
         if ($username === '' || $password === '') {
             return $this->respond(false, 'Username dan Password wajib diisi');
@@ -69,7 +69,7 @@ class SesiGuruController extends BaseController
         // Brute-force: batasi per IP+username seperti endpoint presensi lain.
         try {
 
-            $throttleKey = 'applogin_'.md5($this->request->ip().'|'.strtolower($username));
+            $throttleKey = 'applogin_'.md5($this->request->ip().'|'.strtolower(static::strVal($username)));
             if ($this->throttleCheck($throttleKey, 5, 60) === false) {
                 return $this->respond(false, 'Terlalu banyak percobaan login. Coba lagi dalam 1 menit.', null, null, 429);
             }
@@ -80,7 +80,7 @@ class SesiGuruController extends BaseController
         $user = $this->authModel->login($username);
 
         // Pesan disamakan agar tidak bisa dipakai menebak username terdaftar.
-        if (! $user || (string) $user->active !== '1' || ! Hash::check((string) $password, (string) $user->password)) {
+        if (! $user || static::strVal($user->active) !== '1' || ! Hash::check(static::strVal($password), static::strVal($user->password))) {
             return $this->respond(false, 'Username atau Password salah!');
         }
 
@@ -101,9 +101,9 @@ class SesiGuruController extends BaseController
         // dan middleware 'auth'/'role' langsung mengenali user.
         // Remember-me 30 hari hanya untuk guru; admin dikecualikan.
         $remember = $groupName === 'guru';
-        auth()->loginUsingId((int) $user->id, $remember);
+        auth()->loginUsingId(static::intVal($user->id), $remember);
         if ($remember) {
-            DB::table('users')->where('id', (int) $user->id)
+            DB::table('users')->where('id', static::intVal($user->id))
                 ->update(['remember_issued_at' => time()]);
         }
 

@@ -79,7 +79,7 @@ final class WajibJurnalPulangService
      */
     public static function isStatusDinas(mixed $status): bool
     {
-        return strpos(strtoupper(trim((string) ($status ?? ''))), 'DINAS') === 0;
+        return strpos(strtoupper(trim(is_scalar($status ?? null) ? (string) $status : '')), 'DINAS') === 0;
     }
 
     /**

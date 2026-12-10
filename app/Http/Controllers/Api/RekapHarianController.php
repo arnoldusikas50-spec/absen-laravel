@@ -48,7 +48,7 @@ class RekapHarianController extends BaseController
             return $this->json(false, 'Koneksi database gagal.', null, 500);
         }
 
-        $expected = trim((string) ($setting->api_key ?? ''));
+        $expected = trim(static::strVal($setting->api_key ?? ''));
         if ($expected === '') {
             return $this->json(false, 'API key belum dikonfigurasi. Isi api_key di menu Pengaturan.', null, 503);
         }
@@ -84,7 +84,7 @@ class RekapHarianController extends BaseController
         try {
             $db = DB::connection();
             $guru = $this->rekapGuru($db, $tgl);
-            $siswa = $this->rekapSiswa($db, $tgl, (int) $tp->id_tp, (int) $smt->id_smt);
+            $siswa = $this->rekapSiswa($db, $tgl, static::intVal($tp->id_tp), static::intVal($smt->id_smt));
         } catch (\Throwable $e) {
             Log::error('[Api\RekapHarian] '.$e->getMessage());
 
@@ -131,16 +131,16 @@ class RekapHarianController extends BaseController
     {
         $key = $this->request->query('key') ?? $this->request->input('key') ?? '';
         if ($key === '') {
-            $key = $this->request->header('X-API-KEY');
+            $key = (string) $this->request->header('X-API-KEY');
         }
         if ($key === '') {
-            $auth = $this->request->header('Authorization');
+            $auth = (string) $this->request->header('Authorization');
             if (stripos($auth, 'bearer ') === 0) {
-                $key = trim(substr($auth, 7));
+                $key = trim(substr(static::strVal($auth), 7));
             }
         }
 
-        return trim((string) $key);
+        return trim(static::strVal($key));
     }
 
     /**
@@ -148,7 +148,7 @@ class RekapHarianController extends BaseController
      */
     private function normGuru(string $raw): string
     {
-        $st = strtoupper(trim($raw));
+        $st = strtoupper(trim(static::strVal($raw)));
         if ($st === 'ONTIME' || $st === 'LATE') {
             return 'HADIR';
         }
@@ -185,7 +185,7 @@ class RekapHarianController extends BaseController
      */
     private function normIzin(string $jenis): string
     {
-        $j = strtolower(trim($jenis));
+        $j = strtolower(trim(static::strVal($jenis)));
         if ($j === 'sakit') {
             return 'SAKIT';
         }
@@ -217,7 +217,7 @@ class RekapHarianController extends BaseController
             ->get();
         $map = [];
         foreach ($rows as $r) {
-            $map[(int) $r->user_id] = $r;
+            $map[static::intVal($r->user_id)] = $r;
         }
 
         // Izin approved yang mencakup tanggal (untuk user tanpa baris presensi)
@@ -231,7 +231,7 @@ class RekapHarianController extends BaseController
                 ->get();
             foreach ($leaveRows as $lr) {
                 if (! empty($lr->user_id)) {
-                    $leaves[(int) $lr->user_id] = $this->normIzin((string) $lr->jenis);
+                    $leaves[static::intVal($lr->user_id)] = $this->normIzin(static::strVal($lr->jenis));
                 }
             }
         } catch (\Throwable $e) {
@@ -243,11 +243,11 @@ class RekapHarianController extends BaseController
 
         foreach ($users as $u) {
             $nama = $u->nama_guru ?: trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
-            if (isset($map[(int) $u->id])) {
-                $st = $this->normGuru((string) ($map[(int) $u->id]->status_masuk ?? ''));
-                $telat = $st === 'HADIR' && strtoupper((string) ($map[(int) $u->id]->status_masuk ?? '')) === 'LATE';
-            } elseif (isset($leaves[(int) $u->id])) {
-                $st = $leaves[(int) $u->id];
+            if (isset($map[static::intVal($u->id)])) {
+                $st = $this->normGuru(static::strVal($map[static::intVal($u->id)]->status_masuk ?? ''));
+                $telat = $st === 'HADIR' && strtoupper(static::strVal($map[static::intVal($u->id)]->status_masuk ?? '')) === 'LATE';
+            } elseif (isset($leaves[static::intVal($u->id)])) {
+                $st = $leaves[static::intVal($u->id)];
                 $telat = false;
             } else {
                 // Tanpa record = Alpha (sesuai kesepakatan)
@@ -261,7 +261,7 @@ class RekapHarianController extends BaseController
                     $rincian['telat']++;
                 }
             } else {
-                $key = strtolower($st) === 'pending' ? 'pending' : strtolower($st);
+                $key = strtolower(static::strVal($st)) === 'pending' ? 'pending' : strtolower(static::strVal($st));
                 if (isset($rincian[$key])) {
                     $rincian[$key]++;
                 }
@@ -315,7 +315,7 @@ class RekapHarianController extends BaseController
         $perKelas = [];
 
         foreach ($kelasList as $k) {
-            $idKelas = (int) $k->id_kelas;
+            $idKelas = static::intVal($k->id_kelas);
 
             // Anggota kelas — hanya siswa AKTIF (buku_induk.status = '1').
             $anggotaQ = $db->table('kelas_siswa as ks')
@@ -344,7 +344,7 @@ class RekapHarianController extends BaseController
                 ->get();
             $pmap = [];
             foreach ($pres as $p) {
-                $pmap[(int) $p->id_siswa] = strtoupper(trim((string) $p->status));
+                $pmap[static::intVal($p->id_siswa)] = strtoupper(trim(static::strVal($p->status)));
             }
 
             $rincian = ['hadir' => 0, 'sakit' => 0, 'ijin' => 0, 'alpha' => 0, 'bdr' => 0];
@@ -360,7 +360,7 @@ class RekapHarianController extends BaseController
             }
 
             foreach ($anggota as $s) {
-                $raw = $pmap[(int) $s->id_siswa] ?? null;
+                $raw = $pmap[static::intVal($s->id_siswa)] ?? null;
                 $tanpaCatatan = $raw === null || $raw === ''
                     || in_array($raw, ['ALPA', 'ALPHA', 'TANPA_KETERANGAN'], true);
 
@@ -442,16 +442,24 @@ class RekapHarianController extends BaseController
     private function renderTeks(string $tgl, array $guru, array $siswa): string
     {
         $lines = [];
-        $lines[] = 'Rekap Kehadiran '.date('d M Y', (strtotime($tgl) ?: time()));
+        $lines[] = 'Rekap Kehadiran '.date('d M Y', (strtotime(static::strVal($tgl)) ?: time()));
         $lines[] = '';
-        $lines[] = $guru['ringkasan_teks'] ?? '';
-        foreach ($guru['tidak_hadir_list'] ?? [] as $x) {
-            $lines[] = '- '.$x['nama'].' ('.$x['kode'].')';
+        $lines[] = is_scalar($guru['ringkasan_teks'] ?? null) ? (string) $guru['ringkasan_teks'] : '';
+        $tidakHadir = is_array($guru['tidak_hadir_list'] ?? null) ? $guru['tidak_hadir_list'] : [];
+        foreach ($tidakHadir as $x) {
+            if (! is_array($x)) {
+                continue;
+            }
+            $lines[] = '- '.static::strVal($x['nama'] ?? null).' ('.static::strVal($x['kode'] ?? null).')';
         }
         $lines[] = '';
-        $lines[] = sprintf('Siswa H:%d TH:%d', $siswa['hadir'] ?? 0, $siswa['tidak_hadir'] ?? 0);
-        foreach ($siswa['per_kelas'] ?? [] as $k) {
-            $lines[] = $k['ringkasan_teks'];
+        $lines[] = sprintf('Siswa H:%d TH:%d', static::intVal($siswa['hadir'] ?? 0), static::intVal($siswa['tidak_hadir'] ?? 0));
+        $perKelas = is_array($siswa['per_kelas'] ?? null) ? $siswa['per_kelas'] : [];
+        foreach ($perKelas as $k) {
+            if (! is_array($k)) {
+                continue;
+            }
+            $lines[] = static::strVal($k['ringkasan_teks'] ?? null);
         }
 
         return implode("\n", $lines)."\n";

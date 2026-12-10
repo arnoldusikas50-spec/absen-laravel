@@ -44,8 +44,6 @@ class KalenderController extends BaseController
 
     protected KalenderModel $kalenderModel;
 
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -65,7 +63,7 @@ class KalenderController extends BaseController
 
         [$bulan, $tahun] = $this->bulanTahunDariRequest();
         $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
+        $tglAkhir = date('Y-m-t', (strtotime(static::strVal($tglAwal)) ?: time()));
 
         $events = $this->kalenderModel->getEventsByRange($tglAwal, $tglAkhir);
         $holidays = $this->daftarHariLibur();
@@ -84,17 +82,17 @@ class KalenderController extends BaseController
         $cutiTahun = 0;
         $tanggalLibur = [];
         foreach ($holidays as $h) {
-            if (substr((string) $h->tanggal, 0, 4) !== (string) $tahun) {
+            if (substr(static::strVal($h->tanggal), 0, 4) !== static::strVal($tahun)) {
                 continue;
             }
             $liburTahun++;
             $tanggalLibur[$h->tanggal] = true;
-            if (stripos((string) $h->keterangan, 'cuti') !== false) {
+            if (stripos(static::strVal($h->keterangan), 'cuti') !== false) {
                 $cutiTahun++;
             }
         }
 
-        $totalHari = (int) date('t', (strtotime($tglAwal) ?: time()));
+        $totalHari = (int) date('t', (strtotime(static::strVal($tglAwal)) ?: time()));
         $hariSekolah = $this->hitungHariSekolah($tahun, $bulan, $weeklyOffIso, $jadwalLibur, $tanggalLibur);
 
         $peringatan = null;
@@ -137,18 +135,18 @@ class KalenderController extends BaseController
     /** @return list<string> */
     private function sanitizeEventInput(): array
     {
-        $judul = mb_substr(trim((string) ($this->request->input('judul') ?? '')), 0, 255);
-        $tipe = strtoupper(trim((string) ($this->request->input('tipe') ?? 'EVENT')));
+        $judul = mb_substr(trim(static::strVal($this->request->input('judul') ?? '')), 0, 255);
+        $tipe = strtoupper(trim(static::strVal($this->request->input('tipe') ?? 'EVENT')));
         if (! in_array($tipe, self::TIPE_EVENT, true)) {
             $tipe = 'EVENT';
         }
 
-        $warna = trim((string) ($this->request->input('warna') ?? ''));
+        $warna = trim(static::strVal($this->request->input('warna') ?? ''));
         if (! preg_match('/^#[0-9a-fA-F]{6}$/', $warna)) {
             $warna = self::TIPE_WARNA[$tipe];
         }
 
-        $deskripsi = mb_substr(trim((string) ($this->request->input('deskripsi') ?? '')), 0, 2000);
+        $deskripsi = mb_substr(trim(static::strVal($this->request->input('deskripsi') ?? '')), 0, 2000);
 
         return [$judul, $tipe, $warna, $deskripsi];
     }
@@ -179,7 +177,7 @@ class KalenderController extends BaseController
             'created_by' => (int) (auth()->id() ?? 0),
         ]);
 
-        return $this->respond(true, 'Event berhasil ditambahkan', ['id' => (int) $id]);
+        return $this->respond(true, 'Event berhasil ditambahkan', ['id' => static::intVal($id)]);
     }
 
     public function update(int $id): mixed
@@ -188,7 +186,7 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $event = $this->kalenderModel->find((int) $id);
+        $event = $this->kalenderModel->find(static::intVal($id));
         if (! $event) {
             return $this->respond(false, 'Event tidak ditemukan');
         }
@@ -203,7 +201,7 @@ class KalenderController extends BaseController
             return $this->respond(false, $error);
         }
 
-        $this->kalenderModel->where('id', (int) $id)->update([
+        $this->kalenderModel->where('id', static::intVal($id))->update([
             'tgl_mulai' => $tglMulai,
             'tgl_selesai' => $tglSelesai,
             'judul' => $judul,
@@ -212,7 +210,7 @@ class KalenderController extends BaseController
             'warna' => $warna,
         ]);
 
-        return $this->respond(true, 'Event berhasil diperbarui', ['id' => (int) $id]);
+        return $this->respond(true, 'Event berhasil diperbarui', ['id' => static::intVal($id)]);
     }
 
     public function delete(int $id): mixed
@@ -221,12 +219,12 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $event = $this->kalenderModel->find((int) $id);
+        $event = $this->kalenderModel->find(static::intVal($id));
         if (! $event) {
             return $this->respond(false, 'Event tidak ditemukan');
         }
 
-        $this->kalenderModel->where('id', (int) $id)->delete();
+        $this->kalenderModel->where('id', static::intVal($id))->delete();
 
         return $this->respond(true, 'Event berhasil dihapus');
     }
@@ -237,7 +235,7 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $event = $this->kalenderModel->find((int) $id);
+        $event = $this->kalenderModel->find(static::intVal($id));
         if (! $event) {
             return $this->respond(false, 'Event tidak ditemukan');
         }
@@ -268,7 +266,7 @@ class KalenderController extends BaseController
         } else {
             [$bulan, $tahun] = $this->bulanTahunDariRequest();
             $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
-            $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
+            $tglAkhir = date('Y-m-t', (strtotime(static::strVal($tglAwal)) ?: time()));
         }
 
         $events = $this->kalenderModel->getEventsByRange($tglAwal, $tglAkhir);
@@ -278,11 +276,11 @@ class KalenderController extends BaseController
         $sudahAda = [];
         foreach ($events as $e) {
             $result[] = $this->payloadEvent($e);
-            $sudahAda[$e->tgl_mulai.'|'.mb_strtolower(trim((string) $e->judul))] = true;
+            $sudahAda[$e->tgl_mulai.'|'.mb_strtolower(trim(static::strVal($e->judul)))] = true;
         }
 
         foreach ($holidays as $h) {
-            $kunci = $h->tanggal.'|'.mb_strtolower(trim((string) $h->keterangan));
+            $kunci = $h->tanggal.'|'.mb_strtolower(trim(static::strVal($h->keterangan)));
             if (isset($sudahAda[$kunci])) {
                 continue;
             }
@@ -310,9 +308,9 @@ class KalenderController extends BaseController
             'classNames' => ['kalender-event'],
             'extendedProps' => [
                 'sumber' => 'kalender',
-                'event_id' => (int) $e->id,
+                'event_id' => static::intVal($e->id),
                 'tipe' => $e->tipe,
-                'description' => (string) ($e->deskripsi ?? ''),
+                'description' => static::strVal($e->deskripsi ?? ''),
                 'tgl_mulai' => $e->tgl_mulai,
                 'tgl_selesai' => $e->tgl_selesai,
             ],
@@ -340,7 +338,7 @@ class KalenderController extends BaseController
             'classNames' => ['kalender-libur'],
             'extendedProps' => [
                 'sumber' => 'absensi_libur',
-                'holiday_id' => (int) $h->id,
+                'holiday_id' => static::intVal($h->id),
                 'tipe' => 'LIBUR',
                 'description' => 'Hari libur: '.$h->keterangan,
                 'tgl_mulai' => $h->tanggal,
@@ -369,7 +367,7 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $result = (new HariLiburService)->delete((int) ($this->request->input('id') ?? 0));
+        $result = (new HariLiburService)->delete(static::intVal($this->request->input('id') ?? 0));
 
         return $this->respond($result['status'], $result['message']);
     }
@@ -380,7 +378,7 @@ class KalenderController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $result = (new HariLiburService)->sync((string) ($this->request->input('year') ?? ''));
+        $result = (new HariLiburService)->sync(static::strVal($this->request->input('year') ?? ''));
 
         return $this->respond($result['status'], $result['message']);
     }
@@ -412,12 +410,12 @@ class KalenderController extends BaseController
      */
     private function validasiTanggalEvent(): array
     {
-        $tglMulai = trim((string) $this->request->input('tgl_mulai'));
+        $tglMulai = trim(static::strVal($this->request->input('tgl_mulai')));
         if (! $this->validDate($tglMulai)) {
             return ['', null, 'Tanggal mulai tidak valid'];
         }
 
-        $tglSelesai = trim((string) $this->request->input('tgl_selesai'));
+        $tglSelesai = trim(static::strVal($this->request->input('tgl_selesai')));
         if ($tglSelesai === '') {
             return [$tglMulai, null, null];
         }
@@ -444,9 +442,9 @@ class KalenderController extends BaseController
     private function warnaTeksKontras(string $hex): string
     {
         $hex = ltrim($hex, '#');
-        $r = hexdec(substr($hex, 0, 2));
-        $g = hexdec(substr($hex, 2, 2));
-        $b = hexdec(substr($hex, 4, 2));
+        $r = hexdec(substr(static::strVal($hex), 0, 2));
+        $g = hexdec(substr(static::strVal($hex), 2, 2));
+        $b = hexdec(substr(static::strVal($hex), 4, 2));
 
         return (0.299 * $r + 0.587 * $g + 0.114 * $b) > 160 ? '#0f172a' : '#ffffff';
     }
@@ -484,7 +482,7 @@ class KalenderController extends BaseController
                 ->where('is_libur', 1)
                 ->get();
 
-            return array_map(static fn ($r) => (int) $r->hari, $rows->all());
+            return array_map(static fn ($r) => static::intVal($r->hari), $rows->all());
         } catch (\Throwable $e) {
             return [];
         }
@@ -505,7 +503,7 @@ class KalenderController extends BaseController
 
         for ($d = 1; $d <= $totalHari; $d++) {
             $tgl = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
-            $iso = (int) date('N', (strtotime($tgl) ?: time()));
+            $iso = (int) date('N', (strtotime(static::strVal($tgl)) ?: time()));
 
             if (in_array($iso, $weeklyOffIso, true)) {
                 continue;

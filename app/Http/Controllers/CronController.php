@@ -27,11 +27,11 @@ class CronController extends BaseController
         if ($key === null) {
             $authHeader = $this->request->header('Authorization');
             if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
-                $key = trim(substr($authHeader, 7));
+                $key = trim(substr(static::strVal($authHeader), 7));
             }
         }
         $raw = config('services.cron.secret_key');
-        $raw = is_string($raw) ? trim($raw) : '';
+        $raw = is_string($raw) ? trim(static::strVal($raw)) : '';
 
         if ($raw === '') {
             // Fail-closed: tanpa key, jangan pernah menerima nilai tebakan

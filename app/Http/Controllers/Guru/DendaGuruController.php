@@ -136,22 +136,22 @@ class DendaGuruController extends BaseController
         }
 
         try {
-            $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
+            $alphaFine = static::intVal($setting->denda_alpha_per_hari ?? 0);
             if ($ranking->isNotEmpty()) {
-                $userIds = array_map(static fn ($r) => (int) ($r->user_id ?? 0), $ranking->all());
+                $userIds = array_map(static fn ($r) => static::intVal($r->user_id ?? 0), $ranking->all());
                 $userIds = array_values(array_filter(array_unique($userIds)));
 
                 if ($alphaFine > 0) {
                     $penaltySvcMonth = new AttendancePenaltyService;
                     $mStart = $monthPrefix.'-01';
-                    $mEnd = date('Y-m-t', (strtotime($mStart) ?: time()));
+                    $mEnd = date('Y-m-t', (strtotime(static::strVal($mStart)) ?: time()));
                     foreach ($ranking as $r) {
-                        $uid = (int) ($r->user_id ?? 0);
+                        $uid = static::intVal($r->user_id ?? 0);
                         $missMonth = $penaltySvcMonth->missingAlphaFines($uid, $mStart, $mEnd, $setting, false);
-                        $alphaCount = (int) $missMonth['count'];
+                        $alphaCount = static::intVal($missMonth['count']);
                         $r->alpha = $alphaCount;
-                        $r->alpha_denda = (float) $missMonth['total'];
-                        $r->total_denda = (float) ($r->total_denda ?? 0) + (float) $missMonth['total'];
+                        $r->alpha_denda = static::floatVal($missMonth['total']);
+                        $r->total_denda = static::floatVal($r->total_denda ?? 0) + static::floatVal($missMonth['total']);
                     }
                 }
 
@@ -169,7 +169,7 @@ class DendaGuruController extends BaseController
                         ->groupBy('user_id')
                         ->get();
                     foreach ($ytdRows as $yr) {
-                        $ytdFines[(int) $yr->user_id] = (float) $yr->total_denda_harian;
+                        $ytdFines[static::intVal($yr->user_id)] = static::floatVal($yr->total_denda_harian);
                     }
                 }
 
@@ -182,7 +182,7 @@ class DendaGuruController extends BaseController
                         ->where('status', '!=', 'batal')
                         ->get();
                     foreach ($pays as $p) {
-                        $uid = (int) $p->user_id;
+                        $uid = static::intVal($p->user_id);
                         $nom = (float) (! empty($p->nominal_bayar) ? $p->nominal_bayar : $p->total_denda);
                         $kelas = AttendancePenaltyService::kelasPembayaranDenda($p->metode_bayar, $p->keterangan ?? null);
                         if ($kelas === 'POIN') {
@@ -207,8 +207,8 @@ class DendaGuruController extends BaseController
                         }
                         $rws = $db->select($sql);
                         foreach ($rws as $rw) {
-                            $uid = (int) $rw->user_id;
-                            $poinPayments[$uid] = ($poinPayments[$uid] ?? 0.0) + (float) $rw->nominal;
+                            $uid = static::intVal($rw->user_id);
+                            $poinPayments[$uid] = ($poinPayments[$uid] ?? 0.0) + static::floatVal($rw->nominal);
                         }
                     } catch (\Throwable $e) {
                     }
@@ -237,25 +237,25 @@ class DendaGuruController extends BaseController
                             ->where('denda', '>', 0)
                             ->get();
                         foreach ($recRowsRank as $rr) {
-                            $recordedRank[(int) $rr->user_id][substr($rr->tgl, 0, 10)] = true;
+                            $recordedRank[static::intVal($rr->user_id)][substr(static::strVal($rr->tgl), 0, 10)] = true;
                         }
                     } catch (\Throwable $e) {
                     }
 
                     $todayRank = date('Y-m-d');
                     foreach ($allSummaryRank as $uidTmp => $infoTmp) {
-                        $uidTmp = (int) $uidTmp;
+                        $uidTmp = static::intVal($uidTmp);
                         $missDenda = 0.0;
                         $missCount = 0;
                         foreach ($infoTmp['items'] as $it) {
-                            $t = substr($it['tgl'] ?? '', 0, 10);
+                            $t = substr(static::strVal($it['tgl'] ?? ''), 0, 10);
                             if ($t < $yearStart || $t > $yearEnd || $t >= $todayRank) {
                                 continue;
                             }
                             if (isset($recordedRank[$uidTmp][$t])) {
                                 continue;
                             }
-                            $missDenda += (float) ($it['denda'] ?? 0);
+                            $missDenda += static::floatVal($it['denda'] ?? 0);
                             $missCount++;
                         }
                         if ($missCount > 0) {
@@ -266,9 +266,9 @@ class DendaGuruController extends BaseController
                 }
 
                 foreach ($ranking as $r) {
-                    $uid = (int) ($r->user_id ?? 0);
+                    $uid = static::intVal($r->user_id ?? 0);
                     $totDendaHarian = $ytdFines[$uid] ?? 0.0;
-                    $totAlphaYear = (float) ($userAlphaDendaMapYear[$uid] ?? 0);
+                    $totAlphaYear = static::floatVal($userAlphaDendaMapYear[$uid] ?? 0);
                     $totalYtd = $totDendaHarian + $totAlphaYear;
 
                     $cash = $cashPayments[$uid] ?? 0.0;
@@ -358,7 +358,7 @@ class DendaGuruController extends BaseController
         $displayName = '';
         $existingDates = [];
         foreach ($rows as $r) {
-            $totalDenda += (float) ($r->denda ?? 0);
+            $totalDenda += static::floatVal($r->denda ?? 0);
             if (! empty($r->tgl)) {
                 $existingDates[$r->tgl] = true;
             }
@@ -369,10 +369,10 @@ class DendaGuruController extends BaseController
 
             $items[] = [
                 'tgl' => $r->tgl ?? null,
-                'denda' => (float) ($r->denda ?? 0),
-                'points' => (int) ($r->points ?? 0),
-                'telat_menit' => (int) ($r->telat_menit ?? 0),
-                'pulang_cepat_menit' => (int) ($r->pulang_cepat_menit ?? 0),
+                'denda' => static::floatVal($r->denda ?? 0),
+                'points' => static::intVal($r->points ?? 0),
+                'telat_menit' => static::intVal($r->telat_menit ?? 0),
+                'pulang_cepat_menit' => static::intVal($r->pulang_cepat_menit ?? 0),
                 'keterangan_denda' => $r->keterangan_denda ?? '',
             ];
         }
@@ -387,25 +387,25 @@ class DendaGuruController extends BaseController
             $setting = $this->getDefaultSettings();
         }
 
-        $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
+        $alphaFine = static::intVal($setting->denda_alpha_per_hari ?? 0);
         $alphaCount = 0;
         if ($alphaFine > 0) {
             // Estimasi kanonik tanggal bolong (recorded-aware, streak kontinu, tanpa hari ini).
             $startM = $month.'-01';
-            $endM = date('Y-m-t', (strtotime($startM) ?: time()));
+            $endM = date('Y-m-t', (strtotime(static::strVal($startM)) ?: time()));
             $penaltySvcDenda = new AttendancePenaltyService;
             $miss = $penaltySvcDenda->missingAlphaFines($targetUserId, $startM, $endM, $setting, false);
-            $alphaCount = (int) $miss['count'];
+            $alphaCount = static::intVal($miss['count']);
             foreach ($miss['items'] as $mi) {
                 $items[] = [
                     'tgl' => $mi['tgl'],
-                    'denda' => (float) ($mi['denda'] ?? 0),
+                    'denda' => static::floatVal($mi['denda'] ?? 0),
                     'points' => -abs((int) ($setting->point_alpa ?? 5)),
                     'telat_menit' => 0,
                     'pulang_cepat_menit' => 0,
-                    'keterangan_denda' => ($mi['keterangan'] ?? '').' — Belum tercatat di absensi_harian',
+                    'keterangan_denda' => (static::strVal($mi['keterangan'] ?? null)).' — Belum tercatat di absensi_harian',
                 ];
-                $totalDenda += (float) ($mi['denda'] ?? 0);
+                $totalDenda += static::floatVal($mi['denda'] ?? 0);
             }
         }
 
@@ -422,7 +422,7 @@ class DendaGuruController extends BaseController
             }
         }
 
-        usort($items, static fn ($a, $b) => strcmp((string) ($a['tgl'] ?? ''), (string) ($b['tgl'] ?? '')));
+        usort($items, static fn ($a, $b) => strcmp(static::strVal($a['tgl'] ?? ''), static::strVal($b['tgl'] ?? '')));
 
         return $this->respond(true, 'Detail denda', [
             'user_id' => $targetUserId,
@@ -474,13 +474,13 @@ class DendaGuruController extends BaseController
                 ->get();
 
             foreach ($records as $r) {
-                $totalYtd += (float) $r->denda;
-                $statusUpper = strtoupper(trim((string) ($r->status_masuk ?? '')));
+                $totalYtd += static::floatVal($r->denda);
+                $statusUpper = strtoupper(trim(static::strVal($r->status_masuk ?? '')));
                 $isAlphaRecord = in_array($statusUpper, ['ALPHA', 'ALPA'], true);
 
                 if ($isAlphaRecord) {
                     // Alpha yang sudah tercatat (oleh cron/manual) — tarif flat
-                    $ketDenda = trim((string) ($r->keterangan_denda ?? ''));
+                    $ketDenda = trim(static::strVal($r->keterangan_denda ?? ''));
                     if ($ketDenda === '') {
                         $ketDenda = 'Alpa (Rp '.number_format($baseAlpha, 0, ',', '.').')';
                     }
@@ -488,7 +488,7 @@ class DendaGuruController extends BaseController
                     $items[] = [
                         'tgl' => $r->tgl,
                         'jenis' => 'Alpha / Tanpa Keterangan',
-                        'nominal' => (float) $r->denda,
+                        'nominal' => static::floatVal($r->denda),
                         'keterangan' => $ketDenda,
                         'is_alpha' => true,
                         'alpha_hari_ke' => 1,
@@ -509,18 +509,18 @@ class DendaGuruController extends BaseController
                         $keterangan[] = "Status: {$r->status_masuk}";
                     }
                     // gunakan keterangan_denda jika ada (sudah berisi breakdown progresif telat)
-                    $keteranganDenda = trim((string) ($r->keterangan_denda ?? ''));
+                    $keteranganDenda = trim(static::strVal($r->keterangan_denda ?? ''));
                     $keteranganStr = $keteranganDenda !== '' ? $keteranganDenda : (empty($keterangan) ? '-' : implode(', ', $keterangan));
 
                     $items[] = [
                         'tgl' => $r->tgl,
                         'jenis' => 'Keterlambatan / Cepat Pulang',
-                        'nominal' => (float) $r->denda,
+                        'nominal' => static::floatVal($r->denda),
                         'keterangan' => $keteranganStr,
                         'is_alpha' => false,
                         'status' => $statusUpper,
-                        'telat_menit' => (int) ($r->telat_menit ?? 0),
-                        'pulang_cepat_menit' => (int) ($r->pulang_cepat_menit ?? 0),
+                        'telat_menit' => static::intVal($r->telat_menit ?? 0),
+                        'pulang_cepat_menit' => static::intVal($r->pulang_cepat_menit ?? 0),
                     ];
                 }
             }
@@ -528,16 +528,16 @@ class DendaGuruController extends BaseController
 
         // Alpha yang belum tercatat (missing row) — estimasi kanonik flat:
         // hanya tanggal bolong (tanpa hari ini).
-        $alphaFineInt = (int) ($setting->denda_alpha_per_hari ?? 0);
+        $alphaFineInt = static::intVal($setting->denda_alpha_per_hari ?? 0);
         if ($alphaFineInt > 0 && Schema::hasTable('absensi_harian')) {
-            $miss = $penaltySvc->missingAlphaFines((int) $userId, $startDate, $endDate, $setting, false);
+            $miss = $penaltySvc->missingAlphaFines(static::intVal($userId), $startDate, $endDate, $setting, false);
             foreach ($miss['items'] as $mi) {
-                $fineDenda = (float) ($mi['denda'] ?? 0);
+                $fineDenda = static::floatVal($mi['denda'] ?? 0);
                 $items[] = [
                     'tgl' => $mi['tgl'],
                     'jenis' => 'Alpha / Tanpa Keterangan',
                     'nominal' => $fineDenda,
-                    'keterangan' => ($mi['keterangan'] ?? '').' — Belum tercatat di absensi_harian',
+                    'keterangan' => (static::strVal($mi['keterangan'] ?? null)).' — Belum tercatat di absensi_harian',
                     'is_alpha' => true,
                     'alpha_hari_ke' => 1,
                     'alpha_multiplier' => 1.0,
@@ -550,7 +550,7 @@ class DendaGuruController extends BaseController
         }
 
         // Sort items by date desc
-        usort($items, static fn ($a, $b) => strcmp((string) ($b['tgl'] ?? ''), (string) ($a['tgl'] ?? '')));
+        usort($items, static fn ($a, $b) => strcmp(static::strVal($b['tgl'] ?? ''), static::strVal($a['tgl'] ?? '')));
 
         // Get all payments (TUNAI, POIN, SALDO)
         $totalDibayar = 0.0;
@@ -565,7 +565,7 @@ class DendaGuruController extends BaseController
             foreach ($allPayments as $p) {
                 $nom = (float) (! empty($p->nominal_bayar) ? $p->nominal_bayar : $p->total_denda);
                 $totalDibayar += $nom;
-                $metode = strtoupper(trim((string) ($p->metode_bayar ?? 'TUNAI')));
+                $metode = strtoupper(trim(static::strVal($p->metode_bayar ?? 'TUNAI')));
                 $tgl = ! empty($p->tanggal_bayar) ? $p->tanggal_bayar : substr($p->created_at ?? date('Y-m-d'), 0, 10);
                 $label = ! empty($p->keterangan) ? $p->keterangan : ('Pembayaran Denda ('.$metode.')');
                 $items[] = [
@@ -581,7 +581,7 @@ class DendaGuruController extends BaseController
         $potonganReward = 0.0;
         if (Schema::hasTable('reward_redemptions') && Schema::hasTable('rewards')) {
             try {
-                $userIdQuery = (int) $userId;
+                $userIdQuery = static::intVal($userId);
                 $hasNominal = Schema::hasColumn('rewards', 'nominal');
                 $nominalCol = $hasNominal ? 'COALESCE(r.nominal, 0)' : '0';
 
@@ -601,11 +601,11 @@ class DendaGuruController extends BaseController
                 ");
 
                 foreach ($rewardRedemptions as $rr) {
-                    $potonganReward += (float) $rr->nominal;
+                    $potonganReward += static::floatVal($rr->nominal);
                     $items[] = [
-                        'tgl' => substr($rr->created_at, 0, 10),
+                        'tgl' => substr(static::strVal($rr->created_at), 0, 10),
                         'jenis' => 'Potongan Reward',
-                        'nominal' => (-1) * abs((float) $rr->nominal),
+                        'nominal' => (-1) * abs(static::floatVal($rr->nominal)),
                         'keterangan' => 'Reward: '.$rr->keterangan,
                     ];
                 }
@@ -619,7 +619,7 @@ class DendaGuruController extends BaseController
         }
 
         // Re-sort items by date desc
-        usort($items, static fn ($a, $b) => strcmp((string) ($b['tgl'] ?? ''), (string) ($a['tgl'] ?? '')));
+        usort($items, static fn ($a, $b) => strcmp(static::strVal($b['tgl'] ?? ''), static::strVal($a['tgl'] ?? '')));
 
         return view('members.guru.rekap_denda', [
             'setting' => $setting,
@@ -662,7 +662,7 @@ class DendaGuruController extends BaseController
                 ->where('tgl', '>=', $startDate)
                 ->where('tgl', '<=', $endDate)
                 ->first();
-            $totalYtd += (float) ($row->total ?? 0);
+            $totalYtd += static::floatVal($row->total ?? 0);
         }
 
         // 2. Calculate YTD Alpha — flat per hari (via service)
@@ -678,8 +678,8 @@ class DendaGuruController extends BaseController
         $penaltyYtd = new AttendancePenaltyService;
         if (Schema::hasTable('absensi_harian')) {
             // Estimasi kanonik: hanya tanggal bolong (recorded-aware, tanpa hari ini).
-            $missYtd = $penaltyYtd->missingAlphaFines((int) $targetUserId, $startDate, $endDate, $setting, false);
-            $totalAlphaProg = (float) $missYtd['total'];
+            $missYtd = $penaltyYtd->missingAlphaFines(static::intVal($targetUserId), $startDate, $endDate, $setting, false);
+            $totalAlphaProg = static::floatVal($missYtd['total']);
             $totalYtd += $totalAlphaProg;
         }
 
@@ -730,7 +730,7 @@ class DendaGuruController extends BaseController
                 }
 
                 foreach ($rewardRedemptions as $rr) {
-                    $potonganReward += (float) ($rr->nominal ?? 0);
+                    $potonganReward += static::floatVal($rr->nominal ?? 0);
                 }
             } catch (\Throwable $e) {
             }
@@ -753,10 +753,10 @@ class DendaGuruController extends BaseController
                 ->where('tgl', '>=', $monthStart)
                 ->where('tgl', '<=', $monthEnd)
                 ->first();
-            $dendaHarianBulanIni = (float) ($rowBln->total ?? 0);
+            $dendaHarianBulanIni = static::floatVal($rowBln->total ?? 0);
         }
-        $missBln = $penaltyYtd->missingAlphaFines((int) $targetUserId, $monthStart, $monthEnd, $setting, false);
-        $dendaBulanIni = $dendaHarianBulanIni + (float) $missBln['total'];
+        $missBln = $penaltyYtd->missingAlphaFines(static::intVal($targetUserId), $monthStart, $monthEnd, $setting, false);
+        $dendaBulanIni = $dendaHarianBulanIni + static::floatVal($missBln['total']);
 
         return $this->respond(true, 'Data Denda YTD', [
             'denda_bulan_ini' => $dendaBulanIni,

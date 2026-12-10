@@ -44,7 +44,7 @@ class NotifikasiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $channel = $this->request->input('channel');
+        $channel = static::strVal($this->request->input('channel'));
         $notifService = new NotificationService;
 
         $message = "✅ <b>Test Notifikasi</b>\n"
@@ -57,13 +57,14 @@ class NotifikasiController extends BaseController
         if ($channel === 'telegram') {
             // Dukung uji nilai yang sedang diketik (belum disimpan): override kredensial
             // khusus untuk pengiriman tes ini tanpa mengubah konfigurasi tersimpan.
-            $tryToken = trim((string) ($this->request->input('telegram_bot_token') ?? ''));
-            $tryChat = trim((string) ($this->request->input('telegram_chat_id') ?? ''));
+            $tryToken = trim(static::strVal($this->request->input('telegram_bot_token') ?? ''));
+            $tryChat = trim(static::strVal($this->request->input('telegram_chat_id') ?? ''));
             if ($tryToken !== '' || $tryChat !== '') {
                 $ref = new \ReflectionClass($notifService);
                 $prop = $ref->getProperty('setting');
                 $prop->setAccessible(true);
-                $cfg = $prop->getValue($notifService) ?? (object) [];
+                $cfgRaw = $prop->getValue($notifService);
+                $cfg = $cfgRaw instanceof \stdClass || $cfgRaw instanceof AttendanceSettingModel ? $cfgRaw : (object) [];
                 if ($tryToken !== '') {
                     $cfg->telegram_bot_token = $tryToken;
                 }
@@ -83,15 +84,16 @@ class NotifikasiController extends BaseController
             $cfg = new \ReflectionClass($notifService);
             $prop = $cfg->getProperty('setting');
             $prop->setAccessible(true);
-            $settings = $prop->getValue($notifService) ?? (object) [];
+            $settingsRaw = $prop->getValue($notifService);
+            $settings = $settingsRaw instanceof \stdClass || $settingsRaw instanceof AttendanceSettingModel ? $settingsRaw : (object) [];
             foreach ([
                 'wa_gateway_mode', 'wa_base_url', 'wa_api_key',
                 'wa_session_name', 'wa_target_number',
                 'wa_gateway_url', 'wa_token',
             ] as $k) {
                 $v = $this->request->input($k);
-                if ($v !== null && trim((string) $v) !== '') {
-                    $settings->$k = trim((string) $v);
+                if ($v !== null && trim(static::strVal($v)) !== '') {
+                    $settings->$k = trim(static::strVal($v));
                 }
             }
             $prop->setValue($notifService, $settings);
@@ -180,8 +182,8 @@ class NotifikasiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $userId = (int) ($this->request->input('user_id') ?? 0);
-        $verify = (int) ($this->request->input('verify') ?? 1) === 1;
+        $userId = static::intVal($this->request->input('user_id') ?? 0);
+        $verify = static::intVal($this->request->input('verify') ?? 1) === 1;
 
         if ($userId <= 0) {
             return $this->respond(false, 'User tidak valid.');
@@ -377,7 +379,7 @@ class NotifikasiController extends BaseController
             $notifSvc = new NotificationService;
             $wh = $notifSvc->getWebhookInfo();
             $absenSet = (new AttendanceSettingModel)->first();
-            $botToken = trim((string) ($absenSet->telegram_bot_token ?? ''));
+            $botToken = trim(static::strVal($absenSet->telegram_bot_token ?? ''));
             if ($botToken !== '') {
                 $secret = TelegramBotController::webhookSecret($botToken);
                 $whExpected = rtrim(url('/'), '/').'/api/telegram/webhook?secret='.$secret;
@@ -410,7 +412,7 @@ class NotifikasiController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $userId = (int) ($this->request->input('user_id') ?? 0);
+        $userId = static::intVal($this->request->input('user_id') ?? 0);
         if ($userId <= 0) {
             return $this->respond(false, 'User tidak valid');
         }
@@ -425,7 +427,7 @@ class NotifikasiController extends BaseController
                 return $this->respond(true, 'Tidak ada tautan Telegram pada akun ini.');
             }
 
-            $chatId = (string) $row->telegram_chat_id;
+            $chatId = static::strVal($row->telegram_chat_id);
             $model->unbindByChatId($chatId);
 
             $this->auditTautanNotifikasi('melepas', $userId, $chatId);
@@ -446,7 +448,7 @@ class NotifikasiController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $userId = (int) ($this->request->input('user_id') ?? 0);
+        $userId = static::intVal($this->request->input('user_id') ?? 0);
         if ($userId <= 0) {
             return $this->respond(false, 'User tidak valid');
         }
@@ -540,7 +542,7 @@ class NotifikasiController extends BaseController
                 // bukan keberadaan key: isset() selalu true untuk key yang
                 // ada, jadi memakai isset() di sini membuat semua channel
                 // nyala dan admin tidak pernah bisa mematikan satu pun.
-                $clean[$jenis][$ch] = (int) ($channels[$ch] ?? 0) === 1 ? 1 : 0;
+                $clean[$jenis][$ch] = static::intVal($channels[$ch] ?? 0) === 1 ? 1 : 0;
             }
         }
 

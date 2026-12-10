@@ -137,7 +137,7 @@ class SuratController extends BaseController
             // slot-nya masih terisi dan surat baru tidak akan terbit.
             $sudahPunya = [];
             foreach ($letters as $l) {
-                $sudahPunya[(int) $l->id_guru] = true;
+                $sudahPunya[static::intVal($l->id_guru)] = true;
             }
 
             $absenSetting = (new AttendanceSettingModel)->first();
@@ -147,7 +147,7 @@ class SuratController extends BaseController
 
             $kandidat = [];
             foreach ($guruList as $g) {
-                $idGuru = (int) ($g->id_guru ?? 0);
+                $idGuru = static::intVal($g->id_guru ?? 0);
                 if ($idGuru <= 0 || isset($sudahPunya[$idGuru])) {
                     continue;
                 }
@@ -159,7 +159,7 @@ class SuratController extends BaseController
                 }
 
                 $alpha = $penaltySvc->calculateTeacherMonthlyAlpha(
-                    (int) $g->id,
+                    static::intVal($g->id),
                     $bulan,
                     $tahun,
                     $absenSetting
@@ -172,8 +172,8 @@ class SuratController extends BaseController
 
                 $kandidat[] = [
                     'id_guru' => $idGuru,
-                    'nama_guru' => (string) ($g->nama_guru ?? '-'),
-                    'nip' => (string) ($g->nip ?? ''),
+                    'nama_guru' => static::strVal($g->nama_guru ?? '-'),
+                    'nip' => static::strVal($g->nip ?? ''),
                     'alpha' => $alpha,
                     'level' => $level,
                 ];
@@ -253,27 +253,27 @@ class SuratController extends BaseController
         }
 
         // 2. Gunakan snapshot jumlah_alpha dari database agar isi arsip tetap (immutable)
-        $jumlahAlpha = (int) ($letter->jumlah_alpha ?? 0);
+        $jumlahAlpha = static::intVal($letter->jumlah_alpha ?? 0);
         if ($jumlahAlpha <= 0) {
             $calcAlpha = $this->alphaForLetterPeriod(
-                (int) ($letter->id_user ?? 0),
+                static::intVal($letter->id_user ?? 0),
                 (int) ($letter->bulan ?? date('n')),
                 (int) ($letter->tahun ?? date('Y')),
                 $setting
             );
-            $jumlahAlpha = max((int) ($letter->level ?? 0), $calcAlpha);
+            $jumlahAlpha = max(static::intVal($letter->level ?? 0), $calcAlpha);
         }
 
         // Guru Data
         $guru = $letter; // Already joined
 
         // Text
-        $teguranText = SuratTeguranLevel::label((int) ($letter->level ?? 0));
+        $teguranText = SuratTeguranLevel::label(static::intVal($letter->level ?? 0));
 
         // Rincian tanggal alpha (sumber tunggal yang sama dengan angka
         // snapshot di atas) untuk kalimat "tanggal 1, 3 dan 4 ..." di PDF.
         $alphaDates = [];
-        $userIdSurat = (int) ($letter->id_user ?? 0);
+        $userIdSurat = static::intVal($letter->id_user ?? 0);
         if ($userIdSurat > 0) {
             try {
                 $alphaDates = (new AttendancePenaltyService)->teacherMonthlyAlphaDates(
@@ -293,12 +293,12 @@ class SuratController extends BaseController
 
         // Nomor Surat (format dapat dikonfigurasi di /settings)
         $nomorSurat = SuratNomor::build(
-            (int) ($letter->nomor_urut ?? 0),
+            static::intVal($letter->nomor_urut ?? 0),
             (int) ($letter->bulan ?? date('n')),
             (int) ($letter->tahun ?? date('Y')),
             $setting,
-            (int) ($letter->level ?? 0),
-            $letter->created_at ? date('d-m-Y', strtotime($letter->created_at)) : null
+            static::intVal($letter->level ?? 0),
+            $letter->created_at ? date('d-m-Y', (strtotime(static::strVal($letter->created_at)) ?: time())) : null
         );
 
         $viewData = [
@@ -315,22 +315,22 @@ class SuratController extends BaseController
             'periode_bulan' => (int) ($letter->bulan ?? date('n')),
             'periode_tahun' => (int) ($letter->tahun ?? date('Y')),
             // Tanggal surat = tanggal terbit arsip, bukan tanggal cetak.
-            'tanggal_terbit' => ! empty($letter->created_at) ? (string) $letter->created_at : null,
+            'tanggal_terbit' => ! empty($letter->created_at) ? static::strVal($letter->created_at) : null,
             // Daftar tanggal alpha periode surat untuk rincian di badan surat.
             'alpha_dates' => $alphaDates,
         ];
 
         // QR TTE pengganti tanda tangan basah Kepsek
         $tteKode = TteQr::verificationCode(
-            $nomorSurat, (int) $letter->id_guru, (int) $letter->level, (int) $letter->bulan, (int) $letter->tahun
+            $nomorSurat, static::intVal($letter->id_guru), static::intVal($letter->level), static::intVal($letter->bulan), static::intVal($letter->tahun)
         );
         $viewData['tte_kode'] = $tteKode;
         $viewData['tte_qr'] = TteQr::dataUri(
             TteQr::payload(
-                $nomorSurat, (string) ($guru->nama_guru ?? '-'), (string) ($guru->nip ?? '-'),
-                $teguranText, (int) $jumlahAlpha, $tteKode,
-                (string) ($setting->kepsek ?? ''), (string) ($setting->nip ?? ''),
-                (string) ($setting->sekolah ?? '')
+                $nomorSurat, static::strVal($guru->nama_guru ?? '-'), static::strVal($guru->nip ?? '-'),
+                $teguranText, static::intVal($jumlahAlpha), $tteKode,
+                static::strVal($setting->kepsek ?? ''), static::strVal($setting->nip ?? ''),
+                static::strVal($setting->sekolah ?? '')
             )
         );
 
@@ -451,7 +451,7 @@ class SuratController extends BaseController
                         ->get();
                     $idGuruTeguran = [];
                     foreach ($teguran as $t) {
-                        $idGuruTeguran[] = (int) ($t->id_guru ?? 0);
+                        $idGuruTeguran[] = static::intVal($t->id_guru ?? 0);
                     }
                     if (! empty($idGuruTeguran)) {
                         $idKelasTeguran = $db->table('master_kelas')
@@ -459,7 +459,7 @@ class SuratController extends BaseController
                             ->whereIn('guru_id', $idGuruTeguran)
                             ->get()->all();
                         $idKelasList = array_values(
-                            array_unique(array_map(fn ($r) => (int) ($r->id_kelas ?? 0), $idKelasTeguran))
+                            array_unique(array_map(fn ($r) => static::intVal($r->id_kelas ?? 0), $idKelasTeguran))
                         );
                         if (! empty($idKelasList)) {
                             $siswaTeguran = $db->table('kelas_siswa')
@@ -467,7 +467,7 @@ class SuratController extends BaseController
                                 ->whereIn('id_kelas', $idKelasList)
                                 ->get();
                             foreach ($siswaTeguran as $s) {
-                                $teguranSiswa[(int) ($s->id_siswa ?? 0)] = true;
+                                $teguranSiswa[static::intVal($s->id_siswa ?? 0)] = true;
                             }
                         }
                     }
@@ -492,14 +492,14 @@ class SuratController extends BaseController
                     if (($l->status ?? 'aktif') !== 'aktif') {
                         continue;
                     }
-                    $sudahPunya[(int) $l->id_siswa] = true;
+                    $sudahPunya[static::intVal($l->id_siswa)] = true;
                 }
 
                 foreach ($rekap as $idSiswa => $r) {
                     if (isset($sudahPunya[$idSiswa])) {
                         continue;
                     }
-                    if ((int) $r['alpha'] < SuratPanggilanService::AMBANG[0]) {
+                    if (static::intVal($r['alpha']) < SuratPanggilanService::AMBANG[0]) {
                         continue;
                     }
                     $siswa = $db->table('master_siswa')
@@ -513,9 +513,9 @@ class SuratController extends BaseController
                         'id_siswa' => $idSiswa,
                         'nama' => $siswa->nama,
                         'nis' => $siswa->nis,
-                        'alpha' => (int) $r['alpha'],
-                        'terlambat' => (int) $r['terlambat'],
-                        'level' => SuratPanggilanService::levelTercapai((int) $r['alpha']),
+                        'alpha' => static::intVal($r['alpha']),
+                        'terlambat' => static::intVal($r['terlambat']),
+                        'level' => SuratPanggilanService::levelTercapai(static::intVal($r['alpha'])),
                     ];
                 }
 
@@ -539,7 +539,7 @@ class SuratController extends BaseController
             // penanda drift: snapshot surat yang beda dari angka ini
             // berarti perlu Hitung Ulang.
             'alpha_live' => array_map(
-                static fn ($r) => ['alpha' => (int) $r['alpha'], 'terlambat' => (int) $r['terlambat']],
+                static fn ($r) => ['alpha' => static::intVal($r['alpha']), 'terlambat' => static::intVal($r['terlambat'])],
                 $rekap
             ),
             'bulan' => $bulan,
@@ -566,8 +566,8 @@ class SuratController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $bulan = (int) ($this->request->input('bulan') ?: date('n'));
-        $tahun = (int) ($this->request->input('tahun') ?: date('Y'));
+        $bulan = static::intVal($this->request->input('bulan') ?: date('n'));
+        $tahun = static::intVal($this->request->input('tahun') ?: date('Y'));
 
         if ($bulan < 1 || $bulan > 12) {
             return $this->respond(false, 'Bulan tidak valid.', null, null, 422);
@@ -600,15 +600,15 @@ class SuratController extends BaseController
             );
 
             $notification = new NotificationService;
-            $terkirim = $notification->notifySuratPanggilan($daftar, (string) $bulan, (string) $tahun);
+            $terkirim = $notification->notifySuratPanggilan($daftar, static::strVal($bulan), static::strVal($tahun));
 
             return $this->respond(
                 true,
                 'Notifikasi terkirim ke '.$terkirim.' wali kelas.',
                 [
-                    'diterbitkan' => (int) $hasil['diterbitkan'],
-                    'terkirim' => (int) $terkirim,
-                    'gagal' => (int) $hasil['gagal'],
+                    'diterbitkan' => static::intVal($hasil['diterbitkan']),
+                    'terkirim' => static::intVal($terkirim),
+                    'gagal' => static::intVal($hasil['gagal']),
                 ]
             );
         } catch (\Throwable $e) {
@@ -634,11 +634,11 @@ class SuratController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $idSiswa = (int) ($this->request->input('id_siswa') ?? 0);
-        $bulan = (int) ($this->request->input('bulan') ?: date('n'));
-        $tahun = (int) ($this->request->input('tahun') ?: date('Y'));
-        $level = (int) ($this->request->input('level') ?? 0);
-        $ket = trim((string) ($this->request->input('keterangan') ?? ''));
+        $idSiswa = static::intVal($this->request->input('id_siswa') ?? 0);
+        $bulan = static::intVal($this->request->input('bulan') ?: date('n'));
+        $tahun = static::intVal($this->request->input('tahun') ?: date('Y'));
+        $level = static::intVal($this->request->input('level') ?? 0);
+        $ket = trim(static::strVal($this->request->input('keterangan') ?? ''));
 
         if ($idSiswa <= 0) {
             return $this->respond(false, 'Pilih siswa terlebih dahulu.');
@@ -691,9 +691,9 @@ class SuratController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $idGuru = (int) ($this->request->input('id_guru') ?? 0);
-        $bulan = (int) ($this->request->input('bulan') ?: date('n'));
-        $tahun = (int) ($this->request->input('tahun') ?: date('Y'));
+        $idGuru = static::intVal($this->request->input('id_guru') ?? 0);
+        $bulan = static::intVal($this->request->input('bulan') ?: date('n'));
+        $tahun = static::intVal($this->request->input('tahun') ?: date('Y'));
 
         if ($idGuru <= 0) {
             return $this->respond(false, 'Pilih guru terlebih dahulu.');
@@ -715,7 +715,7 @@ class SuratController extends BaseController
             return $this->respond(false, 'Data guru tidak ditemukan.', null, null, 404);
         }
 
-        $userId = (int) ($guru->id_user ?? 0);
+        $userId = static::intVal($guru->id_user ?? 0);
         if ($userId <= 0) {
             return $this->respond(false, 'Guru ini belum terhubung ke akun presensi, alpha tidak bisa dihitung.');
         }
@@ -724,9 +724,9 @@ class SuratController extends BaseController
             ->calculateTeacherMonthlyAlpha($userId, $bulan, $tahun, $absenSetting);
 
         $svc = new SuratTeguranService;
-        $svc->sinkronkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+        $svc->sinkronkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
 
-        $terbit = $svc->terbitkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
+        $terbit = $svc->terbitkan($idGuru, $alpha, static::strVal($bulan), static::strVal($tahun));
 
         if ($terbit === null) {
             return $this->respond(
@@ -743,8 +743,8 @@ class SuratController extends BaseController
         // jalur manual selama ini diam sehingga surat terbit tanpa kabar ke
         // guru. Kegagalan kirim tak membatalkan surat yang sudah terbit.
         $hasil = $this->kirimNotifikasiTeguran(
-            (string) ($guru->nama_guru ?? ''),
-            (int) $terbit['level'],
+            static::strVal($guru->nama_guru ?? ''),
+            static::intVal($terbit['level']),
             $bulan,
             $tahun,
             $userId
@@ -773,13 +773,13 @@ class SuratController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID surat tidak valid.');
         }
 
         $db = DB::connection();
-        $alasan = trim((string) ($this->request->input('alasan') ?? ''));
+        $alasan = trim(static::strVal($this->request->input('alasan') ?? ''));
         $letter = $db->table('absensi_surat_teguran')->where('id', $id)->first();
 
         if (! $letter) {
@@ -824,7 +824,7 @@ class SuratController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID surat tidak valid.');
         }
@@ -844,7 +844,7 @@ class SuratController extends BaseController
             return $this->respond(false, 'Surat sudah dibatalkan, PDF tidak dikirim.', null, null, 422);
         }
 
-        $userId = (int) ($letter->id_user ?? 0);
+        $userId = static::intVal($letter->id_user ?? 0);
         if ($userId <= 0) {
             return $this->respond(false, 'Guru belum terhubung ke akun presensi, tujuan personal tidak diketahui.', null, null, 422);
         }
@@ -866,8 +866,8 @@ class SuratController extends BaseController
             if (! is_dir($tmpDir)) {
                 mkdir($tmpDir, 0755, true);
             }
-            $namaFile = 'Surat_Teguran_'.(int) ($letter->level ?? 0).'_Hari_'
-                .preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($letter->nama_guru ?? 'Guru')).'.pdf';
+            $namaFile = 'Surat_Teguran_'.static::intVal($letter->level ?? 0).'_Hari_'
+                .preg_replace('/[^A-Za-z0-9_-]+/', '_', static::strVal($letter->nama_guru ?? 'Guru')).'.pdf';
             $tmpFile = $tmpDir.'teguran_'.$id.'_'.date('YmdHis').'.pdf';
             file_put_contents($tmpFile, $dompdf->output());
         } catch (\Throwable $e) {
@@ -877,7 +877,7 @@ class SuratController extends BaseController
         }
 
         try {
-            $caption = 'Surat Teguran '.SuratTeguranLevel::label((int) ($letter->level ?? 0))
+            $caption = 'Surat Teguran '.SuratTeguranLevel::label(static::intVal($letter->level ?? 0))
                 .' — '.($letter->nama_guru ?? '');
             $notif = new NotificationService;
             $hasil = $notif->kirimDokumenPersonal(
@@ -921,12 +921,12 @@ class SuratController extends BaseController
     {
         try {
             $notif = new NotificationService;
-            $notif->notifyWarningLetter($namaGuru, $level, (string) $bulan, (string) $tahun, $userId);
+            $notif->notifyWarningLetter($namaGuru, $level, static::strVal($bulan), static::strVal($tahun), $userId);
             // lastChannel = hasil kaki personal: whatsapp/telegram (DM sampai),
             // grup (DM gagal, sudah diumumkan di grup), preferensi-mati,
             // tidak-terkirim, '' (kanal personal mati — hanya kaki grup jalan).
-            $via = (string) $notif->lastChannel;
-            $err = trim((string) $notif->lastError);
+            $via = static::strVal($notif->lastChannel);
+            $err = trim(static::strVal($notif->lastError));
             if (in_array($via, ['whatsapp', 'telegram'], true)) {
                 return [
                     'ok' => true,
@@ -978,12 +978,12 @@ class SuratController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID surat tidak valid.');
         }
 
-        $alasan = trim((string) ($this->request->input('alasan') ?? ''));
+        $alasan = trim(static::strVal($this->request->input('alasan') ?? ''));
         $ok = SuratPanggilanService::batalkan($id, $alasan);
 
         if (! $ok) {
@@ -1014,8 +1014,8 @@ class SuratController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $bulan = (int) ($this->request->input('bulan') ?: date('n'));
-        $tahun = (int) ($this->request->input('tahun') ?: date('Y'));
+        $bulan = static::intVal($this->request->input('bulan') ?: date('n'));
+        $tahun = static::intVal($this->request->input('tahun') ?: date('Y'));
         if ($bulan < 1 || $bulan > 12) {
             return $this->respond(false, 'Bulan tidak valid.');
         }
@@ -1041,9 +1041,9 @@ class SuratController extends BaseController
 
         return $this->respond(
             true,
-            'Hitung ulang selesai: '.(int) $hasil['dicek'].' surat dicek, '
-                .(int) $hasil['diperbarui'].' diperbarui, '
-                .(int) $hasil['dibatalkan'].' dibatalkan otomatis.',
+            'Hitung ulang selesai: '.static::intVal($hasil['dicek']).' surat dicek, '
+                .static::intVal($hasil['diperbarui']).' diperbarui, '
+                .static::intVal($hasil['dibatalkan']).' dibatalkan otomatis.',
             $hasil
         );
     }
@@ -1064,7 +1064,7 @@ class SuratController extends BaseController
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         $db = DB::connection();
 
         $letter = $db->table(SuratPanggilanService::TABEL.' as p')
@@ -1084,12 +1084,12 @@ class SuratController extends BaseController
         $setting = $this->mergeSettingUntukSurat();
 
         $nomorSurat = SuratNomor::build(
-            (int) ($letter->nomor_urut ?? 0),
+            static::intVal($letter->nomor_urut ?? 0),
             (int) ($letter->bulan ?? date('n')),
             (int) ($letter->tahun ?? date('Y')),
             $setting,
-            (int) ($letter->level ?? 0),
-            $letter->created_at ? date('d-m-Y', strtotime($letter->created_at)) : null
+            static::intVal($letter->level ?? 0),
+            $letter->created_at ? date('d-m-Y', (strtotime(static::strVal($letter->created_at)) ?: time())) : null
         );
 
         $level = (int) ($letter->level ?? 3);
@@ -1097,23 +1097,23 @@ class SuratController extends BaseController
 
         // Penerima: pakai snapshot saat surat terbit; fallback ke data
         // sekarang hanya bila surat dibuat manual tanpa snapshot.
-        $penerima = trim((string) ($letter->penerima ?? ''));
+        $penerima = trim(static::strVal($letter->penerima ?? ''));
         if ($penerima === '') {
-            $snap = SuratPanggilanService::snapshotPenerima((int) $letter->id_siswa);
-            $penerima = (string) ($snap['penerima'] ?? '');
+            $snap = SuratPanggilanService::snapshotPenerima(static::intVal($letter->id_siswa));
+            $penerima = static::strVal($snap['penerima'] ?? '');
         }
-        $nohp = trim((string) ($letter->nohp_penerima ?? ''));
+        $nohp = trim(static::strVal($letter->nohp_penerima ?? ''));
         if ($nohp === '') {
-            $snap = SuratPanggilanService::snapshotPenerima((int) $letter->id_siswa);
-            $nohp = (string) ($snap['nohp_penerima'] ?? '');
+            $snap = SuratPanggilanService::snapshotPenerima(static::intVal($letter->id_siswa));
+            $nohp = static::strVal($snap['nohp_penerima'] ?? '');
         }
 
         $viewData = [
             'setting' => $setting,
             'letter' => $letter,
             'siswa' => $letter,
-            'jumlah_alpha' => (int) ($letter->jumlah_alpha ?? 0),
-            'jumlah_terlambat' => (int) ($letter->jumlah_terlambat ?? 0),
+            'jumlah_alpha' => static::intVal($letter->jumlah_alpha ?? 0),
+            'jumlah_terlambat' => static::intVal($letter->jumlah_terlambat ?? 0),
             'label_tingkat' => $labelTingkat,
             'penerima' => $penerima,
             'nohp_penerima' => $nohp,
@@ -1128,22 +1128,22 @@ class SuratController extends BaseController
         // diverifikasi tanpa harus menghubungi sekolah.
         $viewData['tte_kode'] = TteQr::verificationCode(
             $nomorSurat,
-            (int) $letter->id_siswa,
+            static::intVal($letter->id_siswa),
             $level,
-            (int) $letter->bulan,
-            (int) $letter->tahun
+            static::intVal($letter->bulan),
+            static::intVal($letter->tahun)
         );
         $viewData['tte_qr'] = TteQr::dataUri(
             TteQr::payload(
                 $nomorSurat,
-                (string) ($letter->nama ?? '-'),
-                (string) ($letter->nis ?? '-'),
+                static::strVal($letter->nama ?? '-'),
+                static::strVal($letter->nis ?? '-'),
                 $labelTingkat,
-                (int) ($letter->jumlah_alpha ?? 0),
+                static::intVal($letter->jumlah_alpha ?? 0),
                 $viewData['tte_kode'],
-                (string) ($setting->kepsek ?? ''),
-                (string) ($setting->nip ?? ''),
-                (string) ($setting->sekolah ?? '')
+                static::strVal($setting->kepsek ?? ''),
+                static::strVal($setting->nip ?? ''),
+                static::strVal($setting->sekolah ?? '')
             )
         );
 
@@ -1156,7 +1156,7 @@ class SuratController extends BaseController
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
-        $namaFile = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($letter->nama ?? 'Siswa'));
+        $namaFile = preg_replace('/[^A-Za-z0-9_-]+/', '_', static::strVal($letter->nama ?? 'Siswa'));
 
         return $this->response
             ->header('Content-Type', 'application/pdf')

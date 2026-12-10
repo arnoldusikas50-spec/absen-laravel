@@ -49,7 +49,7 @@ class KartuGuruController extends BaseController
         $idGuru = (int) ($this->request->query('id_guru') ?? 0);
         if (! $isStaffPenuh) {
             // Guru hanya boleh melihat/mencetak kartunya sendiri.
-            $idGuru = $this->currentGuruId((int) $user->id);
+            $idGuru = $this->currentGuruId(static::intVal($user->id));
             if ($idGuru <= 0) {
                 return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
             }
@@ -112,7 +112,7 @@ class KartuGuruController extends BaseController
             $g->qr_value = self::nomorKartuGuru($g);
             $g->foto_url = self::resolveFotoUrl($g->foto, $g->nama_guru);
             $g->jabatan = ! empty($g->tgs_tambahan) ? $g->tgs_tambahan : (! empty($g->jenis_ptk) ? $g->jenis_ptk : 'Guru / Tenaga Pendidik');
-            $g->level_jabatan = $levelMap[(int) ($g->id_guru ?? 0)] ?? '';
+            $g->level_jabatan = $levelMap[static::intVal($g->id_guru ?? 0)] ?? '';
             $g->kartu_kategori = self::kategoriKartu($g);
         }
 
@@ -171,7 +171,7 @@ class KartuGuruController extends BaseController
         $isStaffPenuh = $this->isAdmin();
         $idGuru = (int) ($this->request->query('id_guru') ?? 0);
         if (! $isStaffPenuh) {
-            $idGuru = $this->currentGuruId((int) $user->id);
+            $idGuru = $this->currentGuruId(static::intVal($user->id));
             if ($idGuru <= 0) {
                 return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
             }
@@ -213,7 +213,7 @@ class KartuGuruController extends BaseController
             $g->qr_value = self::nomorKartuGuru($g);
             $g->foto_url = self::resolveFotoUrl($g->foto, $g->nama_guru);
             $g->jabatan = ! empty($g->tgs_tambahan) ? $g->tgs_tambahan : (! empty($g->jenis_ptk) ? $g->jenis_ptk : 'Guru / Tenaga Pendidik');
-            $g->level_jabatan = $levelMap[(int) ($g->id_guru ?? 0)] ?? '';
+            $g->level_jabatan = $levelMap[static::intVal($g->id_guru ?? 0)] ?? '';
             $g->kartu_kategori = self::kategoriKartu($g);
         }
 
@@ -278,7 +278,7 @@ class KartuGuruController extends BaseController
 
             $map = [];
             foreach ($rows as $row) {
-                $map[(int) $row->id_guru] = (string) ($row->level ?? '');
+                $map[static::intVal($row->id_guru)] = static::strVal($row->level ?? '');
             }
 
             return $map;
@@ -292,10 +292,10 @@ class KartuGuruController extends BaseController
      */
     private static function kategoriKartu(object $g): string
     {
-        $level = strtolower(trim((string) ($g->level_jabatan ?? '')));
-        $jenis = strtolower(trim((string) ($g->jenis_ptk ?? '')));
-        $status = strtolower(trim((string) ($g->status_pegawai ?? '')));
-        $tugas = strtolower(trim((string) ($g->tgs_tambahan ?? '')));
+        $level = strtolower(trim(static::strVal($g->level_jabatan ?? '')));
+        $jenis = strtolower(trim(static::strVal($g->jenis_ptk ?? '')));
+        $status = strtolower(trim(static::strVal($g->status_pegawai ?? '')));
+        $tugas = strtolower(trim(static::strVal($g->tgs_tambahan ?? '')));
 
         $kataPegawai = [
             'pegawai', 'tendik', 'tata usaha', 'administrasi', 'perpustakaan',
@@ -347,8 +347,8 @@ class KartuGuruController extends BaseController
         try {
             $row = DB::connection()->table('master_guru')
                 ->select('id_guru')->where('id_user', $userId)->first();
-            if ($row && (int) ($row->id_guru ?? 0) > 0) {
-                return (int) $row->id_guru;
+            if ($row && static::intVal($row->id_guru ?? 0) > 0) {
+                return static::intVal($row->id_guru);
             }
         } catch (\Throwable $e) {
         }
@@ -367,21 +367,21 @@ class KartuGuruController extends BaseController
      */
     public static function nomorKartuGuru(object $row): string
     {
-        $rfid = trim((string) ($row->nomor_rfid ?? ''));
+        $rfid = trim(static::strVal($row->nomor_rfid ?? ''));
         if ($rfid !== '') {
             return $rfid;
         }
         if (! empty($row->nip)) {
-            return trim((string) $row->nip);
+            return trim(static::strVal($row->nip));
         }
         if (! empty($row->kode_guru)) {
-            return trim((string) $row->kode_guru);
+            return trim(static::strVal($row->kode_guru));
         }
         if (! empty($row->username)) {
-            return trim((string) $row->username);
+            return trim(static::strVal($row->username));
         }
 
-        return (string) ($row->id_guru ?? '');
+        return static::strVal($row->id_guru ?? '');
     }
 
     /**

@@ -61,7 +61,7 @@ class QrPresensiController extends BaseController
                     ->groupBy('qr_id')
                     ->get();
                 foreach ($rows as $r) {
-                    $pesertaCounts[(int) $r->qr_id] = (int) $r->total;
+                    $pesertaCounts[static::intVal($r->qr_id)] = static::intVal($r->total);
                 }
             } catch (\Throwable $e) {
                 Log::error('[qrList] count peserta: '.$e->getMessage());
@@ -94,7 +94,7 @@ class QrPresensiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($this->request->input('id') ?? 0);
+        $id = static::intVal($this->request->input('id') ?? 0);
         if ($id <= 0) {
             return $this->respond(false, 'ID event tidak valid');
         }
@@ -131,13 +131,13 @@ class QrPresensiController extends BaseController
         $db = DB::connection();
         $this->patchAbsensiQrTable();
 
-        $namaAcara = trim((string) ($this->request->input('nama_acara') ?? ''));
-        $tanggal = trim((string) ($this->request->input('tanggal') ?: date('Y-m-d')));
-        $jamMulai = trim((string) ($this->request->input('jam_mulai') ?: '07:00'));
-        $jamSelesai = trim((string) ($this->request->input('jam_selesai') ?: '16:00'));
-        $lokasi = mb_substr(trim((string) ($this->request->input('lokasi') ?? '')), 0, 255);
+        $namaAcara = trim(static::strVal($this->request->input('nama_acara') ?? ''));
+        $tanggal = trim(static::strVal($this->request->input('tanggal')) ?: date('Y-m-d'));
+        $jamMulai = trim(static::strVal($this->request->input('jam_mulai')) ?: '07:00');
+        $jamSelesai = trim(static::strVal($this->request->input('jam_selesai')) ?: '16:00');
+        $lokasi = mb_substr(trim(static::strVal($this->request->input('lokasi') ?? '')), 0, 255);
 
-        if (mb_strlen($namaAcara) < 3 || mb_strlen($namaAcara) > 255) {
+        if (mb_strlen(static::strVal($namaAcara)) < 3 || mb_strlen(static::strVal($namaAcara)) > 255) {
             return $this->respond(false, 'Nama acara 3–255 karakter');
         }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
@@ -154,7 +154,7 @@ class QrPresensiController extends BaseController
         // Mode rotating (default): token 6 digit berganti tiap interval — QR wajib
         // tampil di layar & di-refresh. Mode static: token tetap untuk QR cetak/poster.
         $mode = $this->request->input('mode') === 'static' ? 'static' : 'rotating';
-        $interval = (int) ($this->request->input('interval_detik') ?: 60);
+        $interval = static::intVal($this->request->input('interval_detik') ?: 60);
         $interval = QrToken::normalizeInterval($interval);
 
         if ($mode === 'rotating') {
@@ -206,7 +206,7 @@ class QrPresensiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $id = (int) ($this->request->input('id') ?? 0);
+        $id = static::intVal($this->request->input('id') ?? 0);
         $active = $this->request->input('active') ? 1 : 0;
 
         if ($id <= 0) {
@@ -251,13 +251,13 @@ class QrPresensiController extends BaseController
         $interval = QrToken::normalizeInterval((int) ($event->interval_detik ?? 60));
 
         return $this->respond(true, 'Token kini', [
-            'id' => (int) $event->id,
+            'id' => static::intVal($event->id),
             'token' => $token,
             'url' => url('qr/'.$token),
             'mode' => $mode,
             'refresh_ms' => $mode === 'rotating' ? $interval * 1000 : 0,
             'expires_in' => $mode === 'rotating' ? QrToken::secondsRemaining($interval) : null,
-            'active' => (int) $event->active,
+            'active' => static::intVal($event->active),
         ]);
     }
 
@@ -288,11 +288,11 @@ class QrPresensiController extends BaseController
         $pesertaIds = [];
         $scanPulang = 0;
         foreach ($logs as $log) {
-            $jenis = (string) ($log->jenis ?? 'masuk');
+            $jenis = static::strVal($log->jenis ?? 'masuk');
             if ($jenis === 'pulang') {
                 $scanPulang++;
             } else {
-                $pesertaIds[(int) $log->user_id] = true;
+                $pesertaIds[static::intVal($log->user_id)] = true;
             }
         }
 
@@ -427,7 +427,7 @@ class QrPresensiController extends BaseController
                 if ((int) ($row->Non_unique ?? 1) !== 0) {
                     continue;
                 }
-                $indexes[$row->Key_name][(int) $row->Seq_in_index] = $row->Column_name;
+                $indexes[$row->Key_name][static::intVal($row->Seq_in_index)] = $row->Column_name;
             }
             foreach ($indexes as $name => $cols) {
                 ksort($cols);

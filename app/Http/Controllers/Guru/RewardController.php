@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\Schema;
 
 class RewardController extends BaseController
 {
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -91,8 +89,8 @@ class RewardController extends BaseController
             return $this->respond(false, 'Khusus guru', null, null, 403);
         }
 
-        $rewardId = (int) $this->request->input('reward_id');
-        $autoApply = (int) ($this->request->input('auto_apply') ?? 0);
+        $rewardId = static::intVal($this->request->input('reward_id'));
+        $autoApply = static::intVal($this->request->input('auto_apply') ?? 0);
 
         $reward = (new RewardModel)->find($rewardId);
         if (! $reward || ! $reward->is_active) {
@@ -108,7 +106,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Poin tidak mencukupi');
         }
 
-        $nominal = (float) $reward->nominal;
+        $nominal = static::floatVal($reward->nominal);
         if ($nominal <= 0) {
             $nominal = $this->parseNominal($reward->nama, $reward->deskripsi);
         }
@@ -167,7 +165,7 @@ class RewardController extends BaseController
 
                 // Insert into absensi_pembayaran_denda — distempel ke bulan
                 // yang berutang, bukan bulan berjalan (lihat helper).
-                $periodeVoucher = $this->periodePembayaranVoucher((int) $user->id, $nominal, (int) date('Y'));
+                $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
 
                 $tercatatBayar = $this->db->table('absensi_pembayaran_denda')->insert([
                     'user_id' => $user->id,
@@ -234,13 +232,13 @@ class RewardController extends BaseController
             return $this->respond(false, 'Khusus guru', null, null, 403);
         }
 
-        $rewardId = (int) $this->request->input('reward_id');
+        $rewardId = static::intVal($this->request->input('reward_id'));
         $reward = (new RewardModel)->find($rewardId);
         if (! $reward || ! $reward->is_active) {
             return $this->respond(false, 'Reward tidak tersedia');
         }
 
-        $nominal = (float) $reward->nominal;
+        $nominal = static::floatVal($reward->nominal);
         if ($nominal <= 0) {
             $nominal = $this->parseNominal($reward->nama, $reward->deskripsi);
         }
@@ -304,7 +302,7 @@ class RewardController extends BaseController
 
             // Insert into absensi_pembayaran_denda — bulan yang berutang,
             // bukan bulan berjalan.
-            $periodeVoucher = $this->periodePembayaranVoucher((int) $user->id, $nominal, (int) date('Y'));
+            $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
 
             $tercatatBayar = $this->db->table('absensi_pembayaran_denda')->insert([
                 'user_id' => $user->id,
@@ -358,13 +356,13 @@ class RewardController extends BaseController
             return $this->respond(false, 'Khusus guru', null, null, 403);
         }
 
-        $redemptionId = (int) $this->request->input('redemption_id');
+        $redemptionId = static::intVal($this->request->input('redemption_id'));
         $redemptionModel = new RewardRedemptionModel;
         $redemption = $redemptionModel->find($redemptionId);
         if (! $redemption) {
             return $this->respond(false, 'Redemption tidak ditemukan');
         }
-        if ((int) $redemption->user_id !== (int) $user->id) {
+        if (static::intVal($redemption->user_id) !== static::intVal($user->id)) {
             return $this->respond(false, 'Bukan milik Anda');
         }
         if ($redemption->status !== 'APPROVED') {
@@ -376,7 +374,7 @@ class RewardController extends BaseController
             return $this->respond(false, 'Reward tidak ditemukan');
         }
 
-        $nominal = (float) $reward->nominal;
+        $nominal = static::floatVal($reward->nominal);
         if ($nominal <= 0) {
             $nominal = $this->parseNominal($reward->nama, $reward->deskripsi);
         }
@@ -410,7 +408,7 @@ class RewardController extends BaseController
             // Create pembayaran_denda record (kolom lengkap agar laporan
             // by tanggal_bayar + rekap YTD konsisten, seperti redeem()).
             // Periode = bulan yang berutang, bukan bulan berjalan.
-            $periodeVoucher = $this->periodePembayaranVoucher((int) $user->id, $nominal, (int) date('Y'));
+            $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
             $tercatatBayar = $db->table('absensi_pembayaran_denda')->insert([
                 'user_id' => $user->id,
                 'bulan' => $periodeVoucher['bulan'],
@@ -494,10 +492,10 @@ class RewardController extends BaseController
             return redirect()->to('auth');
         }
 
-        $bulan = $bulan ? str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) : date('m');
+        $bulan = $bulan ? str_pad(static::strVal($bulan), 2, '0', STR_PAD_LEFT) : date('m');
         $tahun = $tahun ?? date('Y');
-        $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
+        $tglAwal = sprintf('%04d-%02d-01', static::intVal($tahun), static::intVal($bulan));
+        $tglAkhir = date('Y-m-t', (strtotime(static::strVal($tglAwal)) ?: time()));
 
         $poinModel = new PoinHistoryModel;
 
@@ -544,23 +542,23 @@ class RewardController extends BaseController
             $vRow = $this->db->table('absensi_pembayaran_denda')
                 ->selectRaw('SUM(COALESCE(NULLIF(nominal_bayar, 0), total_denda, 0)) as total_denda')
                 ->where('user_id', $user->id)
-                ->where('bulan', (int) $bulan)
-                ->where('tahun', (int) $tahun)
+                ->where('bulan', static::intVal($bulan))
+                ->where('tahun', static::intVal($tahun))
                 ->where('status', '!=', 'batal')
                 ->first();
-            $voucherTotal = (float) ($vRow->total_denda ?? 0);
+            $voucherTotal = static::floatVal($vRow->total_denda ?? 0);
         }
 
         // Previous month comparison
-        $prevBulan = (int) $bulan - 1;
-        $prevTahun = (int) $tahun;
+        $prevBulan = static::intVal($bulan) - 1;
+        $prevTahun = static::intVal($tahun);
         if ($prevBulan < 1) {
             $prevBulan = 12;
             $prevTahun--;
         }
-        $prevBulanStr = str_pad((string) $prevBulan, 2, '0', STR_PAD_LEFT);
+        $prevBulanStr = str_pad(static::strVal($prevBulan), 2, '0', STR_PAD_LEFT);
         $prevTglAwal = "{$prevTahun}-{$prevBulanStr}-01";
-        $prevTglAkhir = date('Y-m-t', (strtotime($prevTglAwal) ?: time()));
+        $prevTglAkhir = date('Y-m-t', (strtotime(static::strVal($prevTglAwal)) ?: time()));
 
         $prevPoin = $this->db->table('poin_history')
             ->selectRaw('SUM(poin) as poin')
@@ -592,20 +590,20 @@ class RewardController extends BaseController
         $userData = $this->db->table('users')->where('id', auth()->id())->first();
 
         return view('members.guru.rekap_bulanan', [
-            'title' => 'Rekap Bulanan - '.($namaBulan[(int) $bulan] ?? $bulan).' '.$tahun,
+            'title' => 'Rekap Bulanan - '.($namaBulan[static::intVal($bulan)] ?? $bulan).' '.$tahun,
             'setting' => $setting,
             'user' => $userData,
             'guru' => $guru,
             'bulan' => $bulan,
             'tahun' => $tahun,
-            'namaBulan' => $namaBulan[(int) $bulan] ?? $bulan,
+            'namaBulan' => $namaBulan[static::intVal($bulan)] ?? $bulan,
             'monthlyScore' => $monthlyScore,
             'poinBreakdown' => $poinBreakdown,
             'attStats' => $attStats,
-            'dendaTotal' => (float) $dendaTotal,
+            'dendaTotal' => static::floatVal($dendaTotal),
             'voucherTotal' => $voucherTotal,
-            'currentPoin' => (float) $currentPoin,
-            'prevPoin' => (float) $prevPoin,
+            'currentPoin' => static::floatVal($currentPoin),
+            'prevPoin' => static::floatVal($prevPoin),
             'prevBulan' => $prevBulanStr,
             'prevTahun' => $prevTahun,
         ]);
@@ -627,7 +625,7 @@ class RewardController extends BaseController
 
             return null;
         }
-        $sisa = (float) ($info['sisa_denda'] ?? 0);
+        $sisa = static::floatVal($info['sisa_denda'] ?? 0);
         if ($sisa <= 0) {
             return 'Tidak ada tunggakan denda tahun ini. Voucher tidak bisa dipakai.';
         }
@@ -668,12 +666,12 @@ class RewardController extends BaseController
             return $fallback;
         }
         foreach ($perBulan as $b) { // sudah terurut tertua → terbaru
-            if ((float) $b['sisa'] >= $nominal) {
-                return ['bulan' => (int) $b['bulan'], 'tahun' => (int) $b['tahun']];
+            if (static::floatVal($b['sisa']) >= $nominal) {
+                return ['bulan' => static::intVal($b['bulan']), 'tahun' => static::intVal($b['tahun'])];
             }
         }
         if ($perBulan !== []) {
-            return ['bulan' => (int) $perBulan[0]['bulan'], 'tahun' => (int) $perBulan[0]['tahun']];
+            return ['bulan' => static::intVal($perBulan[0]['bulan']), 'tahun' => static::intVal($perBulan[0]['tahun'])];
         }
 
         return $fallback;
@@ -683,7 +681,7 @@ class RewardController extends BaseController
     protected function getUserDendaInfo(int $userId, int|string|null $year = null): ?array
     {
         // Hardening: keduanya diinterpolasi literal di query di bawah.
-        $userId = (int) $userId;
+        $userId = static::intVal($userId);
         $year = (int) ($year ?? date('Y'));
         $startDate = $year.'-01-01';
         $endDate = date('Y-m-d');
@@ -696,7 +694,7 @@ class RewardController extends BaseController
                 ->where('tgl', '>=', $startDate)
                 ->where('tgl', '<=', $endDate)
                 ->first();
-            $totalYtd += (float) ($row->total ?? 0);
+            $totalYtd += static::floatVal($row->total ?? 0);
         }
 
         // Alpha yang belum tercatat — estimasi kanonik via service
@@ -709,11 +707,11 @@ class RewardController extends BaseController
         } catch (\Throwable $e) {
         }
 
-        $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
+        $alphaFine = static::intVal($setting->denda_alpha_per_hari ?? 0);
         if ($alphaFine > 0 && Schema::hasTable('absensi_harian')) {
             $penaltySvc = new AttendancePenaltyService;
-            $miss = $penaltySvc->missingAlphaFines((int) $userId, $startDate, $endDate, $setting, false);
-            $totalYtd += (float) $miss['total'];
+            $miss = $penaltySvc->missingAlphaFines(static::intVal($userId), $startDate, $endDate, $setting, false);
+            $totalYtd += static::floatVal($miss['total']);
         }
 
         // Total Paid
@@ -725,7 +723,7 @@ class RewardController extends BaseController
                 ->where('tahun', $year)
                 ->where('status', '!=', 'batal')
                 ->first();
-            $totalDibayar = (float) ($payRow->total ?? 0);
+            $totalDibayar = static::floatVal($payRow->total ?? 0);
         }
 
         // Approved Unclaimed Vouchers — hanya yang BELUM masuk pembayaran
@@ -745,7 +743,7 @@ class RewardController extends BaseController
                 {$excludeLinked}
             ");
             foreach ($rewardRedemptions as $rr) {
-                $potonganReward += (float) $rr->nominal;
+                $potonganReward += static::floatVal($rr->nominal);
             }
         }
 
@@ -759,16 +757,16 @@ class RewardController extends BaseController
         ];
     }
 
-    protected function parseNominal(string $nama, string $deskripsi = ''): float
+    protected function parseNominal(string $nama, ?string $deskripsi = ''): float
     {
-        $text = $nama.' '.$deskripsi;
+        $text = $nama.' '.($deskripsi ?? '');
         if (preg_match('/(\d+)\s*[kK]/', $text, $m)) {
-            return (float) $m[1] * 1000;
+            return static::floatVal($m[1]) * 1000;
         }
         if (preg_match('/(?:Rp|IDR)?\s*([\d\.,]+)/i', $text, $m)) {
             $val = str_replace(['.', ','], '', $m[1]);
-            if (is_numeric($val) && (float) $val >= 1000) {
-                return (float) $val;
+            if (is_numeric($val) && static::floatVal($val) >= 1000) {
+                return static::floatVal($val);
             }
         }
 

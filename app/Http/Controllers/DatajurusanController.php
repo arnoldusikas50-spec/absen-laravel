@@ -64,7 +64,7 @@ class DatajurusanController extends BaseController
         }
         $ids = [];
         foreach (explode(',', $csv) as $part) {
-            $id = (int) trim($part);
+            $id = (int) trim(static::strVal($part));
             if ($id > 0) {
                 $ids[] = $id;
             }
@@ -82,7 +82,7 @@ class DatajurusanController extends BaseController
     {
         $map = [];
         foreach ($this->masterModel->getAllMapel() as $m) {
-            $map[(int) $m->id_mapel] = $m->nama_mapel;
+            $map[static::intVal($m->id_mapel)] = $m->nama_mapel;
         }
 
         return $map;
@@ -104,7 +104,7 @@ class DatajurusanController extends BaseController
             foreach ($peminatanIds as $mid) {
                 $peminatanLabels[] = $mapelNames[$mid] ?? ('Mapel #'.$mid);
             }
-            $locked = isset($j->deletable) && (int) $j->deletable === 0;
+            $locked = isset($j->deletable) && static::intVal($j->deletable) === 0;
             $data[] = [
                 'no' => $i + 1,
                 'id_jurusan' => $j->id_jurusan,
@@ -114,12 +114,12 @@ class DatajurusanController extends BaseController
                 'mapel_count' => count($peminatanLabels),
                 'locked' => $locked,
                 'aksi' => '<div class="inline-flex items-center gap-1.5">
-                                <button type="button" class="btn-edit inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors shadow-xs" data-id="'.(int) $j->id_jurusan.'" title="Edit Jurusan">
+                                <button type="button" class="btn-edit inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors shadow-xs" data-id="'.static::intVal($j->id_jurusan).'" title="Edit Jurusan">
                                     <i class="bi bi-pencil-square text-sm"></i>
                                 </button>'
                     .($locked
                         ? '<span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-slate-300" title="Data bawaan sistem — tidak dapat dihapus"><i class="bi bi-lock-fill text-sm"></i></span>'
-                        : '<button type="button" class="btn-hapus inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors shadow-xs" data-id="'.(int) $j->id_jurusan.'" title="Hapus Jurusan"><i class="bi bi-trash3 text-sm"></i></button>')
+                        : '<button type="button" class="btn-hapus inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors shadow-xs" data-id="'.static::intVal($j->id_jurusan).'" title="Hapus Jurusan"><i class="bi bi-trash3 text-sm"></i></button>')
                     .'</div>',
             ];
         }
@@ -128,7 +128,7 @@ class DatajurusanController extends BaseController
         $draw = $this->request->input('draw') ?? $this->request->query('draw') ?? 1;
 
         return $this->response->json([
-            'draw' => intval($draw),
+            'draw' => static::intVal($draw),
             'recordsTotal' => count($jurusans),
             'recordsFiltered' => count($jurusans),
             'data' => $data,
@@ -138,23 +138,23 @@ class DatajurusanController extends BaseController
     /**
      * Validasi + normalisasi payload jurusan. Return [data|pesan error].
      *
-     * @return array{0: array<string, mixed>|null, 1: string|null}
+     * @return array{0: array<string, mixed>, 1: null}|array{0: null, 1: string}
      */
     private function validateJurusanPayload(?int $ignoreId = null): array
     {
-        $nama = trim((string) ($this->request->input('nama_jurusan') ?? ''));
-        $kode = trim((string) ($this->request->input('kode_jurusan') ?? ''));
+        $nama = trim(static::strVal($this->request->input('nama_jurusan') ?? ''));
+        $kode = trim(static::strVal($this->request->input('kode_jurusan') ?? ''));
 
-        if (mb_strlen($nama) < 3) {
+        if (mb_strlen(static::strVal($nama)) < 3) {
             return [null, 'Nama jurusan minimal 3 karakter'];
         }
         // master_jurusan.nama_jurusan adalah varchar(30). Dulu nilai yang lebih
         // panjang dipotong diam-diam; admin mengira menyimpan "Informatika (Rekayasa
         // Perangkat Lunak)" padahal yang tersimpan potongan 30 karakter.
-        if (mb_strlen($nama) > 30) {
-            return [null, 'Nama jurusan terlalu panjang ('.mb_strlen($nama).' karakter, maksimal 30)'];
+        if (mb_strlen(static::strVal($nama)) > 30) {
+            return [null, 'Nama jurusan terlalu panjang ('.mb_strlen(static::strVal($nama)).' karakter, maksimal 30)'];
         }
-        if (mb_strlen($kode) > 10) {
+        if (mb_strlen(static::strVal($kode)) > 10) {
             return [null, 'Kode jurusan maksimal 10 karakter'];
         }
         if ($kode !== '' && ! preg_match('/^[A-Za-z0-9._-]+$/', $kode)) {
@@ -185,10 +185,10 @@ class DatajurusanController extends BaseController
         if (is_array($posted)) {
             $validMapel = [];
             foreach ($this->masterModel->getAllMapel() as $m) {
-                $validMapel[(int) $m->id_mapel] = true;
+                $validMapel[static::intVal($m->id_mapel)] = true;
             }
             foreach ($posted as $mid) {
-                $mid = (int) $mid;
+                $mid = static::intVal($mid);
                 if ($mid > 0 && isset($validMapel[$mid])) {
                     $mapelIds[] = $mid;
                 }
@@ -238,7 +238,7 @@ class DatajurusanController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id = (int) $this->request->input('id_jurusan');
+        $id = static::intVal($this->request->input('id_jurusan'));
 
         if (! $id) {
             return $this->response->json(['status' => false, 'message' => 'ID tidak valid']);
@@ -247,6 +247,9 @@ class DatajurusanController extends BaseController
         [$data, $error] = $this->validateJurusanPayload($id);
         if ($error) {
             return $this->response->json(['status' => false, 'message' => $error]);
+        }
+        if ($data === null) {
+            return $this->response->json(['status' => false, 'message' => 'Data tidak valid']);
         }
 
         $db = DB::connection();
@@ -274,7 +277,7 @@ class DatajurusanController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $id = (int) $this->request->input('id_jurusan');
+        $id = static::intVal($this->request->input('id_jurusan'));
 
         if (! $id) {
             return $this->response->json(['status' => false, 'message' => 'ID tidak valid']);
@@ -286,7 +289,7 @@ class DatajurusanController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Data tidak ditemukan']);
         }
         // Hormati flag proteksi data bawaan sistem
-        if (isset($row->deletable) && (int) $row->deletable === 0) {
+        if (isset($row->deletable) && static::intVal($row->deletable) === 0) {
             return $this->response->json(['status' => false, 'message' => 'Jurusan bawaan sistem tidak dapat dihapus']);
         }
 

@@ -163,8 +163,8 @@ class PiketModel extends Model
         }
         try {
             Schema::table($table, function (Blueprint $blueprint) use ($column, $definition) {
-                $type = strtoupper((string) ($definition['type'] ?? 'VARCHAR'));
-                $length = (int) ($definition['constraint'] ?? 0);
+                $type = strtoupper(is_scalar($definition['type'] ?? null) ? (string) $definition['type'] : 'VARCHAR');
+                $length = is_numeric($definition['constraint'] ?? null) ? (int) $definition['constraint'] : 0;
                 $col = match ($type) {
                     'VARCHAR' => $blueprint->string($column, $length > 0 ? $length : 255),
                     'TEXT' => $blueprint->text($column),
@@ -187,7 +187,7 @@ class PiketModel extends Model
                 if (array_key_exists('default', $definition)) {
                     $col->default($definition['default']);
                 }
-                if (! empty($definition['after'])) {
+                if (is_string($definition['after'] ?? null) && $definition['after'] !== '') {
                     $col->after($definition['after']);
                 }
             });
@@ -256,7 +256,7 @@ class PiketModel extends Model
             'id_guru' => $data['id_guru'],
             'status' => $data['status'],
             'keterangan' => $data['keterangan'],
-            'is_auto' => (int) ($data['is_auto'] ?? 0),
+            'is_auto' => is_numeric($data['is_auto'] ?? null) ? (int) $data['is_auto'] : 0,
         ];
         // updated_by milik baris (boleh NULL bila kolom belum ada / anonim).
         // created_by HANYA untuk insert — update tak boleh menimpa pembuat awal.
@@ -383,12 +383,12 @@ class PiketModel extends Model
         $poinIds = [];
 
         foreach ($batch as $row) {
-            $formal = self::piketKeFormal((string) ($row['status'] ?? ''));
+            $formal = self::piketKeFormal(is_scalar($row['status'] ?? null) ? (string) $row['status'] : '');
             if ($formal === null) {
                 continue;
             } // H/T: tak difabrikasi
-            $idSiswa = (int) ($row['id_siswa'] ?? 0);
-            $idKelas = (int) ($row['id_kelas'] ?? 0);
+            $idSiswa = is_numeric($row['id_siswa'] ?? null) ? (int) $row['id_siswa'] : 0;
+            $idKelas = is_numeric($row['id_kelas'] ?? null) ? (int) $row['id_kelas'] : 0;
             if ($idSiswa <= 0 || $idKelas <= 0) {
                 $hasil['dilewati']++;
 
@@ -509,7 +509,7 @@ class PiketModel extends Model
             if ($idKelas !== null && $idKelas > 0) {
                 $b->where('ps.id_kelas', $idKelas);
             }
-            $onlyIds = array_values(array_filter(array_map('intval', $onlyIds), static fn ($v) => $v > 0));
+            $onlyIds = array_values(array_filter($onlyIds, static fn ($v) => $v > 0));
             if (! empty($onlyIds)) {
                 $b->whereIn('ps.id_siswa', $onlyIds);
             }
@@ -676,7 +676,7 @@ class PiketModel extends Model
                 }
             } catch (\Throwable $e2) {
             }
-            $onlyIds = array_values(array_filter(array_map('intval', $onlyIds), static fn ($v) => $v > 0));
+            $onlyIds = array_values(array_filter(array_map(static fn ($v): int => is_numeric($v) ? (int) $v : 0, $onlyIds), static fn ($v) => $v > 0));
             if (! empty($onlyIds)) {
                 $qb->whereIn('ks.id_siswa', $onlyIds);
             }
@@ -1474,7 +1474,7 @@ class PiketModel extends Model
         if (str_starts_with($t, '[')) {
             $dec = json_decode($t, true);
             if (is_array($dec)) {
-                $ids = array_values(array_filter(array_unique(array_map('intval', $dec))));
+                $ids = array_values(array_filter(array_unique(array_map(static fn ($v): int => is_numeric($v) ? (int) $v : 0, $dec))));
 
                 return ['ids' => $ids, 'nama' => [], 'nihil' => empty($ids)];
             }
@@ -1673,7 +1673,7 @@ class PiketModel extends Model
     {
         $out = [];
         try {
-            $ids = array_values(array_unique(array_map('intval', $ids)));
+            $ids = array_values(array_unique($ids));
             $ids = array_values(array_filter($ids, static fn ($v) => $v > 0));
             if (empty($ids) || ! Schema::hasTable('presensi_siswa')) {
                 return $out;
@@ -1718,7 +1718,7 @@ class PiketModel extends Model
         $nonAktif = [];
         try {
             if (Schema::hasTable('buku_induk')) {
-                $ids = array_values(array_unique(array_map(static fn ($r) => (int) ($r['id_siswa'] ?? 0), $dataBatch)));
+                $ids = array_values(array_unique(array_map(static fn ($r): int => is_numeric($r['id_siswa'] ?? null) ? (int) $r['id_siswa'] : 0, $dataBatch)));
                 $ids = array_values(array_filter($ids, static fn ($v) => $v > 0));
                 foreach (array_chunk($ids, 500) as $chunk) {
                     foreach (DB::table('buku_induk')->select('id_siswa', 'status')->whereIn('id_siswa', $chunk)->get()->all() as $sr) {
@@ -1735,12 +1735,12 @@ class PiketModel extends Model
         try {
             foreach ($dataBatch as $row) {
                 // Lewati siswa non-AKTIF (LULUS/PINDAH/KELUAR).
-                if (isset($nonAktif[(int) ($row['id_siswa'] ?? 0)])) {
+                if (isset($nonAktif[is_numeric($row['id_siswa'] ?? null) ? (int) $row['id_siswa'] : 0])) {
                     continue;
                 }
-                $where = ['tanggal' => $row['tanggal'], 'id_siswa' => (int) $row['id_siswa']];
+                $where = ['tanggal' => $row['tanggal'], 'id_siswa' => is_numeric($row['id_siswa'] ?? null) ? (int) $row['id_siswa'] : 0];
                 $data = [
-                    'id_kelas' => (int) $row['id_kelas'],
+                    'id_kelas' => is_numeric($row['id_kelas'] ?? null) ? (int) $row['id_kelas'] : 0,
                     'status' => $row['status'],
                 ];
                 if ($hasUpdatedBy) {
@@ -2014,12 +2014,12 @@ class PiketModel extends Model
             ->where('j.tanggal', $tanggal)
             ->orderBy('j.jam_ke', 'asc');
 
-        $q = trim((string) ($filters['q'] ?? ''));
-        $idGuru = (int) ($filters['id_guru'] ?? 0);
-        $idKelas = (int) ($filters['id_kelas'] ?? 0);
-        $idMapel = (int) ($filters['id_mapel'] ?? 0);
-        $idTp = (int) ($filters['id_tp'] ?? 0);
-        $idSmt = (int) ($filters['id_smt'] ?? 0);
+        $q = trim(is_scalar($filters['q'] ?? null) ? (string) $filters['q'] : '');
+        $idGuru = is_numeric($filters['id_guru'] ?? null) ? (int) $filters['id_guru'] : 0;
+        $idKelas = is_numeric($filters['id_kelas'] ?? null) ? (int) $filters['id_kelas'] : 0;
+        $idMapel = is_numeric($filters['id_mapel'] ?? null) ? (int) $filters['id_mapel'] : 0;
+        $idTp = is_numeric($filters['id_tp'] ?? null) ? (int) $filters['id_tp'] : 0;
+        $idSmt = is_numeric($filters['id_smt'] ?? null) ? (int) $filters['id_smt'] : 0;
 
         if ($idGuru > 0) {
             $builder->where('j.id_guru', $idGuru);
@@ -2282,11 +2282,11 @@ class PiketModel extends Model
 
     /**
      * @param  array<array-key, mixed>  $ids
-     * @return list<mixed>
+     * @return list<string>
      */
     public function getSiswaNamesByIds(array $ids): array
     {
-        $ids = array_values(array_filter(array_unique(array_map('intval', $ids))));
+        $ids = array_values(array_filter(array_unique(array_map(static fn ($v): int => is_numeric($v) ? (int) $v : 0, $ids))));
         if (empty($ids)) {
             return [];
         }
@@ -2299,7 +2299,7 @@ class PiketModel extends Model
 
         $names = [];
         foreach ($rows as $r) {
-            $names[] = $r->nama;
+            $names[] = is_scalar($r->nama ?? null) ? (string) $r->nama : '';
         }
 
         return $names;

@@ -63,7 +63,7 @@ class ShiftModel extends Model
      *
      * @return array{jam_masuk: string, jam_pulang: string, grace_menit: int|null, sumber: string}
      */
-    public function getScheduleForUser(int $userId, int $dayIso, ?object $jadwalHarian, object $setting): array
+    public function getScheduleForUser(int $userId, int $dayIso, ?object $jadwalHarian, ?object $setting): array
     {
         $shift = $this->getShiftForUser($userId, $dayIso);
         if ($shift) {

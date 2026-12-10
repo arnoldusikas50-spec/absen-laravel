@@ -2541,19 +2541,21 @@
         <!-- Opsi dinas / WFH — satu panel untuk absen biasa maupun dinas -->
         <details class="group/details mt-3.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 transition-[border-color,background-color] duration-300 has-[input:checked]:border-green-200 has-[input:checked]:bg-green-50" id="fsModePanel">
             <summary class="list-none cursor-pointer flex items-center justify-between gap-2.5 px-[13px] py-[11px] text-xs font-extrabold text-slate-700 transition-colors duration-200 active:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-500 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden group-open/details:text-slate-900 group-open/details:border-b group-open/details:border-slate-200">
-                <span class="inline-flex items-center gap-2"><i class="bi bi-sliders2"></i> Opsi dinas / WFH</span>
+                <span class="inline-flex items-center gap-2"><i class="bi bi-sliders2"></i> <span id="fsModePanelTitle">Opsi dinas / WFH</span></span>
                 <i class="bi bi-chevron-down text-[11px] transition-transform duration-300 group-open/details:rotate-180"></i>
             </summary>
             <div class="px-2 pt-1.5 pb-2">
-                <label class="{{ $modeRow }}" for="dinasCheck">
-                    <input type="checkbox" id="dinasCheck" class="peer sr-only">
-                    <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
-                    <span class="{{ $modeIcon }} bg-amber-100 text-amber-700"><i class="bi bi-briefcase"></i></span>
-                    <span class="flex-1 min-w-0 text-left">
-                        <span class="{{ $modeTitle }}">Mode Dinas</span>
-                        <span class="{{ $modeSub }}">Tugas luar — tanpa batas radius</span>
-                    </span>
-                </label>
+                <div id="dinasRow">
+                    <label class="{{ $modeRow }}" for="dinasCheck">
+                        <input type="checkbox" id="dinasCheck" class="peer sr-only">
+                        <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
+                        <span class="{{ $modeIcon }} bg-amber-100 text-amber-700"><i class="bi bi-briefcase"></i></span>
+                        <span class="flex-1 min-w-0 text-left">
+                            <span class="{{ $modeTitle }}">Mode Dinas</span>
+                            <span class="{{ $modeSub }}">Tugas luar — tanpa batas radius</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="mt-1.5 pt-1.5 border-t border-slate-200" id="wfhCheckContainer">
                     <label class="{{ $modeRow }}" for="wfhCheck">
                         <input type="checkbox" id="wfhCheck" class="peer sr-only">
@@ -2998,26 +3000,38 @@
     });
 </script>
 <script>
-    // Integration logic
-    AbsensiApp.init({
-        baseUrl: '{{ url('/') . '/' }}',
-        assetsUrl: '{{ url('assets') }}',
-        csrfToken: '{{ csrf_token() }}',
-        csrfName: '_token',
-        // "Hari ini" versi aplikasi (appTimezone), dipakai penanda
-        // "Hari Ini" pada daftar koreksi agar tidak bergantung jam perangkat.
-        hariIni: '{{ date('Y-m-d') }}',
-        endpoints: {
-            myAttendance: '/presensi/my-attendance',
-            koreksi: '/presensi/koreksi',
-            myCorrections: '/presensi/my-corrections',
-            history: '/presensi/history'
+    // Integration logic — modul absensi dimuat sebagai ES module (defer), jadi
+    // init ditunda sampai event 'absensi:ready' bila modul belum jalan.
+    (function () {
+        const opsi = {
+            baseUrl: '{{ url('/') . '/' }}',
+            assetsUrl: '{{ url('assets') }}',
+            csrfToken: '{{ csrf_token() }}',
+            csrfName: '_token',
+            // "Hari ini" versi aplikasi (appTimezone), dipakai penanda
+            // "Hari Ini" pada daftar koreksi agar tidak bergantung jam perangkat.
+            hariIni: '{{ date('Y-m-d') }}',
+            endpoints: {
+                myAttendance: '/presensi/my-attendance',
+                koreksi: '/presensi/koreksi',
+                myCorrections: '/presensi/my-corrections',
+                history: '/presensi/history'
+            }
+        };
+        const mulai = function () {
+            if (!window.AbsensiApp) return;
+            window.AbsensiApp.init(opsi);
+        };
+        if (window.AbsensiApp) {
+            mulai();
+        } else {
+            document.addEventListener('absensi:ready', mulai, { once: true });
         }
-    });
+    })();
 
     // Cek denda yang belum dibayar saat dashboard absen mobile dimuat
     (function () {
-        const baseUrl = (AbsensiApp.config.baseUrl || '').replace(/\/+$/, '');
+        const baseUrl = '{{ rtrim(url('/'), '/') }}';
         fetch(baseUrl + '/presensi/denda-ytd', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then((r) => (r.ok ? r.json() : null))
             .then((res) => {
@@ -3796,6 +3810,10 @@
             const ton = ERROR_TONES[code] || 'error';
             box.dataset.state = ton;
             const isRange = code === 'OUT_OF_RANGE';
+            // Server menolak pulang karena jam belum tiba. Wajah sudah lolos,
+            // jadi memindai ulang tidak mengubah apa pun. Tawarkan jalur pulang
+            // awal: isi alasan sekali, presensi langsung dikirim ulang.
+            const bolehPulangAwal = code === 'BELUM_WAKTU' && S.target === 'PULANG' && /belum waktunya pulang/i.test(String(msg || ''));
             // Mode Dinas yang dicentang tanpa alasan juga diberi pintu yang sama:
             // "Pindai Ulang" akan gagal berulang sampai alasannya diisi.
             const modeSekarang = (code === 'INPUT') ? modeAbsenDipilih() : null;
@@ -3805,7 +3823,11 @@
             if (cancel) cancel.textContent = ton === 'info' ? 'Mengerti' : (kePanelMode ? 'Tutup' : 'Batalkan');
             const retry = $('facescan-retry');
             if (retry) {
-                if (kePanelMode) {
+                if (bolehPulangAwal) {
+                    retry.className = RETRY_BRAND;
+                    retry.innerHTML = '<i class="bi bi-box-arrow-right"></i> Pulang Awal';
+                    retry.onclick = function () { ajukanPulangAwal(); };
+                } else if (kePanelMode) {
                     // Memindai ulang tidak akan mengubah hasil sebelum mode/alasan
                     // diisi, jadi aksi utama diarahkan ke panel opsi di modal ini.
                     retry.className = RETRY_BRAND;
@@ -3819,8 +3841,10 @@
             }
             $('facescan-error-text').textContent = teks;
             setStatus(ERROR_STATUS[code] || 'Gagal memindai', ton === 'error' ? false : null);
-            setHint(ERROR_HINTS[code] || 'Periksa izin perangkat dan koneksi, lalu coba lagi.');
-            setViewportState(ton, ERROR_TITLES[code] || 'Pemindaian terhenti', ERROR_SUBS[code] || 'Silakan coba lagi.');
+            setHint(bolehPulangAwal
+                ? 'Bila harus pulang lebih awal (sakit / berhalangan), tekan Pulang Awal lalu isi alasannya.'
+                : (ERROR_HINTS[code] || 'Periksa izin perangkat dan koneksi, lalu coba lagi.'));
+            setViewportState(ton, bolehPulangAwal ? 'Belum waktunya pulang' : (ERROR_TITLES[code] || 'Pemindaian terhenti'), bolehPulangAwal ? 'Wajahnya sudah sesuai — tinggal waktunya.' : (ERROR_SUBS[code] || 'Silakan coba lagi.'));
             const v = $('facescan-video');
             v.classList.add('hidden'); v.srcObject = null;
             $('facescan-fallback').classList.remove('hidden');
@@ -3853,6 +3877,62 @@
             const box = $('facescan-error');
             box.classList.add('hidden');
             box.classList.remove('flex');
+        }
+
+        // Pulang sebelum jamnya: wajah sudah lolos, jadi guru tidak perlu
+        // memindai ulang. Alasan diisi sekali di sini, lalu presensi dikirim
+        // ulang memakai hasil pindai yang masih tersimpan di memori.
+        async function ajukanPulangAwal() {
+            if (S.busy || typeof Swal === 'undefined') return;
+            const jam = (String(($('facescan-error-text') || {}).textContent || '').match(/\b(\d{1,2}[:.]\d{2})/) || [])[1] || '';
+            const r = await Swal.fire({
+                html: '<div style="text-align:left;font-size:12.5px;color:#475569;line-height:1.5;">'
+                    + '<p style="margin:0 0 10px;">' + (jam ? 'Jam pulang Anda <b>' + jam + '</b>. ' : '')
+                    + 'Anda akan pulang lebih awal dari jadwal.</p>'
+                    + '<p style="margin:0;font-size:11.5px;color:#64748b;">Izin pulang awal tercatat dan menunggu verifikasi admin. Denda pulang awal ditahan sampai admin memutuskan.</p>'
+                    + '</div>',
+                title: 'Pulang Awal',
+                input: 'text',
+                inputLabel: 'Alasan pulang awal (wajib)',
+                inputPlaceholder: 'mis. Sakit — harus berobat ke puskesmas',
+                inputAttributes: { maxlength: 200, autocomplete: 'off' },
+                inputValidator: (v) => (String(v || '').trim().length < 3 ? 'Tulis alasan pulang awal dulu.' : undefined),
+                showCancelButton: true,
+                confirmButtonText: 'Kirim & Pulang Awal',
+                cancelButtonText: 'Batal',
+                reverseButtons: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b'
+            });
+            if (!r || !r.isConfirmed) return;
+            const alasan = String(r.value || '').trim().slice(0, 200);
+
+            // Samakan dengan panel opsi: centang Pulang Awal dan isi alasannya,
+            // sehingga bila guru menekan Pindai Ulang, kiriman berikutnya tetap
+            // membawa alasan yang sama.
+            const cb = $('izinPulangAwalCheck'), ket = $('izinPulangKeterangan'), wrap = $('izinPulangKetContainer');
+            if (cb) cb.checked = true;
+            if (ket) ket.value = alasan;
+            if (wrap) wrap.classList.remove('hidden');
+
+            hideError();
+            await kirimUlangCheckout();
+        }
+
+        // Kirim ulang check-out tanpa memindai ulang wajah.
+        async function kirimUlangCheckout() {
+            if (S.busy) return;
+            S.busy = true;
+            setStatus('Mengirim izin pulang awal...');
+            setHint('Presensi pulang dikirim dengan alasan yang Anda isi.');
+            setProgress(88);
+            try {
+                await submitStage();
+            } catch (e) {
+                tanganiGagal(e);
+            } finally {
+                S.busy = false;
+            }
         }
         // Absen pulang ditolak karena sesi terjadwal belum selesai jurnalnya.
         // Dua kelompok dibedakan: "belum diisi" (tautan Isi) dan "menunggu
@@ -4002,6 +4082,37 @@
             $('facescan-explainer').textContent = masuk
                 ? 'Terdeteksi: Anda belum melakukan Absen Masuk'
                 : 'Terdeteksi: Anda siap melakukan Absen Pulang';
+            aturPanelMode();
+        }
+
+        // Isi panel opsi mengikuti target absen. Saat MASUK hanya Mode Dinas /
+        // WFH yang berguna; saat PULANG hanya Pulang Awal, karena status
+        // dinas/WFH pulang dibaca server dari catatan absen masuk — dua sakelar
+        // itu tidak berpengaruh apa pun dan hanya membuat guru ragu.
+        function aturPanelMode() {
+            const pulang = S.target === 'PULANG';
+            const pasang = function (id, tampil) {
+                const el = $(id);
+                if (el) el.classList.toggle('hidden', !tampil);
+            };
+            pasang('dinasRow', !pulang);
+            pasang('wfhCheckContainer', !pulang);
+            pasang('izinPulangContainer', pulang);
+            const judul = $('fsModePanelTitle');
+            if (judul) judul.textContent = pulang ? 'Izin pulang awal' : 'Opsi dinas / WFH';
+
+            // Pilihan pulang awal yang tertinggal dari sesi lain tidak boleh
+            // ikut terkirim saat absen masuk.
+            if (!pulang) {
+                const cb = $('izinPulangAwalCheck');
+                if (cb && cb.checked) {
+                    cb.checked = false;
+                    const ket = $('izinPulangKeterangan');
+                    if (ket) ket.value = '';
+                    const wrap = $('izinPulangKetContainer');
+                    if (wrap) wrap.classList.add('hidden');
+                }
+            }
         }
 
         async function teguranGate() {
@@ -4558,6 +4669,11 @@
             const bukanMode = !ctx.dinas && !ctx.wfh;
             const telat = ctx.masuk && bukanMode && (d.is_late === true || menit > 0);
             const cepat = !ctx.masuk && bukanMode && (String(d.status_pulang || '').toUpperCase() === 'EARLY' || menit > 0);
+            // Izin pulang awal belum final: denda ditahan sampai admin memutuskan.
+            const izinPending = !ctx.masuk && d.izin_pulang_pending === true;
+            // Status dinas / WFH pulang dibaca server dari catatan absen masuk,
+            // jadi ctx.wfh selalu 0 di sini — pakai status_pulang dari server.
+            const wfhPulang = !ctx.masuk && String(d.status_pulang || '').toUpperCase() === 'WFH';
 
             let ton = 'ok', teks = ctx.masuk ? 'Tepat Waktu' : 'Pulang Tepat Waktu';
             // Kalimat yang dibacakan. Default = judul struk, tapi untuk hasil
@@ -4566,6 +4682,8 @@
             let ucapan = ctx.masuk ? 'Absen Masuk Berhasil' : 'Absen Pulang Berhasil';
             if (ctx.dinas) { ton = 'info'; teks = 'Tugas Luar · Menunggu Verifikasi'; ucapan = 'Pengajuan tugas luar terkirim, menunggu verifikasi admin'; }
             else if (ctx.wfh) { ton = 'info'; teks = 'WFH Tercatat'; ucapan = 'Absen WFH tercatat'; }
+            else if (wfhPulang) { ton = 'info'; teks = 'Pulang WFH'; ucapan = 'Absen pulang WFH tercatat'; }
+            else if (izinPending) { ton = 'info'; teks = 'Pulang Awal · Menunggu Verifikasi'; ucapan = 'Izin pulang awal terkirim, menunggu verifikasi admin'; }
             else if (perluVerif) { ton = 'info'; teks = 'Menunggu Verifikasi Admin'; ucapan = 'Presensi tercatat, menunggu verifikasi admin'; }
             else if (telat) { ton = 'warn'; teks = 'Terlambat ' + menit + ' Menit'; }
             else if (cepat) { ton = 'warn'; teks = 'Pulang ' + menit + ' Menit Lebih Awal'; }
@@ -4596,6 +4714,8 @@
                 else catatan = 'Terima kasih, ' + nama + '. ' + (ctx.masuk ? 'Selamat bertugas.' : 'Hati-hati di jalan.');
             } else if (ctx.dinas) {
                 catatan = 'Pengajuan tugas luar Anda dikirim ke admin untuk diverifikasi.';
+            } else if (izinPending) {
+                catatan = 'Izin pulang awal Anda tercatat dan menunggu verifikasi admin.';
             } else if (perluVerif) {
                 catatan = 'Presensi Anda tercatat dan menunggu verifikasi admin.';
             }
@@ -4651,47 +4771,53 @@
                 await faceStage();
                 await submitStage();
             } catch (e) {
-                stopStream();
-                const err = (e && e.msg) ? e : { code: 'UNKNOWN', msg: String((e && e.message) || e) };
-                if (err.code === 'QUEUED') {
-                    showError(rapikanPesan(err.msg), false, 'QUEUED');
-                    setProgress(0);
-                    bunyi('catatan');
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Tersimpan di Perangkat',
-                            text: 'Belum terkirim karena tidak ada koneksi. Jangan tutup aplikasi ini — presensi akan terkirim otomatis begitu online kembali.',
-                            confirmButtonText: 'Mengerti',
-                            confirmButtonColor: '#2563eb'
-                        });
-                    }
-                } else if (err.code === 'JURNAL') {
-                    bunyi('peringatan');
-                    closeModal();
-                    showJurnalGate(err.data || err.sessions || []);
-                    setProgress(0);
-                } else if (err.code === 'BATAL' || err.code === 'TEGURAN') {
-                    // Guru membatalkan sendiri (tidak mengakui peringatan /
-                    // menutup modal teguran): ini bukan kegagalan sistem —
-                    // jangan tampilkan bingkai merah "Gagal memindai" yang
-                    // membuatnya mengira absensi error.
-                    closeModal();
-                    bunyi('tik');
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Absen Belum Dikirim',
-                            text: err.msg + ' Ketuk tombol Absen lagi bila ingin melanjutkan.',
-                            confirmButtonText: 'Mengerti',
-                            confirmButtonColor: '#2563eb'
-                        });
-                    }
-                } else {
-                    tampilkanPenolakan(err);
-                }
+                tanganiGagal(e);
             } finally {
                 S.busy = false;
+            }
+        }
+
+        // Satu tempat untuk semua kegagalan alur absen, dipakai jalur pindai
+        // biasa maupun kirim ulang pulang awal.
+        function tanganiGagal(e) {
+            stopStream();
+            const err = (e && e.msg) ? e : { code: 'UNKNOWN', msg: String((e && e.message) || e) };
+            if (err.code === 'QUEUED') {
+                showError(rapikanPesan(err.msg), false, 'QUEUED');
+                setProgress(0);
+                bunyi('catatan');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Tersimpan di Perangkat',
+                        text: 'Belum terkirim karena tidak ada koneksi. Jangan tutup aplikasi ini — presensi akan terkirim otomatis begitu online kembali.',
+                        confirmButtonText: 'Mengerti',
+                        confirmButtonColor: '#2563eb'
+                    });
+                }
+            } else if (err.code === 'JURNAL') {
+                bunyi('peringatan');
+                closeModal();
+                showJurnalGate(err.data || err.sessions || []);
+                setProgress(0);
+            } else if (err.code === 'BATAL' || err.code === 'TEGURAN') {
+                // Guru membatalkan sendiri (tidak mengakui peringatan /
+                // menutup modal teguran): ini bukan kegagalan sistem —
+                // jangan tampilkan bingkai merah "Gagal memindai" yang
+                // membuatnya mengira absensi error.
+                closeModal();
+                bunyi('tik');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Absen Belum Dikirim',
+                        text: err.msg + ' Ketuk tombol Absen lagi bila ingin melanjutkan.',
+                        confirmButtonText: 'Mengerti',
+                        confirmButtonColor: '#2563eb'
+                    });
+                }
+            } else {
+                tampilkanPenolakan(err);
             }
         }
 

@@ -70,9 +70,9 @@ class ProfilController extends BaseController
             // ID Telegram: opsional, divalidasi terpisah karena formatnya
             // tidak cocok aturan 'numeric' (boleh diawali tanda minus).
             $telegramRaw = null;
-            $telegramSent = array_key_exists('telegram_id', $this->request->input());
+            $telegramSent = array_key_exists('telegram_id', $this->request->all());
             if ($telegramSent) {
-                $telegramRaw = (string) ($this->request->input('telegram_id') ?? '');
+                $telegramRaw = static::strVal($this->request->input('telegram_id') ?? '');
                 try {
                     $telegramRaw = TelegramLink::normalizeChatId($telegramRaw);
                 } catch (\InvalidArgumentException $e) {
@@ -127,8 +127,8 @@ class ProfilController extends BaseController
             // hanya kolom catatannya yang ditulis, sedangkan sumber
             // runtime-nya user_notifikasi.wa_number (lihat WhatsAppLink).
             $waNote = '';
-            if (array_key_exists('wa_number', $this->request->input())) {
-                $waRaw = (string) ($this->request->input('wa_number') ?? '');
+            if (array_key_exists('wa_number', $this->request->all())) {
+                $waRaw = static::strVal($this->request->input('wa_number') ?? '');
                 $hasWaColumn = Schema::hasColumn('master_guru', 'wa_number');
 
                 if (! $hasWaColumn || ! Schema::hasColumn('user_notifikasi', 'wa_number')) {
@@ -255,8 +255,8 @@ class ProfilController extends BaseController
 
         $userId = (int) auth()->id();
         $idGuru = $this->resolveIdGuru($userId);
-        $username = trim((string) $this->request->input('username'));
-        $password = (string) ($this->request->input('new_password') ?? '');
+        $username = trim(static::strVal($this->request->input('username')));
+        $password = static::strVal($this->request->input('new_password') ?? '');
 
         if ($username === '') {
             return $this->respond(false, 'Username tidak boleh kosong');
@@ -264,7 +264,7 @@ class ProfilController extends BaseController
         if (! preg_match('/^[A-Za-z0-9._-]{3,50}$/', $username)) {
             return $this->respond(false, 'Username 3-50 karakter, hanya huruf, angka, titik, garis bawah, atau tanda hubung.');
         }
-        if ($password !== '' && strlen($password) < 8) {
+        if ($password !== '' && strlen(static::strVal($password)) < 8) {
             return $this->respond(false, 'Password baru minimal 8 karakter.');
         }
 
@@ -279,7 +279,7 @@ class ProfilController extends BaseController
             // Username harus unik agar AuthModel::login() tidak ambigu.
             $taken = $db->table('users')
                 ->where('username', $username)
-                ->where('id', '!=', (int) $guru->id_user)
+                ->where('id', '!=', static::intVal($guru->id_user))
                 ->count();
             if ($taken > 0) {
                 return $this->respond(false, 'Username sudah digunakan akun lain.');
@@ -343,13 +343,13 @@ class ProfilController extends BaseController
                 $user = $this->authModel->user($userId);
                 $guru = (object) [
                     'id_guru' => 0,
-                    'nama_guru' => $user->first_name.' '.$user->last_name,
-                    'foto' => $user->foto,
+                    'nama_guru' => ($user->first_name ?? '').' '.($user->last_name ?? ''),
+                    'foto' => $user->foto ?? null,
                     'nip' => '-', // Fix: Do not use username as NIP
                     'jenis_kelamin' => '-',
                     'kode_guru' => '-',
                     'jabatan' => $user->company ?? 'Staff',
-                    'username' => $user->username,
+                    'username' => $user->username ?? null,
                 ];
             } else {
                 // Ensure photo path is correct if missing
@@ -367,7 +367,7 @@ class ProfilController extends BaseController
             try {
                 $userIdForWa = (int) auth()->id();
                 $waNumber = WhatsAppLink::numberForGuru(
-                    (int) ($guru->id_guru ?? 0),
+                    static::intVal($guru->id_guru ?? 0),
                     $userIdForWa
                 );
                 $waVerified = $waNumber !== ''

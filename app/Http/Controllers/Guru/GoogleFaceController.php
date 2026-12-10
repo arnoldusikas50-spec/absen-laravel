@@ -43,12 +43,12 @@ class GoogleFaceController extends BaseController
         if (Schema::hasTable('absensi_setting') && Schema::hasColumn('absensi_setting', 'google_client_id')) {
             $row = $db->table('absensi_setting')->select('google_client_id')->orderBy('id', 'asc')->limit(1)->first();
             if (! empty($row->google_client_id)) {
-                return trim($row->google_client_id);
+                return trim(static::strVal($row->google_client_id));
             }
         }
         $env = getenv('GOOGLE_OAUTH_CLIENT_ID') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_ID'] ?? ($_SERVER['GOOGLE_OAUTH_CLIENT_ID'] ?? ''));
 
-        return trim((string) $env);
+        return trim(static::strVal($env));
     }
 
     private function getGoogleClientSecret(): string
@@ -57,12 +57,12 @@ class GoogleFaceController extends BaseController
         if (Schema::hasTable('absensi_setting') && Schema::hasColumn('absensi_setting', 'google_client_secret')) {
             $row = $db->table('absensi_setting')->select('google_client_secret')->orderBy('id', 'asc')->limit(1)->first();
             if (! empty($row->google_client_secret)) {
-                return trim($row->google_client_secret);
+                return trim(static::strVal($row->google_client_secret));
             }
         }
         $env = getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: ($_ENV['GOOGLE_OAUTH_CLIENT_SECRET'] ?? ($_SERVER['GOOGLE_OAUTH_CLIENT_SECRET'] ?? ''));
 
-        return trim((string) $env);
+        return trim(static::strVal($env));
     }
 
     public function google(): mixed
@@ -114,7 +114,7 @@ class GoogleFaceController extends BaseController
             return redirect()->to('auth')->with('error', 'Gagal login dengan Google (Otorisasi tidak memberikan kode verifikasi).');
         }
 
-        if (! $state || ! $savedState || ! hash_equals((string) $savedState, (string) $state)) {
+        if (! $state || ! $savedState || ! hash_equals(static::strVal($savedState), static::strVal($state))) {
             session()->remove('oauth2_state');
 
             return redirect()->to('auth')->with('error', 'Sesi login Google telah kedaluwarsa. Silakan klik tombol Google lagi.');
@@ -136,21 +136,27 @@ class GoogleFaceController extends BaseController
             ]);
 
             $tokenData = json_decode($response->body(), true);
+            if (! is_array($tokenData)) {
+                $tokenData = [];
+            }
 
             if (! isset($tokenData['access_token'])) {
                 Log::error('Google Auth Token Error: '.json_encode($tokenData));
                 $errMsg = $tokenData['error_description'] ?? ($tokenData['error'] ?? 'Gagal verifikasi token ke Google');
 
-                return redirect()->to('auth')->with('error', 'Gagal verifikasi ke Google: '.$errMsg);
+                return redirect()->to('auth')->with('error', 'Gagal verifikasi ke Google: '.static::strVal($errMsg));
             }
 
             // 3. Get User Info
             $userResponse = Http::withHeaders([
-                'Authorization' => 'Bearer '.$tokenData['access_token'],
+                'Authorization' => 'Bearer '.static::strVal($tokenData['access_token']),
             ])->get('https://www.googleapis.com/oauth2/v2/userinfo');
 
             $userData = json_decode($userResponse->body(), true);
-            $email = trim((string) ($userData['email'] ?? ''));
+            if (! is_array($userData)) {
+                $userData = [];
+            }
+            $email = trim(static::strVal($userData['email'] ?? ''));
 
             if (empty($email)) {
                 return redirect()->to('auth')->with('error', 'Email tidak ditemukan dari profil akun Google Anda.');
@@ -164,13 +170,13 @@ class GoogleFaceController extends BaseController
                 ->select('a.*', 'b.group_id', 'c.name as role_name')
                 ->leftJoin('users_groups as b', 'a.id', '=', 'b.user_id')
                 ->leftJoin('groups as c', 'b.group_id', '=', 'c.id')
-                ->where('LOWER(a.email)', strtolower($email))
+                ->where('LOWER(a.email)', strtolower(static::strVal($email)))
                 ->first();
 
             // 4b. If not found, check master_guru.email
             if (! $user) {
                 $guruRow = $db->table('master_guru')
-                    ->where('LOWER(email)', strtolower($email))
+                    ->where('LOWER(email)', strtolower(static::strVal($email)))
                     ->first();
 
                 if ($guruRow && ! empty($guruRow->id_user)) {
@@ -192,14 +198,14 @@ class GoogleFaceController extends BaseController
                 return redirect()->to('auth')->with('error', 'Email Google ('.e($email).') belum terdaftar pada akun Guru / Pengguna.');
             }
 
-            if ((string) $user->active !== '1') {
+            if (static::strVal($user->active) !== '1') {
                 return redirect()->to('auth')->with('error', 'Akun Anda ('.e($email).') saat ini dinonaktifkan.');
             }
 
             // 5. Resolve role
-            $groupName = strtolower(trim((string) ($user->role_name ?? '')));
+            $groupName = strtolower(trim(static::strVal($user->role_name ?? '')));
             if ($groupName === '') {
-                $groupName = ['1' => 'admin', '2' => 'guru', '3' => 'siswa'][(string) $user->group_id] ?? '';
+                $groupName = ['1' => 'admin', '2' => 'guru', '3' => 'siswa'][static::strVal($user->group_id)] ?? '';
             }
 
             // Login Google hanya untuk staf. Tanpa whitelist ini akun siswa
@@ -213,9 +219,9 @@ class GoogleFaceController extends BaseController
             // (anti session-fixation) dan middleware 'auth'/'role' langsung
             // mengenali user. Remember-me 30 hari hanya untuk guru.
             $remember = $groupName === 'guru';
-            auth()->loginUsingId((int) $user->id, $remember);
+            auth()->loginUsingId(static::intVal($user->id), $remember);
             if ($remember) {
-                DB::table('users')->where('id', (int) $user->id)
+                DB::table('users')->where('id', static::intVal($user->id))
                     ->update(['remember_issued_at' => time()]);
             }
 
@@ -241,7 +247,7 @@ class GoogleFaceController extends BaseController
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
-        $descriptor = $this->request->input('face_descriptor');
+        $descriptor = static::strVal($this->request->input('face_descriptor'));
         if (empty($descriptor)) {
             return $this->respond(false, 'Data wajah tidak ditemukan');
         }
@@ -323,7 +329,7 @@ class GoogleFaceController extends BaseController
                     ->orderBy('updated_at', 'desc')
                     ->first();
                 if ($lastApproved && ! empty($lastApproved->updated_at)
-                    && (time() - strtotime($lastApproved->updated_at)) < 30 * 86400) {
+                    && (time() - strtotime(static::strVal($lastApproved->updated_at))) < 30 * 86400) {
                     return $this->respond(false, 'Data wajah hanya dapat diganti 1x per 30 hari. Hubungi admin bila mendesak.');
                 }
 

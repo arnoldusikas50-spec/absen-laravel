@@ -56,7 +56,7 @@ class DatatahunController extends BaseController
             'aktif_tp' => (int) DB::table('master_tp')->where('active', 1)->count(),
             'total_smt' => (int) DB::table('master_smt')->count(),
             'aktif_smt' => (int) DB::table('master_smt')->where('active', 1)->count(),
-            'heb' => (int) $data['jml_hari'],
+            'heb' => static::intVal($data['jml_hari']),
         ];
 
         return view('master.tahun.data', $data);
@@ -98,10 +98,10 @@ class DatatahunController extends BaseController
             return $this->balas(false, 'Tabel '.$tabel.' belum tersedia di database.');
         }
 
-        $aktif = (int) ($this->request->input('active') ?? 0);
-        $baris = json_decode((string) ($this->request->input($fieldJson) ?? '[]'), true);
+        $aktif = static::intVal($this->request->input('active') ?? 0);
+        $baris = json_decode(static::strVal($this->request->input($fieldJson) ?? '[]'), true);
         if (! is_array($baris) || $baris === []) {
-            return $this->balas(false, 'Data '.strtolower($namaManusiawi).' tidak terbaca — tidak ada yang diubah.');
+            return $this->balas(false, 'Data '.strtolower(static::strVal($namaManusiawi)).' tidak terbaca — tidak ada yang diubah.');
         }
 
         $update = [];
@@ -109,13 +109,13 @@ class DatatahunController extends BaseController
             if (! is_array($tps)) {
                 continue;
             }
-            $id = (int) ($tps['id'] ?? 0);
+            $id = static::intVal($tps['id'] ?? 0);
             if ($id <= 0) {
                 continue;
             }
-            $label = trim((string) ($tps[$kolomLabel] ?? ''));
-            if ($label === '' || mb_strlen($label) > $maksLabel) {
-                return $this->balas(false, 'Label '.strtolower($namaManusiawi).' kosong atau lebih dari '
+            $label = trim(static::strVal($tps[$kolomLabel] ?? ''));
+            if ($label === '' || mb_strlen(static::strVal($label)) > $maksLabel) {
+                return $this->balas(false, 'Label '.strtolower(static::strVal($namaManusiawi)).' kosong atau lebih dari '
                     .$maksLabel.' karakter — tidak ada yang diubah.');
             }
             $update[$id] = [
@@ -126,7 +126,7 @@ class DatatahunController extends BaseController
         }
 
         if ($update === []) {
-            return $this->balas(false, 'Tidak ada '.strtolower($namaManusiawi).' yang valid — tidak ada yang diubah.');
+            return $this->balas(false, 'Tidak ada '.strtolower(static::strVal($namaManusiawi)).' yang valid — tidak ada yang diubah.');
         }
         if (! isset($update[$aktif])) {
             return $this->balas(false, $namaManusiawi.' yang ingin diaktifkan tidak ditemukan di daftar — tidak ada yang diubah.');
@@ -157,7 +157,7 @@ class DatatahunController extends BaseController
             return $this->balas(false, $namaManusiawi.' gagal disimpan. Data belum berubah — coba lagi, dan bila berulang lapor ke pengembang.');
         }
 
-        $this->saveAuditLog(4, 'mengganti '.strtolower($namaManusiawi).' aktif');
+        $this->saveAuditLog(4, 'mengganti '.strtolower(static::strVal($namaManusiawi)).' aktif');
 
         return $this->balas(true, $namaManusiawi.' berhasil diaktifkan');
     }
@@ -188,13 +188,13 @@ class DatatahunController extends BaseController
             return $this->balas(false, 'Tabel target tidak valid.');
         }
 
-        $label = trim((string) ($this->request->input('label') ?? ''));
+        $label = trim(static::strVal($this->request->input('label') ?? ''));
         $kolom = $this->kolomPeriode($tabel);
         $pk = $tabel === 'master_tp' ? 'id_tp' : 'id_smt';
         $nama = $tabel === 'master_tp' ? 'Tahun Pelajaran' : 'Semester';
         $maks = $tabel === 'master_tp' ? 20 : 10;
 
-        if ($label === '' || mb_strlen($label) > $maks) {
+        if ($label === '' || mb_strlen(static::strVal($label)) > $maks) {
             return $this->balas(false, 'Label '.$nama.' wajib diisi (maks '.$maks.' karakter).');
         }
 
@@ -218,7 +218,7 @@ class DatatahunController extends BaseController
 
         // Edit
         $idKey = $tabel === 'master_tp' ? 'id_tahun' : 'id_smt';
-        $id = (int) ($this->request->input($idKey) ?? 0);
+        $id = static::intVal($this->request->input($idKey) ?? 0);
         if ($id <= 0) {
             return $this->balas(false, 'Pilih '.$nama.' yang akan diubah.');
         }
@@ -260,7 +260,7 @@ class DatatahunController extends BaseController
         // updateOrInsert(): perbarui bila barisnya ada, sisipkan bila belum.
         try {
             $db->table('master_hari_efektif')->updateOrInsert(
-                ['id_hari_efektif' => (string) ((int) $tp->id_tp.(int) $smt->id_smt)],
+                ['id_hari_efektif' => (string) (static::intVal($tp->id_tp).static::intVal($smt->id_smt))],
                 ['jml_hari_efektif' => $jumlah]
             );
         } catch (\Throwable $e) {
@@ -292,7 +292,7 @@ class DatatahunController extends BaseController
             return $this->balas(false, 'Unauthorized');
         }
 
-        $id = (int) ($this->request->input('hapus') ?? 0);
+        $id = static::intVal($this->request->input('hapus') ?? 0);
         if ($id <= 0) {
             return $this->balas(false, 'Pilih '.$nama.' yang akan dihapus.');
         }
@@ -302,7 +302,7 @@ class DatatahunController extends BaseController
         if (! $row) {
             return $this->balas(false, $nama.' tidak ditemukan — mungkin sudah dihapus.');
         }
-        if ((int) $row['active'] === 1) {
+        if (static::intVal($row['active']) === 1) {
             return $this->balas(false, $nama.' ini sedang aktif. Aktifkan '.$nama.' lain dulu, baru hapus.');
         }
 
@@ -350,7 +350,7 @@ class DatatahunController extends BaseController
         $q = $db->select($sql, [$kolomTarget, $tabel]);
 
         $kandidat = array_map(
-            static fn (array $b): string => (string) ($b['nama'] ?? ''),
+            static fn (array $b): string => static::strVal($b['nama'] ?? ''),
             array_map(fn ($r) => (array) $r, $q)
         );
 

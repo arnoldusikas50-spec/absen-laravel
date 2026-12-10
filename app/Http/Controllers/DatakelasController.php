@@ -70,9 +70,9 @@ class DatakelasController extends BaseController
         $kelas = [];
         $kelas_lama = [];
 
-        $kelas = $this->kelasModel->getKelasList($tp->id_tp, $smt->id_smt);
+        $kelas = $this->kelasModel->getKelasList(($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
         foreach ($kelas as $k) {
-            $k->jml_siswa = $this->masterModel->countSiswaInKelas($k->id_kelas, $tp->id_tp, $smt->id_smt);
+            $k->jml_siswa = $this->masterModel->countSiswaInKelas($k->id_kelas, ($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
         }
 
         $tp_before = $this->dashboardModel->getTpBefore($tp->tahun);
@@ -124,7 +124,7 @@ class DatakelasController extends BaseController
             'jurusan' => $this->dropdownModel->getDataJurusan(),
             'level' => $this->dropdownModel->getAllLevelKelas($setting->jenjang ?? null),
             'guru' => $this->dropdownModel->getAllGuru(),
-            'siswas' => $this->kelasModel->get_siswa_kelas($id, $tp->id_tp, $smt->id_smt),
+            'siswas' => $this->kelasModel->get_siswa_kelas($id, ($tp->id_tp ?? 0), ($smt->id_smt ?? 0)),
             'struktur' => $this->kelasModel->getStrukturKelas($id) ?? (object) $this->kelasModel->dummyStruktur(),
         ];
 
@@ -157,7 +157,7 @@ class DatakelasController extends BaseController
             'kelas' => (object) ['nama_kelas' => '', 'kode_kelas' => '', 'jurusan_id' => '', 'level_id' => ''],
             'jurusan' => $this->dropdownModel->getDataJurusan(),
             'level' => $this->dropdownModel->getAllLevelKelas($setting->jenjang ?? null),
-            'siswa' => $this->masterModel->getAllSiswa($tp->id_tp, $smt->id_smt, 1000), // All available students
+            'siswa' => $this->masterModel->getAllSiswa(($tp->id_tp ?? 0), ($smt->id_smt ?? 0), 1000), // All available students
         ];
 
         return view('master.kelas.add', $data);
@@ -172,7 +172,7 @@ class DatakelasController extends BaseController
             return redirect()->to('dashboard');
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return redirect()->to('datakelas')->with('error', 'ID kelas tidak valid');
         }
@@ -203,9 +203,9 @@ class DatakelasController extends BaseController
             'kelas' => $kelas,
             'jurusan' => $this->dropdownModel->getDataJurusan(),
             'level' => $this->dropdownModel->getAllLevelKelas($setting->jenjang ?? null),
-            'guru' => $this->kelasModel->getWaliKelas($tp->id_tp, $smt->id_smt),
-            'siswa' => $this->masterModel->getAllSiswa($tp->id_tp, $smt->id_smt, 2000),
-            'siswakelas' => $this->kelasModel->get_siswa_kelas($id, $tp->id_tp, $smt->id_smt),
+            'guru' => $this->kelasModel->getWaliKelas(($tp->id_tp ?? 0), ($smt->id_smt ?? 0)),
+            'siswa' => $this->masterModel->getAllSiswa(($tp->id_tp ?? 0), ($smt->id_smt ?? 0), 2000),
+            'siswakelas' => $this->kelasModel->get_siswa_kelas($id, ($tp->id_tp ?? 0), ($smt->id_smt ?? 0)),
         ];
 
         return view('master.kelas.add', $data);
@@ -225,20 +225,20 @@ class DatakelasController extends BaseController
         if (! $tp || ! $smt) {
             return $this->response->json(['status' => false, 'message' => 'TP/SMT aktif belum diset']);
         }
-        $id_tp = $tp->id_tp;
-        $id_smt = $smt->id_smt;
+        $id_tp = ($tp->id_tp ?? 0);
+        $id_smt = ($smt->id_smt ?? 0);
 
         $db = DB::connection();
 
-        $id_kelas = (int) ($this->request->input('id_kelas') ?? 0);
-        $nama_kelas = mb_substr(trim((string) ($this->request->input('nama_kelas') ?? '')), 0, 30);
-        $kode_kelas = mb_substr(trim((string) ($this->request->input('kode_kelas') ?? '')), 0, 20);
-        $jurusan_id = (int) ($this->request->input('jurusan_id') ?? 0);
-        $level_id = (int) ($this->request->input('level_id') ?? 0);
-        $guru_id = (int) ($this->request->input('guru_id') ?? 0);
+        $id_kelas = static::intVal($this->request->input('id_kelas') ?? 0);
+        $nama_kelas = mb_substr(trim(static::strVal($this->request->input('nama_kelas') ?? '')), 0, 30);
+        $kode_kelas = mb_substr(trim(static::strVal($this->request->input('kode_kelas') ?? '')), 0, 20);
+        $jurusan_id = static::intVal($this->request->input('jurusan_id') ?? 0);
+        $level_id = static::intVal($this->request->input('level_id') ?? 0);
+        $guru_id = static::intVal($this->request->input('guru_id') ?? 0);
         $siswasRaw = $this->request->input('siswa') ?? [];
 
-        if ($nama_kelas === '' || mb_strlen($nama_kelas) < 2) {
+        if ($nama_kelas === '' || mb_strlen(static::strVal($nama_kelas)) < 2) {
             return $this->response->json(['status' => false, 'message' => 'Nama kelas minimal 2 karakter']);
         }
         if ($id_kelas > 0 && ! $db->table('master_kelas')->where('id_kelas', $id_kelas)->count()) {
@@ -250,7 +250,7 @@ class DatakelasController extends BaseController
         if (is_array($siswasRaw)) {
             $seen = [];
             foreach ($siswasRaw as $sid) {
-                $sid = (int) $sid;
+                $sid = static::intVal($sid);
                 if ($sid > 0 && ! isset($seen[$sid])) {
                     $seen[$sid] = true;
                     $siswas[] = $sid;
@@ -260,13 +260,13 @@ class DatakelasController extends BaseController
         if ($siswas) {
             $validIds = [];
             foreach ($db->table('master_siswa')->select('id_siswa')->whereIn('id_siswa', $siswas)->get() as $r) {
-                $validIds[(int) $r->id_siswa] = true;
+                $validIds[static::intVal($r->id_siswa)] = true;
             }
             $siswas = array_values(array_filter($siswas, fn ($sid) => isset($validIds[$sid])));
         }
 
         // Validasi wali kelas: harus jabatan_guru valid pada TP/SMT ini
-        if ($guru_id > 0 && ! $this->jabatanModel->findForGuru($guru_id, (int) $id_tp, (int) $id_smt)) {
+        if ($guru_id > 0 && ! $this->jabatanModel->findForGuru($guru_id, static::intVal($id_tp), static::intVal($id_smt))) {
             return $this->response->json(['status' => false, 'message' => 'Data wali kelas tidak valid']);
         }
 
@@ -324,14 +324,14 @@ class DatakelasController extends BaseController
             // dan master_kelas.guru_id. Keduanya wajib ikut berubah agar
             // dashboard dan scoping presensi tidak melihat wali berbeda.
             if ($guru_id > 0) {
-                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, (int) $id_kelas, $guru_id);
-                $this->jabatanModel->upsert($guru_id, (int) $id_tp, (int) $id_smt, [
+                $this->jabatanModel->releaseWaliKelas(static::intVal($id_tp), static::intVal($id_smt), static::intVal($id_kelas), $guru_id);
+                $this->jabatanModel->upsert($guru_id, static::intVal($id_tp), static::intVal($id_smt), [
                     'id_jabatan' => '4',
                     'id_kelas' => $id_kelas,
                 ]);
-                $this->jabatanModel->syncWaliToMasterKelas($guru_id, (int) $id_tp, (int) $id_smt, (int) $id_kelas);
+                $this->jabatanModel->syncWaliToMasterKelas($guru_id, static::intVal($id_tp), static::intVal($id_smt), static::intVal($id_kelas));
             } else {
-                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, (int) $id_kelas);
+                $this->jabatanModel->releaseWaliKelas(static::intVal($id_tp), static::intVal($id_smt), static::intVal($id_kelas));
             }
 
             // Penempatan siswa. kelas_siswa dikenali dari pasangan unik
@@ -345,7 +345,7 @@ class DatakelasController extends BaseController
             $gagal = 0;
 
             // Pertama, siswa yang ada di rombel ini saat ini.
-            $existing_siswa = $this->kelasModel->get_status_siswa_kelas((int) $id_kelas, $id_tp, $id_smt);
+            $existing_siswa = $this->kelasModel->get_status_siswa_kelas(static::intVal($id_kelas), $id_tp, $id_smt);
 
             if (! $id_new) {
                 // Yang tidak lagi dicentang dikeluarkan dari rombel (id_kelas = 0);
@@ -354,7 +354,7 @@ class DatakelasController extends BaseController
                     if (isset($terpilih[$idSiswaLama])) {
                         continue;
                     }
-                    if ($this->tempatkanSiswa($db, (int) $idSiswaLama, 0, (int) $id_tp, (int) $id_smt, (int) $barisLama->id_kelas_siswa)) {
+                    if ($this->tempatkanSiswa($db, static::intVal($idSiswaLama), 0, static::intVal($id_tp), static::intVal($id_smt), static::intVal($barisLama->id_kelas_siswa))) {
                         $terpasang++;
                     } else {
                         $gagal++;
@@ -363,7 +363,7 @@ class DatakelasController extends BaseController
             }
 
             foreach ($siswas as $idSiswa) {
-                if ($this->tempatkanSiswa($db, (int) $idSiswa, (int) $id_kelas, (int) $id_tp, (int) $id_smt)) {
+                if ($this->tempatkanSiswa($db, static::intVal($idSiswa), static::intVal($id_kelas), static::intVal($id_tp), static::intVal($id_smt))) {
                     $terpasang++;
                 } else {
                     $gagal++;
@@ -415,7 +415,7 @@ class DatakelasController extends BaseController
                 ->where('id_smt', $idSmt)
                 ->where('id_siswa', $idSiswa)
                 ->get()->map(fn ($r) => (array) $r)->first();
-            $idKelasSiswa = (int) ($baris['id_kelas_siswa'] ?? 0);
+            $idKelasSiswa = static::intVal($baris['id_kelas_siswa'] ?? 0);
         }
 
         if ($idKelasSiswa > 0) {
@@ -454,7 +454,7 @@ class DatakelasController extends BaseController
             return $this->response->json(['success' => false, 'message' => 'TP/SMT aktif belum diset']);
         }
 
-        $classes = json_decode($this->request->input('kelas') ?? '[]');
+        $classes = json_decode(static::strVal($this->request->input('kelas')) ?: '[]');
         if (! is_array($classes) || empty($classes)) {
             return $this->response->json(['success' => false, 'message' => 'Tidak ada kelas yang dikirim']);
         }
@@ -467,12 +467,12 @@ class DatakelasController extends BaseController
         // Nilai yang dipakai bersama: level valid + nama yang sudah ada di periode ini.
         $levelValid = [];
         foreach ($db->table('level_kelas')->select('id_level')->get() as $l) {
-            $levelValid[(int) $l->id_level] = true;
+            $levelValid[static::intVal($l->id_level)] = true;
         }
         $namaTerpakai = [];
         foreach ($db->table('master_kelas')->select('nama_kelas')
-            ->where('id_tp', $tp->id_tp)->where('id_smt', $smt->id_smt)->get() as $n) {
-            $namaTerpakai[mb_strtolower(trim((string) $n->nama_kelas))] = true;
+            ->where('id_tp', ($tp->id_tp ?? 0))->where('id_smt', ($smt->id_smt ?? 0))->get() as $n) {
+            $namaTerpakai[mb_strtolower(trim(static::strVal($n->nama_kelas)))] = true;
         }
 
         $insert_count = 0;
@@ -483,11 +483,14 @@ class DatakelasController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($classes as $c) {
-                $nama = mb_substr(trim((string) ($c->nama_kelas ?? '')), 0, 30);
-                $kode = mb_substr(trim((string) ($c->kode_kelas ?? '')), 0, 20);
-                $level = (int) ($c->level_id ?? 0);
+                if (! is_object($c)) {
+                    continue;
+                }
+                $nama = mb_substr(trim(static::strVal($c->nama_kelas ?? '')), 0, 30);
+                $kode = mb_substr(trim(static::strVal($c->kode_kelas ?? '')), 0, 20);
+                $level = static::intVal($c->level_id ?? 0);
 
-                if (mb_strlen($nama) < 2) {
+                if (mb_strlen(static::strVal($nama)) < 2) {
                     $lewat[] = $nama !== '' ? $nama : '(tanpa nama)';
 
                     continue;
@@ -508,8 +511,8 @@ class DatakelasController extends BaseController
                 $tersimpan = $db->table('master_kelas')->insert([
                     'nama_kelas' => $nama,
                     'kode_kelas' => $kode !== '' ? $kode : null,
-                    'id_tp' => (int) $tp->id_tp,
-                    'id_smt' => (int) $smt->id_smt,
+                    'id_tp' => static::intVal($tp->id_tp ?? 0),
+                    'id_smt' => static::intVal($smt->id_smt ?? 0),
                     'level_id' => $level,
                     'jurusan_id' => null,
                     'guru_id' => 0,
@@ -557,7 +560,7 @@ class DatakelasController extends BaseController
             return $this->response->json(['kelas' => false, 'message' => 'Unauthorized']);
         }
 
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->response->json(['kelas' => false, 'message' => 'ID kelas tidak valid']);
         }
@@ -578,7 +581,7 @@ class DatakelasController extends BaseController
                 $db->table('kelas_siswa')->where('id_kelas', $id)->update(['id_kelas' => null]);
             }
 
-            $this->jabatanModel->releaseWaliKelas((int) $kelas['id_tp'], (int) $kelas['id_smt'], $id);
+            $this->jabatanModel->releaseWaliKelas(static::intVal($kelas['id_tp']), static::intVal($kelas['id_smt']), $id);
 
             if ($this->masterModel->hapus('master_kelas', [$id], 'id_kelas') === false) {
                 throw new \RuntimeException('Hapus master_kelas gagal: '.json_encode(['code' => 0, 'message' => '']));
@@ -622,8 +625,8 @@ class DatakelasController extends BaseController
             'smt_active' => $smt,
             'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
-            'kelas' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, 1),
-            'kelas2' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, 2),
+            'kelas' => $this->kelasModel->getNamaKelasByNama(($tp->id_tp ?? 0), 1),
+            'kelas2' => $this->kelasModel->getNamaKelasByNama(($tp->id_tp ?? 0), 2),
         ];
 
         return view('master.kelas.persemester', $data);
@@ -655,7 +658,7 @@ class DatakelasController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($id_kelas_smt1 as $id) {
-                $kls_smt1 = $db->table('master_kelas')->where('id_kelas', (int) $id)->first();
+                $kls_smt1 = $db->table('master_kelas')->where('id_kelas', static::intVal($id))->first();
                 if (! $kls_smt1) {
                     $gagal++;
 
@@ -668,17 +671,17 @@ class DatakelasController extends BaseController
                 $sudah = $db->table('master_kelas')
                     ->select('id_kelas')
                     ->where('nama_kelas', $kls_smt1->nama_kelas)
-                    ->where('id_tp', (int) $tp->id_tp)
+                    ->where('id_tp', static::intVal($tp->id_tp ?? 0))
                     ->where('id_smt', '2')
                     ->get()->map(fn ($r) => (array) $r)->first();
                 $baru = ! $sudah;
-                $new_id = $sudah ? (int) $sudah['id_kelas'] : 0;
+                $new_id = $sudah ? static::intVal($sudah['id_kelas']) : 0;
 
                 if ($baru) {
                     $insert_kelas = [
                         'nama_kelas' => $kls_smt1->nama_kelas,
                         'kode_kelas' => $kls_smt1->kode_kelas,
-                        'id_tp' => (int) $tp->id_tp,
+                        'id_tp' => static::intVal($tp->id_tp ?? 0),
                         'id_smt' => '2',
                         'jurusan_id' => $kls_smt1->jurusan_id,
                         'level_id' => $kls_smt1->level_id,
@@ -696,28 +699,28 @@ class DatakelasController extends BaseController
 
                 // Wali kelas pada periode tujuan ikut dicatat di jabatan_guru
                 // agar dua sumber wali tetap sinkron setelah penyalinan.
-                if ((int) $kls_smt1->guru_id > 0) {
-                    $this->jabatanModel->upsert((int) $kls_smt1->guru_id, (int) $tp->id_tp, 2, [
+                if (static::intVal($kls_smt1->guru_id) > 0) {
+                    $this->jabatanModel->upsert(static::intVal($kls_smt1->guru_id), static::intVal($tp->id_tp ?? 0), 2, [
                         'id_jabatan' => '4',
                         'id_kelas' => $new_id,
                     ]);
                     $this->jabatanModel->syncWaliToMasterKelas(
-                        (int) $kls_smt1->guru_id,
-                        (int) $tp->id_tp,
+                        static::intVal($kls_smt1->guru_id),
+                        static::intVal($tp->id_tp ?? 0),
                         2,
                         $new_id
                     );
                 }
 
                 $siswas = $db->table('kelas_siswa')
-                    ->where(['id_kelas' => (int) $id, 'id_tp' => (int) $tp->id_tp, 'id_smt' => '1'])
+                    ->where(['id_kelas' => static::intVal($id), 'id_tp' => static::intVal($tp->id_tp ?? 0), 'id_smt' => '1'])
                     ->get();
 
                 // Lewat kunci alami (tp, smt, siswa): menyalin dua kali cukup
                 // memindahkan rombel, tidak menabrak unique key dan tidak
                 // menyisakan duplikat.
                 foreach ($siswas as $siswa) {
-                    if (! $this->tempatkanSiswa($db, (int) $siswa->id_siswa, $new_id, (int) $tp->id_tp, 2)) {
+                    if (! $this->tempatkanSiswa($db, static::intVal($siswa->id_siswa), $new_id, static::intVal($tp->id_tp ?? 0), 2)) {
                         $siswa_gagal++;
                     }
                 }
@@ -789,7 +792,7 @@ class DatakelasController extends BaseController
                 $data['siswas'] = $this->kelasModel->get_siswa_kelas($kelas_selected, $tpBefore->id_tp, 2);
                 $kelas_now = $this->kelasModel->get_one($kelas_selected);
 
-                $data['kelases'] = $this->kelasModel->getNamaKelasByNama($tp->id_tp, 1);
+                $data['kelases'] = $this->kelasModel->getNamaKelasByNama(($tp->id_tp ?? 0), 1);
 
                 if ($kelas_now) {
                     $level_now = $kelas_now->level_id;
@@ -797,10 +800,10 @@ class DatakelasController extends BaseController
                     $data['level'] = $level_next;
                 }
 
-                $data['buat_kelas_baru'] = $this->group_kelas_by_level($data['kelases']);
-                $data['all_kelas_baru'] = $this->get_kelas_next($data['kelas_lama']);
+                $data['buat_kelas_baru'] = $this->group_kelas_by_level(array_map(static fn ($v): string => static::strVal($v), (array) $data['kelases']));
+                $data['all_kelas_baru'] = $this->get_kelas_next(array_map(static fn ($v): string => static::strVal($v), (array) $data['kelas_lama']));
 
-                $siswa_baru = $this->kelasModel->get_siswa_kelas_baru($tp->id_tp, 1);
+                $siswa_baru = $this->kelasModel->get_siswa_kelas_baru(($tp->id_tp ?? 0), 1);
                 $data['siswa_kelas_baru'] = [];
                 foreach ($siswa_baru as $sb) {
                     $data['siswa_kelas_baru'][$sb->id_siswa] = $sb;
@@ -838,7 +841,7 @@ class DatakelasController extends BaseController
     {
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
-        $kelas_baru = $this->kelasModel->getNamaKelasByNama($tp->id_tp, $smt->id_smt);
+        $kelas_baru = $this->kelasModel->getNamaKelasByNama(($tp->id_tp ?? 0), ($smt->id_smt ?? 0));
 
         $ret = [];
         foreach ($kelas_lama as $id_lama => $nama_lama) {
@@ -855,7 +858,7 @@ class DatakelasController extends BaseController
         $arr = explode(' ', $name);
         if (count($arr) > 1) {
             $level = $arr[0];
-            $next_level = $this->is_roman($level) ? $this->roman_to_int($level) + 1 : (is_numeric($level) ? (int) $level + 1 : $level);
+            $next_level = $this->is_roman($level) ? $this->roman_to_int($level) + 1 : (is_numeric($level) ? static::intVal($level) + 1 : $level);
             $arr[0] = $this->is_roman($level) ? $this->int_to_roman($next_level) : $next_level;
         }
 
@@ -888,7 +891,7 @@ class DatakelasController extends BaseController
         foreach ($romans as $key => $value) {
             while (strpos($roman, $key) === 0) {
                 $result += $value;
-                $roman = substr($roman, strlen($key));
+                $roman = substr(static::strVal($roman), strlen(static::strVal($key)));
             }
         }
 
@@ -936,11 +939,11 @@ class DatakelasController extends BaseController
         if (! $tp) {
             return $this->response->json(['res' => 0, 'message' => 'Tahun pelajaran aktif belum diset']);
         }
-        $id_tp = (int) $tp->id_tp;
+        $id_tp = static::intVal($tp->id_tp ?? 0);
         $id_smt = 1;
 
         $kelas_json = $this->request->input('kelas');
-        $kelas = json_decode($kelas_json ?? '[]');
+        $kelas = json_decode(static::strVal($kelas_json));
         $db = DB::connection();
 
         if (! is_array($kelas) || empty($kelas)) {
@@ -955,7 +958,10 @@ class DatakelasController extends BaseController
         // di daftar periode tapi tidak bisa dicari di halaman mana pun.
         $idSiswaDikirim = [];
         foreach ($kelas as $kls) {
-            $sid = (int) ($kls->id_siswa ?? 0);
+            if (! is_object($kls)) {
+                continue;
+            }
+            $sid = static::intVal($kls->id_siswa ?? 0);
             if ($sid > 0) {
                 $idSiswaDikirim[$sid] = true;
             }
@@ -964,7 +970,7 @@ class DatakelasController extends BaseController
         if ($idSiswaDikirim) {
             foreach ($db->table('master_siswa')->select('id_siswa')
                 ->whereIn('id_siswa', array_keys($idSiswaDikirim))->get() as $s) {
-                $siswaValid[(int) $s->id_siswa] = true;
+                $siswaValid[static::intVal($s->id_siswa)] = true;
             }
         }
 
@@ -973,15 +979,20 @@ class DatakelasController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($kelas as $kls) {
-                $idSiswa = (int) ($kls->id_siswa ?? 0);
-                $namaBaru = (string) ($kls->nama_kls_baru ?? '');
+                if (! is_object($kls)) {
+                    $lewat++;
+
+                    continue;
+                }
+                $idSiswa = static::intVal($kls->id_siswa ?? 0);
+                $namaBaru = static::strVal($kls->nama_kls_baru ?? '');
                 $kls_id = $namaBaru === '' ? false : array_search($namaBaru, $petaNama, true);
                 if ($idSiswa <= 0 || ! isset($siswaValid[$idSiswa]) || ! $kls_id) {
                     $lewat++;
 
                     continue;
                 }
-                if ($this->tempatkanSiswa($db, $idSiswa, (int) $kls_id, $id_tp, $id_smt)) {
+                if ($this->tempatkanSiswa($db, $idSiswa, static::intVal($kls_id), $id_tp, $id_smt)) {
                     $row_insert++;
                 } else {
                     $lewat++;
@@ -1022,7 +1033,7 @@ class DatakelasController extends BaseController
         if (! $tpBefore) {
             return $this->response->json(['res' => 0, 'message' => 'Tahun pelajaran sebelumnya tidak ditemukan — tidak ada yang bisa dinaikkan.']);
         }
-        $id_tp = (int) $tp->id_tp;
+        $id_tp = static::intVal($tp->id_tp ?? 0);
         $id_smt = 1;
 
         $kelas_baru = $this->request->input('kelas_baru');
@@ -1041,23 +1052,23 @@ class DatakelasController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($kelas_baru as $id_lama => $id_baru) {
-                $id_baru = (int) $id_baru;
+                $id_baru = static::intVal($id_baru);
                 if ($id_baru <= 0) {
                     continue;
                 }
                 if (! isset($petaKelasAktif[$id_baru])) {
-                    $lewat[] = (int) $id_baru;
+                    $lewat[] = static::intVal($id_baru);
 
                     continue;
                 }
 
                 $siswas = $db->table('kelas_siswa')
                     ->select('id_siswa')
-                    ->where(['id_kelas' => (int) $id_lama, 'id_tp' => (int) $tpBefore->id_tp, 'id_smt' => '2'])
+                    ->where(['id_kelas' => static::intVal($id_lama), 'id_tp' => static::intVal($tpBefore->id_tp), 'id_smt' => '2'])
                     ->get();
 
                 foreach ($siswas as $siswa) {
-                    if ($this->tempatkanSiswa($db, (int) $siswa->id_siswa, $id_baru, $id_tp, $id_smt)) {
+                    if ($this->tempatkanSiswa($db, static::intVal($siswa->id_siswa), $id_baru, $id_tp, $id_smt)) {
                         $row_insert++;
                     }
                 }

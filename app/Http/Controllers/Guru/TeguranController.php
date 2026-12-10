@@ -100,7 +100,7 @@ class TeguranController extends BaseController
 
         // Hitung alpha bulan berjalan secara kanonik (single source of truth)
         $penaltyService = new AttendancePenaltyService;
-        $calcAlpha = $penaltyService->calculateTeacherMonthlyAlpha((int) $userId, $currentMonth, $currentYear, $setting);
+        $calcAlpha = $penaltyService->calculateTeacherMonthlyAlpha(static::intVal($userId), $currentMonth, $currentYear, $setting);
 
         // Get Teacher Data
         $guru = $db->table('master_guru')->where('id_guru', $idGuru)->first();
@@ -117,7 +117,7 @@ class TeguranController extends BaseController
         $kepsekNip = $setting->nip_kepsek ?? '..........................';
 
         // Determine Teguran Level Text
-        $teguranText = SuratTeguranLevel::label((int) $level);
+        $teguranText = SuratTeguranLevel::label(static::intVal($level));
 
         // Lazy Migration — hanya kalau tabel belum ada sama sekali.
         // Skema yang dibuat di sini sengaja SINGKAP dengan versi migrasi
@@ -146,7 +146,7 @@ class TeguranController extends BaseController
         // level lebih rendah dari yang sudah terbit tetap bisa membuat
         // surat baru, dan slot yang sudah dibatalkan bisa diisi lagi.
         $svcTeguran = new SuratTeguranService;
-        $svcTeguran->sinkronkan((int) $guru->id_guru, $calcAlpha, (string) $currentMonth, (string) $currentYear);
+        $svcTeguran->sinkronkan(static::intVal($guru->id_guru), $calcAlpha, static::strVal($currentMonth), static::strVal($currentYear));
 
         $existingLetter = $db->table('absensi_surat_teguran')
             ->where('id_guru', $guru->id_guru)
@@ -166,14 +166,14 @@ class TeguranController extends BaseController
             // Pakai snapshot jumlah_alpha yang tersimpan (isi arsip tidak
             // boleh ikut berubah). Kalau 0 — surat lama yang tidak
             // olerının mengisi kolomnya — pakai angka kanonik.
-            $jumlahAlpha = (int) ($existingLetter->jumlah_alpha ?? 0);
+            $jumlahAlpha = static::intVal($existingLetter->jumlah_alpha ?? 0);
             if ($jumlahAlpha <= 0) {
-                $jumlahAlpha = max((int) $level, $calcAlpha);
+                $jumlahAlpha = max(static::intVal($level), $calcAlpha);
             }
         } else {
             // Cegah penerbitan liar: alpha riil harus memenuhi ambang level
             // yang DIMINTA. Level lebih ringan dari yang berhak ditolak.
-            if ($calcAlpha < (int) $level) {
+            if ($calcAlpha < static::intVal($level)) {
                 return redirect()->to('presensi')->with('error', "Anda tidak memiliki Surat Teguran {$teguranText}.");
             }
 
@@ -181,10 +181,10 @@ class TeguranController extends BaseController
             // yang bebas (mis. sudah terisi surat yang lebih berat), service
             // menolak — dan yang dimuat adalah surat yang sebenarnya ada.
             $terbit = $svcTeguran->terbitkan(
-                (int) $guru->id_guru,
+                static::intVal($guru->id_guru),
                 $calcAlpha,
-                (string) $currentMonth,
-                (string) $currentYear
+                static::strVal($currentMonth),
+                static::strVal($currentYear)
             );
 
             $baris = $terbit !== null
@@ -203,10 +203,10 @@ class TeguranController extends BaseController
             // Level yang terbit boleh berbeda dari yang diminta (mis. guru
             // minta tingkat I padahal sudah punya tingkat II). Muat yang
             // benar supaya PDF tidak berlabel_level keliru.
-            $level = (int) $baris->level;
+            $level = static::intVal($baris->level);
             $teguranText = SuratTeguranLevel::label($level);
-            $noUrut = (int) $baris->nomor_urut;
-            $jumlahAlpha = (int) ($baris->jumlah_alpha ?? 0);
+            $noUrut = static::intVal($baris->nomor_urut);
+            $jumlahAlpha = static::intVal($baris->jumlah_alpha ?? 0);
             if ($jumlahAlpha <= 0) {
                 $jumlahAlpha = max($level, $calcAlpha);
             }
@@ -217,15 +217,15 @@ class TeguranController extends BaseController
         // nomor surat ({tanggal}) dan tanggal surat — selalu tanggal terbit
         // arsip, bukan tanggal cetak.
         $barisTerbit = $existingLetter ?? $baris;
-        $tglTerbitSurat = ! empty($barisTerbit->created_at) ? date('d-m-Y', strtotime($barisTerbit->created_at)) : null;
+        $tglTerbitSurat = ! empty($barisTerbit->created_at) ? date('d-m-Y', (strtotime(static::strVal($barisTerbit->created_at)) ?: time())) : null;
 
         // Format Number (template dapat dikonfigurasi di /settings)
         $nomorSurat = SuratNomor::build(
-            (int) $noUrut,
-            (int) $currentMonth,
-            (int) $currentYear,
+            static::intVal($noUrut),
+            static::intVal($currentMonth),
+            static::intVal($currentYear),
             $setting,
-            (int) $level,
+            static::intVal($level),
             $tglTerbitSurat
         );
 
@@ -233,7 +233,7 @@ class TeguranController extends BaseController
         $alphaDates = [];
         try {
             $alphaDates = (new AttendancePenaltyService)->teacherMonthlyAlphaDates(
-                (int) $userId, (int) $currentMonth, (int) $currentYear, $setting
+                static::intVal($userId), static::intVal($currentMonth), static::intVal($currentYear), $setting
             );
         } catch (\Throwable $e) {
             Log::error('downloadTeguran alpha dates gagal: '.$e->getMessage());
@@ -241,14 +241,14 @@ class TeguranController extends BaseController
 
         // QR TTE pengganti tanda tangan basah Kepsek
         $tteKode = TteQr::verificationCode(
-            $nomorSurat, (int) $guru->id_guru, (int) $level, (int) $currentMonth, (int) $currentYear
+            $nomorSurat, static::intVal($guru->id_guru), static::intVal($level), static::intVal($currentMonth), static::intVal($currentYear)
         );
         $tteQr = TteQr::dataUri(
             TteQr::payload(
-                $nomorSurat, (string) ($guru->nama_guru ?? '-'), (string) ($guru->nip ?? '-'),
-                $teguranText, (int) $jumlahAlpha, $tteKode,
-                (string) $kepsekNama, $kepsekNip,
-                (string) ($setting->sekolah ?? '')
+                $nomorSurat, static::strVal($guru->nama_guru ?? '-'), static::strVal($guru->nip ?? '-'),
+                $teguranText, static::intVal($jumlahAlpha), $tteKode,
+                static::strVal($kepsekNama), $kepsekNip,
+                static::strVal($setting->sekolah ?? '')
             )
         );
 
@@ -270,10 +270,10 @@ class TeguranController extends BaseController
             'nomor_surat' => $nomorSurat,
             'tte_kode' => $tteKode,
             'tte_qr' => $tteQr,
-            'periode_bulan' => (int) $currentMonth,
-            'periode_tahun' => (int) $currentYear,
+            'periode_bulan' => static::intVal($currentMonth),
+            'periode_tahun' => static::intVal($currentYear),
             // Tanggal surat = tanggal terbit arsip, bukan tanggal cetak.
-            'tanggal_terbit' => ! empty($barisTerbit->created_at) ? (string) $barisTerbit->created_at : null,
+            'tanggal_terbit' => ! empty($barisTerbit->created_at) ? static::strVal($barisTerbit->created_at) : null,
             // Daftar tanggal alpha periode surat untuk rincian di badan surat.
             'alpha_dates' => $alphaDates,
         ];
@@ -317,10 +317,10 @@ class TeguranController extends BaseController
         $letter = $db->table('absensi_surat_teguran as a')
             ->select('a.*', 'g.nama_guru', 'g.nip')
             ->leftJoin('master_guru as g', 'g.id_guru', '=', 'a.id_guru')
-            ->where('a.id', (int) $id)
+            ->where('a.id', static::intVal($id))
             ->first();
 
-        if (! $letter || (int) ($letter->id_guru ?? 0) !== $idGuru) {
+        if (! $letter || static::intVal($letter->id_guru ?? 0) !== $idGuru) {
             return redirect()->to('presensi')->with('error', 'Data surat tidak ditemukan.');
         }
 
@@ -328,7 +328,7 @@ class TeguranController extends BaseController
             return redirect()->to('presensi')->with('error', 'Surat teguran ini telah dibatalkan karena dispensasi/izin resmi disetujui.');
         }
 
-        $level = (int) ($letter->level ?? 0);
+        $level = static::intVal($letter->level ?? 0);
         $bulan = (int) ($letter->bulan ?? date('n'));
         $tahun = (int) ($letter->tahun ?? date('Y'));
 
@@ -359,7 +359,7 @@ class TeguranController extends BaseController
         }
 
         // Alpha sesuai snapshot surat agar dokumen arsip berkekuatan tetap (immutable)
-        $jumlahAlpha = (int) ($letter->jumlah_alpha ?? 0);
+        $jumlahAlpha = static::intVal($letter->jumlah_alpha ?? 0);
         if ($jumlahAlpha <= 0) {
             $calcAlpha = $this->alphaForLetterPeriod($userId, $bulan, $tahun, $setting);
             $jumlahAlpha = max($level, $calcAlpha);
@@ -390,27 +390,27 @@ class TeguranController extends BaseController
         $kepsekNama = $setting->kepsek ?? ($setting->nama_kepsek ?? '..........................');
         $kepsekNip = $setting->nip_kepsek ?? '..........................';
 
-        $teguranText = SuratTeguranLevel::label((int) $level);
+        $teguranText = SuratTeguranLevel::label(static::intVal($level));
 
         // Nomor surat yang SUDAH tersimpan — jangan menerbitkan nomor baru
         $nomorSurat = SuratNomor::build(
-            (int) ($letter->nomor_urut ?? 0),
-            (int) $bulan,
-            (int) $tahun,
+            static::intVal($letter->nomor_urut ?? 0),
+            static::intVal($bulan),
+            static::intVal($tahun),
             $setting,
-            (int) $level,
-            ! empty($letter->created_at) ? date('d-m-Y', strtotime($letter->created_at)) : null
+            static::intVal($level),
+            ! empty($letter->created_at) ? date('d-m-Y', (strtotime(static::strVal($letter->created_at)) ?: time())) : null
         );
 
         $tteKode = TteQr::verificationCode(
-            $nomorSurat, (int) $guru->id_guru, (int) $level, (int) $bulan, (int) $tahun
+            $nomorSurat, static::intVal($guru->id_guru), static::intVal($level), static::intVal($bulan), static::intVal($tahun)
         );
         $tteQr = TteQr::dataUri(
             TteQr::payload(
-                $nomorSurat, (string) ($guru->nama_guru ?? '-'), (string) ($guru->nip ?? '-'),
-                $teguranText, (int) $jumlahAlpha, $tteKode,
-                (string) $kepsekNama, $kepsekNip,
-                (string) ($setting->sekolah ?? '')
+                $nomorSurat, static::strVal($guru->nama_guru ?? '-'), static::strVal($guru->nip ?? '-'),
+                $teguranText, static::intVal($jumlahAlpha), $tteKode,
+                static::strVal($kepsekNama), $kepsekNip,
+                static::strVal($setting->sekolah ?? '')
             )
         );
 
@@ -432,7 +432,7 @@ class TeguranController extends BaseController
             'periode_bulan' => $bulan,
             'periode_tahun' => $tahun,
             // Tanggal surat = tanggal terbit arsip, bukan tanggal cetak.
-            'tanggal_terbit' => ! empty($letter->created_at) ? (string) $letter->created_at : null,
+            'tanggal_terbit' => ! empty($letter->created_at) ? static::strVal($letter->created_at) : null,
             // Daftar tanggal alpha periode surat untuk rincian di badan surat.
             'alpha_dates' => $alphaDates,
         ];
@@ -494,16 +494,16 @@ class TeguranController extends BaseController
             }
 
             $frasaWajib = 'ya, saya akan meningkatkan disiplin';
-            $konfirmasi = strtolower(trim((string) $this->request->input('konfirmasi')));
+            $konfirmasi = strtolower(trim(static::strVal($this->request->input('konfirmasi'))));
             if ($konfirmasi !== $frasaWajib) {
                 return $this->respond(false, 'Konfirmasi salah. Ketik persis: "ya, saya akan meningkatkan disiplin".');
             }
 
             $ids = $this->request->input('ids');
             if (! is_array($ids)) {
-                $ids = $ids !== null ? [(int) $ids] : [];
+                $ids = $ids !== null ? [static::intVal($ids)] : [];
             }
-            $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+            $ids = array_values(array_unique(array_filter(array_map(static fn ($v): int => static::intVal($v), $ids))));
             if (empty($ids)) {
                 return $this->respond(false, 'Tidak ada surat yang dikonfirmasi.');
             }
@@ -525,7 +525,7 @@ class TeguranController extends BaseController
                 ->whereNull('ack_at')
                 ->update([
                     'ack_at' => date('Y-m-d H:i:s'),
-                    'ack_text' => substr((string) $this->request->input('konfirmasi'), 0, 60),
+                    'ack_text' => substr(static::strVal($this->request->input('konfirmasi')), 0, 60),
                 ]);
 
             if (! $updated) {

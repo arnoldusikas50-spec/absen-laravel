@@ -23,8 +23,8 @@ trait RekapPeriodeHelpers
      */
     private function periodeRekap(mixed $bulan, mixed $tahun): array
     {
-        $b = (int) $bulan;
-        $y = (int) $tahun;
+        $b = static::intVal($bulan);
+        $y = static::intVal($tahun);
 
         if ($b < 1 || $b > 12) {
             $b = (int) date('n');
@@ -42,24 +42,24 @@ trait RekapPeriodeHelpers
      */
     private function normalizeBulan(string $bulan): string
     {
-        $bulan = trim($bulan);
+        $bulan = trim(static::strVal($bulan));
 
         if (preg_match('/^\d{4}-\d{1,2}$/', $bulan) === 1) {
-            $bulan = substr($bulan, 5);
+            $bulan = substr(static::strVal($bulan), 5);
         }
 
-        return str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
+        return str_pad((string) static::intVal($bulan), 2, '0', STR_PAD_LEFT);
     }
 
     private function normalizeTahun(string $tahun): string
     {
-        $tahun = trim($tahun);
+        $tahun = trim(static::strVal($tahun));
 
         if (preg_match('/^\d{4}-\d{2}$/', $tahun) === 1) {
-            $tahun = substr($tahun, 0, 4);
+            $tahun = substr(static::strVal($tahun), 0, 4);
         }
 
-        return (string) (int) $tahun;
+        return (string) static::intVal($tahun);
     }
 
     /**

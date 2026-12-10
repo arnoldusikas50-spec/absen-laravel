@@ -343,7 +343,7 @@ final class AttendancePolicy
     public static function batasAkhirMasukTs(string $tanggal, array $jadwal): int
     {
         $jam = self::pickTime($jadwal['jam_masuk'] ?? null) ?? self::DEFAULT_JAM_MASUK;
-        $grace = (int) ($jadwal['grace_menit'] ?? self::graceGlobal());
+        $grace = is_numeric($jadwal['grace_menit'] ?? null) ? (int) $jadwal['grace_menit'] : self::graceGlobal();
         $ts = strtotime(self::normalisasiTanggal($tanggal).' '.$jam);
         if ($ts === false) {
             $ts = strtotime(self::normalisasiTanggal($tanggal).' '.self::DEFAULT_JAM_MASUK);
@@ -466,7 +466,7 @@ final class AttendancePolicy
     /** Apakah satu status membebaskan baris dari penalti "belum pulang"? */
     public static function bebasPenaltiPulang(mixed $status): bool
     {
-        $st = strtoupper(trim((string) ($status ?? '')));
+        $st = strtoupper(trim(is_scalar($status ?? null) ? (string) $status : ''));
         if ($st === '') {
             return false;
         }
@@ -621,7 +621,7 @@ final class AttendancePolicy
      */
     public static function pickTime(mixed $value): ?string
     {
-        $value = trim((string) ($value ?? ''));
+        $value = trim(is_scalar($value ?? null) ? (string) $value : '');
         if ($value === '' || str_starts_with($value, '0000-00-00')) {
             return null;
         }

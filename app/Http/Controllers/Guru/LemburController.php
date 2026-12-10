@@ -13,8 +13,6 @@ class LemburController extends BaseController
 {
     protected LemburModel $lemburModel;
 
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -45,11 +43,11 @@ class LemburController extends BaseController
         $rejectedCount = 0;
 
         foreach ($lembur as $l) {
-            $isBulanIni = (substr((string) $l->tgl, 0, 7) === $bulanSekarang);
+            $isBulanIni = (substr(static::strVal($l->tgl), 0, 7) === $bulanSekarang);
             if ($isBulanIni) {
-                $totalJamBulanIni += (float) $l->total_jam;
+                $totalJamBulanIni += static::floatVal($l->total_jam);
                 if ($l->status === 'APPROVED') {
-                    $approvedJamBulanIni += (float) $l->total_jam;
+                    $approvedJamBulanIni += static::floatVal($l->total_jam);
                     $approvedCount++;
                 }
             }
@@ -63,7 +61,7 @@ class LemburController extends BaseController
         return view('members.guru.lembur_mobile', [
             'guru' => $guru,
             'lembur' => $lembur,
-            'jamPulangKerja' => $this->jamPulangKerja((int) ($user->id ?? 0)),
+            'jamPulangKerja' => $this->jamPulangKerja(static::intVal($user->id ?? 0)),
             'stats' => [
                 'total_jam_bulan_ini' => $totalJamBulanIni,
                 'approved_jam_bulan_ini' => $approvedJamBulanIni,
@@ -92,7 +90,7 @@ class LemburController extends BaseController
             // Jam mulai lembur default = jam pulang kerja guru hari ini
             // (shift → jadwal harian → setting). Sebelumnya view memakai 16:00
             // tetap, jadi guru pulang 17:00 harus mengoreksi manual.
-            'jamPulangKerja' => $this->jamPulangKerja((int) $user->id),
+            'jamPulangKerja' => $this->jamPulangKerja(static::intVal($user->id)),
         ]);
     }
 
@@ -100,7 +98,7 @@ class LemburController extends BaseController
     {
         try {
             $jadwal = AttendancePolicy::jadwalGuru($userId, date('Y-m-d'));
-            $pulang = substr(trim((string) $jadwal['jam_pulang']), 0, 5);
+            $pulang = substr(trim(static::strVal($jadwal['jam_pulang'])), 0, 5);
 
             return ($pulang === '' || $pulang === '00:00') ? '16:00' : $pulang;
         } catch (\Throwable $e) {
@@ -121,23 +119,23 @@ class LemburController extends BaseController
 
         $guru = $this->db->table('master_guru')->where('id_user', $user->id)->first();
 
-        $tgl = $this->request->input('tgl');
-        $jamMulai = $this->request->input('jam_mulai');
-        $jamSelesai = $this->request->input('jam_selesai');
-        $keterangan = trim((string) $this->request->input('keterangan'));
+        $tgl = static::strVal($this->request->input('tgl'));
+        $jamMulai = static::strVal($this->request->input('jam_mulai'));
+        $jamSelesai = static::strVal($this->request->input('jam_selesai'));
+        $keterangan = trim(static::strVal($this->request->input('keterangan')));
 
         if (! $tgl || ! $jamMulai || ! $jamSelesai) {
             return $this->respond(false, 'Tanggal, jam mulai, dan jam selesai wajib diisi');
         }
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl) || ! strtotime($tgl)) {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl) || ! strtotime(static::strVal($tgl))) {
             return $this->respond(false, 'Format tanggal tidak valid');
         }
         if (! preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $jamMulai) || ! preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $jamSelesai)) {
             return $this->respond(false, 'Format jam tidak valid (HH:MM)');
         }
-        $jamMulai = substr($jamMulai, 0, 5);
-        $jamSelesai = substr($jamSelesai, 0, 5);
-        if (mb_strlen($keterangan) > 1000) {
+        $jamMulai = substr(static::strVal($jamMulai), 0, 5);
+        $jamSelesai = substr(static::strVal($jamSelesai), 0, 5);
+        if (mb_strlen(static::strVal($keterangan)) > 1000) {
             return $this->respond(false, 'Keterangan terlalu panjang (maks 1000 karakter)');
         }
 
@@ -221,7 +219,7 @@ class LemburController extends BaseController
                 try {
                     $this->db->select(
                         'SELECT id FROM '.'users'.' WHERE id = ? FOR UPDATE',
-                        [(int) $user->id]
+                        [static::intVal($user->id)]
                     );
                 } catch (\Throwable $e) {
                     // SQLite tidak mendukung FOR UPDATE; transaksi single-writer
@@ -236,8 +234,8 @@ class LemburController extends BaseController
                 ->get();
 
             foreach ($candidates as $ex) {
-                $exS = $toMin(substr((string) $ex->jam_mulai, 0, 5));
-                $exE = $toMin(substr((string) $ex->jam_selesai, 0, 5));
+                $exS = $toMin(substr(static::strVal($ex->jam_mulai), 0, 5));
+                $exE = $toMin(substr(static::strVal($ex->jam_selesai), 0, 5));
                 $exSegs = $exE <= $exS ? [[$exS, 24 * 60], [0, $exE]] : [[$exS, $exE]];
                 foreach ($newSegs as $ns) {
                     foreach ($exSegs as $es) {
@@ -291,13 +289,13 @@ class LemburController extends BaseController
         if (! $user) {
             return $this->respond(false, 'Sesi Anda sudah tidak aktif. Silakan masuk kembali.', null, null, 401);
         }
-        $id = (int) $id;
+        $id = static::intVal($id);
         if ($id <= 0) {
             return $this->respond(false, 'ID pengajuan lembur tidak valid');
         }
 
         $lembur = $this->lemburModel->find($id);
-        if (! $lembur || (int) $lembur->user_id !== (int) $user->id) {
+        if (! $lembur || static::intVal($lembur->user_id) !== static::intVal($user->id)) {
             return $this->respond(false, 'Data lembur tidak ditemukan atau bukan milik Anda');
         }
 

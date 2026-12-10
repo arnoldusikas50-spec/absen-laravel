@@ -375,7 +375,7 @@ class RekapPdfService
             $items = [];
             $allCount = 0;
             foreach ($info['items'] as $it) {
-                $t = substr($it['tgl'] ?? '', 0, 10);
+                $t = substr(is_scalar($it['tgl'] ?? null) ? (string) $it['tgl'] : '', 0, 10);
                 if ($t === '' || $t < $startDate || $t > $endDate || $t >= $today) {
                     continue;
                 }
@@ -404,7 +404,7 @@ class RekapPdfService
     {
         // Hardening: tahun dipakai interpolasi literal di query di bawah.
         // Cast di sini agar aman walau pemanggil lalai memvalidasi.
-        $tahun = (int) $tahun;
+        $tahun = is_numeric($tahun) ? (int) $tahun : 0;
         // 1. Get total denda harian YTD
         // Batas "hari ini" dari kalender app, bukan CURDATE(): clock MySQL
         // server satu jam di belakang WITA (lihat AttendancePolicy::hariIniWita).

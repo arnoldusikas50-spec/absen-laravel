@@ -75,8 +75,8 @@ class QrGuruController extends BaseController
         }
 
         $token = $this->request->input('token');
-        $lat = (float) $this->request->input('lat');
-        $lng = (float) $this->request->input('lng');
+        $lat = static::floatVal($this->request->input('lat'));
+        $lng = static::floatVal($this->request->input('lng'));
 
         if (empty($token)) {
             return $this->respond(false, 'Token QR tidak valid');
@@ -93,7 +93,7 @@ class QrGuruController extends BaseController
         if ($qrAccuracyRaw === null || $qrAccuracyRaw === '') {
             return $this->respond(false, 'Data akurasi GPS tidak terbaca. Aktifkan GPS presisi tinggi lalu coba lagi.');
         }
-        $qrAccuracy = (float) $qrAccuracyRaw;
+        $qrAccuracy = static::floatVal($qrAccuracyRaw);
         $mockCheck = $this->detectMockLocation($lat, $lng, $qrAccuracy);
         if ($mockCheck['strong']) {
             return $this->respond(false, 'Terdeteksi lokasi palsu (mock location). Matikan aplikasi Fake GPS dan coba lagi.', null, null, 400);
@@ -107,7 +107,7 @@ class QrGuruController extends BaseController
 
         // Resolve event: token rotating (window ±1 interval) atau static.
         // Token rotating kedaluwarsa tiap 30–120 detik → screenshot/chat basi.
-        $qr = QrToken::findEvent($db, $token, date('Y-m-d'));
+        $qr = QrToken::findEvent($db, static::strVal($token), date('Y-m-d'));
 
         if (! $qr) {
             return $this->respond(false, 'QR Code tidak valid, kedaluwarsa, atau sudah tidak aktif');
@@ -133,7 +133,7 @@ class QrGuruController extends BaseController
 
         // Kebijakan QR: tanpa pencocokan wajah. Pengaman tetap token berotasi,
         // sesi login, geofence, dan satu scan per event.
-        $idGuru = $this->resolveIdGuru((int) $userId);
+        $idGuru = $this->resolveIdGuru(static::intVal($userId));
         try {
             $logData = [
                 'qr_id' => $qr->id,
@@ -159,8 +159,8 @@ class QrGuruController extends BaseController
         // Jembatani scan QR menjadi absen masuk harian (agar tercatat di
         // rekap, denda & poin — bukan sekadar log acara).
         $bridge = $this->bridgeQrCheckinToHarian(
-            (int) $userId, (int) $idGuru, $lat, $lng, $qrAccuracy, $qr,
-            (int) $mockCheck['is_mock']
+            static::intVal($userId), static::intVal($idGuru), $lat, $lng, $qrAccuracy, $qr,
+            static::intVal($mockCheck['is_mock'])
         );
 
         $msg = "Absen {$qr->nama_acara} berhasil";
@@ -170,7 +170,7 @@ class QrGuruController extends BaseController
                 ? " + tercatat absen masuk (Terlambat {$bridge['telat_menit']} mnt)"
                 : ' + tercatat absen masuk (Tepat Waktu)';
             $data['status_masuk'] = $bridge['status_masuk'];
-            $data['telat_menit'] = (int) $bridge['telat_menit'];
+            $data['telat_menit'] = static::intVal($bridge['telat_menit']);
             // Notifikasi keterlambatan via QR (best-effort)
             if ($bridge['status_masuk'] === 'LATE') {
                 try {
@@ -179,8 +179,8 @@ class QrGuruController extends BaseController
                     NotifyLateCheckinJob::send(
                         $namaQr,
                         date('H:i'),
-                        (int) $bridge['telat_menit'],
-                        $userId === null ? null : (int) $userId
+                        static::intVal($bridge['telat_menit']),
+                        $userId === null ? null : static::intVal($userId)
                     );
                 } catch (\Throwable $e) {
                     Log::error('Notifikasi telat QR gagal: '.$e->getMessage());
@@ -211,9 +211,9 @@ class QrGuruController extends BaseController
             return $this->respond(false, 'Terlalu banyak permintaan. Silakan tunggu 1 menit.', null, null, 429);
         }
 
-        $token = (string) ($this->request->input('token') ?? '');
-        $lat = (float) $this->request->input('lat');
-        $lng = (float) $this->request->input('lng');
+        $token = static::strVal($this->request->input('token') ?? '');
+        $lat = static::floatVal($this->request->input('lat'));
+        $lng = static::floatVal($this->request->input('lng'));
 
         if ($token === '') {
             return $this->respond(false, 'Token QR tidak valid');
@@ -225,7 +225,7 @@ class QrGuruController extends BaseController
         if ($qrAccuracyRaw === null || $qrAccuracyRaw === '') {
             return $this->respond(false, 'Data akurasi GPS tidak terbaca. Aktifkan GPS presisi tinggi lalu coba lagi.');
         }
-        $accuracy = (float) $qrAccuracyRaw;
+        $accuracy = static::floatVal($qrAccuracyRaw);
         if ($accuracy < 0) {
             return $this->respond(false, 'Akurasi GPS tidak valid');
         }
@@ -236,7 +236,7 @@ class QrGuruController extends BaseController
         if ($mockCheck['strong']) {
             return $this->respond(false, 'Terdeteksi lokasi palsu (mock location). Matikan aplikasi Fake GPS dan coba lagi.', null, null, 400);
         }
-        $isMockLocation = (int) $mockCheck['is_mock'];
+        $isMockLocation = static::intVal($mockCheck['is_mock']);
         $mockWarning = $isMockLocation ? ' ⚠️ Akurasi GPS rendah, data tercatat untuk verifikasi.' : '';
 
         $db = DB::connection();
@@ -245,7 +245,7 @@ class QrGuruController extends BaseController
         }
         $this->patchAbsensiQrLogJenis($db);
 
-        $qr = QrToken::findEvent($db, $token, date('Y-m-d'));
+        $qr = QrToken::findEvent($db, static::strVal($token), date('Y-m-d'));
         if (! $qr) {
             return $this->respond(false, 'QR Code tidak valid, kedaluwarsa, atau sudah tidak aktif');
         }
@@ -276,7 +276,7 @@ class QrGuruController extends BaseController
             return $this->respond(false, 'Anda sudah absen pulang');
         }
 
-        $isWfh = (int) ($todayAttendance->is_wfh ?? 0) === 1;
+        $isWfh = static::intVal($todayAttendance->is_wfh ?? 0) === 1;
         $setting = $this->settingModel->first();
         if (! $setting) {
             $setting = $this->getDefaultSettings();
@@ -291,12 +291,12 @@ class QrGuruController extends BaseController
         // Izin pulang awal: sama dengan checkOut — flag eksplisit + alasan.
         $isEarly = ($this->request->input('izin_pulang_awal') === '1')
             || ($this->request->input('is_dinas') === '2');
-        $keterangan = trim((string) ($this->request->input('keterangan') ?? ''));
+        $keterangan = trim(static::strVal($this->request->input('keterangan') ?? ''));
         if ($isEarly && $keterangan === '') {
             return $this->respond(false, 'Pulang awal wajib mengisi alasan pada kolom keterangan.');
         }
 
-        $dayOfWeek = (int) date('N', (strtotime($checkOutDate) ?: time()));
+        $dayOfWeek = (int) date('N', (strtotime(static::strVal($checkOutDate)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -344,8 +344,8 @@ class QrGuruController extends BaseController
 
             $validDistance = null;
             foreach ($locationRows as $loc) {
-                $locLat = (float) $loc->lat;
-                $locLng = (float) $loc->lng;
+                $locLat = static::floatVal($loc->lat);
+                $locLng = static::floatVal($loc->lng);
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                 $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
                 if ($dist <= $radius) {
@@ -391,10 +391,10 @@ class QrGuruController extends BaseController
             (int) ($idGuru ?: ($todayAttendance->id_guru ?? 0)),
             $isDinas,
             $isWfh,
-            (string) $checkoutResult['status_pulang'],
-            (int) $checkoutResult['pulang_cepat_menit'],
-            (float) $checkoutResult['total_denda'],
-            (float) $checkoutResult['existing_denda']
+            static::strVal($checkoutResult['status_pulang']),
+            static::intVal($checkoutResult['pulang_cepat_menit']),
+            static::floatVal($checkoutResult['total_denda']),
+            static::floatVal($checkoutResult['existing_denda'])
         );
 
         // Log scan pulang bersifat best-effort: absen harian sudah tercatat.
@@ -422,7 +422,7 @@ class QrGuruController extends BaseController
         }
         $msg .= $mockWarning;
         $izinPulangPendingQr = ! empty($checkoutResult['izin_pulang_pending']);
-        if (! $isWfh && ! $izinPulangPendingQr && ($checkoutResult['status_pulang'] === 'EARLY' || (int) $checkoutResult['pulang_cepat_menit'] > 0)) {
+        if (! $isWfh && ! $izinPulangPendingQr && ($checkoutResult['status_pulang'] === 'EARLY' || static::intVal($checkoutResult['pulang_cepat_menit']) > 0)) {
             $msg .= "\n\n".$this->getRandomMotivation();
         }
         if ($izinPulangPendingQr) {
@@ -432,7 +432,7 @@ class QrGuruController extends BaseController
         return $this->respond(true, $msg, [
             'qr_event' => $qr->nama_acara ?? '',
             'status_pulang' => $checkoutResult['status_pulang'],
-            'pulang_cepat_menit' => (int) $checkoutResult['pulang_cepat_menit'],
+            'pulang_cepat_menit' => static::intVal($checkoutResult['pulang_cepat_menit']),
             'izin_pulang_pending' => $izinPulangPendingQr,
         ]);
     }
@@ -466,7 +466,7 @@ class QrGuruController extends BaseController
                 if ((int) ($row->Non_unique ?? 1) !== 0) {
                     continue;
                 }
-                $indexes[$row->Key_name][(int) $row->Seq_in_index] = $row->Column_name;
+                $indexes[$row->Key_name][static::intVal($row->Seq_in_index)] = $row->Column_name;
             }
             foreach ($indexes as $name => $cols) {
                 ksort($cols);
@@ -525,16 +525,16 @@ class QrGuruController extends BaseController
 
             // Jendela absen masuk: jadwal shift → harian → setting (buka 1 jam
             // sebelum, tutup 3 jam sesudah — sama seperti check-in face).
-            $dayOfWeek = date('N', (strtotime($today) ?: time()));
+            $dayOfWeek = date('N', (strtotime(static::strVal($today)) ?: time()));
             $jadwal = null;
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
             }
             $shiftModel = new ShiftModel;
-            $workSchedule = $shiftModel->getScheduleForUser($userId, (int) $dayOfWeek, $jadwal, $setting);
+            $workSchedule = $shiftModel->getScheduleForUser($userId, static::intVal($dayOfWeek), $jadwal, $setting);
             $jamMasukLimit = $workSchedule['jam_masuk'];
-            $waktuBukaMasuk = date('H:i:s', strtotime($jamMasukLimit) - (1 * 3600));
-            $waktuTutupMasuk = date('H:i:s', strtotime($jamMasukLimit) + (3 * 3600));
+            $waktuBukaMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) - (1 * 3600));
+            $waktuTutupMasuk = date('H:i:s', strtotime(static::strVal($jamMasukLimit)) + (3 * 3600));
             if ($now < $waktuBukaMasuk || $now > $waktuTutupMasuk) {
                 return ['bridged' => false, 'status_masuk' => null, 'telat_menit' => null, 'reason' => 'Di luar jam absen masuk. Hanya tercatat sebagai peserta acara.'];
             }
@@ -551,7 +551,7 @@ class QrGuruController extends BaseController
             $validDistance = null;
             $lokasiId = null;
             foreach ($locationRows as $loc) {
-                $dist = Geo::distanceMeter($lat, $lng, (float) $loc->lat, (float) $loc->lng);
+                $dist = Geo::distanceMeter($lat, $lng, static::floatVal($loc->lat), static::floatVal($loc->lng));
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                 if ($dist <= $radius) {
                     $validDistance = $dist;
@@ -631,10 +631,10 @@ class QrGuruController extends BaseController
             // dengan baris yang akan di-insert tepat di bawah.
             if ($denda > 0) {
                 $penaltyService = new AttendancePenaltyService;
-                $capped = $penaltyService->applyMonthlyCap($userId, $today, (float) $denda, $setting, null, true);
+                $capped = $penaltyService->applyMonthlyCap($userId, $today, static::floatVal($denda), $setting, null, true);
                 if ($capped['capped']) {
                     $denda = $capped['total'];
-                    $capRp = number_format((float) ($setting->max_denda_bulan ?? 0), 0, ',', '.');
+                    $capRp = number_format(static::floatVal($setting->max_denda_bulan ?? 0), 0, ',', '.');
                     $keteranganDenda = trim($keteranganDenda." (dibatasi cap bulanan Rp{$capRp})");
                     $data['denda'] = $denda;
                     $data['keterangan_denda'] = $keteranganDenda;
@@ -690,7 +690,7 @@ class QrGuruController extends BaseController
         }
 
         $db = DB::connection();
-        $qr = QrToken::findEvent($db, $token, date('Y-m-d'));
+        $qr = QrToken::findEvent($db, static::strVal($token), date('Y-m-d'));
 
         // Mode ditentukan dari absensi hari ini: belum masuk → check-in,
         // sudah masuk belum pulang → check-out, sudah lengkap → selesai.

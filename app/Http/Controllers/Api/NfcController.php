@@ -59,7 +59,7 @@ class NfcController extends BaseController
         }
         RateLimiter::hit($ipKey, 60);
 
-        $deviceKey = 'nfc_scan_dev_'.md5(trim((string) $request->input('device_id')) ?: (string) $request->ip());
+        $deviceKey = 'nfc_scan_dev_'.md5(trim(static::strVal($request->input('device_id'))) ?: (string) $request->ip());
         if (RateLimiter::tooManyAttempts($deviceKey, 10)) {
             return response()->json([
                 'success' => false,
@@ -71,16 +71,16 @@ class NfcController extends BaseController
 
         // Validasi input. 0 adalah nilai sah (lintang 0 / akurasi 0 = mock),
         // jadi jangan memakai falsy-check yang mengubahnya menjadi null.
-        $nfcUid = trim((string) $request->input('nfc_uid'));
-        $jenisScan = strtolower(trim((string) $request->input('jenis_scan')));
+        $nfcUid = trim(static::strVal($request->input('nfc_uid')));
+        $jenisScan = strtolower(trim(static::strVal($request->input('jenis_scan'))));
         $latRaw = $request->input('lat');
         $lngRaw = $request->input('lng');
         $accRaw = $request->input('accuracy');
-        $lat = is_numeric($latRaw) ? (float) $latRaw : null;
-        $lng = is_numeric($lngRaw) ? (float) $lngRaw : null;
-        $accuracy = is_numeric($accRaw) ? (int) $accRaw : null;
-        $deviceId = trim((string) $request->input('device_id'));
-        $apiKey = trim((string) ($request->input('api_key') ?? $request->header('X-API-KEY') ?? ''));
+        $lat = is_numeric($latRaw) ? static::floatVal($latRaw) : null;
+        $lng = is_numeric($lngRaw) ? static::floatVal($lngRaw) : null;
+        $accuracy = is_numeric($accRaw) ? static::intVal($accRaw) : null;
+        $deviceId = trim(static::strVal($request->input('device_id')));
+        $apiKey = trim(static::strVal($request->input('api_key') ?? $request->header('X-API-KEY')));
 
         // Validasi wajib
         if (empty($nfcUid)) {
@@ -164,8 +164,8 @@ class NfcController extends BaseController
      */
     public function checkCard(Request $request)
     {
-        $nfcUid = trim((string) $request->input('nfc_uid'));
-        $apiKey = trim((string) ($request->input('api_key') ?? $request->header('X-API-KEY') ?? ''));
+        $nfcUid = trim(static::strVal($request->input('nfc_uid')));
+        $apiKey = trim(static::strVal($request->input('api_key') ?? $request->header('X-API-KEY')));
 
         if (empty($nfcUid)) {
             return response()->json([
@@ -217,7 +217,7 @@ class NfcController extends BaseController
      */
     public function listCards(Request $request)
     {
-        $apiKey = trim((string) ($request->input('api_key') ?? $request->header('X-API-KEY') ?? ''));
+        $apiKey = trim(static::strVal($request->input('api_key') ?? $request->header('X-API-KEY')));
 
         if (! $this->validateApiKey($apiKey)) {
             return response()->json([
@@ -284,7 +284,7 @@ class NfcController extends BaseController
      */
     private function validateApiKey(?string $apiKey): bool
     {
-        $apiKey = trim((string) $apiKey);
+        $apiKey = trim(static::strVal($apiKey));
         if ($apiKey === '') {
             return false;
         }

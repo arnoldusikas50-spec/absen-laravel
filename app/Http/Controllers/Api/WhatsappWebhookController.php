@@ -80,7 +80,7 @@ class WhatsappWebhookController extends BaseController
             return $this->json(false, 'Koneksi database gagal.', null, 500);
         }
 
-        $expected = trim((string) ($aplikasi->api_key ?? ''));
+        $expected = trim(static::strVal($aplikasi->api_key ?? ''));
         if ($expected === '') {
             return $this->json(false, 'API key belum dikonfigurasi. Isi api_key di menu Pengaturan.', null, 503);
         }
@@ -94,7 +94,7 @@ class WhatsappWebhookController extends BaseController
             return $this->json(false, 'Koneksi database gagal.', null, 500);
         }
 
-        $openwaKey = trim((string) ($setting->wa_api_key ?? ''));
+        $openwaKey = trim(static::strVal($setting->wa_api_key ?? ''));
         if ($openwaKey === '') {
             return $this->json(false, 'API Key OpenWA belum diisi di Pengaturan.', null, 503);
         }
@@ -126,7 +126,7 @@ class WhatsappWebhookController extends BaseController
             return $this->response->statusCode(200);
         }
 
-        $openwaKey = trim((string) ($setting->wa_api_key ?? ''));
+        $openwaKey = trim(static::strVal($setting->wa_api_key ?? ''));
         if ($openwaKey === '') {
             return $this->response->statusCode(200);
         }
@@ -149,7 +149,7 @@ class WhatsappWebhookController extends BaseController
             return $this->response->statusCode(200);
         }
 
-        $event = (string) ($payload['event'] ?? '');
+        $event = static::strVal($payload['event'] ?? '');
         if (! in_array($event, self::WANTED_EVENTS, true)) {
             return $this->response->statusCode(200);
         }
@@ -177,7 +177,7 @@ class WhatsappWebhookController extends BaseController
             $msg = "🚫 <b>WHATSAPP DIBATASI</b>\n"
                 .'Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
                 .'Jenis: '.htmlspecialchars(
-                    (string) ($restriction['kind'] ?? 'tidak diketahui'),
+                    static::strVal($restriction['kind'] ?? 'tidak diketahui'),
                     ENT_QUOTES,
                     'UTF-8'
                 )."\n";
@@ -186,7 +186,7 @@ class WhatsappWebhookController extends BaseController
             }
             $msg .= "─────────────────\n"
                 .'Notifikasi WhatsApp mungkin tidak terkirim. Cek dashboard OpenWA.';
-            $this->kirimKeAdmin($msg, $name, 'restriction:'.(string) ($restriction['kind'] ?? ''));
+            $this->kirimKeAdmin($msg, $name, 'restriction:'.static::strVal($restriction['kind'] ?? ''));
         } elseif ($status !== '' && $status !== 'ready' && $status !== 'disconnected') {
             // Kirim saat status benar-benar bermasalah. 'ready' dan
             // 'disconnected' terlalu sering untuk jadi notifikasi —
@@ -256,7 +256,7 @@ class WhatsappWebhookController extends BaseController
     /** Tanggal ISO OpenWA -> label lokal. */
     private function waktuLabel(string $iso): string
     {
-        $ts = strtotime($iso);
+        $ts = strtotime(static::strVal($iso));
 
         return $ts !== false ? date('d/m/Y H:i', $ts) : $iso;
     }
@@ -271,9 +271,9 @@ class WhatsappWebhookController extends BaseController
         if (! is_scalar($nilai)) {
             return '';
         }
-        $teks = preg_replace('/[\x00-\x1F\x7F]/u', '', (string) $nilai) ?? '';
+        $teks = preg_replace('/[\x00-\x1F\x7F]/u', '', static::strVal($nilai)) ?? '';
 
-        return mb_substr(trim($teks), 0, 200);
+        return mb_substr(trim(static::strVal($teks)), 0, 200);
     }
 
     /** Kunci API lewat query (praktis untuk curl) atau header X-API-KEY. */
@@ -281,7 +281,7 @@ class WhatsappWebhookController extends BaseController
     {
         $key = trim((string) ($this->request->query('key') ?? ''));
         if ($key === '') {
-            $key = trim($this->request->header('X-API-KEY'));
+            $key = trim((string) $this->request->header('X-API-KEY'));
         }
 
         return $key;

@@ -55,7 +55,7 @@ class RiwayatController extends BaseController
 
         $month = $this->request->query('month') ?? date('Y-m');
         $start = $month.'-01';
-        $end = date('Y-m-t', (strtotime($start) ?: time()));
+        $end = date('Y-m-t', (strtotime(static::strVal($start)) ?: time()));
 
         $data = $this->attendanceModel
             ->where('user_id', $userId)
@@ -99,7 +99,7 @@ class RiwayatController extends BaseController
         $monthParam = $this->request->query('month');
         if ($monthParam && preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
             $monthStart = $monthParam.'-01';
-            $monthEnd = date('Y-m-t', (strtotime($monthStart) ?: time()));
+            $monthEnd = date('Y-m-t', (strtotime(static::strVal($monthStart)) ?: time()));
         } else {
             $monthStart = date('Y-m-01');
             $monthEnd = date('Y-m-t');
@@ -133,11 +133,11 @@ class RiwayatController extends BaseController
         // Map by date
         $mapWeek = [];
         foreach ($recordsWeek as $r) {
-            $mapWeek[(string) $r->tgl] = $r;
+            $mapWeek[static::strVal($r->tgl)] = $r;
         }
         $mapMonth = [];
         foreach ($recordsMonth as $r) {
-            $mapMonth[(string) $r->tgl] = $r;
+            $mapMonth[static::strVal($r->tgl)] = $r;
         }
 
         // count absent days in last 7 days
@@ -172,7 +172,7 @@ class RiwayatController extends BaseController
         $todayRec = $mapWeek[$today] ?? null;
         $warningLate = $todayRec && $todayRec->status_masuk === 'LATE';
         $warningEarly = $todayRec && $todayRec->status_pulang === 'EARLY';
-        $thanksOver = $todayRec && strtotime($todayRec->jam_pulang ?? '') > strtotime(date('Y-m-d ').$jamPulang) + 3600;
+        $thanksOver = $todayRec && strtotime(static::strVal($todayRec->jam_pulang ?? '')) > strtotime(date('Y-m-d ').static::strVal($jamPulang)) + 3600;
 
         // Fetch Approved Leaves (Overlapping Month)
         $leavesMonth = [];
@@ -217,8 +217,8 @@ class RiwayatController extends BaseController
         // Map Leave Days
         $leaveMap = [];
         foreach ($izinBulan as $iz) {
-            $start = strtotime($iz->tgl_mulai) ?: 0;
-            $end = strtotime($iz->tgl_selesai) ?: 0;
+            $start = strtotime(static::strVal($iz->tgl_mulai)) ?: 0;
+            $end = strtotime(static::strVal($iz->tgl_selesai)) ?: 0;
 
             $currL = $start;
             while ($currL <= $end) {
@@ -233,8 +233,8 @@ class RiwayatController extends BaseController
 
         // Percentage Calculation
         $effectiveWorkDays = 0;
-        $currentTime = (strtotime($monthStart) ?: time());
-        $nowTime = strtotime($today);
+        $currentTime = (strtotime(static::strVal($monthStart)) ?: time());
+        $nowTime = strtotime(static::strVal($today));
 
         while ($currentTime <= $nowTime) {
             $dateStr = date('Y-m-d', $currentTime);
@@ -261,7 +261,7 @@ class RiwayatController extends BaseController
         $disciplineRank = null;
         try {
             if ($db && Schema::hasTable('absensi_harian') && Schema::hasTable('users_groups')) {
-                $monthPrefix = substr($monthStart, 0, 7);
+                $monthPrefix = substr(static::strVal($monthStart), 0, 7);
                 $hasTelatMenit = Schema::hasColumn('absensi_harian', 'telat_menit');
                 $hasPulangCepat = Schema::hasColumn('absensi_harian', 'pulang_cepat_menit');
                 $hasDatangAwal = Schema::hasColumn('absensi_harian', 'datang_awal_menit');
@@ -295,21 +295,21 @@ class RiwayatController extends BaseController
 
                     $totalSql = "SELECT COUNT(*) as total FROM (SELECT a.user_id $baseFrom GROUP BY a.user_id) t";
                     $totalRow = $db->select($totalSql, [$monthLike])[0] ?? null;
-                    $total = (int) ($totalRow->total ?? 0);
+                    $total = static::intVal($totalRow->total ?? 0);
 
                     $rankSql = "SELECT COUNT(*) + 1 as rank FROM (SELECT a.user_id, $scoreExpr as score $baseFrom GROUP BY a.user_id) t WHERE t.score > ?";
-                    $rankRow = $db->select($rankSql, [AttendancePolicy::hariIniWita(), $monthLike, (float) $userAgg->score])[0] ?? null;
-                    $rank = (int) ($rankRow->rank ?? 0);
+                    $rankRow = $db->select($rankSql, [AttendancePolicy::hariIniWita(), $monthLike, static::floatVal($userAgg->score)])[0] ?? null;
+                    $rank = static::intVal($rankRow->rank ?? 0);
 
                     $disciplineRank = [
                         'rank' => $rank,
                         'total' => $total,
-                        'score' => (float) $userAgg->score,
-                        'ontime' => (int) $userAgg->ontime,
-                        'late' => (int) $userAgg->late,
-                        'telat_menit' => (int) $userAgg->total_telat_menit,
-                        'datang_awal' => (int) $userAgg->total_datang_awal,
-                        'pulang_akhir' => (int) $userAgg->total_pulang_akhir,
+                        'score' => static::floatVal($userAgg->score),
+                        'ontime' => static::intVal($userAgg->ontime),
+                        'late' => static::intVal($userAgg->late),
+                        'telat_menit' => static::intVal($userAgg->total_telat_menit),
+                        'datang_awal' => static::intVal($userAgg->total_datang_awal),
+                        'pulang_akhir' => static::intVal($userAgg->total_pulang_akhir),
                     ];
                 }
             }
@@ -319,8 +319,8 @@ class RiwayatController extends BaseController
 
         // Build Calendar
         $calendarData = [];
-        $currentDate = (strtotime($monthStart) ?: time());
-        $endDate = strtotime($monthEnd);
+        $currentDate = (strtotime(static::strVal($monthStart)) ?: time());
+        $endDate = strtotime(static::strVal($monthEnd));
 
         while ($currentDate <= $endDate) {
             $dateStr = date('Y-m-d', $currentDate);

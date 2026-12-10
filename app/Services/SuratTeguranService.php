@@ -369,8 +369,8 @@ final class SuratTeguranService
         $kunci = 'absen:teguran:nomor:'.$tahun;
         $dikunci = false;
         try {
-            $row = DB::selectOne('SELECT GET_LOCK(?, 5) AS l', [$kunci]);
-            $dikunci = (int) ($row->l ?? 0) === 1;
+            $lockRow = DB::selectOne('SELECT GET_LOCK(?, 5) AS l', [$kunci]);
+            $dikunci = is_object($lockRow) && is_numeric($lockRow->l ?? null) && (int) $lockRow->l === 1;
         } catch (\Throwable $e) {
             Log::error('[SuratTeguranService] GET_LOCK gagal: '.$e->getMessage());
         }
@@ -459,10 +459,10 @@ final class SuratTeguranService
     private function pembatalanOtomatis(array $row, bool $punyaOtomatis): bool
     {
         if ($punyaOtomatis) {
-            return (int) ($row['dibatalkan_otomatis'] ?? 0) === 1;
+            return (is_numeric($row['dibatalkan_otomatis'] ?? null) ? (int) $row['dibatalkan_otomatis'] : 0) === 1;
         }
 
-        $teks = mb_strtolower(trim((string) ($row['keterangan_batal'] ?? '')));
+        $teks = mb_strtolower(trim(is_scalar($row['keterangan_batal'] ?? null) ? (string) $row['keterangan_batal'] : ''));
 
         return $teks !== ''
             && (str_contains($teks, 'sisa alpha')

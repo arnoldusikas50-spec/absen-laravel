@@ -121,17 +121,17 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+                $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
-                    $end = strtotime(min($endDate, (string) $l->tgl_selesai));
+                    $cur = (strtotime(max($startDate, static::strVal($l->tgl_mulai))) ?: time());
+                    $end = strtotime(min($endDate, static::strVal($l->tgl_selesai)));
                     while ($cur <= $end) {
-                        $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
+                        $leaveMap[static::intVal($l->user_id)][date('Y-m-d', $cur)] = true;
                         $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
@@ -178,7 +178,7 @@ class RekapController extends BaseController
         // Get all users
         // Get Setting for Sorting Kepsek
         $sData = $this->getSettingRow();
-        $kepsekNip = trim($sData->nip ?? '');
+        $kepsekNip = trim(static::strVal($sData->nip ?? ''));
 
         // Get all users
         $users = $db->table('users as u')
@@ -197,8 +197,8 @@ class RekapController extends BaseController
             ->all();
 
         usort($users, function ($a, $b) use ($kepsekNip) {
-            $isA = ! empty($kepsekNip) && trim($a->nip) == $kepsekNip;
-            $isB = ! empty($kepsekNip) && trim($b->nip) == $kepsekNip;
+            $isA = ! empty($kepsekNip) && trim(static::strVal($a->nip)) == $kepsekNip;
+            $isB = ! empty($kepsekNip) && trim(static::strVal($b->nip)) == $kepsekNip;
 
             if ($isA && ! $isB) {
                 return -1;
@@ -247,17 +247,17 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+                $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
-                    $end = strtotime(min($endDate, (string) $l->tgl_selesai));
+                    $cur = (strtotime(max($startDate, static::strVal($l->tgl_mulai))) ?: time());
+                    $end = strtotime(min($endDate, static::strVal($l->tgl_selesai)));
                     while ($cur <= $end) {
-                        $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
+                        $leaveMap[static::intVal($l->user_id)][date('Y-m-d', $cur)] = true;
                         $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
@@ -306,7 +306,7 @@ class RekapController extends BaseController
         // Get all users
         // Get Setting for Sorting Kepsek
         $sData = $this->getSettingRow();
-        $kepsekNip = trim($sData->nip ?? '');
+        $kepsekNip = trim(static::strVal($sData->nip ?? ''));
 
         // Get all users
         $users = $db->table('users as u')
@@ -325,8 +325,8 @@ class RekapController extends BaseController
             ->all();
 
         usort($users, function ($a, $b) use ($kepsekNip) {
-            $isA = ! empty($kepsekNip) && trim($a->nip) == $kepsekNip;
-            $isB = ! empty($kepsekNip) && trim($b->nip) == $kepsekNip;
+            $isA = ! empty($kepsekNip) && trim(static::strVal($a->nip)) == $kepsekNip;
+            $isB = ! empty($kepsekNip) && trim(static::strVal($b->nip)) == $kepsekNip;
 
             if ($isA && ! $isB) {
                 return -1;
@@ -373,17 +373,17 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
+                $endDate = date('Y-m-t', (strtotime(static::strVal($startDate)) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
-                    $end = strtotime(min($endDate, (string) $l->tgl_selesai));
+                    $cur = (strtotime(max($startDate, static::strVal($l->tgl_mulai))) ?: time());
+                    $end = strtotime(min($endDate, static::strVal($l->tgl_selesai)));
                     while ($cur <= $end) {
-                        $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
+                        $leaveMap[static::intVal($l->user_id)][date('Y-m-d', $cur)] = true;
                         $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
@@ -397,24 +397,24 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDateIz = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDateIz = date('Y-m-t', (strtotime($startDateIz) ?: time()));
+                $endDateIz = date('Y-m-t', (strtotime(static::strVal($startDateIz)) ?: time()));
                 $izinRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDateIz)
                     ->where('tgl_selesai', '>=', $startDateIz)
                     ->get();
                 foreach ($izinRows as $iz) {
-                    $jenis = strtolower(trim((string) ($iz->jenis ?? 'ijin')));
+                    $jenis = strtolower(trim(static::strVal($iz->jenis ?? 'ijin')));
                     if (! in_array($jenis, ['dinas', 'ijin', 'izin', 'sakit', 'cuti'], true)) {
                         continue;
                     }
-                    $cur = (strtotime(max($startDateIz, (string) $iz->tgl_mulai)) ?: time());
-                    $end = strtotime(min($endDateIz, (string) $iz->tgl_selesai));
+                    $cur = (strtotime(max($startDateIz, static::strVal($iz->tgl_mulai))) ?: time());
+                    $end = strtotime(min($endDateIz, static::strVal($iz->tgl_selesai)));
                     while ($cur <= $end) {
                         $d = date('Y-m-d', $cur);
-                        $izinMap[(int) $iz->user_id][$d] = [
+                        $izinMap[static::intVal($iz->user_id)][$d] = [
                             'jenis' => $jenis === 'izin' ? 'ijin' : $jenis,
-                            'keterangan' => trim((string) ($iz->keterangan ?? '-')),
+                            'keterangan' => trim(static::strVal($iz->keterangan ?? '-')),
                         ];
                         $cur = (strtotime('+1 day', $cur) ?: time());
                     }
@@ -500,7 +500,7 @@ class RekapController extends BaseController
                     return $sa <=> $sb;
                 }
 
-                return strcmp((string) ($a->nama_guru ?? ''), (string) ($b->nama_guru ?? ''));
+                return strcmp(static::strVal($a->nama_guru ?? ''), static::strVal($b->nama_guru ?? ''));
             });
         }
 
@@ -514,7 +514,7 @@ class RekapController extends BaseController
         if ($rekap) {
             $rata = 0;
             foreach ($rekap as $r) {
-                $rata += (float) $r->persentase_kehadiran;
+                $rata += static::floatVal($r->persentase_kehadiran);
                 if ($r->status_kelayakan === 'tidak_layak') {
                     $summary['tidak_layak']++;
                 } elseif ($r->status_kelayakan === 'perhatian') {
@@ -562,7 +562,7 @@ class RekapController extends BaseController
                 $maxAbsensiTgl = $aRow->maks ?? null;
             }
             // Stale: ada absensi lebih baru dari waktu generate, atau guru aktif > baris rekap
-            if ($generatedAt && $maxAbsensiTgl && $maxAbsensiTgl > substr($generatedAt, 0, 10)) {
+            if ($generatedAt && $maxAbsensiTgl && $maxAbsensiTgl > substr(static::strVal($generatedAt), 0, 10)) {
                 $isStale = true;
             }
             if ($totalGuruAktif > count($rekap)) {
@@ -617,8 +617,8 @@ class RekapController extends BaseController
 
         $curYear = (int) date('Y');
         // Route generate adalah POST (mutasi DB → dilindungi CSRF global).
-        $tahun = (int) ($this->request->input('tahun') ?: $curYear);
-        $semester = (int) ($this->request->input('semester') ?: ((date('m') >= 7) ? 1 : 2));
+        $tahun = static::intVal($this->request->input('tahun') ?: $curYear);
+        $semester = static::intVal($this->request->input('semester') ?: ((date('m') >= 7) ? 1 : 2));
 
         if ($tahun < Workday::tahunTertua() || $tahun > $curYear + 1 || ! in_array($semester, [1, 2], true)) {
             return redirect()
@@ -685,7 +685,7 @@ class RekapController extends BaseController
                 ->with('error', "Belum ada data rekap semester {$semLabel} {$tahun}. Klik Generate Rekap terlebih dahulu.");
         }
 
-        $rata = round(array_sum(array_map(fn ($r) => (float) $r->persentase_kehadiran, $rekap)) / count($rekap), 1);
+        $rata = round(array_sum(array_map(fn ($r) => static::floatVal($r->persentase_kehadiran), $rekap)) / count($rekap), 1);
 
         $html = view('admin.presensi.rekap_semester_excel', [
             'rekap' => $rekap,
@@ -743,7 +743,7 @@ class RekapController extends BaseController
                     return $sa <=> $sb;
                 }
 
-                return strcmp((string) ($a->nama_guru ?? ''), (string) ($b->nama_guru ?? ''));
+                return strcmp(static::strVal($a->nama_guru ?? ''), static::strVal($b->nama_guru ?? ''));
             });
         }
 
@@ -783,7 +783,7 @@ class RekapController extends BaseController
                 ->with('error', "Belum ada data rekap semester {$export['semLabel']} {$tahun}. Klik Generate Rekap terlebih dahulu.");
         }
 
-        $rata = round(array_sum(array_map(fn ($r) => (float) $r->persentase_kehadiran, $rekap)) / count($rekap), 1);
+        $rata = round(array_sum(array_map(fn ($r) => static::floatVal($r->persentase_kehadiran), $rekap)) / count($rekap), 1);
 
         $html = view('admin.presensi.rekap_semester_pdf', [
             'rekap' => $rekap,
@@ -844,11 +844,11 @@ class RekapController extends BaseController
             return $this->respond(false, 'Method tidak diizinkan', null, null, 405);
         }
 
-        $bulan = $this->normalizeBulan((string) ($this->request->input('bulan') ?: date('m')));
-        $tahun = $this->normalizeTahun((string) ($this->request->input('tahun') ?: date('Y')));
+        $bulan = $this->normalizeBulan(static::strVal($this->request->input('bulan')) ?: date('m'));
+        $tahun = $this->normalizeTahun(static::strVal($this->request->input('tahun')) ?: date('Y'));
 
-        if ((int) $bulan < 1 || (int) $bulan > 12
-            || (int) $tahun < 2000 || (int) $tahun > 2100) {
+        if (static::intVal($bulan) < 1 || static::intVal($bulan) > 12
+            || static::intVal($tahun) < 2000 || static::intVal($tahun) > 2100) {
             return $this->respond(false, 'Periode tidak valid. Gunakan bulan 1–12 dan tahun 2000–2100.');
         }
 
@@ -888,7 +888,7 @@ class RekapController extends BaseController
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
-        $namaGrup = $namaBulan[(int) $bulan].' '.$tahun;
+        $namaGrup = $namaBulan[static::intVal($bulan)].' '.$tahun;
 
         $caption = "<b>📋 REKAP PRESENSI GURU</b>\n"
             ."Periode: {$namaGrup}\n"

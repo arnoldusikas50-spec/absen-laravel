@@ -53,7 +53,7 @@ class ManualController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $date = trim((string) ($this->request->input('date') ?? ''));
+        $date = trim(static::strVal($this->request->input('date') ?? ''));
         if ($date === '') {
             $date = $targetDate ?: date('Y-m-d');
         }
@@ -63,7 +63,7 @@ class ManualController extends BaseController
         // string bebas membuat where('tgl', $date) tidak cocok dengan apa pun
         // sementara pesan sukses tetap menyebut tanggal itu.
         if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $date, $m) === 1
-            && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            && checkdate(static::intVal($m[2]), static::intVal($m[3]), static::intVal($m[1]))) {
             $date = $m[0];
         } else {
             return $this->respond(false, 'Format tanggal tidak valid (pakai YYYY-MM-DD).', null, null, 400);
@@ -158,8 +158,9 @@ class ManualController extends BaseController
         }
         $this->patchAbsensiHarianTable();
 
-        $tanggal = $this->request->input('tanggal');
-        $entries = $this->request->input('entries'); // array of {user_id, jam_masuk, jam_pulang, keterangan, status}
+        $tanggal = static::strVal($this->request->input('tanggal'));
+        $entriesRaw = $this->request->input('entries'); // array of {user_id, jam_masuk, jam_pulang, keterangan, status}
+        $entries = is_array($entriesRaw) ? $entriesRaw : [];
 
         if (empty($tanggal) || empty($entries)) {
             return $this->response->json(['status' => false, 'message' => 'Data tidak lengkap']);
@@ -185,7 +186,7 @@ class ManualController extends BaseController
                 ->where('u.active', 1)
                 ->get();
             foreach ($rows as $r) {
-                $validUserIds[(int) $r->id] = true;
+                $validUserIds[static::intVal($r->id)] = true;
             }
         } catch (\Throwable $e) {
             Log::error('[batchManualAbsen] whitelist: '.$e->getMessage());
@@ -205,11 +206,16 @@ class ManualController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($entries as $idx => $e) {
-                $userId = (int) ($e['user_id'] ?? 0);
-                $jamMasuk = trim((string) ($e['jam_masuk'] ?? ''));
-                $jamPulang = trim((string) ($e['jam_pulang'] ?? ''));
-                $keterangan = mb_substr(trim((string) ($e['keterangan'] ?? '')), 0, 500);
-                $status = strtoupper(trim((string) ($e['status'] ?? 'HADIR'))); // HADIR, IJIN, SAKIT, CUTI, DINAS
+                if (! is_array($e)) {
+                    $errors[] = "Baris {$idx}: format baris tidak valid";
+
+                    continue;
+                }
+                $userId = static::intVal($e['user_id'] ?? 0);
+                $jamMasuk = trim(static::strVal($e['jam_masuk'] ?? ''));
+                $jamPulang = trim(static::strVal($e['jam_pulang'] ?? ''));
+                $keterangan = mb_substr(trim(static::strVal($e['keterangan'] ?? '')), 0, 500);
+                $status = strtoupper(trim(static::strVal($e['status'] ?? 'HADIR'))); // HADIR, IJIN, SAKIT, CUTI, DINAS
 
                 if (! $userId) {
                     continue;
@@ -234,7 +240,7 @@ class ManualController extends BaseController
 
                     continue;
                 }
-                if ($status === 'HADIR' && $jamMasuk !== '' && $jamPulang !== '' && substr($jamPulang, 0, 5) < substr($jamMasuk, 0, 5)) {
+                if ($status === 'HADIR' && $jamMasuk !== '' && $jamPulang !== '' && substr(static::strVal($jamPulang), 0, 5) < substr(static::strVal($jamMasuk), 0, 5)) {
                     $errors[] = "Baris {$idx}: jam pulang lebih awal dari jam masuk";
 
                     continue;
@@ -301,18 +307,18 @@ class ManualController extends BaseController
 
                             continue;
                         }
-                        if (preg_match('/([01]\d|2[0-3]):[0-5]\d/', (string) $existing->jam_masuk, $mm)
-                            && substr($jamPulang, 0, 5) < $mm[0]) {
+                        if (preg_match('/([01]\d|2[0-3]):[0-5]\d/', static::strVal($existing->jam_masuk), $mm)
+                            && substr(static::strVal($jamPulang), 0, 5) < $mm[0]) {
                             $errors[] = "Baris {$idx}: jam pulang lebih awal dari jam masuk ({$mm[0]})";
 
                             continue;
                         }
                         // Idempoten: jam pulang sama → lewati agar penalti tidak terakumulasi ganda
                         $existingPulang = '';
-                        if (! empty($existing->jam_pulang) && preg_match('/([01]\d|2[0-3]):[0-5]\d/', (string) $existing->jam_pulang, $m)) {
+                        if (! empty($existing->jam_pulang) && preg_match('/([01]\d|2[0-3]):[0-5]\d/', static::strVal($existing->jam_pulang), $m)) {
                             $existingPulang = $m[0];
                         }
-                        if ($existingPulang !== '' && substr($jamPulang, 0, 5) === $existingPulang) {
+                        if ($existingPulang !== '' && substr(static::strVal($jamPulang), 0, 5) === $existingPulang) {
                             if (Schema::hasColumn('absensi_harian', 'keterangan') && ! empty($keterangan)) {
                                 $db->table('absensi_harian')->where('id', $existing->id)->update([
                                     'keterangan' => $keterangan,
@@ -329,7 +335,7 @@ class ManualController extends BaseController
                         if (Schema::hasColumn('absensi_harian', 'keterangan') && ! empty($keterangan)) {
                             $update['keterangan'] = $keterangan;
                         }
-                        $this->applyCapToUpdate($setting, (int) $userId, $tanggal, $update, (int) $existing->id);
+                        $this->applyCapToUpdate($setting, static::intVal($userId), $tanggal, $update, static::intVal($existing->id));
                         $db->table('absensi_harian')->where('id', $existing->id)->update($update);
                         (new PoinHistoryModel)->syncAttendancePoint($existing->id);
                     } elseif (empty($existing->jam_masuk)) {
@@ -346,7 +352,7 @@ class ManualController extends BaseController
                         if (Schema::hasColumn('absensi_harian', 'keterangan') && ! empty($keterangan)) {
                             $update['keterangan'] = $keterangan;
                         }
-                        $this->applyCapToUpdate($setting, (int) $userId, $tanggal, $update, (int) $existing->id);
+                        $this->applyCapToUpdate($setting, static::intVal($userId), $tanggal, $update, static::intVal($existing->id));
                         $db->table('absensi_harian')->where('id', $existing->id)->update($update);
                         (new PoinHistoryModel)->syncAttendancePoint($existing->id);
                     }
@@ -361,10 +367,10 @@ class ManualController extends BaseController
                             $data[$k] = $v;
                         }
                     }
-                    $this->applyCapToUpdate($setting, (int) $userId, $tanggal, $data, null);
+                    $this->applyCapToUpdate($setting, static::intVal($userId), $tanggal, $data, null);
                     $db->table('absensi_harian')->insert($data);
                     $newId = DB::getPdo()->lastInsertId();
-                    (new PoinHistoryModel)->syncAttendancePoint((int) $newId);
+                    (new PoinHistoryModel)->syncAttendancePoint(static::intVal($newId));
                 }
                 $saved++;
                 $touchedUserIds[$userId] = true;
@@ -396,9 +402,9 @@ class ManualController extends BaseController
         // yang ambangnya sudah tak terpenuhi harus ikut gugur.
         $canceledTotal = 0;
         foreach (array_keys($touchedUserIds) as $uid) {
-            $note = $this->syncTeguranAfterManualAbsen((int) $uid, $tanggal, $setting, 'Absen manual oleh admin');
+            $note = $this->syncTeguranAfterManualAbsen(static::intVal($uid), $tanggal, $setting, 'Absen manual oleh admin');
             if ($note !== '' && preg_match('/\((\d+) surat/', $note, $m)) {
-                $canceledTotal += (int) $m[1];
+                $canceledTotal += static::intVal($m[1]);
             }
         }
 
@@ -454,25 +460,25 @@ class ManualController extends BaseController
      *
      * @param  array<string, mixed>  $row
      */
-    private function applyCapToUpdate(object $setting, int $userId, string $tanggal, array &$row, ?int $excludeId = null): void
+    private function applyCapToUpdate(?object $setting, int $userId, string $tanggal, array &$row, ?int $excludeId = null): void
     {
-        if (! isset($row['denda']) || (float) $row['denda'] <= 0) {
+        if (! isset($row['denda']) || static::floatVal($row['denda']) <= 0) {
             return;
         }
         try {
             $svc = new AttendancePenaltyService;
             // Lock: pemanggil (batch/manual) berjalan dalam transaksi.
-            $capped = $svc->applyMonthlyCap($userId, $tanggal, (float) $row['denda'], $setting, $excludeId, true);
+            $capped = $svc->applyMonthlyCap($userId, $tanggal, static::floatVal($row['denda']), $setting, $excludeId, true);
             if ($capped['capped']) {
                 $row['denda'] = $capped['total'];
-                $row['keterangan_denda'] = trim(($row['keterangan_denda'] ?? '').' (dibatasi cap bulanan Rp '.number_format((float) $capped['total'], 0, ',', '.').')');
+                $row['keterangan_denda'] = trim((static::strVal($row['keterangan_denda'] ?? null)).' (dibatasi cap bulanan Rp '.number_format(static::floatVal($capped['total']), 0, ',', '.').')');
             }
         } catch (\Throwable $e) {
         }
     }
 
     /** @return array<string, mixed> */
-    private function buildCheckinData(Connection $db, object $setting, int $userId, string $tanggal, string $jamMasuk, ?string $keterangan, string $status = 'HADIR'): array
+    private function buildCheckinData(Connection $db, ?object $setting, int $userId, string $tanggal, string $jamMasuk, ?string $keterangan, string $status = 'HADIR'): array
     {
         $statusMasuk = 'ONTIME';
         $telatMenit = 0;
@@ -488,18 +494,18 @@ class ManualController extends BaseController
             $keteranganDenda = null;
             $jamMasuk = ''; // no time needed
         } else {
-            $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+            $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
             $jadwal = null;
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
             }
             // Jadwal efektif: shift per guru → jadwal harian → setting
             $shiftModel = new ShiftModel;
-            $sched = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+            $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
             $jamMasukBatas = $sched['jam_masuk'];
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hit = AttendancePolicy::telat($tanggal, (string) $jamMasuk, [
+            $hit = AttendancePolicy::telat($tanggal, static::strVal($jamMasuk), [
                 'jam_masuk' => $jamMasukBatas,
                 'grace_menit' => $graceMins,
             ]);
@@ -576,9 +582,9 @@ class ManualController extends BaseController
             }
 
             $col = [
-                'lokasi_'.$sisi.'_id' => (int) $utama->id,
-                'lat_'.$sisi => (float) $utama->lat,
-                'lng_'.$sisi => (float) $utama->lng,
+                'lokasi_'.$sisi.'_id' => static::intVal($utama->id),
+                'lat_'.$sisi => static::floatVal($utama->lat),
+                'lng_'.$sisi => static::floatVal($utama->lng),
                 'jarak_'.$sisi => 0,
             ];
             foreach ($col as $k => $v) {
@@ -591,7 +597,7 @@ class ManualController extends BaseController
         }
     }
 
-    private function getStatusPoints(string $status, object $setting): int
+    private function getStatusPoints(string $status, ?object $setting): int
     {
         // Satu sumber kebenaran via service (dulu: -abs() di sini vs mentah di
         // approvePermit → tanda poin izin/sakit/cuti inkonsisten).
@@ -609,11 +615,11 @@ class ManualController extends BaseController
 
         $this->patchAbsensiHarianTable();
 
-        $userId = (int) $this->request->input('user_id');
-        $tanggal = trim((string) $this->request->input('tanggal'));
-        $jamMasuk = trim((string) $this->request->input('jam_masuk'));
-        $keterangan = mb_substr(trim((string) $this->request->input('keterangan')), 0, 500);
-        $status = strtoupper(trim((string) ($this->request->input('status') ?? 'HADIR'))); // HADIR, IJIN, SAKIT, CUTI
+        $userId = static::intVal($this->request->input('user_id'));
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
+        $jamMasuk = trim(static::strVal($this->request->input('jam_masuk')));
+        $keterangan = mb_substr(trim(static::strVal($this->request->input('keterangan'))), 0, 500);
+        $status = strtoupper(trim(static::strVal($this->request->input('status') ?? 'HADIR'))); // HADIR, IJIN, SAKIT, CUTI
 
         if (empty($userId) || empty($tanggal)) {
             return $this->response->json(['status' => false, 'message' => 'Data tidak lengkap']);
@@ -660,7 +666,7 @@ class ManualController extends BaseController
         // Status list: HADIR, IJIN, SAKIT, CUTI, DINAS
 
         // Check if date is valid work day
-        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+        $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -695,10 +701,10 @@ class ManualController extends BaseController
             $statusMasuk = 'ONTIME';
             // Jadwal efektif: shift per guru → jadwal harian → setting
             $shiftModel = new ShiftModel;
-            $sched = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+            $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hit = AttendancePolicy::telat($tanggal, (string) $jamMasuk, [
+            $hit = AttendancePolicy::telat($tanggal, static::strVal($jamMasuk), [
                 'jam_masuk' => $sched['jam_masuk'],
                 'grace_menit' => $graceMins,
             ]);
@@ -720,9 +726,9 @@ class ManualController extends BaseController
             // menimpa denda dengan porsi masuk saja sehingga denda "pulang
             // cepat" (EARLY) hilang senyap. Selaras prosesManualCheckout.
             if ($existing && ! empty($existing->jam_pulang) && ! empty($setting)) {
-                $schedP = (new ShiftModel)->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+                $schedP = (new ShiftModel)->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
                 $thPulang = strtotime($tanggal.' '.$schedP['jam_pulang']);
-                $pulangTs = strtotime((string) $existing->jam_pulang);
+                $pulangTs = strtotime(static::strVal($existing->jam_pulang));
                 $earlyKet = null;
                 if ($pulangTs < $thPulang) {
                     $pulangCepat = (int) ceil(($thPulang - $pulangTs) / 60);
@@ -730,7 +736,7 @@ class ManualController extends BaseController
                     if (! $this->izinPulangMenahanPenalti($existing)) {
                         $calcP = $this->calculateProgressivePenalty($pulangCepat, $setting, 'Pulang Awal');
                         $points += -1 * $calcP['points'];
-                        $denda += (float) $calcP['denda'];
+                        $denda += static::floatVal($calcP['denda']);
                         $earlyKet = $calcP['keterangan'];
                     }
                 } elseif ($pulangTs > $thPulang) {
@@ -739,7 +745,7 @@ class ManualController extends BaseController
                         $points += $this->calculateProgressiveRewardPoints($akhirMenit - 60, $setting);
                     }
                 }
-                $kets = array_values(array_filter([(string) ($keteranganDenda ?? ''), (string) ($earlyKet ?? '')]));
+                $kets = array_values(array_filter([static::strVal($keteranganDenda ?? ''), static::strVal($earlyKet ?? '')]));
                 $keteranganDenda = $kets ? implode('; ', $kets) : null;
             }
         }
@@ -780,10 +786,10 @@ class ManualController extends BaseController
             // Tegakkan cap denda bulanan (baris sendiri dikecualikan bila update)
             if (($data['denda'] ?? 0) > 0) {
                 $capService = new AttendancePenaltyService;
-                $capped = $capService->applyMonthlyCap((int) $userId, $tanggal, (float) $data['denda'], $setting, $existing ? (int) $existing->id : null, true);
+                $capped = $capService->applyMonthlyCap(static::intVal($userId), $tanggal, static::floatVal($data['denda']), $setting, $existing ? static::intVal($existing->id) : null, true);
                 if ($capped['capped']) {
                     $data['denda'] = $capped['total'];
-                    $data['keterangan_denda'] = trim(($data['keterangan_denda'] ?? '').' (dibatasi cap bulanan Rp '.number_format((float) $capped['total'], 0, ',', '.').')');
+                    $data['keterangan_denda'] = trim((static::strVal($data['keterangan_denda'] ?? null)).' (dibatasi cap bulanan Rp '.number_format(static::floatVal($capped['total']), 0, ',', '.').')');
                 }
             }
 
@@ -806,13 +812,13 @@ class ManualController extends BaseController
                     // (sama seperti proteksi di doRecalculateDate()).
                     $cacheDibayar = [];
                     $dibayar = $this->totalDibayarBulan(
-                        (int) $userId,
-                        (int) date('n', (strtotime($tanggal) ?: time())),
-                        (int) date('Y', (strtotime($tanggal) ?: time())),
+                        static::intVal($userId),
+                        (int) date('n', (strtotime(static::strVal($tanggal)) ?: time())),
+                        (int) date('Y', (strtotime(static::strVal($tanggal)) ?: time())),
                         $cacheDibayar
                     );
-                    if ($dibayar > 0 && (float) ($existing->denda ?? 0) > 0) {
-                        $data['denda'] = (float) $existing->denda;
+                    if ($dibayar > 0 && static::floatVal($existing->denda ?? 0) > 0) {
+                        $data['denda'] = static::floatVal($existing->denda);
                         $data['keterangan_denda'] = $existing->keterangan_denda;
                         $dendaDipertahankan = true;
                     } else {
@@ -828,14 +834,14 @@ class ManualController extends BaseController
                 $action = 'UPDATE';
                 $msg = 'Berhasil memperbarui data absensi menjadi '.$statusMasuk;
                 if (! empty($dendaDipertahankan)) {
-                    $msg .= ' — denda Rp '.number_format((float) $existing->denda, 0, ',', '.')
+                    $msg .= ' — denda Rp '.number_format(static::floatVal($existing->denda), 0, ',', '.')
                         .' dipertahankan karena bulan ini sudah ada pembayaran';
                 }
             } else {
                 $db->table('absensi_harian')->insert($data);
                 $insertedId = DB::getPdo()->lastInsertId();
                 // Sync poin setelah insert
-                (new PoinHistoryModel)->syncAttendancePoint((int) $insertedId);
+                (new PoinHistoryModel)->syncAttendancePoint(static::intVal($insertedId));
                 $action = 'CREATE';
                 $msg = 'Absen masuk berhasil dicatat'.($statusMasuk === 'LATE' ? " (Terlambat {$telatMenit} menit)" : '');
             }
@@ -869,7 +875,7 @@ class ManualController extends BaseController
 
         // Absen manual dapat menghilangkan hari alpha. Bila itu membuat alpha
         // bulan ini turun di bawah ambang surat teguran, surat otomatis gugur.
-        $msg .= $this->syncTeguranAfterManualAbsen((int) $userId, $tanggal, $setting, 'Absen manual oleh admin');
+        $msg .= $this->syncTeguranAfterManualAbsen(static::intVal($userId), $tanggal, $setting, 'Absen manual oleh admin');
 
         // Pengumuman guru paling awal hanya relevan untuk hari yang sedang
         // berjalan dan hanya bila guru benar-benar hadir (bukan izin/sakit/
@@ -878,7 +884,7 @@ class ManualController extends BaseController
         // admin — bukan rekaman scan/kedatangan nyata.
         if ($tanggal === date('Y-m-d') && $status === 'HADIR') {
             try {
-                GuruTerawalService::afterCheckIn($tanggal, (int) $userId);
+                GuruTerawalService::afterCheckIn($tanggal, static::intVal($userId));
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -895,14 +901,14 @@ class ManualController extends BaseController
      * manual untuk hari-hari alpha. Mengembalikan teks tambahan untuk
      * ditambahkan ke pesan respons, atau string kosong bila tidak ada yg gugur.
      */
-    private function syncTeguranAfterManualAbsen(int $userId, string $tanggal, object $setting, string $reason): string
+    private function syncTeguranAfterManualAbsen(int $userId, string $tanggal, ?object $setting, string $reason): string
     {
         if ($userId <= 0 || $tanggal === '') {
             return '';
         }
 
         try {
-            $ts = strtotime($tanggal);
+            $ts = strtotime(static::strVal($tanggal));
             if (! $ts) {
                 return '';
             }
@@ -932,9 +938,9 @@ class ManualController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $userId = (int) $this->request->input('user_id');
-        $tanggal = trim((string) $this->request->input('tanggal'));
-        $jamPulang = trim((string) $this->request->input('jam_pulang'));
+        $userId = static::intVal($this->request->input('user_id'));
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
+        $jamPulang = trim(static::strVal($this->request->input('jam_pulang')));
 
         if (empty($userId) || empty($tanggal) || empty($jamPulang)) {
             return $this->response->json(['status' => false, 'message' => 'Data tidak lengkap']);
@@ -977,23 +983,23 @@ class ManualController extends BaseController
         }
 
         // Jam pulang tak boleh lebih awal dari jam masuk (format DB bisa datetime/time)
-        if (preg_match('/([01]\d|2[0-3]):[0-5]\d/', (string) $existing->jam_masuk, $m)) {
+        if (preg_match('/([01]\d|2[0-3]):[0-5]\d/', static::strVal($existing->jam_masuk), $m)) {
             $jamMasukEff = $m[0];
-            if (substr($jamPulang, 0, 5) < $jamMasukEff) {
+            if (substr(static::strVal($jamPulang), 0, 5) < $jamMasukEff) {
                 return $this->response->json(['status' => false, 'message' => 'Jam pulang tidak boleh lebih awal dari jam masuk ('.$jamMasukEff.')']);
             }
         }
 
         // Idempoten: jam pulang yang sama dikirim ulang → anggap sukses tanpa
         // menghitung ulang (mencegah penalti pulang-awal terakumulasi ganda)
-        if (! empty($existing->jam_pulang) && preg_match('/([01]\d|2[0-3]):[0-5]\d/', (string) $existing->jam_pulang, $mp)) {
-            if (substr($jamPulang, 0, 5) === $mp[0]) {
+        if (! empty($existing->jam_pulang) && preg_match('/([01]\d|2[0-3]):[0-5]\d/', static::strVal($existing->jam_pulang), $mp)) {
+            if (substr(static::strVal($jamPulang), 0, 5) === $mp[0]) {
                 return $this->response->json(['status' => true, 'message' => 'Jam pulang sudah tercatat ('.$mp[0].')']);
             }
         }
 
         // Check if date is valid work day
-        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+        $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -1010,13 +1016,13 @@ class ManualController extends BaseController
 
         // Jadwal efektif: shift per guru → jadwal harian → setting
         $shiftModel = new ShiftModel;
-        $sched = $shiftModel->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwal, $setting);
+        $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
         $jamPulangLimit = $sched['jam_pulang'];
 
         // Baris proteksi (WFH/izin/sakit/cuti/alpha) tidak boleh di-checkout-kan manual.
-        $exStatusMasuk = strtoupper((string) ($existing->status_masuk ?? ''));
-        $exStatusPulang = strtoupper((string) ($existing->status_pulang ?? ''));
-        $exIsWfh = (! empty($existing->is_wfh) && (int) $existing->is_wfh === 1) || $exStatusMasuk === 'WFH' || $exStatusPulang === 'WFH';
+        $exStatusMasuk = strtoupper(static::strVal($existing->status_masuk ?? ''));
+        $exStatusPulang = strtoupper(static::strVal($existing->status_pulang ?? ''));
+        $exIsWfh = (! empty($existing->is_wfh) && static::intVal($existing->is_wfh) === 1) || $exStatusMasuk === 'WFH' || $exStatusPulang === 'WFH';
         $exIsLeave = in_array($exStatusMasuk, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true)
             || in_array($exStatusPulang, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true);
         if ($exIsWfh || $exIsLeave || in_array($exStatusMasuk, ['ALPHA', 'ALPA'], true)) {
@@ -1068,7 +1074,7 @@ class ManualController extends BaseController
         if (! empty($existing->jam_masuk)) {
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hitMasuk = AttendancePolicy::telat($tanggal, (string) $existing->jam_masuk, [
+            $hitMasuk = AttendancePolicy::telat($tanggal, static::strVal($existing->jam_masuk), [
                 'jam_masuk' => $sched['jam_masuk'],
                 'grace_menit' => $graceMins,
             ]);
@@ -1083,8 +1089,8 @@ class ManualController extends BaseController
             }
         }
 
-        $totalPoints = $isDinas ? (int) ($existing->points ?? 0) : ($masukPoints + $earlyPoints);
-        $totalDenda = $isDinas ? 0 : ((float) $masukDenda + (float) $earlyDenda);
+        $totalPoints = $isDinas ? static::intVal($existing->points ?? 0) : ($masukPoints + $earlyPoints);
+        $totalDenda = $isDinas ? 0 : (static::floatVal($masukDenda) + static::floatVal($earlyDenda));
 
         // Gabungkan keterangan porsi masuk + pulang yang baru dihitung.
         $ketsBaru = array_values(array_filter([$masukKetDenda, $keteranganDendaUpdate]));
@@ -1096,7 +1102,7 @@ class ManualController extends BaseController
             // Tegakkan cap denda bulanan (baris sendiri dikecualikan)
             if (! $isDinas && $totalDenda > 0) {
                 $capService = new AttendancePenaltyService;
-                $capped = $capService->applyMonthlyCap((int) $userId, $tanggal, (float) $totalDenda, $setting, (int) $existing->id, true);
+                $capped = $capService->applyMonthlyCap(static::intVal($userId), $tanggal, static::floatVal($totalDenda), $setting, static::intVal($existing->id), true);
                 if ($capped['capped']) {
                     $totalDenda = $capped['total'];
                     $keteranganDendaUpdate = ($keteranganDendaUpdate ? $keteranganDendaUpdate.' ' : '').'(dibatasi cap bulanan Rp '.number_format($totalDenda, 0, ',', '.').')';
@@ -1123,7 +1129,7 @@ class ManualController extends BaseController
             // dihitung ulang dari jam/status sehingga pengembaliannya otomatis — yang
             // dibersihkan di sini penandanya, supaya cron tidak menganggap hari itu
             // masih menunggu penalti dan supaya angka tidak terlihat dipotong dua kali.
-            if ((int) ($existing->pulang_tidak_tercatat ?? 0) === 1) {
+            if (static::intVal($existing->pulang_tidak_tercatat ?? 0) === 1) {
                 $updateData['pulang_tidak_tercatat'] = 0;
                 $updateData['poin_penalti_pulang'] = 0;
             }
@@ -1133,12 +1139,12 @@ class ManualController extends BaseController
             // menimpa tagihan: ledger tetap mencatat bayarannya (kredit hantu).
             $cachePulang = [];
             $dibayarPulang = $this->totalDibayarBulan(
-                (int) $existing->user_id,
-                (int) date('n', (strtotime($tanggal) ?: time())),
-                (int) date('Y', (strtotime($tanggal) ?: time())),
+                static::intVal($existing->user_id),
+                (int) date('n', (strtotime(static::strVal($tanggal)) ?: time())),
+                (int) date('Y', (strtotime(static::strVal($tanggal)) ?: time())),
                 $cachePulang
             );
-            if ($dibayarPulang > 0 && (float) $totalDenda < (float) ($existing->denda ?? 0)) {
+            if ($dibayarPulang > 0 && static::floatVal($totalDenda) < static::floatVal($existing->denda ?? 0)) {
                 unset($updateData['denda'], $updateData['keterangan_denda']);
             }
 
@@ -1211,11 +1217,11 @@ class ManualController extends BaseController
         $sched = null;
         try {
             $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-            $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+            $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
             $jadwalGlobal = Schema::hasTable('absensi_jadwal_kerja')
                 ? $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first()
                 : null;
-            $sched = (new ShiftModel)->getScheduleForUser((int) $userId, (int) $dayOfWeek, $jadwalGlobal, $setting ?: (object) []);
+            $sched = (new ShiftModel)->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwalGlobal, $setting ?: (object) []);
         } catch (\Throwable $e) {
             $sched = null;
         }
@@ -1236,8 +1242,8 @@ class ManualController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
         }
 
-        $userId = (int) $this->request->input('user_id');
-        $tanggal = trim((string) $this->request->input('tanggal'));
+        $userId = static::intVal($this->request->input('user_id'));
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
 
         if (empty($userId) || empty($tanggal)) {
             return $this->response->json(['status' => false, 'message' => 'Data tidak lengkap']);
@@ -1317,7 +1323,7 @@ class ManualController extends BaseController
         // Jadwal efektif per user (shift → global) agar halaman manual menampilkan
         // batas jam yang benar untuk tiap guru.
         $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
+        $dayOfWeek = date('N', (strtotime(static::strVal($tanggal)) ?: time()));
         $jadwalGlobal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalGlobal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -1326,16 +1332,16 @@ class ManualController extends BaseController
 
         $data = [];
         foreach ($rows as $r) {
-            $sched = $shiftModel->getScheduleForUser((int) $r->user_id, (int) $dayOfWeek, $jadwalGlobal, $setting ?: (object) []);
+            $sched = $shiftModel->getScheduleForUser(static::intVal($r->user_id), static::intVal($dayOfWeek), $jadwalGlobal, $setting ?: (object) []);
             $data[$r->user_id] = [
-                'jam_masuk' => $r->jam_masuk ? date('H:i', strtotime($r->jam_masuk)) : null,
-                'jam_pulang' => $r->jam_pulang ? date('H:i', strtotime($r->jam_pulang)) : null,
+                'jam_masuk' => $r->jam_masuk ? date('H:i', (strtotime(static::strVal($r->jam_masuk)) ?: time())) : null,
+                'jam_pulang' => $r->jam_pulang ? date('H:i', (strtotime(static::strVal($r->jam_pulang)) ?: time())) : null,
                 'keterangan' => $r->keterangan ?? '',
                 'status_masuk' => $r->status_masuk ?? null,
                 'jam_masuk_raw' => $r->jam_masuk,
                 'jam_pulang_raw' => $r->jam_pulang,
-                'batas_masuk' => substr($sched['jam_masuk'], 0, 5),
-                'batas_pulang' => substr($sched['jam_pulang'], 0, 5),
+                'batas_masuk' => substr(static::strVal($sched['jam_masuk']), 0, 5),
+                'batas_pulang' => substr(static::strVal($sched['jam_pulang']), 0, 5),
                 'jadwal_sumber' => $sched['sumber'],
             ];
         }

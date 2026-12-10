@@ -317,13 +317,16 @@ class NotificationService
                 ->post($url, $fields);
             $code = $response->status();
             $body = $response->json();
+            if (! is_array($body)) {
+                $body = [];
+            }
             if (($body['ok'] ?? false) === true) {
                 Log::info('[Notification] Dokumen "'.$nama.'" terkirim ke Telegram.');
 
                 return true;
             }
-            $this->lastError = $this->translateTelegramError($code, (string) ($body['description'] ?? ''));
-            Log::error('Telegram sendDocument gagal (HTTP '.$code.'): '.($body['description'] ?? 'tanpa keterangan'));
+            $this->lastError = $this->translateTelegramError($code, is_scalar($body['description'] ?? null) ? (string) $body['description'] : '');
+            Log::error('Telegram sendDocument gagal (HTTP '.$code.'): '.(is_scalar($body['description'] ?? null) ? (string) $body['description'] : 'tanpa keterangan'));
 
             return false;
         } catch (\Throwable $e) {
@@ -613,7 +616,7 @@ class NotificationService
         // Sumber terakhir: config/notifications.php (env, default kosong).
         $cfg = config('notifications.'.$key);
 
-        return ($cfg !== null && $cfg !== '') ? (string) $cfg : null;
+        return is_scalar($cfg) && $cfg !== '' ? (string) $cfg : null;
     }
 
     public function sendTelegram(string $message): bool
@@ -663,11 +666,14 @@ class NotificationService
             ]);
             $code = $response->status();
             $body = $response->json();
+            if (! is_array($body)) {
+                $body = [];
+            }
             if (($body['ok'] ?? false) === true) {
                 return true;
             }
-            $this->lastError = $this->translateTelegramError($code, (string) ($body['description'] ?? ''));
-            Log::error('Telegram send gagal (HTTP '.$code.'): '.($body['description'] ?? 'tanpa keterangan'));
+            $this->lastError = $this->translateTelegramError($code, is_scalar($body['description'] ?? null) ? (string) $body['description'] : '');
+            Log::error('Telegram send gagal (HTTP '.$code.'): '.(is_scalar($body['description'] ?? null) ? (string) $body['description'] : 'tanpa keterangan'));
 
             return false;
         } catch (\Throwable $e) {
@@ -922,7 +928,11 @@ class NotificationService
             }
             $response = Http::timeout(10)->get("https://api.telegram.org/bot{$token}/getMe");
             $body = $response->json();
-            $username = (string) ($body['result']['username'] ?? '');
+            if (! is_array($body)) {
+                $body = [];
+            }
+            $resultMe = is_array($body['result'] ?? null) ? $body['result'] : [];
+            $username = is_scalar($resultMe['username'] ?? null) ? (string) $resultMe['username'] : '';
             if ($username !== '') {
                 Cache::put('tg_bot_username', $username, 86400);
             }
@@ -948,22 +958,25 @@ class NotificationService
         try {
             $response = Http::timeout(10)->get("https://api.telegram.org/bot{$token}/getWebhookInfo");
             $body = $response->json();
-            if (($body['ok'] ?? false) !== true) {
-                return ['ok' => false, 'error' => 'Token ditolak Telegram: '.($body['description'] ?? 'Unauthorized')];
+            if (! is_array($body)) {
+                $body = [];
             }
-            $r = $body['result'] ?? [];
+            if (($body['ok'] ?? false) !== true) {
+                return ['ok' => false, 'error' => 'Token ditolak Telegram: '.(is_scalar($body['description'] ?? null) ? (string) $body['description'] : 'Unauthorized')];
+            }
+            $r = is_array($body['result'] ?? null) ? $body['result'] : [];
             $err = '';
             if (! empty($r['last_error_message'])) {
-                $err = (string) $r['last_error_message'];
+                $err = is_scalar($r['last_error_message']) ? (string) $r['last_error_message'] : '';
                 if (! empty($r['last_error_date'])) {
-                    $err .= ' ('.date('d/m/Y H:i', (int) $r['last_error_date']).')';
+                    $err .= ' ('.date('d/m/Y H:i', is_numeric($r['last_error_date']) ? (int) $r['last_error_date'] : 0).')';
                 }
             }
 
             return [
                 'ok' => true,
-                'url' => (string) ($r['url'] ?? ''),
-                'pending' => (int) ($r['pending_update_count'] ?? 0),
+                'url' => is_scalar($r['url'] ?? null) ? (string) $r['url'] : '',
+                'pending' => is_numeric($r['pending_update_count'] ?? null) ? (int) $r['pending_update_count'] : 0,
                 'last_error' => $err,
             ];
         } catch (\Throwable $e) {
@@ -1057,10 +1070,13 @@ class NotificationService
                     'countryCode' => '62',
                 ]);
             $body = $response->json();
+            if (! is_array($body)) {
+                $body = [];
+            }
             if (($body['status'] ?? false) === true) {
                 return true;
             }
-            $this->lastError = 'Fonnte menolak: '.(string) ($body['reason'] ?? 'tanpa keterangan');
+            $this->lastError = 'Fonnte menolak: '.(is_scalar($body['reason'] ?? null) ? (string) $body['reason'] : 'tanpa keterangan');
             Log::error('WhatsApp notification failed: '.$this->lastError);
 
             return false;
@@ -1542,7 +1558,7 @@ class NotificationService
         // Grupkan per wali agar satu DM berisi semua muridnya.
         $perWali = [];
         foreach ($daftar as $d) {
-            $uid = (int) ($d['id_user_wali'] ?? 0);
+            $uid = (is_numeric($d['id_user_wali'] ?? null) ? (int) $d['id_user_wali'] : 0);
             if ($uid <= 0) {
                 continue;
             }
@@ -1581,7 +1597,7 @@ class NotificationService
      */
     private function barisPanggilan(array $d, array $info): string
     {
-        $id = (int) ($d['id_siswa'] ?? 0);
+        $id = is_numeric($d['id_siswa'] ?? null) ? (int) $d['id_siswa'] : 0;
         $nama = trim((string) ($info[$id]['nama'] ?? ''));
         $kelas = trim((string) ($info[$id]['kelas'] ?? ''));
 
@@ -1594,9 +1610,9 @@ class NotificationService
         }
 
         return $label
-            .' — '.$this->tingkatPanggilan((int) ($d['level'] ?? 0))
-            ."\n".'Alpha '.(int) ($d['alpha'] ?? 0)
-            .' hari, terlambat '.(int) ($d['terlambat'] ?? 0).' kali';
+            .' — '.$this->tingkatPanggilan(is_numeric($d['level'] ?? null) ? (int) $d['level'] : 0)
+            ."\n".'Alpha '.(is_numeric($d['alpha'] ?? null) ? (int) $d['alpha'] : 0)
+            .' hari, terlambat '.(is_numeric($d['terlambat'] ?? null) ? (int) $d['terlambat'] : 0).' kali';
     }
 
     /**
@@ -1612,7 +1628,7 @@ class NotificationService
     {
         $ids = [];
         foreach ($daftar as $d) {
-            $id = (int) ($d['id_siswa'] ?? 0);
+            $id = is_numeric($d['id_siswa'] ?? null) ? (int) $d['id_siswa'] : 0;
             if ($id > 0) {
                 $ids[] = $id;
             }
@@ -1944,10 +1960,10 @@ class NotificationService
      */
     public function notifyUcapanPagi(array $info): bool
     {
-        $status = (string) ($info['status'] ?? HariSekolahService::AKTIF);
-        $keterangan = trim((string) ($info['keterangan'] ?? ''));
-        $tanggal = trim((string) ($info['tanggal_panjang'] ?? $this->tglLabel(null)));
-        $jamMasuk = trim((string) ($info['jam_masuk'] ?? ''));
+        $status = is_scalar($info['status'] ?? null) ? (string) $info['status'] : HariSekolahService::AKTIF;
+        $keterangan = trim(is_scalar($info['keterangan'] ?? null) ? (string) $info['keterangan'] : '');
+        $tanggal = trim(is_scalar($info['tanggal_panjang'] ?? null) ? (string) $info['tanggal_panjang'] : $this->tglLabel(null));
+        $jamMasuk = trim(is_scalar($info['jam_masuk'] ?? null) ? (string) $info['jam_masuk'] : '');
 
         $kepala = "🌅 <b>SELAMAT PAGI</b>\n".$this->plain($tanggal);
 
@@ -1979,7 +1995,7 @@ class NotificationService
      */
     public function notifyUcapanSore(array $info = []): bool
     {
-        $tanggal = trim((string) ($info['tanggal_panjang'] ?? $this->tglLabel(null)));
+        $tanggal = trim(is_scalar($info['tanggal_panjang'] ?? null) ? (string) $info['tanggal_panjang'] : $this->tglLabel(null));
 
         $msg = "🌇 <b>SELAMAT JALAN</b>\n"
              .$this->plain($tanggal)."\n\n"
@@ -1998,8 +2014,8 @@ class NotificationService
      */
     public function notifyApelKesadaran(array $info): bool
     {
-        $tgl17 = trim((string) ($info['tanggal_17'] ?? '17'));
-        $jam = trim((string) ($info['jam'] ?? '07.15 WITA'));
+        $tgl17 = trim(is_scalar($info['tanggal_17'] ?? null) ? (string) $info['tanggal_17'] : '17');
+        $jam = trim(is_scalar($info['jam'] ?? null) ? (string) $info['jam'] : '07.15 WITA');
 
         $msg = "🇮🇩 <b>INFO : Bpk/Ibu Guru</b>,\n"
              .'Apel Kesadaran KORPRI besok pagi, tanggal '.$this->plain($tgl17).' dilaksanakan '.$this->plain($jam).".\n\n"
@@ -2050,7 +2066,7 @@ class NotificationService
         // 2. Kirim Pesan Personal ke masing-masing guru (bila kanal personal aktif)
         $personalSentCount = 0;
         foreach ($guruList as $guru) {
-            $userId = is_array($guru) ? (int) ($guru['id_user'] ?? 0) : (int) ($guru->id_user ?? 0);
+            $userId = is_array($guru) ? (is_numeric($guru['id_user'] ?? null) ? (int) $guru['id_user'] : 0) : (is_numeric($guru->id_user ?? null) ? (int) $guru->id_user : 0);
             $nama = is_array($guru) ? ($guru['nama_guru'] ?? 'Bpk/Ibu Guru') : ($guru->nama_guru ?? 'Bpk/Ibu Guru');
             $usia = is_array($guru) ? ($guru['usia'] ?? null) : ($guru->usia ?? null);
             $keUsiaTeks = $usia ? ' yang ke-'.$usia : '';
@@ -2084,17 +2100,17 @@ class NotificationService
      */
     public function notifyRekapHarian(array $data): bool
     {
-        $hadir = $data['hadir'] ?? 0;
-        $telat = $data['telat'] ?? 0;
-        $izin = $data['izin'] ?? 0;
-        $sakit = $data['sakit'] ?? 0;
-        $alpha = $data['alpha'] ?? 0;
-        $dinas = $data['dinas'] ?? 0;
-        $total = $data['total'] ?? 0;
+        $hadir = is_numeric($data['hadir'] ?? null) ? (int) $data['hadir'] : 0;
+        $telat = is_numeric($data['telat'] ?? null) ? (int) $data['telat'] : 0;
+        $izin = is_numeric($data['izin'] ?? null) ? (int) $data['izin'] : 0;
+        $sakit = is_numeric($data['sakit'] ?? null) ? (int) $data['sakit'] : 0;
+        $alpha = is_numeric($data['alpha'] ?? null) ? (int) $data['alpha'] : 0;
+        $dinas = is_numeric($data['dinas'] ?? null) ? (int) $data['dinas'] : 0;
+        $total = is_numeric($data['total'] ?? null) ? (int) $data['total'] : 0;
         // Baris WFH & antrean verifikasi dulu tidak punya baris sendiri, jadi
         // jumlah baris di rekap ini tidak sama dengan Total Guru.
-        $wfh = $data['wfh'] ?? 0;
-        $pending = $data['pending'] ?? 0;
+        $wfh = is_numeric($data['wfh'] ?? null) ? (int) $data['wfh'] : 0;
+        $pending = is_numeric($data['pending'] ?? null) ? (int) $data['pending'] : 0;
 
         $msg = "📊 <b>REKAP PRESENSI HARIAN</b>\n"
              .'Tanggal: '.date('d/m/Y')."\n"
@@ -2126,11 +2142,11 @@ class NotificationService
      */
     public function notifyRekapDendaMingguan(array $data, array $details, string $periode): bool
     {
-        $totalDenda = number_format((float) ($data['total_denda'] ?? 0), 0, ',', '.');
-        $totalDibayar = number_format((float) ($data['total_dibayar'] ?? 0), 0, ',', '.');
-        $totalCash = number_format((float) ($data['total_cash'] ?? 0), 0, ',', '.');
-        $totalPoin = number_format((float) ($data['total_poin'] ?? 0), 0, ',', '.');
-        $sisa = number_format((float) ($data['sisa'] ?? 0), 0, ',', '.');
+        $totalDenda = number_format((is_numeric($data['total_denda'] ?? null) ? (float) $data['total_denda'] : 0.0), 0, ',', '.');
+        $totalDibayar = number_format((is_numeric($data['total_dibayar'] ?? null) ? (float) $data['total_dibayar'] : 0.0), 0, ',', '.');
+        $totalCash = number_format((is_numeric($data['total_cash'] ?? null) ? (float) $data['total_cash'] : 0.0), 0, ',', '.');
+        $totalPoin = number_format((is_numeric($data['total_poin'] ?? null) ? (float) $data['total_poin'] : 0.0), 0, ',', '.');
+        $sisa = number_format((is_numeric($data['sisa'] ?? null) ? (float) $data['sisa'] : 0.0), 0, ',', '.');
 
         $msg = "💰 <b>REKAP DENDA MINGGUAN</b>\n"
              .'Periode: '.$this->plain($periode)."\n"
@@ -2187,16 +2203,16 @@ class NotificationService
             $msg .= "Belum ada data.\n";
         } else {
             foreach (array_slice($siswa, 0, 20) as $k) {
-                $blmPlg = (int) ($k['tanpa_pulang'] ?? 0);
-                $blm = (int) ($k['belum'] ?? 0);
-                $msg .= '• <b>'.$this->plain((string) ($k['nama_kelas'] ?? '-')).'</b>'
-                     .' ('.(int) ($k['total'] ?? 0).")\n"
-                     .'  ✅'.(int) ($k['H'] ?? 0).' ⏰'.(int) ($k['T'] ?? 0)
-                     .' 😷'.(int) ($k['S'] ?? 0)
-                     .' 📝'.(int) ($k['I'] ?? 0)
-                     .' ❌'.(int) ($k['A'] ?? 0)."\n"
-                     .'  🏫 masuk '.(int) ($k['masuk'] ?? 0)
-                     .' • pulang '.(int) ($k['pulang'] ?? 0)
+                $blmPlg = (is_numeric($k['tanpa_pulang'] ?? null) ? (int) $k['tanpa_pulang'] : 0);
+                $blm = (is_numeric($k['belum'] ?? null) ? (int) $k['belum'] : 0);
+                $msg .= '• <b>'.$this->plain((is_scalar($k['nama_kelas'] ?? null) ? (string) $k['nama_kelas'] : '-')).'</b>'
+                     .' ('.(is_numeric($k['total'] ?? null) ? (int) $k['total'] : 0).")\n"
+                     .'  ✅'.(is_numeric($k['H'] ?? null) ? (int) $k['H'] : 0).' ⏰'.(is_numeric($k['T'] ?? null) ? (int) $k['T'] : 0)
+                     .' 😷'.(is_numeric($k['S'] ?? null) ? (int) $k['S'] : 0)
+                     .' 📝'.(is_numeric($k['I'] ?? null) ? (int) $k['I'] : 0)
+                     .' ❌'.(is_numeric($k['A'] ?? null) ? (int) $k['A'] : 0)."\n"
+                     .'  🏫 masuk '.(is_numeric($k['masuk'] ?? null) ? (int) $k['masuk'] : 0)
+                     .' • pulang '.(is_numeric($k['pulang'] ?? null) ? (int) $k['pulang'] : 0)
                      .($blmPlg > 0 ? " • blm plg {$blmPlg}" : '')
                      .($blm > 0 ? " • blm masuk {$blm}" : '')."\n";
             }
@@ -2205,15 +2221,15 @@ class NotificationService
             }
             $t2 = (array) ($data['siswa_total'] ?? []);
             if (! empty($t2)) {
-                $sBlmPlg = (int) ($t2['tanpa_pulang'] ?? 0);
-                $sBlm = (int) ($t2['belum'] ?? 0);
-                $msg .= '<b>Subtotal:</b> ✅'.(int) ($t2['H'] ?? 0)
-                     .' ⏰'.(int) ($t2['T'] ?? 0)
-                     .' 😷'.(int) ($t2['S'] ?? 0)
-                     .' 📝'.(int) ($t2['I'] ?? 0)
-                     .' ❌'.(int) ($t2['A'] ?? 0)."\n"
-                     .'masuk '.(int) ($t2['masuk'] ?? 0).'/'.(int) ($t2['total'] ?? 0)
-                     .' • pulang '.(int) ($t2['pulang'] ?? 0)
+                $sBlmPlg = (is_numeric($t2['tanpa_pulang'] ?? null) ? (int) $t2['tanpa_pulang'] : 0);
+                $sBlm = (is_numeric($t2['belum'] ?? null) ? (int) $t2['belum'] : 0);
+                $msg .= '<b>Subtotal:</b> ✅'.(is_numeric($t2['H'] ?? null) ? (int) $t2['H'] : 0)
+                     .' ⏰'.(is_numeric($t2['T'] ?? null) ? (int) $t2['T'] : 0)
+                     .' 😷'.(is_numeric($t2['S'] ?? null) ? (int) $t2['S'] : 0)
+                     .' 📝'.(is_numeric($t2['I'] ?? null) ? (int) $t2['I'] : 0)
+                     .' ❌'.(is_numeric($t2['A'] ?? null) ? (int) $t2['A'] : 0)."\n"
+                     .'masuk '.(is_numeric($t2['masuk'] ?? null) ? (int) $t2['masuk'] : 0).'/'.(is_numeric($t2['total'] ?? null) ? (int) $t2['total'] : 0)
+                     .' • pulang '.(is_numeric($t2['pulang'] ?? null) ? (int) $t2['pulang'] : 0)
                      .($sBlmPlg > 0 ? " • blm plg {$sBlmPlg}" : '')
                      .($sBlm > 0 ? " • blm masuk {$sBlm}" : '')."\n";
             }
@@ -2224,12 +2240,12 @@ class NotificationService
             $msg .= "─────────────────\n"
                  .'🏃 <b>BOLOS — MASUK TANPA PULANG ('.count($bolos).")</b>\n";
             foreach (array_slice($bolos, 0, 20) as $s) {
-                $msg .= '• ❌ '.$this->plain((string) ($s['nama'] ?? 'Siswa'));
-                if (trim((string) ($s['kelas'] ?? '')) !== '') {
-                    $msg .= ' ('.$this->plain((string) $s['kelas']).')';
+                $msg .= '• ❌ '.$this->plain((is_scalar($s['nama'] ?? null) ? (string) $s['nama'] : 'Siswa'));
+                if (trim((is_scalar($s['kelas'] ?? null) ? (string) $s['kelas'] : '')) !== '') {
+                    $msg .= ' ('.$this->plain(is_scalar($s['kelas'] ?? null) ? (string) $s['kelas'] : '').')';
                 }
-                if (trim((string) ($s['jam'] ?? '')) !== '') {
-                    $msg .= ' — masuk '.$this->plain(substr((string) $s['jam'], 0, 5));
+                if (trim((is_scalar($s['jam'] ?? null) ? (string) $s['jam'] : '')) !== '') {
+                    $msg .= ' — masuk '.$this->plain(substr(is_scalar($s['jam'] ?? null) ? (string) $s['jam'] : '', 0, 5));
                 }
                 $msg .= "\n";
             }
@@ -2238,9 +2254,9 @@ class NotificationService
             }
         }
 
-        $hadirTotal = (int) ($data['guru_hadir_total'] ?? 0);
-        $hadirTepat = (int) ($data['guru_hadir_tepat'] ?? 0);
-        $hadirTelat = (int) ($data['guru_hadir_telat'] ?? 0);
+        $hadirTotal = (is_numeric($data['guru_hadir_total'] ?? null) ? (int) $data['guru_hadir_total'] : 0);
+        $hadirTepat = (is_numeric($data['guru_hadir_tepat'] ?? null) ? (int) $data['guru_hadir_tepat'] : 0);
+        $hadirTelat = (is_numeric($data['guru_hadir_telat'] ?? null) ? (int) $data['guru_hadir_telat'] : 0);
         $msg .= "─────────────────\n"
              .'<b>👨‍🏫 GURU HADIR ('.$hadirTotal.")</b>\n"
              .'✅ Tepat waktu: '.$hadirTepat."\n"
@@ -2264,15 +2280,15 @@ class NotificationService
             if (! empty($absenAlpha)) {
                 $msg .= '⚠️ <b>ALPHA — PERLU TINDAK LANJUT ('.count($absenAlpha).")</b>\n";
                 foreach (array_slice($absenAlpha, 0, 30) as $g) {
-                    $msg .= '• ❌ <b>'.$this->plain((string) ($g['nama'] ?? 'Guru'))."</b>\n";
+                    $msg .= '• ❌ <b>'.$this->plain((is_scalar($g['nama'] ?? null) ? (string) $g['nama'] : 'Guru'))."</b>\n";
                 }
                 if (count($absenAlpha) > 30) {
                     $msg .= '… dan '.(count($absenAlpha) - 30)." guru lainnya\n";
                 }
             }
             foreach (array_slice($absenIzin, 0, 30) as $g) {
-                $msg .= '• '.$this->plain((string) ($g['nama'] ?? 'Guru'))
-                     .' — '.$this->clip($this->plain((string) ($g['alasan'] ?? 'Tanpa keterangan')), 200)."\n";
+                $msg .= '• '.$this->plain((is_scalar($g['nama'] ?? null) ? (string) $g['nama'] : 'Guru'))
+                     .' — '.$this->clip($this->plain((is_scalar($g['alasan'] ?? null) ? (string) $g['alasan'] : 'Tanpa keterangan')), 200)."\n";
             }
             if (count($absenIzin) > 30) {
                 $msg .= '… dan '.(count($absenIzin) - 30)." guru lainnya\n";

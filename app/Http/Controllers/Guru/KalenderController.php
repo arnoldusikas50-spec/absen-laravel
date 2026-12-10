@@ -11,8 +11,6 @@ class KalenderController extends BaseController
 {
     protected KalenderModel $kalenderModel;
 
-    protected $db;
-
     public function __construct()
     {
         parent::__construct();
@@ -65,7 +63,7 @@ class KalenderController extends BaseController
         $existingKeys = [];
 
         foreach ($events as $e) {
-            $key = ($e->tgl_mulai).'_'.strtolower(trim($e->judul));
+            $key = ($e->tgl_mulai).'_'.strtolower(trim(static::strVal($e->judul)));
             $existingKeys[$key] = true;
 
             $result[] = [
@@ -81,7 +79,7 @@ class KalenderController extends BaseController
         }
 
         foreach ($holidays as $h) {
-            $key = ($h->tgl).'_'.strtolower(trim($h->judul));
+            $key = ($h->tgl).'_'.strtolower(trim(static::strVal($h->judul)));
             if (isset($existingKeys[$key])) {
                 continue; // Prevent duplicate entries
             }
@@ -122,6 +120,6 @@ class KalenderController extends BaseController
             $tahun = (int) date('Y');
         }
 
-        return [str_pad((string) $bulan, 2, '0', STR_PAD_LEFT), (string) $tahun];
+        return [str_pad(static::strVal($bulan), 2, '0', STR_PAD_LEFT), static::strVal($tahun)];
     }
 }

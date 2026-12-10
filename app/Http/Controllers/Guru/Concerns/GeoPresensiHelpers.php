@@ -38,8 +38,8 @@ trait GeoPresensiHelpers
         if ($accuracy == 0 || $accuracy == 1 || $accuracy == 5) {
             return ['is_mock' => 1, 'strong' => true];
         }
-        $latStr = (string) $lat;
-        $lngStr = (string) $lng;
+        $latStr = static::strVal($lat);
+        $lngStr = static::strVal($lng);
         if (preg_match('/\.0{4,}$/', $latStr) || preg_match('/\.0{4,}$/', $lngStr)) {
             return ['is_mock' => 1, 'strong' => true];
         }
@@ -86,7 +86,7 @@ trait GeoPresensiHelpers
         }
 
         $jadwal = AttendancePolicy::jadwalKerja()[AttendancePolicy::isoHari($date)] ?? null;
-        if ($jadwal !== null && (int) ($jadwal->is_libur ?? 0) === 1) {
+        if ($jadwal !== null && static::intVal($jadwal->is_libur ?? 0) === 1) {
             return 'Hari ini libur sesuai Jadwal Kerja GTK.';
         }
 

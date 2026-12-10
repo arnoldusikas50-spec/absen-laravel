@@ -38,6 +38,15 @@ use Illuminate\Database\Eloquent\Model;
  * @property mixed $kepsek
  * @property mixed $nip
  * @property mixed $kopsekolah
+ * @property mixed $telegram_bot_token
+ * @property mixed $telegram_chat_id
+ * @property mixed $wa_gateway_mode
+ * @property mixed $wa_base_url
+ * @property mixed $wa_api_key
+ * @property mixed $wa_session_name
+ * @property mixed $wa_target_number
+ * @property mixed $wa_gateway_url
+ * @property mixed $wa_token
  */
 class AttendanceSettingModel extends Model
 {

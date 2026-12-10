@@ -96,10 +96,10 @@ class UsersiswaController extends BaseController
         if ($deny = $this->requireRole(['admin'])) {
             return $deny;
         }
-        $page = max(1, (int) ($this->request->input('page') ?? 1));
-        $limit = (int) ($this->request->input('limit') ?? 10);
+        $page = max(1, static::intVal($this->request->input('page') ?? 1));
+        $limit = static::intVal($this->request->input('limit') ?? 10);
         $limit = in_array($limit, [10, 25, 50, 100], true) ? $limit : 10;
-        $search = mb_substr(trim((string) $this->request->input('search')), 0, 100);
+        $search = mb_substr(trim(static::strVal($this->request->input('search'))), 0, 100);
         $reset = $this->request->input('reset') === '1';
 
         $offset = ($page - 1) * $limit;
@@ -135,7 +135,7 @@ class UsersiswaController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
 
-        $id_siswa = (int) $this->request->input('id_siswa');
+        $id_siswa = static::intVal($this->request->input('id_siswa'));
         $is_active = $this->request->input('is_active') === 'aktifkan' ? 'aktifkan' : 'nonaktifkan';
 
         if ($id_siswa <= 0) {
@@ -167,7 +167,7 @@ class UsersiswaController extends BaseController
                 }
                 // Sandi awal mengikuti kebijakan reset (NISN), bukan kolom
                 // master_siswa.password yang sudah tidak diisi lagi.
-                $plainPassword = trim((string) ($siswa->nisn ?? ''));
+                $plainPassword = trim(static::strVal($siswa->nisn ?? ''));
                 if ($plainPassword === '') {
                     $plainPassword = '123456';
                 }
@@ -194,7 +194,7 @@ class UsersiswaController extends BaseController
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
-        $username = trim((string) $this->request->input('username'));
+        $username = trim(static::strVal($this->request->input('username')));
         if ($username === '') {
             return $this->response->json(['status' => false, 'msg' => 'Username kosong']);
         }
@@ -216,7 +216,7 @@ class UsersiswaController extends BaseController
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
-        $username = trim((string) $this->request->input('username'));
+        $username = trim(static::strVal($this->request->input('username')));
         if ($username === '') {
             return $this->response->json(['status' => false, 'msg' => 'Username kosong']);
         }
@@ -229,7 +229,7 @@ class UsersiswaController extends BaseController
         if (! $siswa) {
             return $this->response->json(['status' => false, 'msg' => 'Data siswa "'.$username.'" tidak ditemukan']);
         }
-        $nisn = trim((string) ($siswa->nisn ?? ''));
+        $nisn = trim(static::strVal($siswa->nisn ?? ''));
         if ($nisn === '') {
             return $this->response->json(['status' => false, 'msg' => 'NISN siswa kosong — lengkapi data siswa dulu']);
         }
@@ -243,7 +243,7 @@ class UsersiswaController extends BaseController
         // plaintext ke master_siswa membuat sandi ikut bocor lewat backup/CSV.
         try {
             DB::transaction(function () use ($db, $account, $nisn) {
-                $db->table('users')->where('id', (int) $account->id)->update([
+                $db->table('users')->where('id', static::intVal($account->id))->update([
                     'password' => Hash::make($nisn),
                 ]);
             });
@@ -256,7 +256,7 @@ class UsersiswaController extends BaseController
         // Nama, bukan username: di sekolah ini username = NISN = password
         // default, jadi menyebutkan username di pesan berarti menulis password
         // di layar admin.
-        $nama = trim((string) ($siswa->nama ?? ''));
+        $nama = trim(static::strVal($siswa->nama ?? ''));
 
         return $this->response->json([
             'status' => true,
@@ -283,7 +283,7 @@ class UsersiswaController extends BaseController
         try {
             $affected = $db->statement(
                 'UPDATE users SET active = ? WHERE id IN (SELECT user_id FROM users_groups WHERE group_id = 3)',
-                [(int) $status]
+                [static::intVal($status)]
             );
         } catch (\Throwable $e) {
             Log::error('[Usersiswa::aktifkansemua] UPDATE users gagal: '.$e->getMessage());
@@ -300,11 +300,11 @@ class UsersiswaController extends BaseController
         if ($is_active == 'aktifkan' && Schema::hasTable('master_siswa')) {
             $existing = [];
             foreach ($db->table('users')->select('username')->get() as $u) {
-                $existing[trim((string) $u->username)] = true;
+                $existing[trim(static::strVal($u->username))] = true;
             }
             $seen = [];
             foreach ($db->table('master_siswa')->select('username', 'nama', 'nisn')->get() as $s) {
-                $uname = trim((string) ($s->username ?? ''));
+                $uname = trim(static::strVal($s->username ?? ''));
                 if ($uname === '' || isset($existing[$uname])) {
                     continue;
                 }
@@ -314,7 +314,7 @@ class UsersiswaController extends BaseController
                     continue;
                 } // duplikat di master
                 $seen[$uname] = true;
-                $plain = trim((string) ($s->nisn ?? ''));
+                $plain = trim(static::strVal($s->nisn ?? ''));
                 if ($plain === '') {
                     $plain = '123456';
                 }
@@ -325,7 +325,7 @@ class UsersiswaController extends BaseController
                 $idUser = $this->authRegister([
                     'username' => $uname,
                     'password' => Hash::make($plain),
-                    'first_name' => trim((string) ($s->nama ?? '')) ?: $uname,
+                    'first_name' => trim(static::strVal($s->nama ?? '')) ?: $uname,
                 ], '3');
                 if ($idUser > 0) {
                     $created++;

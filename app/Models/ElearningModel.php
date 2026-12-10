@@ -301,14 +301,14 @@ class ElearningModel extends Model
                     continue;
                 }
 
-                $idMapel = (int) ($item['id_mapel'] ?? 0);
+                $idMapel = (is_numeric($item['id_mapel'] ?? null) ? (int) $item['id_mapel'] : 0);
                 $kelasList = $item['kelas_mapel'] ?? [];
                 if ($idMapel <= 0 || ! is_array($kelasList)) {
                     continue;
                 }
 
                 foreach ($kelasList as $km) {
-                    $idKelas = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $idKelas = (is_array($km) && is_numeric($km['kelas'] ?? null) ? (int) $km['kelas'] : 0);
                     if ($idKelas <= 0) {
                         continue;
                     }
@@ -347,14 +347,14 @@ class ElearningModel extends Model
                     continue;
                 }
 
-                $idMapel = (int) ($item['id_mapel'] ?? 0);
+                $idMapel = (is_numeric($item['id_mapel'] ?? null) ? (int) $item['id_mapel'] : 0);
                 $kelasList = $item['kelas_mapel'] ?? [];
                 if ($idMapel <= 0 || ! is_array($kelasList)) {
                     continue;
                 }
 
                 foreach ($kelasList as $km) {
-                    $idKelas = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $idKelas = (is_array($km) && is_numeric($km['kelas'] ?? null) ? (int) $km['kelas'] : 0);
                     if ($idKelas <= 0) {
                         continue;
                     }
@@ -408,14 +408,14 @@ class ElearningModel extends Model
                     continue;
                 }
 
-                $idMapel = (int) ($item['id_mapel'] ?? 0);
+                $idMapel = (is_numeric($item['id_mapel'] ?? null) ? (int) $item['id_mapel'] : 0);
                 $kelasList = $item['kelas_mapel'] ?? [];
                 if ($idMapel <= 0 || ! is_array($kelasList)) {
                     continue;
                 }
 
                 foreach ($kelasList as $km) {
-                    $idKelas = (int) (is_array($km) ? ($km['kelas'] ?? 0) : 0);
+                    $idKelas = (is_array($km) && is_numeric($km['kelas'] ?? null) ? (int) $km['kelas'] : 0);
                     if ($idKelas > 0) {
                         $assigned[$idKelas.':'.$idMapel] = true;
                     }
