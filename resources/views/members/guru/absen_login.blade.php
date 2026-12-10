@@ -121,7 +121,7 @@
 
                 <div class="mt-6 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-[11px] font-semibold text-slate-400">
                     <span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
-                    <span>v2.3.0 &bull; ikasmedia</span>
+                    <span>v2.4.0 &bull; ikasmedia</span>
                 </div>
             </div>
 

@@ -25,7 +25,7 @@ return new class extends Migration
         $this->addForeignKeyGuarded(
             'presensi_siswa', 'id_kelas', 'master_kelas', 'id_kelas', 'fk_presensi_kelas',
             'restrictOnDelete',
-            'ALTER TABLE `presensi_siswa` MODIFY `id_kelas` INT UNSIGNED NOT NULL',
+            'ALTER TABLE `presensi_siswa` MODIFY `id_kelas` INT NOT NULL',
         );
 
         $this->addForeignKeyGuarded(

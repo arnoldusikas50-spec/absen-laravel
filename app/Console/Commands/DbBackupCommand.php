@@ -176,6 +176,16 @@ class DbBackupCommand extends Command
                 return $p;
             }
         }
+        // Windows (Laragon/XAMPP): `command -v` tidak tersedia di cmd.exe.
+        $winPaths = array_merge(
+            glob('C:/laragon/bin/mysql/*/bin/mysqldump.exe') ?: [],
+            glob('C:/xampp/mysql/bin/mysqldump.exe') ?: []
+        );
+        foreach ($winPaths as $p) {
+            if (is_file($p)) {
+                return $p;
+            }
+        }
         foreach ($candidates as $c) {
             $out = [];
             @exec('command -v '.escapeshellarg($c).' 2>/dev/null', $out, $code);
