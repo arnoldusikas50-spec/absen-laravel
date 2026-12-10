@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Schema;
 
 class UserguruController extends BaseController
 {
-    protected $users;
+    protected UsersModel $users;
 
-    protected $dashboard;
+    protected DashboardModel $dashboard;
 
-    protected $auth;
+    protected AuthModel $auth;
 
-    protected $master;
+    protected MasterModel $master;
 
     public function __construct()
     {
@@ -31,7 +31,7 @@ class UserguruController extends BaseController
         $this->master = new MasterModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -65,7 +65,7 @@ class UserguruController extends BaseController
         }
     }
 
-    public function data()
+    public function data(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -84,7 +84,7 @@ class UserguruController extends BaseController
         return $this->response->json($data);
     }
 
-    public function edit($id)
+    public function edit(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -136,7 +136,7 @@ class UserguruController extends BaseController
         return view('users.guru.edit', $data);
     }
 
-    public function activate()
+    public function activate(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -186,7 +186,7 @@ class UserguruController extends BaseController
             if ($this->authIsExist($username)) {
                 return $this->response->json(['status' => false, 'msg' => 'Username '.$username.' sudah dipakai akun lain']);
             }
-            $nama = preg_split('/\s+/', trim($guru->nama_guru ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+            $nama = preg_split('/\s+/', trim($guru->nama_guru ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
             $first_name = $nama[0] ?? 'Guru';
             $last_name = count($nama) > 1 ? implode(' ', array_slice($nama, 1)) : '';
 
@@ -223,7 +223,7 @@ class UserguruController extends BaseController
         ]);
     }
 
-    public function reset_login()
+    public function reset_login(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -252,7 +252,7 @@ class UserguruController extends BaseController
      * Nilai default tidak disertakan di respons: pesannya muncul di layar admin
      * dan bisa terbaca orang lain.
      */
-    public function reset_password()
+    public function reset_password(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -293,12 +293,12 @@ class UserguruController extends BaseController
         return $this->response->json(['status' => true, 'msg' => 'Password "'.$username.'" berhasil direset ke password default.']);
     }
 
-    public function aktifkan_all()
+    public function aktifkan_all(): mixed
     {
         return $this->aktifkansemua();
     }
 
-    public function aktifkansemua()
+    public function aktifkansemua(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'msg' => 'Unauthorized']);
@@ -405,7 +405,7 @@ class UserguruController extends BaseController
      * jadi endpoint ini melaporkan keadaan tautan yang sebenarnya daripada
      * selalu menjawab "Data User Updated" walau ada guru yang menggantung.
      */
-    public function update_iduser()
+    public function update_iduser(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -450,7 +450,7 @@ class UserguruController extends BaseController
         return $this->response->json(['status' => false, 'msg' => $msg]);
     }
 
-    public function editlogin()
+    public function editlogin(): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->json(['status' => false, 'msg' => 'Login required']);

@@ -31,16 +31,16 @@ class PresensiBdrService
 {
     public const STATUS = 'BDR';
 
-    /** @var array<string, array<int, object>> tanggal => baris jadwal yang berlaku */
+    /** @var array<string, array<int, \stdClass>> tanggal => baris jadwal yang berlaku */
     private static array $cacheRows = [];
 
-    /** @var array<string, array<int, object>> tanggal => id_kelas => baris jadwal */
+    /** @var array<string, array<int, \stdClass>> tanggal => id_kelas => baris jadwal */
     private static array $cacheKelas = [];
 
     /**
      * Baris jadwal yang mencangkup satu tanggal.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function rowsUntukTanggal(string $tanggal): array
     {
@@ -62,7 +62,7 @@ class PresensiBdrService
     /**
      * Peta id_kelas => jadwal BDR yang berlaku pada satu tanggal.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function kelasTerdampak(string $tanggal): array
     {
@@ -162,7 +162,7 @@ class PresensiBdrService
      *
      * @return array<int, int>|null
      */
-    private function resolveKelasIds(object $row): ?array
+    private function resolveKelasIds(\stdClass $row): ?array
     {
         $lingkup = strtoupper(trim((string) ($row->lingkup ?? 'KELAS')));
 

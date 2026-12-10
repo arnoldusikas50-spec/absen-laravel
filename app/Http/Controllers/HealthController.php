@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
  */
 class HealthController extends BaseController
 {
-    public function index()
+    public function index(): mixed
     {
         $checks = [
             'database' => $this->checkDatabase(),

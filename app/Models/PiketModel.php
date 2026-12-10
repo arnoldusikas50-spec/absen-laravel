@@ -8,6 +8,7 @@ use App\Services\PresensiSiswaSyncService;
 use App\Services\SiswaPoinService;
 use App\Services\SuratPanggilanService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -38,7 +39,7 @@ class PiketModel extends Model
      * dianggap AKTIF. $exprSiswa = ekspresi kolom id_siswa
      * (mis. 'ps.id_siswa', 'ks.id_siswa', 'p.id_siswa').
      */
-    private function filterSiswaAktif($builder, string $exprSiswa): void
+    private function filterSiswaAktif(Builder $builder, string $exprSiswa): void
     {
         try {
             if (! Schema::hasTable('buku_induk')) {
@@ -55,7 +56,7 @@ class PiketModel extends Model
         });
     }
 
-    public function initialize()
+    public function initialize(): void
     {
         // 1. Table piket_tamu
         if (! Schema::hasTable('piket_tamu')) {
@@ -148,8 +149,10 @@ class PiketModel extends Model
      * (['type' => 'VARCHAR', 'constraint' => 20, 'default' => ..., 'null' => ...,
      * 'after' => ...]). Hanya tipe yang dipakai pemanggil di model ini yang
      * dipetakan; tipe lain dilewati tanpa menambah kolom.
+     *
+     * @param  array<string, mixed>  $definition
      */
-    private function safeAddColumn($table, $column, $definition)
+    private function safeAddColumn(string $table, string $column, array $definition): void
     {
         try {
             if (Schema::hasColumn($table, $column)) {
@@ -194,7 +197,8 @@ class PiketModel extends Model
     }
 
     // --- Piket Presensi Guru Methods ---
-    public function getPresensiGuru($tanggal)
+    /** @return array<int, \stdClass> */
+    public function getPresensiGuru(string $tanggal): array
     {
         return DB::table('piket_presensi_guru')
             ->where('tanggal', $tanggal)
@@ -204,6 +208,8 @@ class PiketModel extends Model
     /**
      * Peta [id_kelas][jam_ke][id_mapel] => row. Kunci '*' = fallback baris lama
      * (sebelum unique per mapel) agar konsumen lama tetap jalan.
+     *
+     * @return array<int, array<int, array<int|string, object>>>
      */
     public function getPresensiGuruMap(string $tanggal): array
     {
@@ -235,7 +241,8 @@ class PiketModel extends Model
      * Upsert anti-race: coba update dulu, bila tak ada baris insert; bila
      * insert tabrakan unique key (dua piket bersamaan), fallback update.
      */
-    public function savePresensiGuru($data)
+    /** @param array<string, mixed> $data */
+    public function savePresensiGuru(array $data): bool
     {
         $where = [
             'tanggal' => $data['tanggal'],
@@ -357,6 +364,7 @@ class PiketModel extends Model
      * jejak asalnya jelas di rekap. Best-effort: kegagalan per baris
      * dicatat, bukan dilempar.
      *
+     * @param  array<array-key, array<string, mixed>>  $batch
      * @return array{dibuat:int, diupdate:int, dilewati:int}
      */
     public function syncPiketKeFormal(array $batch, string $tanggal): array
@@ -592,7 +600,8 @@ class PiketModel extends Model
      * manual piket selalu menang. Batch baris yang dibuat dikembalikan agar
      * pemanggil bisa meneruskannya ke presensi formal (ALPA + poin).
      *
-     * @return array{layak:bool, alasan:string, ditandai:int, bdr:int, dilewati:int, batch:array}
+     * @param  array<array-key, mixed>  $onlyIds
+     * @return array{layak:bool, alasan:string, ditandai:int, bdr:int, dilewati:int, batch:list<array<string, mixed>>}
      */
     public function syncAlphaOtomatis(string $tanggal, ?int $idKelas = null, array $onlyIds = [], int $tpId = 0, int $smtId = 0): array
     {
@@ -855,7 +864,7 @@ class PiketModel extends Model
      * sudah scan masuk (jam_masuk terisi), sudah pulang (jam_keluar
      * terisi), dan belum scan. Dua-tiga query agregat, bukan N+1.
      *
-     * @return array<int, object> list per kelas
+     * @return array<int, \stdClass> list per kelas
      */
     public function getRealSiswaRekapSekolah(string $tanggal, int $tpId, int $smtId): array
     {
@@ -946,7 +955,7 @@ class PiketModel extends Model
      * "Belum terisi" = tanpa baris piket (piket belum mencatat); digabung
      * dengan belum-scan agar laporan jujur soal kelengkapan data.
      *
-     * @return array{kelas:object[], total:array}
+     * @return array{kelas:array<int, \stdClass>, total:array<string, int>}
      */
     public function getRekapSiswaLaporan(string $tanggal, int $tpId, int $smtId, int $filterKelas = 0): array
     {
@@ -1039,14 +1048,14 @@ class PiketModel extends Model
             if (Schema::hasTable('presensi_siswa')) {
                 $batasEsc = str_replace("'", "''", substr($batas, 0, 8));
                 $rows = DB::table('presensi_siswa')
-                    ->select(DB::raw("presensi_siswa.id_kelas,
-                        SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) IN ('HADIR') AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND SUBSTR(presensi_siswa.jam_masuk, -8) <= '{$batasEsc}' THEN 1 ELSE 0 END) AS r_hadir,
-                        SUM(CASE WHEN (UPPER(TRIM(presensi_siswa.status)) IN ('HADIR TELAT','TERLAMBAT')) OR (UPPER(TRIM(presensi_siswa.status)) = 'HADIR' AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND SUBSTR(presensi_siswa.jam_masuk, -8) > '{$batasEsc}') THEN 1 ELSE 0 END) AS r_telat,
+                    ->selectRaw("presensi_siswa.id_kelas,
+                        SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) IN ('HADIR') AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND SUBSTR(presensi_siswa.jam_masuk, -8) <= ? THEN 1 ELSE 0 END) AS r_hadir,
+                        SUM(CASE WHEN (UPPER(TRIM(presensi_siswa.status)) IN ('HADIR TELAT','TERLAMBAT')) OR (UPPER(TRIM(presensi_siswa.status)) = 'HADIR' AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND SUBSTR(presensi_siswa.jam_masuk, -8) > ?) THEN 1 ELSE 0 END) AS r_telat,
                         SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) = 'SAKIT' THEN 1 ELSE 0 END) AS r_sakit,
                         SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) = 'IZIN' THEN 1 ELSE 0 END) AS r_izin,
                         SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) = 'ALPA' THEN 1 ELSE 0 END) AS r_alpha,
                         SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) = 'BDR' THEN 1 ELSE 0 END) AS r_bdr,
-                        SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) IN ('HADIR','HADIR TELAT','TERLAMBAT') AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND (presensi_siswa.jam_keluar IS NULL OR presensi_siswa.jam_keluar = '') THEN 1 ELSE 0 END) AS r_tanpa_pulang"))
+                        SUM(CASE WHEN UPPER(TRIM(presensi_siswa.status)) IN ('HADIR','HADIR TELAT','TERLAMBAT') AND presensi_siswa.jam_masuk IS NOT NULL AND presensi_siswa.jam_masuk <> '' AND (presensi_siswa.jam_keluar IS NULL OR presensi_siswa.jam_keluar = '') THEN 1 ELSE 0 END) AS r_tanpa_pulang", [$batasEsc, $batasEsc])
                     ->where('presensi_siswa.tgl', $tanggal)
                     ->whereIn('presensi_siswa.id_kelas', $ids);
                 $this->filterSiswaAktif($rows, 'presensi_siswa.id_siswa');
@@ -1153,7 +1162,7 @@ class PiketModel extends Model
      * Hanya baris berstatus hadir (HADIR/HADIR TELAT/TERLAMBAT) — izin/sakit/
      * alpha tak perlu pulang. Diurut nama agar enak dibaca piket.
      *
-     * @return array<int, object> {id_siswa, nama, nis, id_kelas, nama_kelas, jam_masuk}
+     * @return array<int, \stdClass> {id_siswa, nama, nis, id_kelas, nama_kelas, jam_masuk}
      */
     public function getSiswaTanpaPulang(string $tanggal, ?int $idKelas = null, int $tpId = 0, int $smtId = 0): array
     {
@@ -1223,8 +1232,8 @@ class PiketModel extends Model
      * (mingguan/nasional/jadwal) dikecualikan; hari ini belum dihitung.
      * Siswa LULUS/PINDAH/KELUAR tidak masuk daftar.
      *
-     * @return array{bulan:array, minggu:array, label_bulan:string, label_minggu:string, batas:int, senin:string, ahad:string}
-     *                                                                                                                         tiap baris: {id_siswa, nama, nis, nama_kelas, alpha, tanggal[]}
+     * @return array{bulan:array<int, array{id_siswa:int, nama:mixed, nis:mixed, nama_kelas:mixed, alpha:int, tanggal:list<string>}>, minggu:array<int, array{id_siswa:int, nama:mixed, nis:mixed, nama_kelas:mixed, alpha:int, tanggal:list<string>}>, label_bulan:string, label_minggu:string, batas:int, senin:string, ahad:string}
+     *                                                                                                                                                                                                                                                                                                                                 tiap baris: {id_siswa, nama, nis, nama_kelas, alpha, tanggal[]}
      */
     public function getSiswaSeringAlpha(int $tpId = 0, int $smtId = 0, int $batas = 3, int $limit = 30): array
     {
@@ -1356,6 +1365,8 @@ class PiketModel extends Model
 
     /**
      * Label "3–9 Nov 2026" / "29 Sep – 5 Okt 2026" untuk rentang minggu.
+     *
+     * @param  array<int, string>  $namaBulan
      */
     private function labelRentangMinggu(string $senin, string $ahad, array $namaBulan): string
     {
@@ -1386,6 +1397,8 @@ class PiketModel extends Model
      * Hanya baris yang gerçekten bertentangan (H/T vs non-hadir formal dan
      * sebaliknya); H piket tanpa baris formal (belum scan pagi) tak di-flag
      * agar tak berisik.
+     *
+     * @return array<int, \stdClass>
      */
     public function getDivergensi(string $tanggal, ?int $idKelas = null, int $limit = 50): array
     {
@@ -1506,12 +1519,13 @@ class PiketModel extends Model
     }
 
     // --- Tamu Methods ---
-    public function getTamuById($id)
+    public function getTamuById(int|string $id): ?\stdClass
     {
         return DB::table('piket_tamu')->where('id', (int) $id)->first();
     }
 
-    public function getTamu($tanggal = null)
+    /** @return array<int, \stdClass> */
+    public function getTamu(?string $tanggal = null): array
     {
         $builder = DB::table('piket_tamu');
         if ($tanggal) {
@@ -1522,12 +1536,13 @@ class PiketModel extends Model
         return $builder->get()->all();
     }
 
-    public function saveTamu($data)
+    /** @param array<string, mixed> $data */
+    public function saveTamu(array $data): bool
     {
         return DB::table('piket_tamu')->insert($data);
     }
 
-    public function deleteTamu($id)
+    public function deleteTamu(int $id): bool
     {
         // baris — kembalikan true agar pemanggil yang memakai
         // `=== false` tetap jalan.
@@ -1536,7 +1551,7 @@ class PiketModel extends Model
         return true;
     }
 
-    public function updateTamuKeluar($id)
+    public function updateTamuKeluar(int $id): bool
     {
         // baris (0 bila isi sama) — kembalikan true agar pemanggil yang
         // memakai `if (updateTamuKeluar(...))` tetap jalan.
@@ -1548,7 +1563,8 @@ class PiketModel extends Model
     }
 
     // --- Kejadian Methods ---
-    public function getKejadian($tanggal = null, $tp = null, $smt = null)
+    /** @return array<int, \stdClass> */
+    public function getKejadian(?string $tanggal = null, ?int $tp = null, ?int $smt = null): array
     {
         $builder = DB::table('piket_kejadian as k');
         $builder->select('k.*', 's.nama as nama_siswa', 'kls.nama_kelas');
@@ -1598,12 +1614,13 @@ class PiketModel extends Model
         return $builder->get()->all();
     }
 
-    public function saveKejadian($data)
+    /** @param array<string, mixed> $data */
+    public function saveKejadian(array $data): bool
     {
         return DB::table('piket_kejadian')->insert($data);
     }
 
-    public function deleteKejadian($id)
+    public function deleteKejadian(int $id): bool
     {
         // baris — kembalikan true agar pemanggil yang memakai
         // `=== false` tetap jalan.
@@ -1612,7 +1629,7 @@ class PiketModel extends Model
         return true;
     }
 
-    public function updateKejadianStatus($id, $status)
+    public function updateKejadianStatus(int $id, string $status): bool
     {
         // baris (0 bila isi sama) — kembalikan true agar pemanggil yang
         // memakai `if (updateKejadianStatus(...))` tetap jalan.
@@ -1623,7 +1640,7 @@ class PiketModel extends Model
         return true;
     }
 
-    public function getKejadianById($id)
+    public function getKejadianById(int $id): ?\stdClass
     {
         return DB::table('piket_kejadian as k')
             ->select('k.*', 's.nama as nama_siswa')
@@ -1633,7 +1650,8 @@ class PiketModel extends Model
     }
 
     // --- Absensi Methods ---
-    public function getAbsensiByKelas($tanggal, $id_kelas)
+    /** @return array<int, \stdClass> */
+    public function getAbsensiByKelas(string $tanggal, int $id_kelas): array
     {
         return DB::table('piket_absensi')
             ->where('tanggal', $tanggal)
@@ -1649,7 +1667,7 @@ class PiketModel extends Model
      * mengubah arsip piket. Relasi logis via id_siswa (tak ada FK di skema).
      *
      * @param  int[]  $ids
-     * @return array<int, object> map id_siswa => baris presensi_siswa
+     * @return array<int, \stdClass> map id_siswa => baris presensi_siswa
      */
     public function getRealSiswaMap(string $tanggal, array $ids): array
     {
@@ -1679,8 +1697,10 @@ class PiketModel extends Model
      * Upsert transaksional per baris (grain UNIQUE: tanggal+id_siswa).
      * Aman untuk submit parsial: hanya id yang dikirim yang disentuh, dan
      * id_kelas ikut dimutakhirkan bila siswa pindah kelas.
+     *
+     * @param  array<array-key, array<string, mixed>>  $dataBatch
      */
-    public function saveAbsensiBatch($dataBatch)
+    public function saveAbsensiBatch(array $dataBatch): bool
     {
         if (empty($dataBatch)) {
             return false;
@@ -1778,8 +1798,8 @@ class PiketModel extends Model
      *    mengisi jam_keluar kosong milik piket, dijepit >= jam_masuk.
      *  - id_kelas dimutakhirkan bila siswa pindah kelas (grain tanggal+siswa).
      *
-     * @param  array  $rows  tiap baris: ['id_siswa'=>int, 'masuk'=>?string HH:MM:SS, 'pulang'=>?string HH:MM:SS]
-     * @return array{disimpan:int[], dibuat:int, diupdate:int, dilewati:list<array{id_siswa:int, alasan:string}>}
+     * @param  array<array-key, array{id_siswa:int, masuk?:?string, pulang?:?string}>  $rows  tiap baris: ['id_siswa'=>int, 'masuk'=>?string HH:MM:SS, 'pulang'=>?string HH:MM:SS]
+     * @return array{disimpan:int[], dibuat:int, diupdate:int, dilewati:list<array{id_siswa:int, alasan:string}>, peringatan:list<array{id_siswa:int, alasan:string}>, gagal_total:bool}
      */
     public function saveJamManual(array $rows, string $tanggal, int $idKelas, ?int $pencatatGuruId = null, ?string $ip = null): array
     {
@@ -1805,7 +1825,7 @@ class PiketModel extends Model
         DB::beginTransaction();
         try {
             foreach ($rows as $row) {
-                $idSiswa = (int) ($row['id_siswa'] ?? 0);
+                $idSiswa = (int) $row['id_siswa'];
                 if ($idSiswa <= 0) {
                     continue;
                 }
@@ -1974,7 +1994,11 @@ class PiketModel extends Model
     }
 
     // --- Monitoring Methods ---
-    public function getJurnalHarian($tanggal, array $filters = [])
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<int, \stdClass>
+     */
+    public function getJurnalHarian(string $tanggal, array $filters = []): array
     {
         // Get Jurnal entries for today
         // Left join + COALESCE: jurnal yang referensinya terhapus tetap tampil
@@ -2026,6 +2050,7 @@ class PiketModel extends Model
         return $builder->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function getAbsensiGuruHarian(string $tanggal): array
     {
         return DB::table('absensi_harian as a')
@@ -2044,6 +2069,7 @@ class PiketModel extends Model
             ->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function getAllGuruWithAbsensi(string $tanggal): array
     {
         $guruRows = DB::table('master_guru')
@@ -2087,7 +2113,7 @@ class PiketModel extends Model
         return $result;
     }
 
-    public function getJurnalById(int $id)
+    public function getJurnalById(int $id): ?\stdClass
     {
         // COALESCE agar referensi yang sudah dihapus tetap terbaca sebagai
         // label pengganti, sama seperti getJurnalHarian().
@@ -2146,6 +2172,8 @@ class PiketModel extends Model
      * lalu pengajuan izin approved yang mencakup tanggal (jenis +
      * keterangan). Tanpa keduanya → 'Alpha (tanpa keterangan)'.
      * Guru yang sudah check-in (jam_masuk terisi) tidak masuk map.
+     *
+     * @return array<int, string>
      */
     public function getAlasanGuruMap(string $tanggal): array
     {
@@ -2252,6 +2280,10 @@ class PiketModel extends Model
         return $out;
     }
 
+    /**
+     * @param  array<array-key, mixed>  $ids
+     * @return list<mixed>
+     */
     public function getSiswaNamesByIds(array $ids): array
     {
         $ids = array_values(array_filter(array_unique(array_map('intval', $ids))));
@@ -2273,6 +2305,7 @@ class PiketModel extends Model
         return $names;
     }
 
+    /** @return array{guru: array<int, \stdClass>, kelas: array<int, \stdClass>, mapel: array<int, \stdClass>} */
     public function getJurnalFilterOptions(string $tanggal): array
     {
         $gurus = DB::table('guru_jurnal as j')
@@ -2306,7 +2339,8 @@ class PiketModel extends Model
         ];
     }
 
-    public function getStats($tanggal)
+    /** @return array{tamu: int, kejadian: int, siswa_absen: int, jurnal: int, guru_masuk: int, guru_belum: int} */
+    public function getStats(string $tanggal): array
     {
         $count = function (string $table, callable $filter): int {
             if (! Schema::hasTable($table)) {

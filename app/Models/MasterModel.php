@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -29,6 +30,8 @@ class MasterModel extends Model
     /**
      * Get all siswa with pagination
      * Returns students including those not yet assigned to a class
+     *
+     * @return array<int, \stdClass>
      */
     public function getAllSiswa(int $tp, int $smt, int $limit = 10, int $offset = 0, ?string $search = null): array
     {
@@ -84,7 +87,7 @@ class MasterModel extends Model
     /**
      * Get siswa by ID
      */
-    public function getSiswa(int $id): ?object
+    public function getSiswa(int $id): ?\stdClass
     {
         return DB::table('master_siswa')
             ->where('id_siswa', $id)
@@ -94,7 +97,7 @@ class MasterModel extends Model
     /**
      * Get siswa by username
      */
-    public function getSiswaByUsername(string $username): ?object
+    public function getSiswaByUsername(string $username): ?\stdClass
     {
         return DB::table('master_siswa')
             ->where('username', $username)
@@ -103,6 +106,8 @@ class MasterModel extends Model
 
     /**
      * Save siswa
+     *
+     * @param  array<string, mixed>  $data
      */
     public function saveSiswa(array $data): bool
     {
@@ -111,6 +116,8 @@ class MasterModel extends Model
 
     /**
      * Update siswa
+     *
+     * @param  array<string, mixed>  $data
      */
     public function updateSiswa(int $id, array $data): bool
     {
@@ -136,7 +143,7 @@ class MasterModel extends Model
     /**
      * Get siswa by ID including buku_induk status
      */
-    public function getSiswaById(int $id): ?object
+    public function getSiswaById(int $id): ?\stdClass
     {
         return DB::table('master_siswa as a')
             ->select('a.*', 'b.status')
@@ -145,7 +152,8 @@ class MasterModel extends Model
             ->first();
     }
 
-    public function getAllGuru()
+    /** @return array<int, \stdClass> */
+    public function getAllGuru(): array
     {
         return DB::table('master_guru')->orderBy('nama_guru', 'asc')->get()->all();
     }
@@ -158,7 +166,7 @@ class MasterModel extends Model
      * Kelas difilter terpisah supaya pengguna bisa memilih status dan kelas
      * dalam waktu yang sama.
      */
-    private function siswaListBuilder(int $tp, int $smt, string $status = '0', ?int $kelas = null, ?string $search = null, bool $tanpaKelas = false)
+    private function siswaListBuilder(int $tp, int $smt, string $status = '0', ?int $kelas = null, ?string $search = null, bool $tanpaKelas = false): Builder
     {
         $builder = DB::table('master_siswa as a')
             ->leftJoin('buku_induk as u', 'u.id_siswa', '=', 'a.id_siswa')
@@ -210,6 +218,8 @@ class MasterModel extends Model
 
     /**
      * Get students with custom pagination and filtering.
+     *
+     * @return array<int, \stdClass>
      */
     public function getSiswaPage(int $tp, int $smt, int $offset, int $limit, string $status = '0', ?int $kelas = null, ?string $search = null, bool $tanpaKelas = false): array
     {
@@ -268,6 +278,9 @@ class MasterModel extends Model
 
     /**
      * Get students by array of IDs
+     *
+     * @param  array<array-key, mixed>  $ids
+     * @return array<array-key, object>
      */
     public function getSiswaByArrId(array $ids): array
     {
@@ -292,6 +305,11 @@ class MasterModel extends Model
 
     /**
      * Get students by array of NISN, NIS, or Username
+     *
+     * @param  array<array-key, mixed>  $arr_nisn
+     * @param  array<array-key, mixed>  $arr_nis
+     * @param  array<array-key, mixed>  $arr_username
+     * @return array<int, \stdClass>
      */
     public function getSiswaByArrNisn(array $arr_nisn, array $arr_nis, array $arr_username): array
     {
@@ -306,6 +324,9 @@ class MasterModel extends Model
 
     /**
      * Get students by list of usernames
+     *
+     * @param  array<array-key, mixed>  $usernames
+     * @return array<int, \stdClass>
      */
     public function getSiswaByUsernames(array $usernames): array
     {
@@ -322,6 +343,8 @@ class MasterModel extends Model
 
     /**
      * Get students for new class assignment
+     *
+     * @return array<array-key, object>
      */
     public function getSiswaKelasBaru(int $tp, int $smt): array
     {
@@ -344,6 +367,8 @@ class MasterModel extends Model
 
     /**
      * Get data siswa by kelas with optional pagination and search
+     *
+     * @return array<int, \stdClass>
      */
     public function getDataSiswaByKelas(int $tp, int $smt, int $id_kelas, int $offset = 0, int $limit = 0, ?string $search = null): array
     {
@@ -395,6 +420,8 @@ class MasterModel extends Model
 
     /**
      * Alias for getDataSiswaByKelas for backward compatibility
+     *
+     * @return array<int, \stdClass>
      */
     public function getSiswaByKelas(int $id_kelas, int $tp, int $smt): array
     {
@@ -405,6 +432,7 @@ class MasterModel extends Model
     // GURU FUNCTIONS
     // ==========================================
 
+    /** @return array<int, \stdClass> */
     public function getAllDataGuru(int $tp, int $smt): array
     {
         return DB::table('master_guru as a')
@@ -428,6 +456,7 @@ class MasterModel extends Model
             ->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function getDataGuru(int $tp, int $smt, ?string $search = null): array
     {
         $builder = DB::table('master_guru as a')
@@ -457,7 +486,7 @@ class MasterModel extends Model
         return $builder->get()->all();
     }
 
-    public function getGuruById(int $id, ?int $id_tp = null, ?int $id_smt = null): ?object
+    public function getGuruById(int $id, ?int $id_tp = null, ?int $id_smt = null): ?\stdClass
     {
         $builder = DB::table('master_guru as a')
             ->select('a.*', 'b.id_jabatan', 'b.id_kelas', 'b.mapel_kelas', 'b.ekstra_kelas', 'c.*')
@@ -480,6 +509,8 @@ class MasterModel extends Model
     /**
      * Riwayat jabatan guru, terurut dari TP/SMT terbaru.
      * Return flat list agar setiap periode dapat ditampilkan apa adanya.
+     *
+     * @return array<int, \stdClass>
      */
     public function getDetailJabatanGuru(int $id_guru): array
     {
@@ -496,7 +527,7 @@ class MasterModel extends Model
             ->get()->all();
     }
 
-    public function getJabatanGuru(int $id_guru, int $tp, int $smt): ?object
+    public function getJabatanGuru(int $id_guru, int $tp, int $smt): ?\stdClass
     {
         return DB::table('master_guru as a')
             ->select('a.id_guru', 'a.nama_guru', 'b.mapel_kelas', 'b.ekstra_kelas', 'c.id_level', 'c.level', 'd.id_kelas', 'd.nama_kelas')
@@ -515,6 +546,10 @@ class MasterModel extends Model
             ->first();
     }
 
+    /**
+     * @param  array<array-key, mixed>|null  $ids_guru
+     * @return array<int, \stdClass>
+     */
     public function getGuruMapel(int $tp, int $smt, ?array $ids_guru = null): array
     {
         $builder = DB::table('jabatan_guru as a')
@@ -532,6 +567,8 @@ class MasterModel extends Model
 
     /**
      * Update guru by ID
+     *
+     * @param  array<string, mixed>  $data
      */
     public function updateGuru(int $id, array $data): bool
     {
@@ -545,7 +582,8 @@ class MasterModel extends Model
     /**
      * Delete guru by ID
      */
-    public function deleteGuru($id): bool
+    /** @param int|array<array-key, mixed> $id */
+    public function deleteGuru(int|array $id): bool
     {
         if (is_array($id)) {
             DB::table('master_guru')->whereIn('id_guru', $id)->delete();
@@ -633,6 +671,8 @@ class MasterModel extends Model
 
     /**
      * Get all kelas by TP and semester
+     *
+     * @return array<int, \stdClass>
      */
     public function getAllKelas(int $tp, int $smt): array
     {
@@ -650,7 +690,7 @@ class MasterModel extends Model
     /**
      * Get kelas by ID
      */
-    public function getKelasById(int $id): ?object
+    public function getKelasById(int $id): ?\stdClass
     {
         return DB::table('master_kelas')
             ->select('id_kelas', 'nama_kelas', 'level_id', 'jumlah_siswa')
@@ -660,6 +700,8 @@ class MasterModel extends Model
 
     /**
      * Get kelas by level
+     *
+     * @return array<int, \stdClass>
      */
     public function getKelasByLevel(int $tp, int $smt, int $level): array
     {
@@ -674,6 +716,8 @@ class MasterModel extends Model
 
     /**
      * Save kelas
+     *
+     * @param  array<string, mixed>  $data
      */
     public function saveKelas(array $data): bool
     {
@@ -682,6 +726,8 @@ class MasterModel extends Model
 
     /**
      * Update kelas
+     *
+     * @param  array<string, mixed>  $data
      */
     public function updateKelas(int $id, array $data): bool
     {
@@ -722,6 +768,8 @@ class MasterModel extends Model
 
     /**
      * Get all mapel
+     *
+     * @return array<int, \stdClass>
      */
     public function getAllMapel(?int $jenjang = null): array
     {
@@ -737,7 +785,8 @@ class MasterModel extends Model
             ->all();
     }
 
-    public function getDataKelompokMapel()
+    /** @return array<array-key, object> */
+    public function getDataKelompokMapel(): array
     {
         $result = DB::table('master_kelompok_mapel')
             ->where('id_parent', '0')
@@ -752,7 +801,8 @@ class MasterModel extends Model
         return $ret;
     }
 
-    public function getDataSubKelompokMapel()
+    /** @return array<array-key, object> */
+    public function getDataSubKelompokMapel(): array
     {
         $result = DB::table('master_kelompok_mapel')
             ->where('id_parent', '<>', 0)
@@ -767,7 +817,8 @@ class MasterModel extends Model
         return $ret;
     }
 
-    public function getKategoriKelompokMapel()
+    /** @return array<int, \stdClass> */
+    public function getKategoriKelompokMapel(): array
     {
         return DB::table('master_kelompok_mapel')
             ->select('kode_kel_mapel', 'kategori')
@@ -782,7 +833,7 @@ class MasterModel extends Model
     /**
      * Get mapel by ID
      */
-    public function getMapel(int $id): ?object
+    public function getMapel(int $id): ?\stdClass
     {
         return DB::table('master_mapel')
             ->where('id_mapel', $id)
@@ -791,6 +842,8 @@ class MasterModel extends Model
 
     /**
      * Save mapel
+     *
+     * @param  array<string, mixed>  $data
      */
     public function saveMapel(array $data): bool
     {
@@ -799,6 +852,8 @@ class MasterModel extends Model
 
     /**
      * Update mapel
+     *
+     * @param  array<string, mixed>  $data
      */
     public function updateMapel(int $id, array $data): bool
     {
@@ -827,6 +882,8 @@ class MasterModel extends Model
 
     /**
      * Get all jurusan
+     *
+     * @return array<int, \stdClass>
      */
     public function getAllJurusan(): array
     {
@@ -864,7 +921,7 @@ class MasterModel extends Model
     /**
      * Get jurusan by ID
      */
-    public function getJurusan(int $id): ?object
+    public function getJurusan(int $id): ?\stdClass
     {
         return DB::table('master_jurusan')
             ->where('id_jurusan', $id)
@@ -877,6 +934,8 @@ class MasterModel extends Model
 
     /**
      * Get kelas for dropdown
+     *
+     * @return array<array-key, mixed>
      */
     public function getDropdownKelas(int $tp, int $smt): array
     {
@@ -892,6 +951,8 @@ class MasterModel extends Model
 
     /**
      * Get mapel for dropdown
+     *
+     * @return array<array-key, mixed>
      */
     public function getDropdownMapel(): array
     {
@@ -907,6 +968,8 @@ class MasterModel extends Model
 
     /**
      * Get guru for dropdown
+     *
+     * @return array<array-key, mixed>
      */
     public function getDropdownGuru(): array
     {
@@ -942,6 +1005,9 @@ class MasterModel extends Model
      * dengan satu array (tanpa call site saat ini), data di-insert ke tabel
      * bukan instance Model seperti Eloquent create(); DatakelasController
      * mengandalkan perbandingan `=== false`.
+     *
+     * @param  array<string, mixed>|string  $attributes
+     * @param  array<string, mixed>  $data
      */
     public static function create(array|string $attributes = [], array $data = []): bool
     {
@@ -954,8 +1020,10 @@ class MasterModel extends Model
 
     /**
      * Create multiple records
+     *
+     * @param  array<string, mixed>|list<array<string, mixed>>  $data
      */
-    public function insertBatchData(string $table, array $data)
+    public function insertBatchData(string $table, array $data): int|false
     {
         if (empty($data)) {
             return false;
@@ -968,8 +1036,10 @@ class MasterModel extends Model
 
     /**
      * Update record in any table
+     *
+     * @param  array<string, mixed>  $data
      */
-    public function updateData(string $table, array $data, string $pk, $id)
+    public function updateData(string $table, array $data, string $pk, int|string $id): bool
     {
         DB::table($table)->where($pk, $id)->update($data);
 
@@ -978,8 +1048,10 @@ class MasterModel extends Model
 
     /**
      * Update multiple records
+     *
+     * @param  list<array<string, mixed>>  $data
      */
-    public function updateBatchData(string $table, array $data, string $pk)
+    public function updateBatchData(string $table, array $data, string $pk): int|false
     {
         if (empty($data)) {
             return false;
@@ -1004,8 +1076,10 @@ class MasterModel extends Model
 
     /**
      * Delete from any table
+     *
+     * @param  int|string|list<int|string>  $ids
      */
-    public function hapus(string $table, $ids, string $pk): bool
+    public function hapus(string $table, int|string|array $ids, string $pk): bool
     {
         if (is_array($ids)) {
             DB::table($table)->whereIn($pk, $ids)->delete();
@@ -1019,7 +1093,7 @@ class MasterModel extends Model
     /**
      * Get Jml Hari Efektif
      */
-    public function getJmlHariEfektif(string $id)
+    public function getJmlHariEfektif(string $id): ?\stdClass
     {
         return DB::table('master_hari_efektif')
             ->where('id_hari_efektif', $id)
@@ -1029,7 +1103,7 @@ class MasterModel extends Model
     /**
      * Get guru mapel and kelas
      */
-    public function getGuruMapelKelas(int $idGuru, int $tp, int $smt)
+    public function getGuruMapelKelas(int $idGuru, int $tp, int $smt): ?\stdClass
     {
         return DB::table('jabatan_guru')
             ->where('id_guru', $idGuru)
@@ -1040,6 +1114,9 @@ class MasterModel extends Model
 
     /**
      * Get all kelas by array of IDs
+     *
+     * @param  array<array-key, mixed>  $ids
+     * @return array<int, \stdClass>
      */
     public function getAllKelasByArrayId(int $tp, int $smt, array $ids): array
     {
@@ -1059,6 +1136,8 @@ class MasterModel extends Model
 
     /**
      * Get levels by jenjang
+     *
+     * @return array<int, \stdClass>
      */
     public function getLevelsByJenjang(int $jenjang): array
     {
@@ -1093,6 +1172,8 @@ class MasterModel extends Model
 
     /**
      * Get unique religions from master_siswa
+     *
+     * @return array<array-key, mixed>
      */
     public function getAgamaSiswa(): array
     {
@@ -1113,7 +1194,8 @@ class MasterModel extends Model
         return $ret;
     }
 
-    public function getAllKodeKelas($tp, $smt)
+    /** @return array<array-key, mixed> */
+    public function getAllKodeKelas(int $tp, int $smt): array
     {
         $result = DB::table('master_kelas')
             ->select('id_kelas', 'kode_kelas')
@@ -1133,6 +1215,7 @@ class MasterModel extends Model
     // ==========================================
     // GURU/JABATAN FUNCTIONS (additional)
     // ==========================================
+    /** @return array<array-key, array<array-key, mixed>> */
     public function getAllJabatanGuru(int $id_guru): array
     {
         $result = DB::table('jabatan_guru')
@@ -1149,6 +1232,7 @@ class MasterModel extends Model
     // ==========================================
     // MAPEL/Kelompok FUNCTIONS (additional)
     // ==========================================
+    /** @return array<array-key, object> */
     public function getKodeKelompokMapel(): array
     {
         $result = DB::table('master_kelompok_mapel')
@@ -1162,6 +1246,10 @@ class MasterModel extends Model
         return $ret;
     }
 
+    /**
+     * @param  array<array-key, mixed>|null  $arrKelompok
+     * @return array<int, \stdClass>
+     */
     public function getAllStatusMapel(?array $arrKelompok = null, ?string $arrMapel = null): array
     {
         $builder = DB::table('master_mapel');

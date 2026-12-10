@@ -30,7 +30,7 @@ class PoinSiswaController extends BaseController
         $this->poinModel->ensureTables();
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -64,7 +64,7 @@ class PoinSiswaController extends BaseController
         ]);
     }
 
-    public function record()
+    public function record(): mixed
     {
         if (! $this->isLoggedIn() || (! $this->isGuru() && ! $this->isAdmin())) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -76,10 +76,10 @@ class PoinSiswaController extends BaseController
             $this->getUserId()
         );
 
-        return $this->respond($res['status'], $res['message'] ?? '', $res['skor'] ?? null);
+        return $this->respond($res['status'], $res['message'], $res['skor'] ?? null);
     }
 
-    public function history($idSiswa)
+    public function history(int $idSiswa): mixed
     {
         if (! $this->isLoggedIn() || (! $this->isGuru() && ! $this->isAdmin())) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

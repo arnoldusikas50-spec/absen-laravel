@@ -18,6 +18,7 @@ use App\Services\AttendancePolicy;
 use App\Services\IzinKuotaService;
 use App\Services\OpenWAService;
 use App\Support\SchemaForge;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -34,9 +35,9 @@ class SettingController extends BaseController
     use PatchAbsensiSettingTable;
     use RecalculatePresensiHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -48,7 +49,7 @@ class SettingController extends BaseController
     /**
      * Attendance Settings Page
      */
-    public function setting()
+    public function setting(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -147,7 +148,7 @@ class SettingController extends BaseController
     /**
      * Save Settings
      */
-    public function saveSetting()
+    public function saveSetting(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -464,7 +465,7 @@ class SettingController extends BaseController
     /**
      * Normalisasi jam HH:MM[:SS] → HH:MM:SS, fallback bila tak valid.
      */
-    private function normalizeScanTime($input, string $fallback): string
+    private function normalizeScanTime(mixed $input, string $fallback): string
     {
         $s = trim((string) ($input ?? ''));
         if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/', $s, $m)) {
@@ -531,7 +532,7 @@ class SettingController extends BaseController
         (new OpenWAService)->flushCache();
     }
 
-    private function syncWeeklyHolidayFromJadwal($db): void
+    private function syncWeeklyHolidayFromJadwal(Connection $db): void
     {
         try {
             if (! Schema::hasTable('absensi_jadwal_kerja')) {
@@ -563,7 +564,7 @@ class SettingController extends BaseController
      * Lazy migration kolom penomoran Surat Teguran pada tabel `setting`
      * (lihat migration AddSuratTeguranNomorSetting).
      */
-    private function patchSettingNomorTable()
+    private function patchSettingNomorTable(): void
     {
         try {
             $db = DB::connection();
@@ -593,7 +594,7 @@ class SettingController extends BaseController
         }
     }
 
-    private function patchAbsensiJadwalTable()
+    private function patchAbsensiJadwalTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

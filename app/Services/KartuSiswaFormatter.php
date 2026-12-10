@@ -30,7 +30,9 @@ class KartuSiswaFormatter
         $tgl = '';
         if ($tanggal !== '') {
             try {
-                $tgl = Carbon::parse($tanggal)->locale('id')->isoFormat($format);
+                $carbon = Carbon::parse($tanggal);
+                $carbon->setLocale('id');
+                $tgl = $carbon->isoFormat($format);
             } catch (\Throwable $e) {
                 // Tanggal rusak tidak boleh menggagalkan seluruh halaman:
                 // tampilkan apa adanya supaya admin bisa melihat & membetulkan.

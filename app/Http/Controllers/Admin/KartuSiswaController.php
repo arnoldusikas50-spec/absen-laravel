@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\BaseController;
 use App\Services\KartuSiswaFormatter;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -50,7 +51,8 @@ class KartuSiswaController extends BaseController
      * Kartu QR siswa LULUS/PINDAH/KELUAR tidak dicetak karena
      * QR mereka ditolak saat scan.
      */
-    private function filterSiswaAktif($builder, string $exprSiswa = 'ms.id_siswa'): void
+    /** @param literal-string $exprSiswa */
+    private function filterSiswaAktif(Builder $builder, string $exprSiswa = 'ms.id_siswa'): void
     {
         try {
             if (! Schema::hasTable('buku_induk')) {
@@ -242,7 +244,7 @@ class KartuSiswaController extends BaseController
     private static function pecahPerLembar(array $kartu, array $grid, string $flip): array
     {
         $lembar = [];
-        foreach (array_chunk($kartu, $grid['per_sheet']) as $potongan) {
+        foreach (array_chunk($kartu, max(1, $grid['per_sheet'])) as $potongan) {
             $lembar[] = [
                 'depan' => $potongan,
                 'belakang' => self::urutanSisiBelakang($potongan, $grid['cols'], $flip),
@@ -255,7 +257,7 @@ class KartuSiswaController extends BaseController
     /**
      * Halaman Utama / Preview Kartu Absen Siswa
      */
-    public function index()
+    public function index(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -464,7 +466,7 @@ class KartuSiswaController extends BaseController
     /**
      * Halaman Cetak Siap Print (A4 Grid / Single)
      */
-    public function cetak()
+    public function cetak(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -598,7 +600,7 @@ class KartuSiswaController extends BaseController
         // dicetak lebih dulu, lalu semua sisi belakang pada posisi yang sudah
         // dicerminkan supaya jatuh tepat di balik kartunya saat kertas dibalik.
         $grid = self::konfigurasiGrid($desain === 'duplex_portrait');
-        $lembar = $mode === 'bolakbalik' ? self::pecahPerLembar($siswaList->all(), $grid, $flip) : [];
+        $lembar = $mode === 'bolakbalik' ? self::pecahPerLembar(is_array($siswaList) ? $siswaList : $siswaList->all(), $grid, $flip) : [];
 
         // Halaman cetak: jangan di-cache browser/proxy agar revisi desain langsung tampil
         $this->response->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
@@ -635,7 +637,7 @@ class KartuSiswaController extends BaseController
     /**
      * AJAX Endpoint: Ambil daftar siswa berdasarkan ID Kelas
      */
-    public function getSiswaByKelas(int $idKelas)
+    public function getSiswaByKelas(int $idKelas): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(401)->json([

@@ -33,7 +33,7 @@ class GuruController extends BaseController
         $this->logModel = new LogModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -104,7 +104,7 @@ class GuruController extends BaseController
     /**
      * Save/Update Profile
      */
-    public function updateProfil()
+    public function updateProfil(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -231,7 +231,7 @@ class GuruController extends BaseController
                 $userUpdate['email'] = $data['email'];
             }
             if (isset($data['nama_guru'])) {
-                $nama = explode(' ', $data['nama_guru']);
+                $nama = explode(' ', (string) $data['nama_guru']);
                 $userUpdate['first_name'] = $nama[0];
                 $userUpdate['last_name'] = count($nama) > 1 ? end($nama) : '';
             }
@@ -252,7 +252,7 @@ class GuruController extends BaseController
     /**
      * Update Login Credentials (Username/Password)
      */
-    public function updateLogin()
+    public function updateLogin(): mixed
     {
         if (! $this->inGroup('guru') || ! $this->isLoggedIn()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -288,7 +288,7 @@ class GuruController extends BaseController
             if (empty($rename['status'])) {
                 return $this->response->json([
                     'status' => false,
-                    'message' => $rename['message'] ?? 'Username gagal diganti — tidak ada yang berubah.',
+                    'message' => $rename['message'],
                 ]);
             }
         }
@@ -328,7 +328,7 @@ class GuruController extends BaseController
     /**
      * Upload Foto Profil
      */
-    public function uploadFoto()
+    public function uploadFoto(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false]);
@@ -405,7 +405,7 @@ class GuruController extends BaseController
     /**
      * Delete Foto Profil
      */
-    public function deleteFoto()
+    public function deleteFoto(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false]);
@@ -435,7 +435,7 @@ class GuruController extends BaseController
     /**
      * Save Signature
      */
-    public function saveSignature()
+    public function saveSignature(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false]);
@@ -482,7 +482,7 @@ class GuruController extends BaseController
     /**
      * Delete Signature
      */
-    public function deleteTtd()
+    public function deleteTtd(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false]);
@@ -506,7 +506,7 @@ class GuruController extends BaseController
     /**
      * Delete Document
      */
-    public function deleteDokumen()
+    public function deleteDokumen(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->json(['status' => false]);
@@ -582,7 +582,7 @@ class GuruController extends BaseController
      * dan kini juga hanya bisa diakses lewat sini. Guru hanya boleh melihat
      * dokumen miliknya sendiri; admin boleh melihat semua.
      */
-    public function showDokumen(int $userId, string $filename)
+    public function showDokumen(int $userId, string $filename): mixed
     {
         $user = auth()->user();
 

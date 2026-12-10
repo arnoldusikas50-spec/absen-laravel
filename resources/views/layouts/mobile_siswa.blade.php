@@ -24,12 +24,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Ikon SVG Lucide (mask, tanpa icon font) -->
-    <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
-    <!-- Tailwind CSS (build lokal) -->
+    <!-- Tailwind CSS + ikon Lucide + SweetAlert2 (build lokal) -->
     @vite(['resources/css/app.css', 'resources/js/mobile.js'])
-    <!-- SweetAlert2 -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
 
     <style>
         /* ── App shell ─────────────────────────────────────────── */
@@ -441,7 +437,7 @@
     </div>
 
     <!-- Scripts -->
-    <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.all.min.js') }}"></script>
+    <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
 
     <script>
         (function() {

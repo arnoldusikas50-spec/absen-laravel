@@ -29,7 +29,7 @@ class RewardTierModel extends Model
         'updated_at' => 'datetime',
     ];
 
-    public function getTierByPoin($poin)
+    public function getTierByPoin(int $poin): ?static
     {
         $poin = (int) $poin;
 

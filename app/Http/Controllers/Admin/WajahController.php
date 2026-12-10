@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class WajahController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -29,7 +29,7 @@ class WajahController extends BaseController
         $this->dashboardModel = new DashboardModel;
     }
 
-    public function pendingWajah()
+    public function pendingWajah(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -106,7 +106,7 @@ class WajahController extends BaseController
         ]);
     }
 
-    public function approveWajah($id)
+    public function approveWajah(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -190,7 +190,7 @@ class WajahController extends BaseController
         }
     }
 
-    public function rejectWajah($id)
+    public function rejectWajah(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -264,7 +264,7 @@ class WajahController extends BaseController
      * Hapus satu baris riwayat pengajuan wajah yang SUDAH diproses.
      * Pengajuan pending tidak boleh dihapus lewat sini (gunakan Setujui/Tolak).
      */
-    public function deleteWajah($id)
+    public function deleteWajah(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -323,7 +323,7 @@ class WajahController extends BaseController
      * Hapus SELURUH riwayat pengajuan wajah yang sudah diproses.
      * Pengajuan pending tidak ikut terhapus.
      */
-    public function clearWajahHistory()
+    public function clearWajahHistory(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Guru\Concerns;
 
+use App\Models\AttendanceModel;
 use App\Models\AuditLogModel;
 use App\Models\PoinHistoryModel;
 use App\Services\AttendancePenaltyService;
@@ -73,21 +74,19 @@ trait CheckoutHelpers
      * Aturan aslinya ada di WajibJurnalPulangService agar scanner kiosk menilai
      * hal yang sama; di sini hanya dibacakan dengan $setting milik jalur guru.
      *
-     * @return array<int,object>
+     * @return array<int, \stdClass>
      */
     private function getSessionsBlockingCheckout(
         int $idGuru,
         string $checkOutDate,
         int $dayOfWeek,
         string $now,
-        $setting,
-        $db
+        ?object $setting
     ): array {
         return WajibJurnalPulangService::sesiYangMenahan(
             $idGuru,
             $checkOutDate,
             $setting,
-            $db,
             $now,
             $dayOfWeek
         );
@@ -99,13 +98,13 @@ trait CheckoutHelpers
      * Pada mode ketat, nama guru piket penanggung jawab validasi ikut disebut
      * agar guru tahu harus minta persetujuan ke siapa.
      *
-     * @param  array<int,object>  $sesiKurang
-     * @return array{message:string,data:array}
+     * @param  array<int, \stdClass>  $sesiKurang
+     * @return array{message:string,data:array<string, mixed>}
      */
-    private function formatBlockingSessions(array $sesiKurang, $setting = null, string $tanggal = '', $db = null): array
+    private function formatBlockingSessions(array $sesiKurang, ?object $setting = null, string $tanggal = ''): array
     {
         $petugas = WajibJurnalPulangService::butuhValidasi($setting)
-            ? WajibJurnalPulangService::petugasValidasi($tanggal, $db)
+            ? WajibJurnalPulangService::petugasValidasi($tanggal)
             : [];
 
         return WajibJurnalPulangService::pesanLengkap($sesiKurang, $petugas);
@@ -115,11 +114,11 @@ trait CheckoutHelpers
      * Hitung status/poin/denda lalu tulis jam_pulang secara idempoten.
      * Dipakai jalur face dan QR agar aturan pulang tidak bercabang.
      *
-     * @return array{ok:bool,message?:string,status_pulang?:string,pulang_cepat_menit?:int,total_denda?:float,existing_denda?:float,izin_pulang_pending?:bool}
+     * @return array{ok:bool,message:string,status_pulang:string,pulang_cepat_menit:int,total_denda:float,existing_denda:float,izin_pulang_pending:bool}
      */
     private function storeCheckout(
         int $userId,
-        object $todayAttendance,
+        \stdClass|AttendanceModel $todayAttendance,
         string $checkOutDate,
         string $recordedTime,
         string $jamPulangLimit,
@@ -127,13 +126,13 @@ trait CheckoutHelpers
         bool $isDinas,
         float $lat,
         float $lng,
-        $lokasiId,
-        $validDistance,
+        ?int $lokasiId,
+        float|int|null $validDistance,
         ?string $fotoPath,
         float $accuracy,
         int $isMockLocation,
         ?string $keterangan,
-        $setting,
+        object $setting,
         string $auditNote,
         bool $izinPulangAwal = false
     ): array {
@@ -276,7 +275,7 @@ trait CheckoutHelpers
             if ($terupdate === 0) {
                 DB::rollBack();
 
-                return ['ok' => false, 'message' => 'Anda sudah absen pulang'];
+                return ['ok' => false, 'message' => 'Anda sudah absen pulang', 'status_pulang' => '', 'pulang_cepat_menit' => 0, 'total_denda' => 0.0, 'existing_denda' => 0.0, 'izin_pulang_pending' => false];
             }
             DB::commit();
         } catch (\Throwable $e) {
@@ -315,6 +314,7 @@ trait CheckoutHelpers
 
         return [
             'ok' => true,
+            'message' => '',
             'status_pulang' => $statusPulang,
             'pulang_cepat_menit' => (int) $pulangCepatMenit,
             'total_denda' => (float) $totalDenda,

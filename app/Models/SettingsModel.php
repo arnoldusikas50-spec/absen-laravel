@@ -75,7 +75,7 @@ class SettingsModel extends Model
      * Get current settings
      * Adds compatibility aliases for property names used in different views
      */
-    public function getSetting(): ?object
+    public function getSetting(): ?static
     {
         $setting = static::query()->first();
 
@@ -97,6 +97,8 @@ class SettingsModel extends Model
 
     /**
      * Update settings
+     *
+     * @param  array<string, mixed>  $data
      */
     public function updateSetting(array $data): bool
     {
@@ -164,7 +166,7 @@ class SettingsModel extends Model
     /**
      * Get row count
      */
-    public function rowSize($table)
+    public function rowSize(string $table): int
     {
         return DB::table($table)->count();
     }

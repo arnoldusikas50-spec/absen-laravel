@@ -7,6 +7,7 @@ use App\Models\DashboardModel;
 use App\Models\ElearningModel;
 use App\Models\JabatanGuruModel;
 use App\Models\JurnalGuruModel;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
@@ -23,11 +24,11 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 
 class JadwalController extends BaseController
 {
-    protected $elearningModel;
+    protected ElearningModel $elearningModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $jabatanModel;
+    protected JabatanGuruModel $jabatanModel;
 
     public function __construct()
     {
@@ -37,7 +38,7 @@ class JadwalController extends BaseController
         $this->jabatanModel = new JabatanGuruModel;
     }
 
-    protected function getTpSmt(): object
+    protected function getTpSmt(): \stdClass
     {
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
@@ -45,7 +46,7 @@ class JadwalController extends BaseController
         return (object) ['tp' => $tp, 'smt' => $smt];
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -121,7 +122,7 @@ class JadwalController extends BaseController
     /**
      * AJAX: Get Jadwal Harian & Timeline
      */
-    public function get_jadwal(?string $hari = null)
+    public function get_jadwal(?string $hari = null): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -147,7 +148,7 @@ class JadwalController extends BaseController
 
         $allKelas = $this->elearningModel->getAllKelasSort($tp->id_tp, $smt->id_smt);
         $jadk = $this->elearningModel->getJadwalKbm($tp->id_tp, $smt->id_smt);
-        $jadwalMapel = $this->elearningModel->getJadwalHarian($tp->id_tp, $smt->id_smt, $hari);
+        $jadwalMapel = $this->elearningModel->getJadwalHarian($tp->id_tp, $smt->id_smt, (int) $hari);
 
         // Dummy jadwal jika kosong
         if (empty($jadwalMapel)) {
@@ -230,7 +231,7 @@ class JadwalController extends BaseController
     /**
      * Save Global Setting Jadwal (AJAX)
      */
-    public function save_setting()
+    public function save_setting(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -365,7 +366,7 @@ class JadwalController extends BaseController
      * Guru pengajar disimpan pada jabatan_guru.mapel_kelas agar jadwal
      * otomatis muncul sebagai quick-pick pada form jurnal guru.
      */
-    public function save_mapel_slot()
+    public function save_mapel_slot(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -581,7 +582,7 @@ class JadwalController extends BaseController
     /**
      * Delete Jadwal Mapel ID (AJAX)
      */
-    public function delete_mapel()
+    public function delete_mapel(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -642,7 +643,7 @@ class JadwalController extends BaseController
     /**
      * Delete Jadwal - Handles Single Day or All Days
      */
-    public function delete_jadwal()
+    public function delete_jadwal(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -710,7 +711,7 @@ class JadwalController extends BaseController
         ]);
     }
 
-    public function reformat_jadwal()
+    public function reformat_jadwal(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -761,7 +762,7 @@ class JadwalController extends BaseController
         ]);
     }
 
-    public function copy_jadwal()
+    public function copy_jadwal(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Access Denied']);
@@ -901,7 +902,7 @@ class JadwalController extends BaseController
                 // guru kedua (mapel yang diampu dua orang) hilang tanpa jejak.
                 // Catatan bentuk data: key = id_guru, value = nama_guru.
                 $teachers = $oldAssign[(int) $mapel->id_kelas.':'.(int) $mapel->id_mapel] ?? [];
-                foreach (array_keys(is_array($teachers) ? $teachers : []) as $idGuruLama) {
+                foreach (array_keys($teachers) as $idGuruLama) {
                     $idGuruLama = (int) $idGuruLama;
                     if ($idGuruLama > 0) {
                         $this->assignTeacherPair($tp, $smt, $idGuruLama, (int) $mapKelas[$kode], (int) $mapel->id_mapel);
@@ -1003,7 +1004,11 @@ class JadwalController extends BaseController
         return $beres;
     }
 
-    private function syncDayLayout($db, int $tp, int $smt, int $idKelas, int $hari, int $mulai, int $selesai, int $jamMapel, int $jmlMapel, array $istirahat, array $upacara, bool $withEmptySlots): bool
+    /**
+     * @param  array<array-key, array<string, mixed>>  $istirahat
+     * @param  array<string, mixed>  $upacara
+     */
+    private function syncDayLayout(Connection $db, int $tp, int $smt, int $idKelas, int $hari, int $mulai, int $selesai, int $jamMapel, int $jmlMapel, array $istirahat, array $upacara, bool $withEmptySlots): bool
     {
         $rows = $db->table('kelas_jadwal_mapel')
             ->where(['id_tp' => $tp, 'id_smt' => $smt, 'id_kelas' => $idKelas, 'id_hari' => $hari])
@@ -1011,7 +1016,7 @@ class JadwalController extends BaseController
             ->get();
 
         // Hari tanpa jadwal dibiarkan apa adanya kecuali sedang membuat format penuh.
-        if (empty($rows) && ! $withEmptySlots) {
+        if ($rows->isEmpty() && ! $withEmptySlots) {
             return true;
         }
 
@@ -1337,6 +1342,8 @@ class JadwalController extends BaseController
     /**
      * Hapus pasangan kelas:mapel dari semua guru pada periode, tetapi hanya
      * untuk pasangan yang sudah tidak memiliki slot jadwal.
+     *
+     * @param  array<string, mixed>  $pairs
      */
     private function cleanupPairAssignments(int $tp, int $smt, array $pairs): void
     {
@@ -1438,7 +1445,7 @@ class JadwalController extends BaseController
         $this->cleanupPairAssignments($tp, $smt, $unused);
     }
 
-    private function normalize($str)
+    private function normalize(string $str): string
     {
         return strtoupper(str_replace([' ', '-', '/'], '', $str));
     }
@@ -1454,7 +1461,7 @@ class JadwalController extends BaseController
      * Export template Excel (.xlsx) untuk import jadwal pelajaran.
      * File dibangun dengan PhpSpreadsheet sehingga selalu valid di Excel.
      */
-    public function export_template_jadwal()
+    public function export_template_jadwal(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1510,6 +1517,10 @@ class JadwalController extends BaseController
 
     /**
      * Susun workbook template: sheet isian + dua sheet referensi.
+     *
+     * @param  array<array-key, \stdClass>  $kelas
+     * @param  array<array-key, \stdClass>  $mapels
+     * @param  array<array-key, \stdClass>  $gurus
      */
     private function buildTemplateSpreadsheet(array $kelas, array $mapels, array $gurus): Spreadsheet
     {
@@ -1528,9 +1539,9 @@ class JadwalController extends BaseController
         );
 
         $contoh = [];
-        $kelasContoh = array_values($kelas)[0] ?? null;
-        $mapelContoh = array_values($mapels)[0] ?? null;
-        $guruContoh = array_values($gurus)[0] ?? null;
+        $kelasContoh = $kelas[0] ?? null;
+        $mapelContoh = $mapels[0] ?? null;
+        $guruContoh = $gurus[0] ?? null;
         if ($kelasContoh && $mapelContoh && $guruContoh) {
             $contoh[] = [
                 (string) ($kelasContoh->kode_kelas ?? ''),
@@ -1571,8 +1582,8 @@ class JadwalController extends BaseController
         // Sheet 3: referensi mapel & guru.
         $refMapel = $spreadsheet->createSheet();
         $refMapel->setTitle('Data Mapel & Guru');
-        $mapelArr = array_values($mapels);
-        $guruArr = array_values($gurus);
+        $mapelArr = $mapels;
+        $guruArr = $gurus;
         $rowsRef = [['Kode Mapel', 'Nama Mapel', 'Kode Guru', 'Nama Guru']];
         $maxRow = max(count($mapelArr), count($guruArr));
         for ($i = 0; $i < $maxRow; $i++) {
@@ -1591,7 +1602,11 @@ class JadwalController extends BaseController
         return $spreadsheet;
     }
 
-    /** Header + lebar kolom untuk sheet referensi pada template impor. */
+    /**
+     * Header + lebar kolom untuk sheet referensi pada template impor.
+     *
+     * @param  array<string, int>  $widths
+     */
     private function styleImportReferenceSheet(Worksheet $sheet, array $widths): void
     {
         $lastColumn = Coordinate::stringFromColumnIndex(count($widths));
@@ -1613,7 +1628,7 @@ class JadwalController extends BaseController
     /**
      * Import jadwal dari file .xlsx, .xls, Excel XML Spreadsheet 2003, atau CSV.
      */
-    public function import_jadwal()
+    public function import_jadwal(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1903,6 +1918,8 @@ class JadwalController extends BaseController
     /**
      * Baca file impor menjadi baris [A..G => teks] dengan nomor baris aslinya.
      * Nilai dibaca per sel, sehingga sel kosong tidak menggeser kolom.
+     *
+     * @return array<int, list<string>>
      */
     private function readImportRows(string $path, string $ext): array
     {
@@ -1949,7 +1966,11 @@ class JadwalController extends BaseController
         return $rows;
     }
 
-    /** Reader yang dicoba sesuai ekstensi, termasuk file yang salah ekstensi. */
+    /**
+     * Reader yang dicoba sesuai ekstensi, termasuk file yang salah ekstensi.
+     *
+     * @return list<CsvReader|XlsReader|XmlReader|XlsxReader>
+     */
     private function importReaders(string $ext): array
     {
         return match ($ext) {
@@ -2010,7 +2031,11 @@ class JadwalController extends BaseController
         return $counts[$best] > 0 ? $best : ',';
     }
 
-    /** True bila baris dianggap judul kolom template. */
+    /**
+     * True bila baris dianggap judul kolom template.
+     *
+     * @param  array<array-key, mixed>  $cells
+     */
     private function isImportHeaderRow(array $cells): bool
     {
         $text = strtoupper((string) preg_replace('/\s+/', '', implode('', $cells)));

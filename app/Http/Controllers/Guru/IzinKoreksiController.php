@@ -28,11 +28,11 @@ class IzinKoreksiController extends BaseController
     use PatchAbsensiGuruTables;
     use ResolveIdGuruHelper;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -43,7 +43,7 @@ class IzinKoreksiController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    public function getWfhQuota()
+    public function getWfhQuota(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -96,7 +96,7 @@ class IzinKoreksiController extends BaseController
     /**
      * Ajukan izin/cuti
      */
-    public function leaveRequest()
+    public function leaveRequest(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -390,7 +390,7 @@ class IzinKoreksiController extends BaseController
     /**
      * Get pending leave request count for current user
      */
-    public function getPendingLeaveCount()
+    public function getPendingLeaveCount(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -414,7 +414,7 @@ class IzinKoreksiController extends BaseController
      * error. Endpoint ini supaya form bisa menampilkan sisa kuota sejak
      * awal dan kategori yang sudah habis otomatis disables.
      */
-    public function leaveQuota()
+    public function leaveQuota(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -444,7 +444,7 @@ class IzinKoreksiController extends BaseController
     /**
      * Request Attendance Correction
      */
-    public function correctionRequest()
+    public function correctionRequest(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -541,7 +541,7 @@ class IzinKoreksiController extends BaseController
             }
 
             // Verify the attendance belongs to the user
-            $attendance = $this->attendanceModel->find($attendanceId);
+            $attendance = $this->attendanceModel->find((int) $attendanceId);
             if (! $attendance || $attendance->user_id != auth()->id()) {
                 return $this->respond(false, 'Data absensi tidak ditemukan');
             }
@@ -559,7 +559,7 @@ class IzinKoreksiController extends BaseController
 
             // Tolak pengajuan yang tidak mengubah apa pun — hanya membuang
             // kuota harian/bulanan dan antrean admin.
-            $oldTime = $oldValue ? date('H:i:s', strtotime((string) $oldValue)) : null;
+            $oldTime = $oldValue ? date('H:i:s', (strtotime((string) $oldValue) ?: time())) : null;
             if ($oldTime !== null && $oldTime === $timeOnly) {
                 return $this->respond(false, 'Jam baru sama dengan jam yang tercatat saat ini.');
             }
@@ -579,7 +579,7 @@ class IzinKoreksiController extends BaseController
             $pasangan = $fieldName === 'jam_masuk' ? 'jam_pulang' : 'jam_masuk';
             $pasanganValue = $attendance->{$pasangan} ?? null;
             if ($pasanganValue) {
-                $pasanganTime = date('H:i:s', strtotime((string) $pasanganValue));
+                $pasanganTime = date('H:i:s', (strtotime((string) $pasanganValue) ?: time()));
                 $newTs = strtotime($tglAbsen.' '.$timeOnly);
                 $pasanganTs = strtotime($tglAbsen.' '.$pasanganTime);
                 $invalid = ($fieldName === 'jam_pulang' && $newTs <= $pasanganTs)
@@ -619,7 +619,7 @@ class IzinKoreksiController extends BaseController
                     ->where('id_user', $userId)->first();
                 $namaGuru = $guruRow->nama_guru ?? ('User '.$userId);
                 $tanggal = $oldValue && preg_match('/(\d{4}-\d{2}-\d{2})/', (string) $oldValue, $m) === 1
-                    ? date('d/m/Y', strtotime($m[1]))
+                    ? date('d/m/Y', (strtotime($m[1]) ?: time()))
                     : date('d/m/Y');
                 $notif->notifyKoreksiSubmitted(
                     $namaGuru,
@@ -645,7 +645,7 @@ class IzinKoreksiController extends BaseController
     /**
      * Get user's correction history
      */
-    public function myCorrections()
+    public function myCorrections(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -667,7 +667,7 @@ class IzinKoreksiController extends BaseController
      * dengan penjaga di PresensiAdminController::approveKoreksi (baris
      * dinas/izin/WFH/alpha adalah status resmi, bukan salah catat jam).
      *
-     * @param  array<string, mixed>  $row
+     * @param  array<int|string, mixed>  $row
      */
     private function barisAbsensiTerlindungi(array $row): bool
     {
@@ -685,7 +685,7 @@ class IzinKoreksiController extends BaseController
     /**
      * Get user's attendance records for correction selection
      */
-    public function myAttendance()
+    public function myAttendance(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

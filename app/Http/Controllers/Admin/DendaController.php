@@ -36,9 +36,9 @@ class DendaController extends BaseController
     use PatchAbsensiSettingTable;
     use RekapPeriodeHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -50,7 +50,7 @@ class DendaController extends BaseController
     /**
      * Daftar Denda per Guru per Bulan
      */
-    public function daftarDenda()
+    public function daftarDenda(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -172,7 +172,7 @@ class DendaController extends BaseController
         // Get Alpha Counts & Progressive Alpha details — peta tersaring kanonik:
         // item/total hanya tanggal bolong, tanpa hari ini, streak kontinu.
         $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
         $alphaDetailMap = $this->filteredAlphaMonthMap($startDate, $endDate, $absenSetting);
         $alphaMap = [];
         $alphaMissingMap = [];
@@ -219,7 +219,7 @@ class DendaController extends BaseController
      *
      * GET /admin/presensi/denda/pdf?bulan=MM&tahun=YYYY
      */
-    public function exportDendaPdf()
+    public function exportDendaPdf(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -255,7 +255,7 @@ class DendaController extends BaseController
      * kalau hanya salah satu yang gagal. Kegagalan satu kanal tidak
      * membatalkan kanal lain.
      */
-    public function kirimRekapDenda()
+    public function kirimRekapDenda(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -360,7 +360,7 @@ class DendaController extends BaseController
      * - Mengevaluasi denda alpa flat per hari
      * - Memperbarui tabel absensi_harian
      */
-    public function recalculateMonthlyDenda()
+    public function recalculateMonthlyDenda(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -401,7 +401,7 @@ class DendaController extends BaseController
         }
 
         $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
         $maxDendaBulan = (float) ($setting->max_denda_bulan ?? 0);
         // Status yang diproteksi: tidak pernah ditulis ulang oleh hitung ulang.
         // (Dinas/WFH/izin sah dimiliki alur approval & checkout; recalc hanya
@@ -413,15 +413,14 @@ class DendaController extends BaseController
         $userMonthlyDenda = [];
         $todayStr = date('Y-m-d');
         try {
-            $q = fn (string $v): string => "'".str_replace("'", "''", $v)."'";
-            $statusList = implode(',', array_map($q, $leaveStatuses));
+            $statusList = implode(',', array_fill(0, count($leaveStatuses), '?'));
             $wfhCond = Schema::hasColumn('absensi_harian', 'is_wfh') ? ' OR is_wfh = 1' : '';
             $seedRows = $db->table('absensi_harian')
                 ->select('user_id')->selectRaw('SUM(denda) as s')
                 ->whereRaw('MONTH(tgl) = ?', [$bulan])->whereRaw('YEAR(tgl) = ?', [$tahun])
                 ->whereRaw(
-                    '(tgl >= '.$q($todayStr).' OR (tgl < '.$q($todayStr)
-                    .' AND (status_masuk IN ('.$statusList.') OR status_pulang IN ('.$statusList.')'.$wfhCond.')))'
+                    '(tgl >= ? OR (tgl < ? AND (status_masuk IN ('.$statusList.') OR status_pulang IN ('.$statusList.')'.$wfhCond.')))',
+                    array_merge([$todayStr, $todayStr], $leaveStatuses, $leaveStatuses)
                 )
                 ->groupBy('user_id')->get();
             foreach ($seedRows as $sr) {
@@ -652,7 +651,7 @@ class DendaController extends BaseController
 
         // 2. Recalculate & Sync Alpha Fines (flat per hari)
         // Item disaring ke bulan ini.
-        $scanStartAlpha = date('Y-m-d', strtotime($startDate.' -62 days'));
+        $scanStartAlpha = date('Y-m-d', (strtotime($startDate.' -62 days') ?: time()));
         $alphaSummary = $penaltyService->calculateAllUsersPeriodAlphaSummary($scanStartAlpha, $endDate, $setting);
         $updatedAlphaCount = 0;
         $pointAlpha = abs((int) ($setting->point_alpa ?? 5));
@@ -668,11 +667,11 @@ class DendaController extends BaseController
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRowsAlpha as $lv) {
-                    $c = strtotime(max($startDate, (string) $lv->tgl_mulai));
+                    $c = (strtotime(max($startDate, (string) $lv->tgl_mulai)) ?: time());
                     $eLv = strtotime(min($endDate, (string) $lv->tgl_selesai));
                     while ($c <= $eLv) {
                         $leaveCoveredDates[(int) $lv->user_id][date('Y-m-d', $c)] = true;
-                        $c = strtotime('+1 day', $c);
+                        $c = (strtotime('+1 day', $c) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -797,7 +796,7 @@ class DendaController extends BaseController
         ]);
     }
 
-    public function markLunas()
+    public function markLunas(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -935,7 +934,7 @@ class DendaController extends BaseController
             // Pembayaran uang tanpa jejak siapa yang mencatat = tidak bisa
             // direkonstruksi saat selisih. Baris audit ini yang jadi jejaknya.
             try {
-                (new AuditLogModel)->log('absensi_pembayaran_denda', DB::getPdo()->lastInsertId(), 'INSERT', (int) $userId, $this->getUserId(),
+                (new AuditLogModel)->log('absensi_pembayaran_denda', (int) DB::getPdo()->lastInsertId(), 'INSERT', (int) $userId, $this->getUserId(),
                     null,
                     [
                         'bulan' => $bulan,
@@ -969,7 +968,7 @@ class DendaController extends BaseController
             .($metodeBayar === 'POIN' ? ' — poin dipotong '.number_format($poinDigunakan).' pts' : ''));
     }
 
-    public function batalLunas()
+    public function batalLunas(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1067,7 +1066,7 @@ class DendaController extends BaseController
      * Bayar denda dengan nominal tertentu, auto-distribusi FIFO ke bulan yang belum lunas.
      * POST: user_id, nominal_bayar, metode_bayar, tanggal_bayar, keterangan, poin_digunakan
      */
-    public function bayarDendaNominal()
+    public function bayarDendaNominal(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1170,7 +1169,7 @@ class DendaController extends BaseController
             ];
 
             $sisaNominal -= $bayarBulanIni;
-            $bulanTerbayar[] = str_pad($item['bulan'], 2, '0', STR_PAD_LEFT).'/'.$item['tahun'];
+            $bulanTerbayar[] = str_pad((string) $item['bulan'], 2, '0', STR_PAD_LEFT).'/'.$item['tahun'];
         }
 
         // Semua tulis (poin/saldo/payment) dalam satu transaksi agar double-submit
@@ -1297,7 +1296,7 @@ class DendaController extends BaseController
     /**
      * AJAX: Preview distribusi pembayaran nominal ke bulan-bulan belum lunas (FIFO)
      */
-    public function previewDistribusi()
+    public function previewDistribusi(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1368,7 +1367,7 @@ class DendaController extends BaseController
     /**
      * Laporan Pembayaran Denda - with filters for teacher, date range, method
      */
-    public function laporanPembayaran()
+    public function laporanPembayaran(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1382,7 +1381,7 @@ class DendaController extends BaseController
     /**
      * Unduh Laporan Pembayaran Denda sebagai PDF (filter ikut terbawa).
      */
-    public function exportLaporanPdf()
+    public function exportLaporanPdf(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1407,7 +1406,7 @@ class DendaController extends BaseController
             ->body($dompdf->output());
     }
 
-    private function patchAbsensiPembayaranDendaTable()
+    private function patchAbsensiPembayaranDendaTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);
@@ -1571,7 +1570,8 @@ class DendaController extends BaseController
         return $out;
     }
 
-    private function getYTDDendaStats($tahun)
+    /** @return array<array-key, array{total_denda: float|int, dibayar_tunai: float|int, potongan_poin: float|int, potongan_saldo: float|int, total_dibayar: float|int, sisa: float|int}> */
+    private function getYTDDendaStats(mixed $tahun): array
     {
         return (new RekapPdfService)->getYTDDendaStats($tahun);
     }
@@ -1666,8 +1666,10 @@ class DendaController extends BaseController
     /**
      * Get sisa (remaining) denda per bulan for a given user, ordered oldest first (FIFO).
      * Returns array of ['bulan'=>int, 'tahun'=>int, 'total_denda'=>float, 'sudah_dibayar'=>float, 'sisa'=>float]
+     *
+     * @return array<int, array{bulan: int, tahun: int, total_denda: float, sudah_dibayar: float, sisa: float}>
      */
-    private function getSisaDendaPerBulan($userId, $tahun = null)
+    private function getSisaDendaPerBulan(int $userId, ?int $tahun = null): array
     {
         // Sumber tunggal: AttendancePenaltyService::sisaDendaPerBulan().
         // $tahun null = lintas tahun (dipakai bayar nominal + preview agar
@@ -1719,7 +1721,7 @@ class DendaController extends BaseController
     /**
      * Get current active Saldo Denda (fine deposit/balance) for a user
      */
-    private function getSaldoDenda($userId)
+    private function getSaldoDenda(int $userId): float|int
     {
         $db = DB::connection();
         if (! Schema::hasTable('absensi_saldo_denda')) {
@@ -1736,7 +1738,7 @@ class DendaController extends BaseController
     /**
      * Potong Saldo Denda (misal digunakan bayar denda)
      */
-    private function potongSaldoDenda($userId, $nominal, $pembayaranId = null, $keterangan = '')
+    private function potongSaldoDenda(int $userId, float|int $nominal, ?int $pembayaranId = null, string $keterangan = ''): float|int
     {
         if ($nominal <= 0) {
             return 0;
@@ -1762,7 +1764,7 @@ class DendaController extends BaseController
     /**
      * Tambah Saldo Denda (misal kelebihan pembayaran)
      */
-    private function tambahSaldoDenda($userId, $nominal, $pembayaranId = null, $keterangan = '')
+    private function tambahSaldoDenda(int $userId, float|int $nominal, ?int $pembayaranId = null, string $keterangan = ''): float|int
     {
         if ($nominal <= 0) {
             return 0;
@@ -1787,6 +1789,8 @@ class DendaController extends BaseController
 
     /**
      * Query laporan pembayaran + ringkasan (dipakai halaman & PDF).
+     *
+     * @return array<string, mixed>
      */
     private function getLaporanPembayaranData(): array
     {

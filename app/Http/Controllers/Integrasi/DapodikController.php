@@ -30,7 +30,7 @@ class DapodikController extends BaseController
      * Lapis kedua setelah route filter: seluruh halaman integrasi khusus admin.
      * Mengembalikan response penolakan bila bukan admin, atau null bila boleh lanjut.
      */
-    private function tolakNonAdmin()
+    private function tolakNonAdmin(): mixed
     {
         if ($this->isLoggedIn() && $this->isAdmin()) {
             return null;
@@ -49,7 +49,7 @@ class DapodikController extends BaseController
     /**
      * Halaman Utama Integrasi Dapodik (Dashboard & Tabs)
      */
-    public function index()
+    public function index(): mixed
     {
         if ($ditolak = $this->tolakNonAdmin()) {
             return $ditolak;
@@ -124,7 +124,7 @@ class DapodikController extends BaseController
     /**
      * Simpan Konfigurasi Server API Dapodik
      */
-    public function saveSettings()
+    public function saveSettings(): mixed
     {
         if ($ditolak = $this->tolakNonAdmin()) {
             return $ditolak;
@@ -194,7 +194,7 @@ class DapodikController extends BaseController
     /**
      * AJAX — Tes Koneksi HTTP ke API Server Dapodik
      */
-    public function testConnection()
+    public function testConnection(): mixed
     {
         if ($ditolak = $this->tolakNonAdmin()) {
             return $ditolak;
@@ -229,7 +229,7 @@ class DapodikController extends BaseController
     /**
      * AJAX/POST — Jalankan Direct Sync via API Dapodik
      */
-    public function syncApi()
+    public function syncApi(): mixed
     {
         if ($ditolak = $this->tolakNonAdmin()) {
             return $ditolak;
@@ -248,7 +248,7 @@ class DapodikController extends BaseController
         }
 
         $client = new DapodikClient;
-        $userId = auth()->id() ?? auth()->id();
+        $userId = $this->getUserId();
 
         try {
             switch ($entitas) {
@@ -297,7 +297,7 @@ class DapodikController extends BaseController
     /**
      * Hapus Riwayat Log Sinkronisasi (khusus POST — truncate jejak audit)
      */
-    public function clearLogs()
+    public function clearLogs(): mixed
     {
         if ($ditolak = $this->tolakNonAdmin()) {
             return $ditolak;

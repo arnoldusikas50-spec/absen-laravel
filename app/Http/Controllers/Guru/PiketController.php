@@ -21,21 +21,21 @@ use Illuminate\Support\Facades\Schema;
 
 class PiketController extends BaseController
 {
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $elearningModel;
+    protected ElearningModel $elearningModel;
 
-    protected $piketModel;
+    protected PiketModel $piketModel;
 
-    protected $piketJadwalModel;
+    protected PiketJadwalModel $piketJadwalModel;
 
-    protected $user;
+    protected ?object $user = null;
 
-    protected $guru;
+    protected ?object $guru = null;
 
-    protected $tp;
+    protected ?\stdClass $tp = null;
 
-    protected $smt;
+    protected ?\stdClass $smt = null;
 
     public function __construct()
     {
@@ -48,7 +48,7 @@ class PiketController extends BaseController
         $this->piketJadwalModel->initialize();
     }
 
-    private function initUser()
+    private function initUser(): bool
     {
         $this->user = $this->getUser();
         if (! $this->user) {
@@ -65,7 +65,8 @@ class PiketController extends BaseController
         return true;
     }
 
-    private function getCommonData($title)
+    /** @return array<string, mixed> */
+    private function getCommonData(string $title): array
     {
         $setting = $this->getSettingRow();
         if (! $setting) {
@@ -117,7 +118,7 @@ class PiketController extends BaseController
      * Tolak akses menu piket bila bukan petugas hari ini.
      * Return null bila lolos; response (redirect/403 JSON) bila ditolak.
      */
-    private function requireOnDuty()
+    private function requireOnDuty(): mixed
     {
         if ($this->isOnDutyToday()) {
             return null;
@@ -132,7 +133,7 @@ class PiketController extends BaseController
         return redirect()->to('guru/piket')->with('error', 'Hanya petugas piket hari ini yang dapat mengakses menu tersebut');
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -239,7 +240,7 @@ class PiketController extends BaseController
     }
 
     // --- TAMU HANDLERS ---
-    public function tamu()
+    public function tamu(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -262,7 +263,7 @@ class PiketController extends BaseController
         return is_string($jam) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', trim($jam)) === 1;
     }
 
-    public function saveTamu()
+    public function saveTamu(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -303,7 +304,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => false, 'message' => 'Gagal menyimpan']);
     }
 
-    public function deleteTamu()
+    public function deleteTamu(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir']);
@@ -328,7 +329,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Data tamu dihapus']);
     }
 
-    public function updateTamuKeluar()
+    public function updateTamuKeluar(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir']);
@@ -374,7 +375,7 @@ class PiketController extends BaseController
     }
 
     // --- KEJADIAN HANDLERS ---
-    public function kejadian()
+    public function kejadian(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -422,7 +423,7 @@ class PiketController extends BaseController
         return view('members.guru.piket_kejadian_mobile', $data);
     }
 
-    public function saveKejadian()
+    public function saveKejadian(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -488,7 +489,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => false, 'message' => 'Gagal menyimpan kejadian']);
     }
 
-    public function updateKejadianStatus()
+    public function updateKejadianStatus(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir']);
@@ -515,7 +516,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => false, 'message' => 'Gagal memperbarui status']);
     }
 
-    public function deleteKejadian()
+    public function deleteKejadian(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir']);
@@ -541,7 +542,7 @@ class PiketController extends BaseController
     }
 
     // --- ABSENSI HANDLERS ---
-    public function absensi()
+    public function absensi(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -691,7 +692,7 @@ class PiketController extends BaseController
     /** Status absensi siswa yang sah untuk jalur piket (selaras opsi UI). */
     private const ABSENSI_STATUS_VALID = ['H', 'S', 'I', 'A', 'T', 'B'];
 
-    public function saveAbsensi()
+    public function saveAbsensi(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -815,7 +816,7 @@ class PiketController extends BaseController
         $syncMsg = '';
         try {
             $sync = $this->piketModel->syncPiketKeFormal($batch, $tanggal);
-            $n = (int) ($sync['dibuat'] ?? 0) + (int) ($sync['diupdate'] ?? 0);
+            $n = (int) $sync['dibuat'] + (int) $sync['diupdate'];
             if ($n > 0) {
                 $syncMsg = " + {$n} diselaraskan ke presensi formal (patokan piket)";
             }
@@ -832,7 +833,7 @@ class PiketController extends BaseController
      * Aturan main di PiketModel::saveJamManual (cermin scan QR, authorship 'piket'):
      * scan tak pernah ditimpa, SAKIT/IZIN ditolak, pulang butuh masuk.
      */
-    public function saveJam()
+    public function saveJam(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -962,16 +963,16 @@ class PiketController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Gagal menyimpan jam']);
         }
 
-        $n = count($hasil['disimpan'] ?? []);
+        $n = count($hasil['disimpan']);
         if (! empty($hasil['gagal_total'])) {
             Log::error('[Piket::saveJam] transaksi dibatalkan: tanggal='.$tanggal.' kelas='.$id_kelas);
 
             return $this->response->json(['status' => false, 'message' => 'Gagal menyimpan jam (transaksi dibatalkan). Coba lagi, bila berlanjut hubungi admin.']);
         }
         Log::info('[Piket::saveJam] hasil: tanggal='.$tanggal.' kelas='.$id_kelas
-            .' disimpan='.$n.' dibuat='.(int) ($hasil['dibuat'] ?? 0)
-            .' diupdate='.(int) ($hasil['diupdate'] ?? 0)
-            .' dilewati='.count($hasil['dilewati'] ?? []));
+            .' disimpan='.$n.' dibuat='.(int) $hasil['dibuat']
+            .' diupdate='.(int) $hasil['diupdate']
+            .' dilewati='.count($hasil['dilewati']));
         if ($n === 0) {
             $alasan = isset($hasil['dilewati'][0]['alasan']) ? (string) $hasil['dilewati'][0]['alasan'] : '';
 
@@ -1000,7 +1001,7 @@ class PiketController extends BaseController
      * kasus itu piket yang mengikuti sistem.
      * POST: tanggal, id_siswa.
      */
-    public function selarasDivergensi()
+    public function selarasDivergensi(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -1049,7 +1050,7 @@ class PiketController extends BaseController
                     'id_siswa' => $idSiswa,
                     'status' => $piketSt,
                 ]], $tanggal);
-                if ((int) ($sync['dibuat'] ?? 0) + (int) ($sync['diupdate'] ?? 0) <= 0) {
+                if ((int) $sync['dibuat'] + (int) $sync['diupdate'] <= 0) {
                     return $this->response->json(['status' => false, 'message' => 'Gagal menyelaraskan']);
                 }
 
@@ -1099,7 +1100,7 @@ class PiketController extends BaseController
     }
 
     // --- JURNAL DETAIL (dipakai modal di Laporan; halaman Monitoring sudah dilebur) ---
-    public function jurnalDetail($id)
+    public function jurnalDetail(int $id): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -1158,7 +1159,7 @@ class PiketController extends BaseController
         ]);
     }
 
-    public function jurnalPdf($id)
+    public function jurnalPdf(int $id): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -1279,6 +1280,8 @@ class PiketController extends BaseController
     /**
      * Peta guru pengampu: [id_kelas][id_mapel] => id_guru (+ nama guru).
      * Diekstrak agar laporan / PDF / input / save memakai satu sumber.
+     *
+     * @return array<array-key, array<array-key, mixed>>
      */
     private function resolveTeacherMap(): array
     {
@@ -1350,7 +1353,7 @@ class PiketController extends BaseController
      * kelas/mapel/jam-nya. Slot ganda dihitung; id_jurnal terbesar dianggap
      * entri terbaru.
      *
-     * @return array{0: array, 1: array<int, object>, 2: int, 3: array<int, int>}
+     * @return array{0: array<array-key, array<array-key, array<array-key, int>>>, 1: array<int, object>, 2: int, 3: array<int, int>}
      */
     private function loadJurnalMap(string $tanggal): array
     {
@@ -1439,6 +1442,8 @@ class PiketController extends BaseController
     /**
      * Peta check-in/out guru harian: [id_guru] => baris absensi_harian.
      * Baris lama ber-id_guru=0 dipetakan via master_guru.id_user.
+     *
+     * @return array<int, object>
      */
     private function loadAbsensiMap(string $tanggal): array
     {
@@ -1491,7 +1496,7 @@ class PiketController extends BaseController
             return $ringkas;
         }
 
-        $idHari = (int) date('N', strtotime($tanggal));
+        $idHari = (int) date('N', (strtotime($tanggal) ?: time()));
         $schedules = $this->elearningModel->getJadwalHarian($this->tp->id_tp, $this->smt->id_smt, $idHari);
         if (empty($schedules)) {
             return $ringkas;
@@ -1570,13 +1575,15 @@ class PiketController extends BaseController
 
     /**
      * Bangun data laporan harian (dipakai laporan() & laporanPdf() agar tak duplikasi).
+     *
+     * @return array{0: array<array-key, mixed>, 1: array<string, mixed>, 2: array<array-key, mixed>, 3: array<array-key, mixed>, 4: array<array-key, mixed>, 5: array{siswa: mixed, guru: mixed, belajar: mixed}}
      */
     private function buildLaporanReport(string $tanggal, int $filterKelas, int $filterMapel): array
     {
         [$teacherMap, $guruNames] = $this->resolveTeacherMap();
 
         // Jadwal hari berjalan apa adanya (Minggu = hari 7; kosong bila tak ada jadwal)
-        $idHari = (int) date('N', strtotime($tanggal));
+        $idHari = (int) date('N', (strtotime($tanggal) ?: time()));
         $schedules = $this->elearningModel->getJadwalHarian($this->tp->id_tp, $this->smt->id_smt, $idHari);
 
         // Journals (Auto) — slot ganda terdeteksi, entri terbaru menang.
@@ -1663,8 +1670,8 @@ class PiketController extends BaseController
                     'pengganti_scan_jam' => $penggantiScanMasuk ? substr((string) $absensiJurnal->jam_masuk, 0, 5) : '',
                     'tanpa_scan' => $jurnalRow && ! ($pengganti ? $penggantiScanMasuk : $scanMasuk),
                     'validasi_status' => $jurnalRow ? (string) ($jurnalRow->validasi_status ?? '') : '',
-                    'siswa_absen_jumlah' => (int) ($siswaAbsen['jumlah'] ?? 0),
-                    'siswa_absen_nama' => $siswaAbsen['nama'] ?? [],
+                    'siswa_absen_jumlah' => (int) $siswaAbsen['jumlah'],
+                    'siswa_absen_nama' => $siswaAbsen['nama'],
                 ];
             }
             if (empty($report[$idKls]['slots'])) {
@@ -1689,9 +1696,7 @@ class PiketController extends BaseController
         ];
         try {
             $stats = $this->piketModel->getStats($tanggal);
-            if (is_array($stats)) {
-                $summary['kejadian'] = (int) ($stats['kejadian'] ?? 0);
-            }
+            $summary['kejadian'] = (int) $stats['kejadian'];
         } catch (\Throwable $e) {
             Log::error('[Piket::buildLaporanReport] getStats: '.$e->getMessage());
         }
@@ -1812,7 +1817,7 @@ class PiketController extends BaseController
         return [$report, $summary, $classList, $teacherMap, $guruNames, $plus];
     }
 
-    public function laporan()
+    public function laporan(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -1867,7 +1872,7 @@ class PiketController extends BaseController
         return view('members.guru.piket_laporan_mobile', $data);
     }
 
-    public function laporanPdf()
+    public function laporanPdf(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -1886,7 +1891,7 @@ class PiketController extends BaseController
         [$report, $summary, , , , $plus] = $this->buildLaporanReport($tanggal, $filterKelas, $filterMapel);
 
         // Stats & Piket crew
-        $hari_ini = $this->getHariIndo(date('l', strtotime($tanggal)));
+        $hari_ini = $this->getHariIndo(date('l', (strtotime($tanggal) ?: time())));
         $piket_crew = $this->piketJadwalModel->getPiketHariIni($hari_ini, $this->tp->id_tp, $this->smt->id_smt);
         $tamu = $this->piketModel->getTamu($tanggal);
         $kejadian = $this->piketModel->getKejadian($tanggal, $this->tp->id_tp, $this->smt->id_smt);
@@ -1918,7 +1923,7 @@ class PiketController extends BaseController
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
-        $filename = 'Laporan_Piket_'.date('Y-m-d', strtotime($tanggal)).'.pdf';
+        $filename = 'Laporan_Piket_'.date('Y-m-d', (strtotime($tanggal) ?: time())).'.pdf';
         $dompdf->stream($filename, ['Attachment' => $download]);
         exit;
     }
@@ -1927,7 +1932,7 @@ class PiketController extends BaseController
      * Kirim rekap piket harian ke grup WhatsApp/Telegram.
      * POST: tanggal. Hanya petugas piket hari ini (atau admin).
      */
-    public function kirimRekap()
+    public function kirimRekap(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -1955,7 +1960,7 @@ class PiketController extends BaseController
         // Label tanggal Indonesia.
         $bulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
             7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
-        $ts = strtotime($tanggal);
+        $ts = (strtotime($tanggal) ?: time());
         $labelTgl = $this->getHariIndo(date('l', $ts)).', '.date('j', $ts).' '.$bulan[(int) date('n', $ts)].' '.date('Y', $ts);
 
         // Petugas piket tanggal tersebut.
@@ -2078,7 +2083,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Rekap terkirim ke grup ('.count($absen).' guru tidak hadir)']);
     }
 
-    public function inputLaporan()
+    public function inputLaporan(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -2112,7 +2117,7 @@ class PiketController extends BaseController
         [$teacherMap, $guruNames] = $this->resolveTeacherMap();
 
         // Schedule
-        $idHari = (int) date('N', strtotime($tanggal));
+        $idHari = (int) date('N', (strtotime($tanggal) ?: time()));
         $schedules = $this->elearningModel->getJadwalHarian($this->tp->id_tp, $this->smt->id_smt, $idHari);
 
         // Manual Input — kunci per (kelas, jam, mapel); '*' = fallback baris lama
@@ -2317,7 +2322,7 @@ class PiketController extends BaseController
         return view('members.guru.piket_input_laporan_mobile', $data);
     }
 
-    public function saveLaporanGuru()
+    public function saveLaporanGuru(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -2356,7 +2361,7 @@ class PiketController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Status tidak valid']);
         }
 
-        $idHari = (int) date('N', strtotime($tanggal));
+        $idHari = (int) date('N', (strtotime($tanggal) ?: time()));
         $schedules = $this->elearningModel->getJadwalHarian($this->tp->id_tp, $this->smt->id_smt, $idHari);
         $slotFound = null;
         if (isset($schedules[$idKelas])) {
@@ -2419,7 +2424,7 @@ class PiketController extends BaseController
      * pemilik jurnal diberitahu lewat kanal personalnya (bukan grup, supaya
      * nilai satu guru tidak disiarkan ke seluruh sekolah).
      */
-    public function validasiJurnal()
+    public function validasiJurnal(): mixed
     {
         if (! $this->initUser()) {
             return $this->response->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
@@ -2532,7 +2537,7 @@ class PiketController extends BaseController
                 $idUserGuru = $this->idUserGuru($idGuruPemilik);
                 if ($idUserGuru > 0) {
                     $pengesah = $this->isKepsek() ? 'Kepala Sekolah' : 'Guru Piket';
-                    $pesan = 'Jurnal Anda pada '.date('d/m/Y', strtotime($tanggal))
+                    $pesan = 'Jurnal Anda pada '.date('d/m/Y', (strtotime($tanggal) ?: time()))
                         .', jam ke-'.$jurnal->jam_ke.' ('.$labelKelasMapel.'): '
                         .($aksi === 'setujui' ? 'valid / disetujui' : 'perlu perbaikan')
                         .' menurut '.$pengesah.'.';
@@ -2557,7 +2562,8 @@ class PiketController extends BaseController
         ]);
     }
 
-    private function gagalValidasi(string $pesan, array $extra = [])
+    /** @param array<string, mixed> $extra */
+    private function gagalValidasi(string $pesan, array $extra = []): mixed
     {
         return $this->response->json(array_merge(['status' => false, 'message' => $pesan], $extra));
     }
@@ -2598,7 +2604,7 @@ class PiketController extends BaseController
         }
     }
 
-    public function autofillPresensiGuru()
+    public function autofillPresensiGuru(): mixed
     {
         if (! $this->initUser()) {
             if ($this->request->ajax()) {
@@ -2639,7 +2645,7 @@ class PiketController extends BaseController
         $filterKelas = (int) ($this->request->input('kelas') ?? $this->request->query('kelas') ?? 0);
         $filterMapel = (int) ($this->request->input('mapel') ?? $this->request->query('mapel') ?? 0);
 
-        $idHari = (int) date('N', strtotime($tanggal));
+        $idHari = (int) date('N', (strtotime($tanggal) ?: time()));
         $schedules = $this->elearningModel->getJadwalHarian((int) $this->tp->id_tp, (int) $this->smt->id_smt, $idHari);
 
         [$teacherMapAuto] = $this->resolveTeacherMap();
@@ -2766,7 +2772,7 @@ class PiketController extends BaseController
 
     // --- IZIN PULANG AWAL GURU (PETUGAS PIKET) ---
 
-    public function izinPulang()
+    public function izinPulang(): mixed
     {
         if (! $this->initUser()) {
             return redirect()->to('auth');
@@ -2785,7 +2791,7 @@ class PiketController extends BaseController
         return view('members.guru.piket_izin_pulang_mobile', $data);
     }
 
-    public function approveIzinPulang($id)
+    public function approveIzinPulang(int $id): mixed
     {
         if (! $this->initUser()) {
             return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login ulang.']);
@@ -2806,7 +2812,7 @@ class PiketController extends BaseController
         ]);
     }
 
-    public function rejectIzinPulang($id)
+    public function rejectIzinPulang(int $id): mixed
     {
         if (! $this->initUser()) {
             return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login ulang.']);
@@ -2829,7 +2835,7 @@ class PiketController extends BaseController
         ]);
     }
 
-    protected function getTpSmt(): object
+    protected function getTpSmt(): \stdClass
     {
         return (object) [
             'tp' => DB::table('master_tp')->where('active', 1)->first(),
@@ -2837,7 +2843,7 @@ class PiketController extends BaseController
         ];
     }
 
-    private function getHariIndo($day)
+    private function getHariIndo(string $day): string
     {
         $days = [
             'Sunday' => 'Minggu',

@@ -7,6 +7,7 @@ use App\Models\AuditLogModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -18,9 +19,10 @@ trait RecalculatePresensiHelpers
 {
     use AttendancePenaltyHelpers;
 
-    private function recalculateCheckin($db, $setting, $tanggal, $jamMasuk, $userId, &$update)
+    /** @param array<string, mixed> $update */
+    private function recalculateCheckin(Connection $db, object $setting, string $tanggal, string $jamMasuk, int $userId, array &$update): void
     {
-        $dayOfWeek = date('N', strtotime($tanggal));
+        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -53,9 +55,10 @@ trait RecalculatePresensiHelpers
         }
     }
 
-    private function recalculateCheckout($db, $setting, $tanggal, $jamPulang, $userId, &$update, $existing)
+    /** @param array<string, mixed> $update */
+    private function recalculateCheckout(Connection $db, object $setting, string $tanggal, string $jamPulang, int $userId, array &$update, mixed $existing): void
     {
-        $dayOfWeek = date('N', strtotime($tanggal));
+        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -148,13 +151,14 @@ trait RecalculatePresensiHelpers
         $update = $this->clearIzinPulangPendingYatim($update, $existing);
     }
 
+    /** @return array{date: string, total_checked: int, updated: int, denda_dipertahankan?: int, lewati_rusak?: int, error?: string} */
     public function doRecalculateDate(string $date): array
     {
         $db = DB::connection();
         $settingModel = new AttendanceSettingModel;
         $setting = $settingModel->first();
 
-        $dayOfWeek = (int) date('N', strtotime($date));
+        $dayOfWeek = (int) date('N', (strtotime($date) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -194,8 +198,8 @@ trait RecalculatePresensiHelpers
                         // hantu di ledger sisa denda (lihat guard di bawah).
                         $dibayarDinas = $this->totalDibayarBulan(
                             (int) $r->user_id,
-                            (int) date('n', strtotime($date)),
-                            (int) date('Y', strtotime($date)),
+                            (int) date('n', (strtotime($date) ?: time())),
+                            (int) date('Y', (strtotime($date) ?: time())),
                             $dibayarCache
                         );
                         if ($dibayarDinas > 0) {
@@ -318,8 +322,8 @@ trait RecalculatePresensiHelpers
                 // bulan lain. Status/jam/poin tetap dihitung ulang seperti biasa.
                 $dibayarBulan = $this->totalDibayarBulan(
                     (int) $r->user_id,
-                    (int) date('n', strtotime($date)),
-                    (int) date('Y', strtotime($date)),
+                    (int) date('n', (strtotime($date) ?: time())),
+                    (int) date('Y', (strtotime($date) ?: time())),
                     $dibayarCache
                 );
                 if ($dibayarBulan > 0 && $effectiveDenda < (float) ($r->denda ?? 0)) {

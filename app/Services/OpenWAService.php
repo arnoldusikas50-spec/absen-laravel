@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Services::cache -> Cache facade, log_message -> Log). Nilai konfigurasi
+ * Klien untuk gateway OpenWA self-hosted. Nilai konfigurasi
  * kosong di DB dilengkapi dari config/notifications.php (env).
  *
  * OpenWA (github.com/rmyndharis/OpenWA) menjalankan satu atau lebih sesi
@@ -68,7 +68,7 @@ class OpenWAService
     /** Kunci cache untuk id sesi hasil resolusi. */
     private const CACHE_KEY = 'openwa_session_id';
 
-    protected object $setting;
+    protected AttendanceSettingModel|\stdClass $setting;
 
     /** Pesan error terakhir yang ramah, untuk ditampilkan ke admin. */
     public string $lastError = '';
@@ -79,7 +79,15 @@ class OpenWAService
     public function __construct(?object $setting = null)
     {
         if ($setting !== null) {
-            $this->setting = $setting;
+            if ($setting instanceof AttendanceSettingModel) {
+                $this->setting = $setting;
+            } else {
+                $normalized = new \stdClass;
+                foreach (get_object_vars($setting) as $k => $v) {
+                    $normalized->$k = $v;
+                }
+                $this->setting = $normalized;
+            }
 
             return;
         }
@@ -100,7 +108,7 @@ class OpenWAService
             }
         }
 
-        $this->setting = $setting;
+        $this->setting = $setting instanceof AttendanceSettingModel ? $setting : (object) $setting;
     }
 
     // ── konfigurasi ────────────────────────────────────────────────────
@@ -168,8 +176,8 @@ class OpenWAService
      * @param  array<string,mixed>|null  $body  Body JSON, null untuk GET
      * @param  int  $timeout  Override timeout (detik)
      * @return array{status:int, body:array<array-key, mixed>|null, error:string}
-     *                                                          error non-kosong hanya bila koneksi
-     *                                                          sendiri gagal (bukan HTTP error)
+     *                                                                            error non-kosong hanya bila koneksi
+     *                                                                            sendiri gagal (bukan HTTP error)
      */
     protected function request(string $method, string $path, ?array $body = null, int $timeout = self::TIMEOUT): array
     {

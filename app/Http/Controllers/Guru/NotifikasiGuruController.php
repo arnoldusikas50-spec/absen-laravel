@@ -32,11 +32,11 @@ class NotifikasiGuruController extends BaseController
     use ResolveIdGuruHelper;
     use TeguranHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -47,7 +47,7 @@ class NotifikasiGuruController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    public function notifPage()
+    public function notifPage(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -88,7 +88,7 @@ class NotifikasiGuruController extends BaseController
      * Terbitkan kode tautan Telegram 15 menit + deep-link bot.
      * POST presensi/telegram-link (guru, CSRF seperti endpoint lain).
      */
-    public function telegramLink()
+    public function telegramLink(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -124,7 +124,7 @@ class NotifikasiGuruController extends BaseController
     /**
      * Lepas tautan Telegram akun ini. POST presensi/telegram-unlink.
      */
-    public function telegramUnlink()
+    public function telegramUnlink(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -157,7 +157,7 @@ class NotifikasiGuruController extends BaseController
      * Tidak memerlukan webhook bot — cukup chat id yang valid.
      * POST presensi/telegram-set-id {telegram_id: "123456789"}
      */
-    public function telegramSetId()
+    public function telegramSetId(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -190,7 +190,7 @@ class NotifikasiGuruController extends BaseController
      * Status tautan + preferensi notifikasi personal.
      * GET presensi/telegram-prefs.
      */
-    public function telegramPrefs()
+    public function telegramPrefs(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -222,7 +222,7 @@ class NotifikasiGuruController extends BaseController
      *
      * POST presensi/telegram-test
      */
-    public function telegramTest()
+    public function telegramTest(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -298,7 +298,7 @@ class NotifikasiGuruController extends BaseController
      * Simpan preferensi notifikasi personal.
      * POST presensi/telegram-prefs {prefs: {denda, teguran, alpha, kehadiran}}.
      */
-    public function telegramPrefsSave()
+    public function telegramPrefsSave(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -335,7 +335,7 @@ class NotifikasiGuruController extends BaseController
      * konfirmasi admin, karena OpenWA membalas sukses untuk nomor
      * format benar yang sebenarnya bukan miliknya, tanpa peringatan.
      */
-    public function waLink()
+    public function waLink(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -374,7 +374,7 @@ class NotifikasiGuruController extends BaseController
      *
      * Rate limited dan hanya jalan bila kanal OpenWA aktif.
      */
-    public function waTest()
+    public function waTest(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -443,7 +443,7 @@ class NotifikasiGuruController extends BaseController
      * Get Notifications API
      * Returns notifications for: leave requests, field duty, corrections, announcements, warnings
      */
-    public function getNotifications()
+    public function getNotifications(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -660,7 +660,7 @@ class NotifikasiGuruController extends BaseController
 
             // Calculate Effective Working Days in this month so far
             $effectiveDays = 0;
-            $startTs = strtotime($startOfMonth);
+            $startTs = (strtotime($startOfMonth) ?: time());
             $endTs = strtotime($todayDate);
             // If today is not over (before jam pulang), maybe exclude today from effective days for fair calculation?
             // Let's include today for simplicity.
@@ -671,7 +671,7 @@ class NotifikasiGuruController extends BaseController
                 if (! AttendancePolicy::isLibur($checkD)) {
                     $effectiveDays++;
                 }
-                $startTs = strtotime('+1 day', $startTs);
+                $startTs = (strtotime('+1 day', $startTs) ?: time());
             }
 
             $totalAbsentMonth = $effectiveDays - $hadirEfektifBulanIni;
@@ -741,7 +741,7 @@ class NotifikasiGuruController extends BaseController
                         $periode = ($namaBulanPenuh[$blnSurat] ?? '').' '.$thnIni;
 
                         // Periksa alpha terkini untuk mendeteksi apakah izin disetujui retroaktif
-                        $alphaSurat = $this->alphaForLetterPeriod($userId, $blnSurat, $thnIni, $setting, $db);
+                        $alphaSurat = $this->alphaForLetterPeriod((int) $userId, $blnSurat, $thnIni, $setting);
                         if ($alphaSurat <= 0) {
                             // Jika alpha sudah 0 (izin resmi disetujui setelah surat terbit),
                             // otomatis tandai surat sebagai dibatalkan di DB agar arsip rapi
@@ -887,7 +887,7 @@ class NotifikasiGuruController extends BaseController
     /**
      * Helper to convert datetime to "time ago" format
      */
-    private function timeAgo($datetime)
+    private function timeAgo(mixed $datetime): string
     {
         if (! $datetime) {
             return 'Baru saja';
@@ -923,7 +923,7 @@ class NotifikasiGuruController extends BaseController
      * Ambil preferensi notifikasi personal guru saat ini (JSON untuk AJAX).
      * GET /presensi/notif/prefs
      */
-    public function getNotifPrefs()
+    public function getNotifPrefs(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->statusCode(403)
@@ -957,7 +957,7 @@ class NotifikasiGuruController extends BaseController
      * Hanya kunci yang ada di PREF_DEFAULTS yang diproses;
      * kunci asing diabaikan.
      */
-    public function saveNotifPrefs()
+    public function saveNotifPrefs(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->statusCode(403)

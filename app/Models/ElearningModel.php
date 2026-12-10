@@ -18,7 +18,8 @@ class ElearningModel extends Model
 
     public $timestamps = false;
 
-    public function getBulan()
+    /** @return array<array-key, mixed> */
+    public function getBulan(): array
     {
         $result = DB::table('bulan')->get()->all();
         $ret = [];
@@ -31,7 +32,8 @@ class ElearningModel extends Model
         return $ret;
     }
 
-    public function getAllKodeMapel()
+    /** @return array<array-key, mixed> */
+    public function getAllKodeMapel(): array
     {
         $builder = DB::table('master_mapel');
         $builder->orderBy('urutan_tampil');
@@ -47,7 +49,8 @@ class ElearningModel extends Model
         return $ret;
     }
 
-    public function getMateriSiswa($id_kelas, $tgl, $jenis)
+    /** @return array<array-key, \stdClass> */
+    public function getMateriSiswa(int $id_kelas, string $tgl, string $jenis): array
     {
         $builder = DB::table('kelas_jadwal_materi as a');
         $builder->select('a.*', 'b.id_kjm', 'c.nama_mapel', 'c.kode');
@@ -68,8 +71,10 @@ class ElearningModel extends Model
 
     /**
      * Get nilai materi siswa (for student nilai page)
+     *
+     * @return array<array-key, array<int, \stdClass>>
      */
-    public function getNilaiMateriSiswa($id_siswa)
+    public function getNilaiMateriSiswa(int $id_siswa): array
     {
         $builder = DB::table('log_materi as a');
         $builder->select('a.nilai', 'a.catatan', 'b.jadwal_materi', 'c.kode_materi', 'c.judul_materi', 'c.jenis', 'd.nama_mapel', 'd.kode');
@@ -94,8 +99,10 @@ class ElearningModel extends Model
 
     /**
      * Get all Mapel
+     *
+     * @return array<int, \stdClass>
      */
-    public function getAllMapel()
+    public function getAllMapel(): array
     {
         return DB::table('master_mapel')
             ->select('id_mapel', 'nama_mapel', 'kode')
@@ -105,8 +112,10 @@ class ElearningModel extends Model
 
     /**
      * Get Mapel as array [id => nama]
+     *
+     * @return array<array-key, mixed>
      */
-    public function getMapelArray()
+    public function getMapelArray(): array
     {
         $result = [];
         $mapels = $this->getAllMapel();
@@ -119,8 +128,10 @@ class ElearningModel extends Model
 
     /**
      * Get all Guru
+     *
+     * @return array<int, \stdClass>
      */
-    public function getAllGuru()
+    public function getAllGuru(): array
     {
         return DB::table('master_guru')
             ->select('id_guru', 'nama_guru', 'nip', 'kode_guru')
@@ -131,7 +142,7 @@ class ElearningModel extends Model
     /**
      * Get Guru Mapel Kelas
      */
-    public function getGuruMapelKelas($id_guru, $tp, $smt)
+    public function getGuruMapelKelas(int $id_guru, int|string $tp, int|string $smt): ?\stdClass
     {
         $tp = (int) $tp;
         $smt = (int) $smt;
@@ -155,8 +166,10 @@ class ElearningModel extends Model
 
     /**
      * Get all Kelas (with optional level filter)
+     *
+     * @return array<int, \stdClass>
      */
-    public function getAllKelas($tp = null, $smt = null, $level = null)
+    public function getAllKelas(?int $tp = null, ?int $smt = null, ?int $level = null): array
     {
         $builder = DB::table('master_kelas as k')
             ->select('k.id_kelas', 'k.nama_kelas', 'k.kode_kelas');
@@ -180,8 +193,10 @@ class ElearningModel extends Model
 
     /**
      * Get all Kelas sorted as array [id => nama]
+     *
+     * @return array<array-key, mixed>
      */
-    public function getAllKelasSort($tp = null, $smt = null, $level = null)
+    public function getAllKelasSort(?int $tp = null, ?int $smt = null, ?int $level = null): array
     {
         $kelas = $this->getAllKelas($tp, $smt, $level);
         $result = [];
@@ -195,7 +210,11 @@ class ElearningModel extends Model
     /**
      * Get Kelas by Array of IDs
      */
-    public function getAllKelasByArrayId($tp, $smt, $arrId)
+    /**
+     * @param  array<array-key, mixed>  $arrId
+     * @return array<array-key, mixed>
+     */
+    public function getAllKelasByArrayId(int $tp, int $smt, array $arrId): array
     {
         if (empty($arrId)) {
             return [];
@@ -218,7 +237,8 @@ class ElearningModel extends Model
     /**
      * Get Jadwal KBM (Class Schedule Settings)
      */
-    public function getJadwalKbm($tp, $smt)
+    /** @return array<array-key, \stdClass> */
+    public function getJadwalKbm(int $tp, int $smt): array
     {
         $rows = DB::table('kelas_jadwal_kbm')
             ->where(['id_tp' => $tp, 'id_smt' => $smt])
@@ -236,8 +256,10 @@ class ElearningModel extends Model
      * Decode penugasan mapel-kelas pada jabatan_guru.mapel_kelas.
      * Format: [['id_mapel' => 1, 'nama_mapel' => '...', 'kelas_mapel' => [['kelas' => 20], ...]], ...]
      * Data lama tersimpan sebagai serialize, data baru sebagai JSON.
+     *
+     * @return array<array-key, mixed>
      */
-    public function decodeMapelKelasAssignments($raw): array
+    public function decodeMapelKelasAssignments(mixed $raw): array
     {
         if (! is_string($raw) || trim($raw) === '') {
             return [];
@@ -254,6 +276,8 @@ class ElearningModel extends Model
     /**
      * Peta penugasan guru per kelas:mapel.
      * Return: ['kelas:mapel' => [id_guru => nama_guru], ...]
+     *
+     * @return array<string, array<int, string>>
      */
     public function getGuruAssignmentMap(int $idTp, int $idSmt): array
     {
@@ -300,6 +324,8 @@ class ElearningModel extends Model
     /**
      * Daftar pasangan kelas:mapel milik satu guru pada TP/SMT.
      * Return: ['kelas:mapel' => true, ...]
+     *
+     * @return array<string, bool>
      */
     public function getGuruAssignedPairs(int $idGuru, int $idTp, int $idSmt): array
     {
@@ -345,7 +371,7 @@ class ElearningModel extends Model
      * Sesi seperti ini tidak muncul di quick-pick jurnal dan tidak ikut
      * dihitung gerbang wajib jurnal sebelum pulang.
      *
-     * @return array<int,object>
+     * @return array<int, \stdClass>
      */
     public function getUnassignedSchedulePairs(int $idTp, int $idSmt): array
     {
@@ -411,6 +437,8 @@ class ElearningModel extends Model
     /**
      * Jadwal KBM guru hari ini (untuk quick-pick form jurnal).
      * Return list: id_jadwal, id_kelas, id_mapel, jam_ke, dari, sampai, nama_kelas, nama_mapel.
+     *
+     * @return array<int, \stdClass>
      */
     public function getJadwalKbmGuruHariIni(int $idGuru, int $hari, int $idTp, int $idSmt): array
     {
@@ -442,8 +470,10 @@ class ElearningModel extends Model
 
     /**
      * Get Jadwal Harian (Daily Schedule)
+     *
+     * @return array<array-key, array<int, \stdClass>>
      */
-    public function getJadwalHarian($tp, $smt, $hari, $kelas = null)
+    public function getJadwalHarian(int $tp, int $smt, int $hari, ?int $kelas = null): array
     {
         $builder = DB::table('kelas_jadwal_mapel as jm')
             ->select('jm.*', 'm.kode', 'm.nama_mapel')
@@ -467,8 +497,10 @@ class ElearningModel extends Model
 
     /**
      * Get all Jadwal Harian
+     *
+     * @return array<int, \stdClass>
      */
-    public function getAllJadwalHarian($tp, $smt)
+    public function getAllJadwalHarian(int $tp, int $smt): array
     {
         return DB::table('kelas_jadwal_mapel')
             ->where(['id_tp' => $tp, 'id_smt' => $smt])
@@ -481,7 +513,10 @@ class ElearningModel extends Model
     /**
      * Insert batch Jadwal KBM
      */
-    public function insertBatchKbm($data)
+    /**
+     * @param  array<string, mixed>|list<array<string, mixed>>  $data
+     */
+    public function insertBatchKbm(array $data): bool
     {
         if (empty($data)) {
             return true;
@@ -495,7 +530,8 @@ class ElearningModel extends Model
      * Laravel tidak punya padanan updateBatch(): tiap baris di-update
      * yang hanya meng-update baris yang sudah ada, bukan insert).
      */
-    public function updateBatchKbm($data)
+    /** @param array<array-key, array<string, mixed>> $data */
+    public function updateBatchKbm(array $data): bool
     {
         if (empty($data)) {
             return true;
@@ -516,7 +552,10 @@ class ElearningModel extends Model
     /**
      * Insert batch Jadwal Mapel
      */
-    public function insertBatchJadwal($data)
+    /**
+     * @param  array<string, mixed>|list<array<string, mixed>>  $data
+     */
+    public function insertBatchJadwal(array $data): bool
     {
         if (empty($data)) {
             return true;
@@ -529,7 +568,8 @@ class ElearningModel extends Model
      * Update batch Jadwal Mapel.
      * Laravel tidak punya padanan updateBatch(): tiap baris di-update
      */
-    public function updateBatchJadwal($data)
+    /** @param array<array-key, array<string, mixed>> $data */
+    public function updateBatchJadwal(array $data): bool
     {
         if (empty($data)) {
             return true;
@@ -550,7 +590,8 @@ class ElearningModel extends Model
     /**
      * Delete Jadwal by IDs
      */
-    public function deleteJadwalByIds($ids)
+    /** @param array<array-key, mixed> $ids */
+    public function deleteJadwalByIds(array $ids): bool
     {
         if (empty($ids)) {
             return false;
@@ -562,7 +603,7 @@ class ElearningModel extends Model
     /**
      * Delete Jadwal Mapel by ID
      */
-    public function deleteJadwalMapel($id)
+    public function deleteJadwalMapel(int $id): bool
     {
         return (bool) DB::table('kelas_jadwal_mapel')->where('id_jadwal', $id)->delete();
     }
@@ -570,7 +611,7 @@ class ElearningModel extends Model
     /**
      * Delete Jadwal by hari & tp/smt
      */
-    public function deleteJadwalHarian($tp, $smt, $hari = null, $includeMapel = false)
+    public function deleteJadwalHarian(int $tp, int $smt, ?int $hari = null, bool $includeMapel = false): bool
     {
         $builder = DB::table('kelas_jadwal_mapel')
             ->where('id_tp', $tp)
@@ -588,12 +629,13 @@ class ElearningModel extends Model
     }
 
     /** Helper for Copy Jadwal */
-    public function getTpByTahun($tahun)
+    public function getTpByTahun(int|string $tahun): ?\stdClass
     {
         return DB::table('master_tp')->where('tahun', $tahun)->first();
     }
 
-    public function getAllJadwalKbmFull($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getAllJadwalKbmFull(int $tp, int $smt): array
     {
         return DB::table('kelas_jadwal_kbm as kbm')
             ->select('kbm.*', 'k.kode_kelas', 'k.nama_kelas')
@@ -602,7 +644,8 @@ class ElearningModel extends Model
             ->get()->all();
     }
 
-    public function getAllJadwalHarianFull($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getAllJadwalHarianFull(int $tp, int $smt): array
     {
         return DB::table('kelas_jadwal_mapel as jm')
             ->select('jm.*', 'k.kode_kelas')

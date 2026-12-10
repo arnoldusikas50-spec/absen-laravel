@@ -26,6 +26,7 @@ use App\Services\NotificationService;
 use App\Services\SuratTeguranService;
 use App\Services\WajibJurnalPulangService;
 use App\Support\Geo;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -43,11 +44,11 @@ class AttendanceController extends BaseController
     use Concerns\ResolveIdGuruHelper;
     use Concerns\TeguranHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -58,7 +59,7 @@ class AttendanceController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    private function countConsecutiveAlphaDays($userId, $todayDate)
+    private function countConsecutiveAlphaDays(int $userId, string $todayDate): int
     {
         try {
             $penaltyService = new AttendancePenaltyService;
@@ -78,7 +79,7 @@ class AttendanceController extends BaseController
      *
      * @return array{id:int,level:int}|null Surat yang terbit, null kalau tidak
      */
-    private function recordSuratTeguran($db, $userId, $idGuru, $level, $bulan, $tahun)
+    private function recordSuratTeguran(int $userId, int $idGuru, int $level, int|string $bulan, int|string $tahun): ?array
     {
         $svc = new SuratTeguranService;
 
@@ -113,7 +114,7 @@ class AttendanceController extends BaseController
      * Guru check-in endpoint (AJAX)
      * expects POST lat, lng, foto(optional base64)
      */
-    public function checkIn()
+    public function checkIn(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -224,9 +225,9 @@ class AttendanceController extends BaseController
             if ($isDinas) {
                 $faceRequired = false;
             } elseif ($isWfh) {
-                $faceRequired = $setting && (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
+                $faceRequired = (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
             } else {
-                $faceRequired = $setting && (int) $setting->foto_wajib === 1;
+                $faceRequired = (int) ($setting->foto_wajib ?? 0) === 1;
             }
 
             $isAiMatch = ($setting->face_match_mode ?? 'ai_match') === 'ai_match';
@@ -252,7 +253,7 @@ class AttendanceController extends BaseController
                     return $this->respond(false, 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.');
                 }
 
-                $distance = $this->euclideanDistance($descriptorArr, $storedArr);
+                $distance = $this->euclideanDistance(array_map('floatval', array_values($descriptorArr)), array_map('floatval', array_values($storedArr)));
                 $faceThreshold = isset($setting->face_threshold) && (float) $setting->face_threshold > 0 ? (float) $setting->face_threshold : 0.72;
                 $matchScore = $this->calculateSimilarity($distance);
 
@@ -291,7 +292,7 @@ class AttendanceController extends BaseController
             }
 
             // --- VALIDASI RENTANG WAKTU ---
-            $dayOfWeek = date('N', strtotime($today));
+            $dayOfWeek = date('N', (strtotime($today) ?: time()));
             $jadwal = null;
 
             // Ambil Jadwal Kerja
@@ -376,7 +377,7 @@ class AttendanceController extends BaseController
                 $fotoPath = $this->saveAbsenPhoto($foto, (int) $userId, 'masuk');
             }
 
-            if ($fotoPath === null && ! $isWfh && $setting && (int) $setting->foto_wajib === 1) {
+            if ($fotoPath === null && ! $isWfh && (int) ($setting->foto_wajib ?? 0) === 1) {
                 return $this->respond(false, 'Foto wajib diunggah dan harus valid');
             }
 
@@ -395,7 +396,7 @@ class AttendanceController extends BaseController
                 $keteranganDenda = null;
             } else {
                 // Jadwal efektif per guru (shift → jadwal harian → setting)
-                $dayOfWeek = date('N', strtotime($today));
+                $dayOfWeek = date('N', (strtotime($today) ?: time()));
                 $jadwal = null;
                 // $db already defined above
                 if (Schema::hasTable('absensi_jadwal_kerja')) {
@@ -505,8 +506,8 @@ class AttendanceController extends BaseController
                 'foto_masuk' => $fotoPath,
                 'status_masuk' => $statusMasuk,
                 'points' => $points,
-                'denda' => $denda ?? 0,
-                'keterangan_denda' => $keteranganDenda ?? null,
+                'denda' => $denda,
+                'keterangan_denda' => $keteranganDenda,
                 'keterangan' => $this->request->input('keterangan'),
             ];
 
@@ -541,13 +542,13 @@ class AttendanceController extends BaseController
             DB::beginTransaction();
             // Cap denda dihitung di sini (terkunci FOR UPDATE) agar konsisten
             // dengan baris yang akan di-insert tepat di bawah.
-            if (($denda ?? 0) > 0) {
+            if ($denda > 0) {
                 $penaltyService = new AttendancePenaltyService;
                 $capped = $penaltyService->applyMonthlyCap((int) $userId, $today, (float) $denda, $setting, null, true);
                 if ($capped['capped']) {
                     $denda = $capped['total'];
                     $capRp = number_format((float) ($setting->max_denda_bulan ?? 0), 0, ',', '.');
-                    $keteranganDenda = trim(($keteranganDenda ?? '')." (dibatasi cap bulanan Rp{$capRp})");
+                    $keteranganDenda = trim($keteranganDenda." (dibatasi cap bulanan Rp{$capRp})");
                     $data['denda'] = $denda;
                     $data['keterangan_denda'] = $keteranganDenda;
                 }
@@ -575,7 +576,7 @@ class AttendanceController extends BaseController
             // Surat teguran dicatat SETELAH insert sukses (bukan sebelumnya).
             if (! empty($teguranLevel)) {
                 try {
-                    $this->recordSuratTeguran($db, $userId, $idGuru, $teguranLevel, date('m', strtotime($today)), date('Y', strtotime($today)));
+                    $this->recordSuratTeguran($userId, $idGuru, $teguranLevel, date('m', (strtotime($today) ?: time())), date('Y', ((strtotime($today) ?: time()) ?: time())));
                 } catch (\Throwable $e) {
                     Log::error('Gagal mencatat surat teguran: '.$e->getMessage());
                 }
@@ -652,7 +653,7 @@ class AttendanceController extends BaseController
             // Bersihkan gelar akademik agar pelafalan TTS terdengar wajar dan alami
             $namaBersih = preg_replace('/,.*$/', '', $namaGuruLengkap);
             $namaBersih = preg_replace('/\b(Drs|Dra|Ir|Prof|Dr|H|Hj|Ust|Kh)\.?\b/i', '', $namaBersih);
-            $namaBersih = trim(preg_replace('/\s+/', ' ', $namaBersih));
+            $namaBersih = trim((string) (preg_replace('/\s+/', ' ', is_string($namaBersih) ? $namaBersih : '') ?? ''));
 
             // Ambil hanya nama depan saja untuk panggilan suara TTS
             $namaWords = array_values(array_filter(explode(' ', $namaBersih), static function ($w) {
@@ -731,7 +732,7 @@ class AttendanceController extends BaseController
     /**
      * Guru check-out endpoint
      */
-    public function checkOut()
+    public function checkOut(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -845,9 +846,9 @@ class AttendanceController extends BaseController
             if ($isDinas) {
                 $faceRequired = false;
             } elseif ($isWfh) {
-                $faceRequired = $setting && (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
+                $faceRequired = (int) ($setting->wfh_wajib_wajah ?? 1) === 1;
             } else {
-                $faceRequired = $setting && (int) $setting->foto_wajib === 1;
+                $faceRequired = (int) ($setting->foto_wajib ?? 0) === 1;
             }
 
             $isAiMatch = ($setting->face_match_mode ?? 'ai_match') === 'ai_match';
@@ -859,7 +860,7 @@ class AttendanceController extends BaseController
             }
 
             // --- VALIDASI JAM PULANG ---
-            $dayOfWeek = date('N', strtotime($checkOutDate));
+            $dayOfWeek = date('N', (strtotime($checkOutDate) ?: time()));
             $jadwal = null;
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -900,12 +901,11 @@ class AttendanceController extends BaseController
                     $checkOutDate,
                     (int) $dayOfWeek,
                     $now,
-                    $setting,
-                    $db
+                    $setting
                 );
 
                 if (! empty($sesiKurang)) {
-                    $gate = $this->formatBlockingSessions($sesiKurang, $setting, $checkOutDate, $db);
+                    $gate = $this->formatBlockingSessions($sesiKurang, $setting, $checkOutDate);
 
                     return $this->respond(false, $gate['message'], $gate['data']);
                 }
@@ -951,7 +951,7 @@ class AttendanceController extends BaseController
                 $fotoPath = $this->saveAbsenPhoto($foto, (int) $userId, 'pulang');
             }
 
-            if ($fotoPath === null && ! $isWfh && $setting && (int) $setting->foto_wajib === 1) {
+            if ($fotoPath === null && ! $isWfh && (int) ($setting->foto_wajib ?? 0) === 1) {
                 return $this->respond(false, 'Foto wajib diunggah dan harus valid');
             }
 
@@ -1029,7 +1029,7 @@ class AttendanceController extends BaseController
             }
             $namaBersih = preg_replace('/,.*$/', '', $namaGuruLengkap);
             $namaBersih = preg_replace('/\b(Drs|Dra|Ir|Prof|Dr|H|Hj|Ust|Kh)\.?\b/i', '', $namaBersih);
-            $namaBersih = trim(preg_replace('/\s+/', ' ', $namaBersih));
+            $namaBersih = trim((string) (preg_replace('/\s+/', ' ', is_string($namaBersih) ? $namaBersih : '') ?? ''));
 
             // Ambil hanya nama depan saja untuk panggilan suara TTS
             $namaWords = array_values(array_filter(explode(' ', $namaBersih), static function ($w) {
@@ -1083,8 +1083,10 @@ class AttendanceController extends BaseController
     /**
      * Verifikasi deskriptor wajah (128 float) terhadap profil tersimpan.
      * Return: ['ok' => bool, 'message' => string, 'data' => ?array]
+     *
+     * @return array{ok: bool, message: string, data?: mixed}
      */
-    private function verifyFaceDescriptor(string $faceDescriptor, $db, $setting): array
+    private function verifyFaceDescriptor(string $faceDescriptor, Connection $db, ?object $setting): array
     {
         if (empty($faceDescriptor)) {
             return ['ok' => false, 'message' => 'Verifikasi wajah gagal: data wajah tidak ditemukan. Silakan coba lagi.'];
@@ -1105,7 +1107,7 @@ class AttendanceController extends BaseController
         if (count($storedArr) !== 128) {
             return ['ok' => false, 'message' => 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.'];
         }
-        $distance = $this->euclideanDistance($descriptorArr, $storedArr);
+        $distance = $this->euclideanDistance(array_map('floatval', array_values($descriptorArr)), array_map('floatval', array_values($storedArr)));
         $faceThreshold = isset($setting->face_threshold) && (float) $setting->face_threshold > 0 ? (float) $setting->face_threshold : 0.72;
         $matchScore = $this->calculateSimilarity($distance);
         if ($distance > $faceThreshold) {
@@ -1131,14 +1133,15 @@ class AttendanceController extends BaseController
      * Menghilangkan duplikat akibat guru absen dua kali sehari, izin ganda pada tanggal sama, atau join master_guru yang mengembalikan >1 baris,
      * lalu memastikan urutan "Terbaru" benar setelah event izin digabung.
      */
-    private function unikkanKartuActivity(array $rows): array
+    /**
+     * @param  iterable<object>  $rows
+     * @return list<object>
+     */
+    private function unikkanKartuActivity(iterable $rows): array
     {
         $seen = [];
         $out = [];
         foreach ($rows as $row) {
-            if (! is_object($row)) {
-                continue;
-            }
             $uid = (int) ($row->user_id ?? 0);
             if ($uid > 0 && isset($seen[$uid])) {
                 continue;
@@ -1151,7 +1154,7 @@ class AttendanceController extends BaseController
         return array_slice($out, 0, 10);
     }
 
-    public function mobile()
+    public function mobile(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -1201,10 +1204,8 @@ class AttendanceController extends BaseController
                     // jam jadwal, karena hasilnya "2026-11-24 00:00:00 14:00:00" dan
                     // strtotime() gagal (0). Dulu itu membuat lembur = epoch/60
                     // (~29 juta menit) dan skor guru meledak menjadi jutaan.
-                    $tglAbsen = $todayAttendance->tgl instanceof \DateTimeInterface
-                        ? $todayAttendance->tgl->format('Y-m-d')
-                        : substr((string) $todayAttendance->tgl, 0, 10);
-                    $dayOfWeek = (int) date('N', strtotime($tglAbsen));
+                    $tglAbsen = $todayAttendance->tgl->format('Y-m-d');
+                    $dayOfWeek = (int) date('N', (strtotime($tglAbsen) ?: time()));
                     if (Schema::hasTable('absensi_jadwal_kerja')) {
                         $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
                         if ($jadwal && ! empty($jadwal->jam_pulang)) {
@@ -1235,7 +1236,7 @@ class AttendanceController extends BaseController
                 $todayPermit = $db->table('absensi_izin')
                     ->where('user_id', auth()->id())
                     ->where('status', 'approved')
-                    ->whereRaw("'$todayDate' BETWEEN tgl_mulai AND tgl_selesai")
+                    ->whereRaw('? BETWEEN tgl_mulai AND tgl_selesai', [$todayDate])
                     ->orderBy('id', 'desc')
                     ->first();
 
@@ -1243,7 +1244,7 @@ class AttendanceController extends BaseController
                     $todayPermit = $db->table('absensi_izin')
                         ->where('user_id', auth()->id())
                         ->whereIn('status', LeaveModel::STATUS_PENDING)
-                        ->whereRaw("'$todayDate' BETWEEN tgl_mulai AND tgl_selesai")
+                        ->whereRaw('? BETWEEN tgl_mulai AND tgl_selesai', [$todayDate])
                         ->orderBy('id', 'desc')
                         ->first();
                 }
@@ -1253,7 +1254,7 @@ class AttendanceController extends BaseController
         }
 
         try {
-            $user = $this->authModel->user(auth()->id());
+            $user = $this->authModel->user((int) auth()->id());
         } catch (\Throwable $e) {
             $user = null;
         }
@@ -1356,7 +1357,7 @@ class AttendanceController extends BaseController
                             $join->on('mg.id_user', '=', 'users.id')->orOn('mg.id_guru', '=', 'ai.id_guru');
                         })
                         ->where('ai.status', 'approved')
-                        ->whereRaw("'".date('Y-m-d')."' BETWEEN ai.tgl_mulai AND ai.tgl_selesai");
+                        ->whereRaw('? BETWEEN ai.tgl_mulai AND ai.tgl_selesai', [date('Y-m-d')]);
 
                     $leavesTodayBuilder->whereNotIn('ai.user_id', $existingUserIds);
 
@@ -1424,7 +1425,7 @@ class AttendanceController extends BaseController
                     ->selectRaw($hasDatangAwal ? 'COALESCE(SUM(a.datang_awal_menit), 0) as total_datang_awal' : '0 as total_datang_awal')
                     ->selectRaw($hasPulangAkhir ? 'COALESCE(SUM(a.pulang_akhir_menit), 0) as total_pulang_akhir' : '0 as total_pulang_akhir')
                     ->selectRaw("SUM(COALESCE(CASE WHEN a.status_masuk LIKE 'DINAS%' OR a.status_pulang LIKE 'DINAS%' THEN 0 ELSE a.denda END, 0)) as total_denda")
-                    ->selectRaw("$scoreExpr as score")
+                    ->selectRaw("$scoreExpr as score", [AttendancePolicy::hariIniWita()])
                     ->join('users as u', 'u.id', '=', 'a.user_id')
                     ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
                     ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
@@ -1436,7 +1437,7 @@ class AttendanceController extends BaseController
                     ->groupBy('a.user_id', 'u.first_name', 'u.last_name', 'u.username', 'u.foto', 'mg.nama_guru', 'mg.foto');
 
                 // 3 Guru Paling Disiplin (Top Skor)
-                $disciplineRanking = (clone $builder)->orderBy('score', 'desc')->limit(3)->get();
+                $disciplineRanking = (clone $builder)->orderBy('score', 'desc')->limit(3)->get()->all();
 
                 // Kriteria Guru Perlu Perhatian: diutamakan jumlah alpha terbanyak, lalu jumlah terlambat terbanyak (ambil 3 teratas)
                 try {
@@ -1718,7 +1719,7 @@ class AttendanceController extends BaseController
                     $ratio = min($max / $w, $max / $h);
                     $nw = (int) ($w * $ratio);
                     $nh = (int) ($h * $ratio);
-                    $thumb = imagecreatetruecolor($nw, $nh);
+                    $thumb = imagecreatetruecolor(max(1, $nw), max(1, $nh));
                     imagecopyresampled($thumb, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
                     imagedestroy($img);
                     $img = $thumb;
@@ -1744,7 +1745,7 @@ class AttendanceController extends BaseController
 
             // Auto-hapus file user ini > 30 hari
             $cutoff = time() - (30 * 86400);
-            foreach (glob($folderPath.'/'.$slot.'_'.$userId.'_*.*') as $old) {
+            foreach ((glob($folderPath.'/'.$slot.'_'.$userId.'_*.*') ?: []) as $old) {
                 if (is_file($old) && filemtime($old) < $cutoff) {
                     @unlink($old);
                 }
@@ -1756,7 +1757,11 @@ class AttendanceController extends BaseController
         return null;
     }
 
-    private function getAlphaCountMapForUsersMonth(array $userIds, string $monthPrefix, $db, $setting): array
+    /**
+     * @param  array<array-key, mixed>  $userIds
+     * @return array<int, int>
+     */
+    private function getAlphaCountMapForUsersMonth(array $userIds, string $monthPrefix, Connection $db, ?object $setting): array
     {
         if (empty($userIds)) {
             return [];
@@ -1766,7 +1771,7 @@ class AttendanceController extends BaseController
         }
 
         $startDate = $monthPrefix.'-01';
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
 
         try {
             $penaltyService = new AttendancePenaltyService;
@@ -1790,7 +1795,7 @@ class AttendanceController extends BaseController
         }
     }
 
-    private function enableHotspotUser($userId)
+    private function enableHotspotUser(int $userId): void
     {
         try {
             $setting = (new DashboardModel)->getSettingRow();
@@ -1837,7 +1842,7 @@ class AttendanceController extends BaseController
      * dengan penerbitan surat teguran (calculateTeacherMonthlyAlpha: hormati hari ini
      * yang belum selesai & tanggal masuk guru), agar warning konsisten dengan SP terbit.
      */
-    private function countAlphaCurrentMonth($userId)
+    private function countAlphaCurrentMonth(int $userId): int
     {
         try {
             $penaltyService = new AttendancePenaltyService;
@@ -1852,6 +1857,14 @@ class AttendanceController extends BaseController
         }
     }
 
+    /**
+     * @param  list<float>  $a
+     * @param  list<float>  $b
+     */
+    /**
+     * @param  list<float>  $a
+     * @param  list<float>  $b
+     */
     private function euclideanDistance(array $a, array $b): float
     {
         $sum = 0;

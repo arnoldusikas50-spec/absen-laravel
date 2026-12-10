@@ -39,9 +39,9 @@ class PersetujuanController extends BaseController
     use PatchAbsensiHarianTable;
     use RecalculatePresensiHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -55,7 +55,7 @@ class PersetujuanController extends BaseController
      * LEFT JOIN + fallback nama agar baris tetap tampil walau data guru
      * terhapus sebagian (kasus tsb tetap bisa diproses/ditolak).
      */
-    public function pendingDinas()
+    public function pendingDinas(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -132,7 +132,7 @@ class PersetujuanController extends BaseController
     /**
      * List pending Permit (Izin/Sakit) requests
      */
-    public function pendingPermits()
+    public function pendingPermits(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -172,7 +172,7 @@ class PersetujuanController extends BaseController
     /**
      * Approve Permit (Izin/Sakit/Cuti/Dinas)
      */
-    public function approvePermit($id)
+    public function approvePermit(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -426,7 +426,7 @@ class PersetujuanController extends BaseController
     /**
      * Reject Permit (Izin/Sakit/Cuti)
      */
-    public function rejectPermit($id)
+    public function rejectPermit(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -628,7 +628,7 @@ class PersetujuanController extends BaseController
      * Transisi atomik dalam transaksi: gagal di tengah tak menyisakan
      * absensi terupdate tanpa status, atau status tanpa ledger poin.
      */
-    public function approveDinas($id)
+    public function approveDinas(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -691,8 +691,8 @@ class PersetujuanController extends BaseController
                 $tglDinas = substr((string) ($attendance->tgl ?? date('Y-m-d')), 0, 10);
                 (new AttendancePenaltyService)->syncSuratTeguranOnAttendanceChange(
                     (int) $attendance->user_id,
-                    (int) date('m', strtotime($tglDinas)),
-                    (int) date('Y', strtotime($tglDinas)),
+                    (int) date('m', (strtotime($tglDinas) ?: time())),
+                    (int) date('Y', (strtotime($tglDinas) ?: time())),
                     $setting
                 );
             } catch (\Throwable $e) {
@@ -747,7 +747,7 @@ class PersetujuanController extends BaseController
      * Klaim palsu tidak boleh berbuah poin: ledger direset ke 0.
      * Alasan wajib agar guru tahu dasar penolakan.
      */
-    public function rejectDinas($id)
+    public function rejectDinas(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -850,7 +850,7 @@ class PersetujuanController extends BaseController
     /**
      * List pending correction requests
      */
-    public function pendingKoreksi()
+    public function pendingKoreksi(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -903,7 +903,7 @@ class PersetujuanController extends BaseController
      * transaksi; transisi status memakai guard atomik agar dua admin yang
      * memproses bersamaan tidak menimbulkan hitungan ganda.
      */
-    public function approveKoreksi($id)
+    public function approveKoreksi(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -967,9 +967,9 @@ class PersetujuanController extends BaseController
         // Baris proteksi (dinas/WFH/izin sah/alpha) tidak boleh diubah via koreksi jam —
         // koreksi jam pada baris tersebut akan menimpa status resmi menjadi ONTIME/LATE.
 
-        $attStMasuk = strtoupper((string) (is_array($att) ? ($att['status_masuk'] ?? '') : ($att->status_masuk ?? '')));
-        $attStPulang = strtoupper((string) (is_array($att) ? ($att['status_pulang'] ?? '') : ($att->status_pulang ?? '')));
-        $attIsWfh = (! empty(is_array($att) ? ($att['is_wfh'] ?? 0) : ($att->is_wfh ?? 0))) || $attStMasuk === 'WFH' || $attStPulang === 'WFH';
+        $attStMasuk = strtoupper((string) ($att->status_masuk ?? ''));
+        $attStPulang = strtoupper((string) ($att->status_pulang ?? ''));
+        $attIsWfh = (! empty($att->is_wfh ?? 0)) || $attStMasuk === 'WFH' || $attStPulang === 'WFH';
         $attIsLeave = in_array($attStMasuk, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true)
             || in_array($attStPulang, ['DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_REJECTED', 'DINAS', 'DINAS_OUT', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'WFH'], true);
         if ($attIsWfh || $attIsLeave || in_array($attStMasuk, ['ALPHA', 'ALPA'], true)) {
@@ -986,9 +986,9 @@ class PersetujuanController extends BaseController
         $absenSet = $absenSettingModel->first();
 
         $db = DB::connection();
-        $tgl = is_array($att) ? $att['tgl'] : $att->tgl;
-        $dayOfWeek = date('N', strtotime($tgl));
-        $attUserId = (int) (is_array($att) ? ($att['user_id'] ?? 0) : ($att->user_id ?? 0));
+        $tgl = $att->tgl;
+        $dayOfWeek = date('N', (strtotime($tgl) ?: time()));
+        $attUserId = (int) ($att->user_id ?? 0);
 
         // Koreksi hanya mengubah nilai waktu pada tanggal yang sama dengan data absen.
         // Nilai disimpan dinormalisasi mengikuti tanggal absen (hindari selisih hari).
@@ -997,7 +997,7 @@ class PersetujuanController extends BaseController
 
             return $this->respond(false, 'Tanggal koreksi harus sama dengan tanggal absen');
         }
-        $updateData[$correction->field_name] = date('Y-m-d H:i:s', strtotime($tgl.' '.$timeOnly));
+        $updateData[$correction->field_name] = date('Y-m-d H:i:s', (strtotime($tgl.' '.$timeOnly) ?: time()));
 
         // Jadwal global opsional (tabel boleh belum ada) — fallback ke setting/shift
         $jadwal = null;
@@ -1050,8 +1050,8 @@ class PersetujuanController extends BaseController
             $pulangPoints = 0;
             $pulangDenda = 0;
             $pulangKeteranganDenda = null;
-            $statusPulang = is_array($att) ? $att['status_pulang'] : $att->status_pulang;
-            $pulangCepatMenit = is_array($att) ? ($att['pulang_cepat_menit'] ?? 0) : ($att->pulang_cepat_menit ?? 0);
+            $statusPulang = $att->status_pulang;
+            $pulangCepatMenit = $att->pulang_cepat_menit ?? 0;
             if ($statusPulang === 'EARLY' && ! $this->izinPulangMenahanPenalti($att)) {
                 $calcOut = $this->calculateProgressivePenalty($pulangCepatMenit, $absenSet, 'Pulang Awal');
                 $pulangPoints = -1 * $calcOut['points'];
@@ -1111,8 +1111,8 @@ class PersetujuanController extends BaseController
             $masukPoints = 0;
             $masukDenda = 0;
             $masukKeteranganDenda = null;
-            $statusMasuk = is_array($att) ? $att['status_masuk'] : $att->status_masuk;
-            $telatMenit = is_array($att) ? ($att['telat_menit'] ?? 0) : ($att->telat_menit ?? 0);
+            $statusMasuk = $att->status_masuk;
+            $telatMenit = $att->telat_menit ?? 0;
             if ($statusMasuk === 'LATE'
                 || ($statusMasuk === 'PENDING_VERIFICATION' && (int) $telatMenit > 0)) {
                 // Baris PENDING_VERIFICATION yang punya telat_menit tetap
@@ -1140,11 +1140,11 @@ class PersetujuanController extends BaseController
             $dibayarCache = [];
             $dibayarBulan = $this->totalDibayarBulan(
                 $attUserId,
-                (int) date('n', strtotime($tgl)),
-                (int) date('Y', strtotime($tgl)),
+                (int) date('n', (strtotime($tgl) ?: time())),
+                (int) date('Y', (strtotime($tgl) ?: time())),
                 $dibayarCache
             );
-            $dendaLama = (float) (is_array($att) ? ($att['denda'] ?? 0) : ($att->denda ?? 0));
+            $dendaLama = (float) ($att->denda ?? 0);
             if ($dibayarBulan > 0 && (float) $updateData['denda'] < $dendaLama) {
                 unset($updateData['denda'], $updateData['keterangan_denda']);
             }
@@ -1156,7 +1156,7 @@ class PersetujuanController extends BaseController
             // Tegakkan cap denda bulanan DI DALAM transaksi dengan lock agar
             // dua approval paralel tidak sama-sama lolos batas (sebelumnya
             // dihitung sebelum transBegin sehingga FOR UPDATE tak berpengaruh).
-            if (isset($updateData['denda'], $tgl) && (float) $updateData['denda'] > 0 && isset($absenSet)) {
+            if (isset($updateData['denda']) && (float) $updateData['denda'] > 0 && isset($absenSet)) {
                 $capService = new AttendancePenaltyService;
                 $capped = $capService->applyMonthlyCap(
                     (int) ($correction->user_id ?? 0),
@@ -1217,9 +1217,9 @@ class PersetujuanController extends BaseController
             // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
             try {
                 $penaltySvc = new AttendancePenaltyService;
-                $tglCorr = $tgl ?? date('Y-m-d');
-                $blnCorr = (int) date('n', strtotime($tglCorr));
-                $thnCorr = (int) date('Y', strtotime($tglCorr));
+                $tglCorr = $tgl;
+                $blnCorr = (int) date('n', (strtotime($tglCorr) ?: time()));
+                $thnCorr = (int) date('Y', (strtotime($tglCorr) ?: time()));
                 $penaltySvc->syncSuratTeguranOnAttendanceChange((int) ($correction->user_id ?? 0), $blnCorr, $thnCorr, $absenSet ?? null);
             } catch (\Throwable $ex) {
             }
@@ -1253,10 +1253,10 @@ class PersetujuanController extends BaseController
             $corrUserId = (int) ($correction->user_id ?? 0);
             $guruRow = $db->table('master_guru')->select('nama_guru')->where('id_user', $corrUserId)->first();
             $namaGuru = $guruRow->nama_guru ?? 'Guru';
-            $tglKoreksi = $tgl ?? date('Y-m-d');
+            $tglKoreksi = $tgl;
             $notif->notifyKoreksiApproved(
                 $namaGuru,
-                date('d/m/Y', strtotime((string) $tglKoreksi)),
+                date('d/m/Y', (strtotime((string) $tglKoreksi) ?: time())),
                 $notif->koreksiFieldLabel((string) ($correction->field_name ?? '')),
                 $notif->normalizeKoreksiValue((string) ($correction->old_value ?? '')),
                 $notif->normalizeKoreksiValue((string) ($correction->new_value ?? '')),
@@ -1278,7 +1278,7 @@ class PersetujuanController extends BaseController
     /**
      * Reject Correction Request (transisi atomik + audit dalam transaksi).
      */
-    public function rejectKoreksi($id)
+    public function rejectKoreksi(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1353,7 +1353,7 @@ class PersetujuanController extends BaseController
             $namaGuru = $guruRow->nama_guru ?? 'Guru';
             $tglKoreksi = $correction->old_value
                 && preg_match('/(\d{4}-\d{2}-\d{2})/', (string) $correction->old_value, $m) === 1
-                ? date('d/m/Y', strtotime($m[1]))
+                ? date('d/m/Y', (strtotime($m[1]) ?: time()))
                 : date('d/m/Y');
             $notif->notifyKoreksiRejected(
                 $namaGuru,
@@ -1376,7 +1376,7 @@ class PersetujuanController extends BaseController
      * ONTIME/LATE, tolak → ALPHA). Tanpa halaman ini antrean mengendap
      * permanen dan ambang surat teguran macet.
      */
-    public function pendingVerifikasi()
+    public function pendingVerifikasi(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1419,7 +1419,7 @@ class PersetujuanController extends BaseController
      * (ONTIME/LATE + EARLY bila sudah pulang), cap lock dalam transaksi,
      * transisi atomik, sync poin + surat + notifikasi.
      */
-    public function verifyVerifikasi($id)
+    public function verifyVerifikasi(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1482,8 +1482,8 @@ class PersetujuanController extends BaseController
             $dibayarCache = [];
             $dibayarBulan = $this->totalDibayarBulan(
                 $userId,
-                (int) date('n', strtotime($tanggal)),
-                (int) date('Y', strtotime($tanggal)),
+                (int) date('n', (strtotime($tanggal) ?: time())),
+                (int) date('Y', (strtotime($tanggal) ?: time())),
                 $dibayarCache
             );
             if ($dibayarBulan > 0 && array_key_exists('denda', $update)
@@ -1509,7 +1509,7 @@ class PersetujuanController extends BaseController
 
             try {
                 (new AttendancePenaltyService)->syncSuratTeguranOnAttendanceChange(
-                    $userId, (int) date('n', strtotime($tanggal)), (int) date('Y', strtotime($tanggal)), $setting
+                    $userId, (int) date('n', (strtotime($tanggal) ?: time())), (int) date('Y', ((strtotime($tanggal) ?: time()) ?: time())), $setting
                 );
             } catch (\Throwable $ex) {
             }
@@ -1548,7 +1548,7 @@ class PersetujuanController extends BaseController
      * Tolak verifikasi: baris menjadi ALPHA + denda flat + cap lock,
      * transisi atomik, sync poin + surat + notifikasi.
      */
-    public function rejectVerifikasi($id)
+    public function rejectVerifikasi(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1602,8 +1602,8 @@ class PersetujuanController extends BaseController
             $cacheTolak = [];
             $dibayarTolak = $this->totalDibayarBulan(
                 $userId,
-                (int) date('n', strtotime($tanggal)),
-                (int) date('Y', strtotime($tanggal)),
+                (int) date('n', (strtotime($tanggal) ?: time())),
+                (int) date('Y', (strtotime($tanggal) ?: time())),
                 $cacheTolak
             );
             if ($dibayarTolak > 0 && $denda < (float) ($row->denda ?? 0)) {
@@ -1627,7 +1627,7 @@ class PersetujuanController extends BaseController
 
             try {
                 (new AttendancePenaltyService)->syncSuratTeguranOnAttendanceChange(
-                    $userId, (int) date('n', strtotime($tanggal)), (int) date('Y', strtotime($tanggal)), $setting
+                    $userId, (int) date('n', (strtotime($tanggal) ?: time())), (int) date('Y', ((strtotime($tanggal) ?: time()) ?: time())), $setting
                 );
             } catch (\Throwable $ex) {
             }
@@ -1673,7 +1673,7 @@ class PersetujuanController extends BaseController
      * absensi atas namanya (IJIN/SAKIT/CUTI/DINAS, atau ALPHA + denda saat
      * ditolak) tanpa tinjauan orang lain.
      */
-    private function adalahPemohon($row): bool
+    private function adalahPemohon(mixed $row): bool
     {
         $approver = (int) (auth()->id() ?? 0);
 
@@ -1683,7 +1683,7 @@ class PersetujuanController extends BaseController
     /**
      * List Pending Leave/Permit Requests (Izin/Cuti/Sakit/Dinas)
      */
-    public function permits()
+    public function permits(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1706,10 +1706,10 @@ class PersetujuanController extends BaseController
             ->leftJoin('users as adm', 'adm.id', '=', 'i.verified_by');
 
         if ($bulan !== 'all' && is_numeric($bulan)) {
-            $builder->whereRaw("(MONTH(i.tgl_mulai) = {$bulan} OR MONTH(i.tgl_selesai) = {$bulan})");
+            $builder->whereRaw('(MONTH(i.tgl_mulai) = ? OR MONTH(i.tgl_selesai) = ?)', [(int) $bulan, (int) $bulan]);
         }
         if ($tahun !== 'all' && is_numeric($tahun)) {
-            $builder->whereRaw("(YEAR(i.tgl_mulai) = {$tahun} OR YEAR(i.tgl_selesai) = {$tahun})");
+            $builder->whereRaw('(YEAR(i.tgl_mulai) = ? OR YEAR(i.tgl_selesai) = ?)', [(int) $tahun, (int) $tahun]);
         }
         if ($filterStatus !== 'all') {
             $builder->where('i.status', strtolower($filterStatus));
@@ -1802,7 +1802,7 @@ class PersetujuanController extends BaseController
     /**
      * Admin Manual Leave Input
      */
-    public function saveManualPermit()
+    public function saveManualPermit(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -2043,7 +2043,7 @@ class PersetujuanController extends BaseController
                 $statusMasuk = 'IJIN';
             }
 
-            $start = strtotime($tglMulai);
+            $start = (strtotime($tglMulai) ?: time());
             $end = strtotime($tglSelesai);
             $attendanceModel = new AttendanceModel;
 
@@ -2060,7 +2060,7 @@ class PersetujuanController extends BaseController
 
             DB::beginTransaction();
             try {
-                for ($i = $start; $i <= $end; $i = strtotime('+1 day', $i)) {
+                for ($i = $start; $i <= $end; $i = (strtotime('+1 day', $i) ?: time())) {
                     $date = date('Y-m-d', $i);
 
                     if ($svcLiburManual->isLibur($date)) {
@@ -2170,7 +2170,7 @@ class PersetujuanController extends BaseController
     /**
      * Delete Permit
      */
-    public function deletePermit($id)
+    public function deletePermit(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -2198,9 +2198,9 @@ class PersetujuanController extends BaseController
         DB::beginTransaction();
         try {
             if ($wasApproved) {
-                $start = strtotime((string) $permit->tgl_mulai);
-                $end = strtotime((string) $permit->tgl_selesai);
-                for ($i = $start; $i <= $end; $i = strtotime('+1 day', $i)) {
+                $start = (strtotime((string) $permit->tgl_mulai) ?: time());
+                $end = (strtotime((string) $permit->tgl_selesai) ?: time());
+                for ($i = $start; $i <= $end; $i = (strtotime('+1 day', $i) ?: time())) {
                     $date = date('Y-m-d', $i);
                     $row = $db->table('absensi_harian')
                         ->where('user_id', $permit->user_id)
@@ -2293,7 +2293,7 @@ class PersetujuanController extends BaseController
                 $id,
                 'DELETE',
                 $permit->user_id,
-                auth()->id(),
+                $this->getUserId(),
                 $permit,
                 ['reverted_attendance' => $reverted, 'kept_attendance' => $kept],
                 'Izin Dihapus Admin'
@@ -2318,7 +2318,7 @@ class PersetujuanController extends BaseController
      * pulang tetap 'EARLY' sebagai fakta dan penalti ditahan selama
      * 'pending'. Halaman ini tempat admin memutuskan.
      */
-    public function izinPulangPending()
+    public function izinPulangPending(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -2349,7 +2349,7 @@ class PersetujuanController extends BaseController
      * Setujui klaim izin pulang awal: penalti pulang awal yang ditahan
      * selama 'pending' menjadi batal secara permanen.
      */
-    public function approveIzinPulang($id)
+    public function approveIzinPulang(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -2365,7 +2365,7 @@ class PersetujuanController extends BaseController
      * Tolak klaim izin pulang awal: penalti pulang awal yang ditahan selama
      * 'pending' langsung diterapkan (denda + poin negatif, cap bulanan).
      */
-    public function rejectIzinPulang(RejectIzinPulangRequest $request, $id)
+    public function rejectIzinPulang(RejectIzinPulangRequest $request, int $id): mixed
     {
         // Otorisasi admin + validasi alasan ditangani RejectIzinPulangRequest
         // sebelum method ini dipanggil (lihat app/Http/Requests/Admin).
@@ -2379,7 +2379,7 @@ class PersetujuanController extends BaseController
     /**
      * Helper to patch absensi_koreksi table if columns are missing
      */
-    private function patchAbsensiKoreksiTable()
+    private function patchAbsensiKoreksiTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);
@@ -2432,7 +2432,7 @@ class PersetujuanController extends BaseController
         }
     }
 
-    private function patchAbsensiIzinTable()
+    private function patchAbsensiIzinTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);
@@ -2527,7 +2527,7 @@ class PersetujuanController extends BaseController
      * kedua method tersebut; guard fieldExists di payload tetap dipasang
      * supaya tidak pernah fatal bila ALTER ditolak (hak DB terbatas).
      */
-    private function patchAbsensiHarianVerifColumns()
+    private function patchAbsensiHarianVerifColumns(): void
     {
         try {
             $db = DB::connection();

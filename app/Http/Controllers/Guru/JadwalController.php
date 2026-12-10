@@ -11,11 +11,11 @@ use Illuminate\Support\Facades\Log;
 
 class JadwalController extends BaseController
 {
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $elearningModel;
+    protected ElearningModel $elearningModel;
 
-    protected $jadwalPribadiModel;
+    protected GuruJadwalPribadiModel $jadwalPribadiModel;
 
     public function __construct()
     {
@@ -26,7 +26,7 @@ class JadwalController extends BaseController
         $this->jadwalPribadiModel->initialize();
     }
 
-    public function index()
+    public function index(): mixed
     {
         try {
             $user = $this->getUser();
@@ -157,7 +157,7 @@ class JadwalController extends BaseController
         }
     }
 
-    public function get_jadwal(?string $hari = null)
+    public function get_jadwal(?string $hari = null): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -201,11 +201,11 @@ class JadwalController extends BaseController
         if ($jadwal_mapel) {
             foreach ($jadwal_mapel as $idKls => $classList) {
                 foreach ($classList as $m) {
-                    $sampai = is_object($m) ? ($m->sampai ?? '') : ($m['sampai'] ?? '');
-                    $dari = is_object($m) ? ($m->dari ?? '') : ($m['dari'] ?? '');
-                    $idMapel = (int) (is_object($m) ? ($m->id_mapel ?? 0) : ($m['id_mapel'] ?? 0));
-                    $namaMapel = is_object($m) ? ($m->nama_mapel ?? '') : ($m['nama_mapel'] ?? '');
-                    $jamKe = is_object($m) ? ($m->jam_ke ?? '') : ($m['jam_ke'] ?? '');
+                    $sampai = $m->sampai ?? '';
+                    $dari = $m->dari ?? '';
+                    $idMapel = (int) ($m->id_mapel ?? 0);
+                    $namaMapel = $m->nama_mapel ?? '';
+                    $jamKe = $m->jam_ke ?? '';
 
                     if (! isset($myPairs[(int) $idKls.':'.$idMapel])) {
                         continue;
@@ -221,7 +221,7 @@ class JadwalController extends BaseController
                     }
 
                     $combinedList[] = [
-                        'id' => is_object($m) ? ($m->id_jadwal ?? 0) : ($m['id_jadwal'] ?? 0),
+                        'id' => $m->id_jadwal ?? 0,
                         'id_kelas' => (string) $idKls,
                         'id_mapel' => (int) $idMapel,
                         'nama_mapel' => $namaMapel,
@@ -298,7 +298,7 @@ class JadwalController extends BaseController
         ]);
     }
 
-    protected function getTpSmt(): object
+    protected function getTpSmt(): \stdClass
     {
         return (object) [
             'tp' => DB::table('master_tp')->where('active', 1)->first(),
@@ -311,7 +311,7 @@ class JadwalController extends BaseController
         return (bool) preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $time);
     }
 
-    public function save_pribadi()
+    public function save_pribadi(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -397,7 +397,7 @@ class JadwalController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Jadwal berhasil ditambahkan']);
     }
 
-    public function delete_pribadi()
+    public function delete_pribadi(): mixed
     {
         $user = $this->getUser();
         if (! $user) {

@@ -7,6 +7,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Tabel: kalender_akademik
+ *
+ * @property int $id
+ * @property string $tgl_mulai
+ * @property string|null $tgl_selesai
+ * @property string $judul
+ * @property string|null $deskripsi
+ * @property string $tipe
+ * @property string|null $warna
  */
 class KalenderModel extends Model
 {
@@ -33,10 +41,11 @@ class KalenderModel extends Model
         'updated_at' => 'datetime',
     ];
 
-    public function getEvents($bulan, $tahun)
+    /** @return array<int, \stdClass> */
+    public function getEvents(int|string $bulan, int|string $tahun): array
     {
         $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         return $this->getEventsByRange($tglAwal, $tglAkhir);
     }
@@ -44,8 +53,10 @@ class KalenderModel extends Model
     /**
      * Event yang menyentuh rentang tanggal (termasuk event multi-hari yang
      * dimulai sebelum $tglAwal dan berakhir setelahnya).
+     *
+     * @return array<int, \stdClass>
      */
-    public function getEventsByRange($tglAwal, $tglAkhir)
+    public function getEventsByRange(string $tglAwal, string $tglAkhir): array
     {
         return DB::table('kalender_akademik')
             ->where('tgl_mulai', '<=', $tglAkhir)
@@ -65,8 +76,10 @@ class KalenderModel extends Model
 
     /**
      * Hari libur absensi (tanggal merah/libur sekolah) dalam rentang tanggal.
+     *
+     * @return array<int, \stdClass>
      */
-    public function getHolidaysByRange($tglAwal, $tglAkhir)
+    public function getHolidaysByRange(string $tglAwal, string $tglAkhir): array
     {
         return DB::table('absensi_hari_libur')
             ->where('tanggal', '>=', $tglAwal)
@@ -75,7 +88,8 @@ class KalenderModel extends Model
             ->get()->all();
     }
 
-    public function getUpcoming($limit = 5)
+    /** @return array<int, \stdClass> */
+    public function getUpcoming(int $limit = 5): array
     {
         return DB::table('kalender_akademik')
             ->where('tgl_mulai', '>=', date('Y-m-d'))
@@ -84,10 +98,11 @@ class KalenderModel extends Model
             ->get()->all();
     }
 
-    public function getHolidays($bulan, $tahun)
+    /** @return array<int, \stdClass> */
+    public function getHolidays(int|string $bulan, int|string $tahun): array
     {
         $tglAwal = "{$tahun}-{$bulan}-01";
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         // From kalender_akademik
         $events = DB::table('kalender_akademik')
@@ -107,7 +122,7 @@ class KalenderModel extends Model
         return array_merge($events, $libur);
     }
 
-    public function getEvent($id)
+    public function getEvent(int $id): ?self
     {
         return static::find($id);
     }

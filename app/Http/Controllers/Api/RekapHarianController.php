@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\BaseController;
 use App\Models\DashboardModel;
 use App\Services\PresensiBdrService;
+use Illuminate\Database\Connection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -35,7 +37,7 @@ class RekapHarianController extends BaseController
         'PENDING' => 'P',
     ];
 
-    public function harian()
+    public function harian(): mixed
     {
         // ── 1. Auth API key ──────────────────────────────────────────
         $key = $this->extractKey();
@@ -115,7 +117,7 @@ class RekapHarianController extends BaseController
     // Helpers
     // ─────────────────────────────────────────────────────────────
 
-    private function json(bool $status, string $message, $data, int $code)
+    private function json(bool $status, string $message, mixed $data, int $code): JsonResponse
     {
         $body = ['status' => $status, 'message' => $message];
         if ($data !== null) {
@@ -197,7 +199,8 @@ class RekapHarianController extends BaseController
         return 'IJIN'; // ijin / izin / lainnya
     }
 
-    private function rekapGuru($db, string $tgl): array
+    /** @return array<string, mixed> */
+    private function rekapGuru(Connection $db, string $tgl): array
     {
         // Guru aktif
         $users = $db->table('users as u')
@@ -296,7 +299,8 @@ class RekapHarianController extends BaseController
         ];
     }
 
-    private function rekapSiswa($db, string $tgl, int $idTp, int $idSmt): array
+    /** @return array<string, mixed> */
+    private function rekapSiswa(Connection $db, string $tgl, int $idTp, int $idSmt): array
     {
         $kelasList = $db->table('master_kelas')
             ->select('id_kelas', 'nama_kelas')
@@ -431,10 +435,14 @@ class RekapHarianController extends BaseController
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $guru
+     * @param  array<string, mixed>  $siswa
+     */
     private function renderTeks(string $tgl, array $guru, array $siswa): string
     {
         $lines = [];
-        $lines[] = 'Rekap Kehadiran '.date('d M Y', strtotime($tgl));
+        $lines[] = 'Rekap Kehadiran '.date('d M Y', (strtotime($tgl) ?: time()));
         $lines[] = '';
         $lines[] = $guru['ringkasan_teks'] ?? '';
         foreach ($guru['tidak_hadir_list'] ?? [] as $x) {

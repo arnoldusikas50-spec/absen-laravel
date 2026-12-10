@@ -92,7 +92,7 @@ trait KepsekAccessHelpers
         return false;
     }
 
-    private function ensureKepsekAccess()
+    private function ensureKepsekAccess(): mixed
     {
         if (! $this->inGroup('guru')) {
             // Endpoint kepsek ada yang JSON (AJAX): jangan balas redirect HTML.

@@ -58,19 +58,19 @@ class HariSekolahService
     public function status(?string $tanggal = null): array
     {
         $tanggal = $this->normalizeDate($tanggal);
-        $namaHari = self::NAMA_HARI[date('D', strtotime($tanggal))];
+        $namaHari = self::NAMA_HARI[date('D', (strtotime($tanggal) ?: time()))];
 
         // 1. Libur mingguan (Minggu / hari yang disetel di pengaturan).
         //    Daftar nama hari datang dari AttendancePolicy, jadi 'SUN',
         //    'minggu', dan ' sun ' dikenali sama seperti jalur absensi.
         $mingguan = AttendancePolicy::hariLiburMingguan();
-        $singkat = date('D', strtotime($tanggal));
+        $singkat = date('D', (strtotime($tanggal) ?: time()));
         if (in_array($singkat, $mingguan, true)) {
             return $this->result(self::AKHIR_PEKAN, $namaHari, $tanggal, 'Hari '.$namaHari.' (libur mingguan)');
         }
 
         // 2. Jadwal per hari (bisa menandai hari sekolah libur tanpa tanggal merah).
-        $iso = (int) date('N', strtotime($tanggal)); // 1=Senin .. 7=Minggu
+        $iso = (int) date('N', (strtotime($tanggal) ?: time())); // 1=Senin .. 7=Minggu
         $jadwal = AttendancePolicy::jadwalKerja()[$iso] ?? null;
         if ($jadwal !== null && (int) ($jadwal->is_libur ?? 0) === 1) {
             return $this->result(self::LIBUR, $namaHari, $tanggal, 'Libur per jadwal hari kerja');
@@ -118,7 +118,7 @@ class HariSekolahService
     {
         $tanggal = $this->normalizeDate($tanggal);
 
-        return self::NAMA_HARI[date('D', strtotime($tanggal))];
+        return self::NAMA_HARI[date('D', (strtotime($tanggal) ?: time()))];
     }
 
     /**
@@ -127,7 +127,7 @@ class HariSekolahService
     public function tanggalPanjang(?string $tanggal = null): string
     {
         $tanggal = $this->normalizeDate($tanggal);
-        $ts = strtotime($tanggal);
+        $ts = (strtotime($tanggal) ?: time());
 
         return $this->namaHari($tanggal).', '.(int) date('j', $ts)
             .' '.(self::NAMA_BULAN[(int) date('n', $ts)])
@@ -143,7 +143,7 @@ class HariSekolahService
     public function peringatanKalender(?string $tanggal = null): ?string
     {
         $tanggal = $this->normalizeDate($tanggal);
-        $tahun = (int) date('Y', strtotime($tanggal));
+        $tahun = (int) date('Y', (strtotime($tanggal) ?: time()));
 
         try {
             if (! Schema::hasTable('absensi_hari_libur')) {
@@ -180,7 +180,7 @@ class HariSekolahService
         $dari = $this->normalizeDate($dari);
 
         for ($i = 1; $i <= $maksHari; $i++) {
-            $tanggal = date('Y-m-d', strtotime($dari.' +'.$i.' day'));
+            $tanggal = date('Y-m-d', (strtotime($dari.' +'.$i.' day') ?: time()));
             if ($this->status($tanggal)['status'] === self::AKTIF) {
                 return $tanggal;
             }

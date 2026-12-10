@@ -102,7 +102,7 @@ class RekapPdfService
 
         // Progressive alpha for export — peta tersaring kanonik (missing-only).
         $startExp = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endExp = date('Y-m-t', strtotime($startExp));
+        $endExp = date('Y-m-t', (strtotime($startExp) ?: time()));
         $alphaDetailExp = $this->filteredAlphaMonthMap($startExp, $endExp, $absenSetting);
         $alphaMap = [];
         foreach ($alphaDetailExp as $uid => $info) {
@@ -240,18 +240,18 @@ class RekapPdfService
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
                 $leaveRows = DB::table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get()->all();
                 foreach ($leaveRows as $l) {
-                    $cur = strtotime(max($startDate, (string) $l->tgl_mulai));
+                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDate, (string) $l->tgl_selesai));
                     while ($cur <= $end) {
                         $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -265,7 +265,7 @@ class RekapPdfService
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
                 $izinRows = DB::table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
@@ -276,7 +276,7 @@ class RekapPdfService
                     if (! in_array($jenis, ['dinas', 'ijin', 'izin', 'sakit', 'cuti'], true)) {
                         continue;
                     }
-                    $cur = strtotime(max($startDate, (string) $iz->tgl_mulai));
+                    $cur = (strtotime(max($startDate, (string) $iz->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDate, (string) $iz->tgl_selesai));
                     while ($cur <= $end) {
                         $d = date('Y-m-d', $cur);
@@ -284,7 +284,7 @@ class RekapPdfService
                             'jenis' => $jenis === 'izin' ? 'ijin' : $jenis,
                             'keterangan' => trim((string) ($iz->keterangan ?? '-')),
                         ];
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -338,7 +338,7 @@ class RekapPdfService
     {
         $startDate = substr($startDate, 0, 10);
         $endDate = substr($endDate, 0, 10);
-        $scanStart = date('Y-m-d', strtotime($startDate.' -62 days'));
+        $scanStart = date('Y-m-d', (strtotime($startDate.' -62 days') ?: time()));
 
         $svc = new AttendancePenaltyService;
         try {

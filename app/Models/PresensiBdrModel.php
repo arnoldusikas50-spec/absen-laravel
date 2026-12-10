@@ -41,7 +41,7 @@ class PresensiBdrModel extends Model
     /**
      * Baris jadwal yang aktif pada satu tanggal.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function getRowsUntukTanggal(string $tgl): array
     {
@@ -62,7 +62,7 @@ class PresensiBdrModel extends Model
     /**
      * Baris jadwal yang bersinggungan dengan sebuah rentang tanggal.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function getRowsDalamRentang(string $tglAwal, string $tglAkhir): array
     {
@@ -83,7 +83,7 @@ class PresensiBdrModel extends Model
     /**
      * Daftar jadwal untuk halaman admin, lengkap dengan nama lingkup terbaca.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function getDaftar(int $limit = 200, ?string $sejak = null): array
     {

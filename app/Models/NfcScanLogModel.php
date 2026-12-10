@@ -41,6 +41,8 @@ class NfcScanLogModel extends Model
 
     /**
      * Catat log scan NFC.
+     *
+     * @param  array<string, mixed>  $data
      */
     public static function catat(array $data): self
     {

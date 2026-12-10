@@ -39,7 +39,7 @@ class OsisModel extends Model
      * Ambil semua anggota OSIS dengan join ke master_siswa, osis_jabatan,
      * osis_periode, dan master_kelas (via kelas_siswa).
      *
-     * @return list<object>
+     * @return array<int, \stdClass>
      */
     public static function getAnggotaList(?int $idPeriode = null, ?int $idJabatan = null): array
     {
@@ -77,7 +77,7 @@ class OsisModel extends Model
         return $q->get()->all();
     }
 
-    public static function getAnggotaById(int $id): ?object
+    public static function getAnggotaById(int $id): ?\stdClass
     {
         return DB::table('osis_anggota as a')
             ->leftJoin('master_siswa as s', 's.id_siswa', '=', 'a.id_siswa')
@@ -88,6 +88,7 @@ class OsisModel extends Model
             ->first();
     }
 
+    /** @param array<string, mixed> $data */
     public static function saveAnggota(array $data): int
     {
         $now = now();
@@ -96,6 +97,7 @@ class OsisModel extends Model
         return DB::table('osis_anggota')->insertGetId($data);
     }
 
+    /** @param array<string, mixed> $data */
     public static function updateAnggota(int $id, array $data): bool
     {
         $data['updated_at'] = now();
@@ -155,6 +157,7 @@ class OsisModel extends Model
 
     // ── JABATAN ────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public static function getJabatanList(): array
     {
         return DB::table('osis_jabatan')
@@ -164,6 +167,7 @@ class OsisModel extends Model
             ->all();
     }
 
+    /** @param array<string, mixed> $data */
     public static function saveJabatan(array $data): int
     {
         $data['created_at'] = $data['updated_at'] = now();
@@ -171,6 +175,7 @@ class OsisModel extends Model
         return DB::table('osis_jabatan')->insertGetId($data);
     }
 
+    /** @param array<string, mixed> $data */
     public static function updateJabatan(int $id, array $data): bool
     {
         $data['updated_at'] = now();
@@ -191,6 +196,7 @@ class OsisModel extends Model
 
     // ── PERIODE ────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public static function getPeriodeList(): array
     {
         return DB::table('osis_periode')
@@ -199,11 +205,12 @@ class OsisModel extends Model
             ->all();
     }
 
-    public static function getPeriodeAktif(): ?object
+    public static function getPeriodeAktif(): ?\stdClass
     {
         return DB::table('osis_periode')->where('status', 'aktif')->first();
     }
 
+    /** @param array<string, mixed> $data */
     public static function savePeriode(array $data): int
     {
         $data['created_at'] = $data['updated_at'] = now();
@@ -211,6 +218,7 @@ class OsisModel extends Model
         return DB::table('osis_periode')->insertGetId($data);
     }
 
+    /** @param array<string, mixed> $data */
     public static function updatePeriode(int $id, array $data): bool
     {
         $data['updated_at'] = now();

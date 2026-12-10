@@ -6,6 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Tabel: absensi_harian
+ *
+ * @property int $id
+ * @property int $user_id
+ * @property int|null $id_guru
+ * @property string|null $status_masuk
+ * @property string|null $status_pulang
+ * @property int|null $izin_id
  */
 class AttendanceModel extends Model
 {

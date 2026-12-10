@@ -37,7 +37,7 @@ jobs:
           php artisan key:generate --env=testing --no-interaction
           php artisan config:clear
 
-      - name: Run static analysis (PHPStan level 5)
+      - name: Run static analysis (PHPStan level 7)
         run: vendor/bin/phpstan analyse --no-progress --error-format=raw
 
       - name: Run tests

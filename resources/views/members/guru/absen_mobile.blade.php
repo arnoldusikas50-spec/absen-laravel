@@ -2686,10 +2686,8 @@
 @endsection
 
 @section('scripts')
-<script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
 <script src="{{ asset('assets/js/face-api.min.js') }}"></script>
-<script defer src="{{ asset('assets/plugins/canvas-confetti/confetti.browser.min.js') }}"></script>
-<script src="{{ url('assets/js/absensi-mobile.js?v=' . (@filemtime(public_path() . '/' . 'assets/js/absensi-mobile.js') ?: time())) }}"></script>
+@vite('resources/js/pages/absen-mobile.js')
 <script>
     // Digital Teacher QR Modal handlers
     let teacherQrGenerated = false;

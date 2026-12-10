@@ -35,7 +35,8 @@ class RewardRedemptionModel extends Model
         'updated_at' => 'datetime',
     ];
 
-    public function getRiwayat($userId, $limit = 20)
+    /** @return array<int, \stdClass> */
+    public function getRiwayat(int $userId, int $limit = 20): array
     {
         return DB::table('reward_redemptions as rr')
             ->select('rr.*', 'r.nama as reward_nama', 'r.poin_dibutuhkan', 'r.nominal')
@@ -46,7 +47,8 @@ class RewardRedemptionModel extends Model
             ->get()->all();
     }
 
-    public function getPending()
+    /** @return array<int, \stdClass> */
+    public function getPending(): array
     {
         return DB::table('reward_redemptions as rr')
             ->select('rr.*', 'r.nama as reward_nama', 'r.nominal', 'r.poin_dibutuhkan as reward_poin', 'u.first_name', 'u.last_name')

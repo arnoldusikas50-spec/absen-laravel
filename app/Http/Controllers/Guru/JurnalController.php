@@ -25,11 +25,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class JurnalController extends BaseController
 {
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $elearningModel;
+    protected ElearningModel $elearningModel;
 
-    protected $jurnalModel;
+    protected JurnalGuruModel $jurnalModel;
 
     public function __construct()
     {
@@ -46,7 +46,11 @@ class JurnalController extends BaseController
      |  Data dasar & opsi
      |================================================================= */
 
-    /** Data guru yang sedang login beserta periode aktif, atau null bila sesi berakhir. */
+    /**
+     * Data guru yang sedang login beserta periode aktif, atau null bila sesi berakhir.
+     *
+     * @return array<string, mixed>|null
+     */
     private function getTeacherData(): ?array
     {
         $user = $this->getUser();
@@ -79,8 +83,10 @@ class JurnalController extends BaseController
      *
      * $jurnal (opsional): saat mengedit jurnal periode lama, kelasnya tetap
      * disertakan sebagai arsip agar form tidak mengirim ID kosong saat disimpan.
+     *
+     * @return array<array-key, mixed>
      */
-    private function kelasOptions(int $idTp, int $idSmt, ?object $jurnal = null): array
+    private function kelasOptions(int $idTp, int $idSmt, JurnalGuruModel|\stdClass|null $jurnal = null): array
     {
         $db = DB::connection();
         $builder = $db->table('master_kelas')->select('id_kelas', 'nama_kelas');
@@ -118,7 +124,11 @@ class JurnalController extends BaseController
         return $kelases;
     }
 
-    /** Dimensi Profil Pelajar Pancasila yang boleh dipilih. */
+    /**
+     * Dimensi Profil Pelajar Pancasila yang boleh dipilih.
+     *
+     * @return list<string>
+     */
     private static function profilPancasilaOptions(): array
     {
         return [
@@ -131,7 +141,11 @@ class JurnalController extends BaseController
         ];
     }
 
-    /** Model/metode pembelajaran yang boleh dipilih. */
+    /**
+     * Model/metode pembelajaran yang boleh dipilih.
+     *
+     * @return list<string>
+     */
     private static function modelBelajarOptions(): array
     {
         return [
@@ -150,6 +164,8 @@ class JurnalController extends BaseController
     /**
      * Parse filter ?bulan&tahun&id_kelas&id_mapel&q yang dipakai halaman
      * riwayat dan cetak rekap bulanan.
+     *
+     * @return array<string, mixed>
      */
     private function filterPeriode(): array
     {
@@ -165,7 +181,7 @@ class JurnalController extends BaseController
         }
 
         $mulai = $tahun.'-'.$bulan.'-01';
-        $selesai = date('Y-m-t', strtotime($mulai));
+        $selesai = date('Y-m-t', (strtotime($mulai) ?: time()));
 
         return [
             'bulan' => $bulan,
@@ -186,6 +202,8 @@ class JurnalController extends BaseController
      * yang sudah divalidasi, sesi berstatus PENDING/REJECTED dihitung belum
      * selesai agar angka di halaman ini tidak bertentangan dengan penolakan
      * absen pulang.
+     *
+     * @return list<array{slot: object, sudah: bool, menunggu: bool, ditolak: bool, id_jurnal: int, materi: string, absen_jumlah: int}>
      */
     private function statusJadwalHariIni(int $idGuru, int $idTp, int $idSmt): array
     {
@@ -206,23 +224,23 @@ class JurnalController extends BaseController
         }
 
         $idTerpakai = array_values(array_filter(array_map(
-            static fn (array $row): int => (int) ($row['id_jurnal'] ?? 0),
+            static fn (array $row): int => (int) $row['id_jurnal'],
             $status
         )));
         $jurnalRows = $this->jurnalModel->getByIds($idTerpakai);
 
         $out = [];
         foreach ($status as $row) {
-            $jurnalRow = $jurnalRows[(int) ($row['id_jurnal'] ?? 0)] ?? null;
+            $jurnalRow = $jurnalRows[(int) $row['id_jurnal']] ?? null;
             $absen = $jurnalRow
                 ? PiketModel::parseSiswaAbsent($jurnalRow->siswa_absent ?? null)
                 : ['ids' => [], 'nama' => [], 'nihil' => true];
             $out[] = [
                 'slot' => $row['slot'],
-                'sudah' => (bool) ($row['sudah_dijurnal'] ?? false),
+                'sudah' => (bool) $row['sudah_dijurnal'],
                 'menunggu' => (bool) ($row['menunggu_validasi'] ?? false),
                 'ditolak' => strtoupper((string) ($row['validasi_status'] ?? '')) === JurnalGuruModel::VALIDASI_REJECTED,
-                'id_jurnal' => (int) ($row['id_jurnal'] ?? 0),
+                'id_jurnal' => (int) $row['id_jurnal'],
                 'materi' => $jurnalRow ? trim((string) ($jurnalRow->materi_pokok ?? '')) : '',
                 'absen_jumlah' => $absen['nihil']
                     ? 0
@@ -240,7 +258,7 @@ class JurnalController extends BaseController
     /**
      * Halaman Utama Jurnal Mengajar Guru
      */
-    public function index()
+    public function index(): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -310,7 +328,11 @@ class JurnalController extends BaseController
      |  Form tulis / edit / salin
      |================================================================= */
 
-    /** Data prefill saat menyalin jurnal lain sebagai rancangan baru. */
+    /**
+     * Data prefill saat menyalin jurnal lain sebagai rancangan baru.
+     *
+     * @return array<string, mixed>
+     */
     private function prefillDariSalin(object $sumber): array
     {
         $prefill = [];
@@ -333,7 +355,7 @@ class JurnalController extends BaseController
     /**
      * Form Buat / Edit Jurnal Mengajar
      */
-    public function form($id = null)
+    public function form(?int $id = null): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -481,7 +503,7 @@ class JurnalController extends BaseController
      * pada periode aktif — bukan sekadar kelas diampu, karena dropdown itu
      * sendiri memuat semua kelas periode ini.
      */
-    public function siswa($idKelas)
+    public function siswa(int $idKelas): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -612,14 +634,18 @@ class JurnalController extends BaseController
             static fn ($id): bool => isset($diKelas[$id])
         ));
 
-        return ! empty($ids) ? json_encode(array_values(array_unique($ids))) : '';
+        return ! empty($ids) ? (string) json_encode(array_values(array_unique($ids))) : '';
     }
 
     /* ==================================================================
      |  Simpan
      |================================================================= */
 
-    /** Kumpulkan & bersihkan seluruh input POST sesuai struktur payload jurnal. */
+    /**
+     * Kumpulkan & bersihkan seluruh input POST sesuai struktur payload jurnal.
+     *
+     * @return array<string, mixed>
+     */
     private function inputJurnal(): array
     {
         $post = fn (string $name): string => trim((string) ($this->request->input($name) ?? ''));
@@ -649,6 +675,8 @@ class JurnalController extends BaseController
      * Validasi dasar input (tanggal, wajib, panjang field).
      * Mengembalikan pesan kesalahan, atau null bila lolos. jam_ke kosong
      * diisi '-' (nilai legacy kolom).
+     *
+     * @param  array<string, mixed>  $in
      */
     private function validasiInputJurnal(array &$in): ?string
     {
@@ -688,6 +716,9 @@ class JurnalController extends BaseController
     /**
      * Saring pilihan Profil Pancasila ke daftar opsi sah + nilai lama,
      * agar dimensi yang sudah tersimpan tidak hilang saat edit.
+     *
+     * @param  array<array-key, string>  $profil
+     * @return list<string>
      */
     private function saringProfilPancasila(array $profil, ?object $existing): array
     {
@@ -706,7 +737,7 @@ class JurnalController extends BaseController
      * Kelas dan mapel harus ada pada periode jurnal. Relasi lama yang sudah
      * terhapus tetap dipertahankan saat edit selama nilai kelas/mapel tidak diubah.
      */
-    private function validasiRelasi(int $idKelas, int $idMapel, ?object $existing, int $ownerTp, int $ownerSmt): ?string
+    private function validasiRelasi(int $idKelas, int $idMapel, ?JurnalGuruModel $existing, int $ownerTp, int $ownerSmt): ?string
     {
         $db = DB::connection();
 
@@ -746,6 +777,8 @@ class JurnalController extends BaseController
      * periode, dan hari tanggal jurnal. Jurnal baru tanpa slot diikat otomatis
      * bila hanya ada satu slot yang cocok, sehingga gerbang pulang tidak
      * perlu menebak pasangan kelas:mapel saat ada beberapa sesi sehari.
+     *
+     * @param  array<string, mixed>  $in
      */
     private function ikatSlotJadwal(array $in, int $ownerGuruId, int $ownerTp, int $ownerSmt): int
     {
@@ -811,7 +844,7 @@ class JurnalController extends BaseController
     /**
      * Simpan Jurnal (Insert / Update)
      */
-    public function save()
+    public function save(): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -840,7 +873,7 @@ class JurnalController extends BaseController
         // ── 2. Kepemilikan saat edit: jurnal milik guru (atau admin).
         $existing = null;
         if ($in['id_jurnal'] > 0) {
-            $existing = $this->jurnalModel->find($in['id_jurnal']);
+            $existing = $this->jurnalModel->find((int) $in['id_jurnal']);
             if (! $existing || ((int) $existing->id_guru !== $idGuru && auth()->user()?->role != '1')) {
                 return $this->failSave('Akses ditolak untuk mengedit jurnal ini.');
             }
@@ -979,7 +1012,7 @@ class JurnalController extends BaseController
      *
      * Kegagalan kirim tidak boleh menggagalkan penyimpanan jurnal.
      *
-     * @param  array{tanggal:string,jam_ke:string,id_kelas:int,id_mapel:int}  $in
+     * @param  array<string, mixed>  $in
      */
     private function kabariPiketValidasi(int $ownerGuruId, array $in, bool $validasiUlang): void
     {
@@ -1038,6 +1071,7 @@ class JurnalController extends BaseController
      * (tautan gerbang absen pulang), atau riwayat pada bulan jurnal agar
      * entri langsung terlihat.
      *
+     * @param  array<string, mixed>  $in
      * @return array{url:string, lanjut:bool, absen:bool}
      */
     private function redirectSetelahSimpan(string $after, int $idJurnal, array $in): array
@@ -1064,7 +1098,7 @@ class JurnalController extends BaseController
     }
 
     /** Respons gagal simpan: JSON untuk AJAX, kembali ke form dengan input terisi. */
-    private function failSave(string $message)
+    private function failSave(string $message): mixed
     {
         if ($this->request->ajax()) {
             return $this->response->json(['status' => false, 'message' => $message]);
@@ -1086,7 +1120,7 @@ class JurnalController extends BaseController
     /**
      * Tampilkan Detail Jurnal (JSON untuk modal, view penuh saat buka langsung)
      */
-    public function detail($id)
+    public function detail(int $id): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -1151,7 +1185,7 @@ class JurnalController extends BaseController
      * diperbaiki ya disunting — simpanan otomatis mengembalikan jurnal ke
      * antrean validasi, dan setelah itu jurnal bisa dihapus.
      */
-    public function delete($id)
+    public function delete(int $id): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -1210,7 +1244,7 @@ class JurnalController extends BaseController
      * Hanya memuat jurnal milik guru ini pada kelas/mapel yang diampu.
      * GET /guru/jurnal/rekap-kelas
      */
-    public function rekapKelasGuru()
+    public function rekapKelasGuru(): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -1261,7 +1295,7 @@ class JurnalController extends BaseController
      * Versi cetak/simpan-PDF rekap jurnal per kelas milik guru yang login.
      * GET /guru/jurnal/rekap-kelas/cetak
      */
-    public function rekapKelasGuruCetak()
+    public function rekapKelasGuruCetak(): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {
@@ -1301,9 +1335,10 @@ class JurnalController extends BaseController
      * rekapKelasData() admin, tetapi id_guru dan kelas selalu dibatasi pada
      * penugasan guru tersebut sehingga tidak bisa membaca kelas guru lain.
      *
+     * @param  array<string, mixed>  $tData
      * @return array<string,mixed>
      */
-    private function rekapKelasDataGuru(array $tData, object $guru): array
+    private function rekapKelasDataGuru(array $tData, \stdClass $guru): array
     {
         $idGuru = (int) $guru->id_guru;
         $idTp = (int) ($tData['tp']->id_tp ?? 1);
@@ -1432,7 +1467,7 @@ class JurnalController extends BaseController
     /**
      * Nama siswa untuk kolom "tidak hadir" dari JSON id siswa pada jurnal.
      *
-     * @param  array<int, object>  $jurnals
+     * @param  array<int, \stdClass>  $jurnals
      * @return array<int, string>
      */
     private function namaSiswaAbsen(array $jurnals): array
@@ -1475,7 +1510,7 @@ class JurnalController extends BaseController
     /**
      * Cetak Jurnal Tunggal / Rekap Bulanan
      */
-    public function cetak($id = null)
+    public function cetak(?int $id = null): mixed
     {
         $tData = $this->getTeacherData();
         if (! $tData || ! $tData['user']) {

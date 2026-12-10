@@ -33,7 +33,7 @@ class AuthController extends BaseController
      * Halaman login utama — semua role (Admin, Guru, Siswa)
      * Route: GET /auth
      */
-    public function index()
+    public function index(): mixed
     {
         // siswa -> siswa/presensi, guru -> presensi, lainnya -> dashboard).
         if (auth()->check()) {
@@ -57,7 +57,7 @@ class AuthController extends BaseController
      * Halaman login siswa — redirect ke halaman login utama
      * Route: GET /auth/siswa
      */
-    public function siswa()
+    public function siswa(): mixed
     {
         return redirect()->to('auth');
     }
@@ -65,7 +65,7 @@ class AuthController extends BaseController
     /**
      * Handle login POST request
      */
-    public function login()
+    public function login(): mixed
     {
 
         try {
@@ -235,7 +235,7 @@ class AuthController extends BaseController
     /**
      * Handle logout - redirect ke /auth
      */
-    public function logout()
+    public function logout(): mixed
     {
         $this->saveAuditLog(2, 'Logout');
         // auth()->logout() me-rotasi remember_token (mencabut recaller di
@@ -250,7 +250,7 @@ class AuthController extends BaseController
     /**
      * Cari user aktif beserta nama grup untuk proses login.
      */
-    private function findUserForLogin(string $username): ?object
+    private function findUserForLogin(string $username): ?\stdClass
     {
         try {
             return DB::table('users as a')
@@ -266,7 +266,7 @@ class AuthController extends BaseController
         }
     }
 
-    private function findSiswaAktif(string $username): ?object
+    private function findSiswaAktif(string $username): ?\stdClass
     {
         try {
             return DB::table('master_siswa as a')

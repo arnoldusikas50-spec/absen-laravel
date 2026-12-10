@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 
 class LemburController extends BaseController
 {
-    protected $lemburModel;
+    protected LemburModel $lemburModel;
 
     protected $db;
 
@@ -22,7 +22,7 @@ class LemburController extends BaseController
         $this->db = DB::connection();
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -74,7 +74,7 @@ class LemburController extends BaseController
         ]);
     }
 
-    public function create()
+    public function create(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -108,7 +108,7 @@ class LemburController extends BaseController
         }
     }
 
-    public function save()
+    public function save(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -281,7 +281,7 @@ class LemburController extends BaseController
         return $this->respond(true, 'Pengajuan lembur berhasil dikirim');
     }
 
-    public function delete($id = null)
+    public function delete(?int $id = null): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

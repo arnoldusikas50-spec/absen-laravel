@@ -26,17 +26,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
-
-    <!-- Tailwind CSS (build lokal — npm run build) -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <!-- SweetAlert2 -->
-    <link rel="stylesheet" href="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.css') }}">
-
-    <!-- App Custom CSS + Tailwind overrides -->
-    <link rel="stylesheet" type="text/css" href="{{ asset('assets/app/css/tailwind-admin.css') }}">
+    <!-- Tailwind CSS + ikon Lucide + SweetAlert2 (build lokal — npm run build) -->
+    @vite(['resources/css/app.css', 'resources/css/tailwind-admin.css', 'resources/js/app.js'])
 
     <script>
         let appUrl = '{{ rtrim(url('/') . '/', '/') }}/';
@@ -128,8 +119,6 @@
     <!-- ===== JS ===== -->
     <!-- SweetAlert2 -->
     <script src="{{ asset('assets/plugins/sweetalert2/sweetalert2.min.js') }}"></script>
-    <!-- Chart.js -->
-    <script src="{{ asset('assets/plugins/chart.js/Chart.min.js') }}"></script>
 
     @yield('scripts')
 </body>

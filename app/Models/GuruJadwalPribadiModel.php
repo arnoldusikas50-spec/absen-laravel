@@ -28,7 +28,7 @@ class GuruJadwalPribadiModel extends Model
 
     public $timestamps = false;
 
-    public function initialize()
+    public function initialize(): void
     {
         if (Schema::hasTable($this->getTable())) {
             return;
@@ -52,6 +52,7 @@ class GuruJadwalPribadiModel extends Model
         });
     }
 
+    /** @return array<int, \stdClass> */
     public function getByGuru(int $idGuru, int $idTp, int $idSmt): array
     {
         return DB::table($this->getTable().' as j')
@@ -68,6 +69,7 @@ class GuruJadwalPribadiModel extends Model
             ->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function getByGuruAndHari(int $idGuru, int $idTp, int $idSmt, int $hari): array
     {
         return DB::table($this->getTable().' as j')
@@ -84,6 +86,7 @@ class GuruJadwalPribadiModel extends Model
             ->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function findConflictsForGuru(int $idGuru, int $idTp, int $idSmt, int $hari, string $mulai, string $selesai, ?int $excludeId = null): array
     {
         $builder = DB::table($this->getTable())
@@ -101,6 +104,7 @@ class GuruJadwalPribadiModel extends Model
         return $builder->get()->all();
     }
 
+    /** @return array<int, \stdClass> */
     public function findConflictsForKelas(int $idKelas, int $idTp, int $idSmt, int $hari, string $mulai, string $selesai, ?int $excludeId = null): array
     {
         $builder = DB::table($this->getTable())

@@ -34,7 +34,7 @@ class KartuGuruController extends BaseController
     /**
      * Halaman Utama / Preview Kartu Absen Guru / GTK
      */
-    public function index()
+    public function index(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -158,7 +158,7 @@ class KartuGuruController extends BaseController
     /**
      * Halaman Cetak Siap Print (A4 Grid / Single)
      */
-    public function cetak()
+    public function cetak(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -262,7 +262,7 @@ class KartuGuruController extends BaseController
      *
      * @return array<int, string>
      */
-    private static function levelByGuruMap(?object $tp, ?object $smt): array
+    private static function levelByGuruMap(?\stdClass $tp, ?\stdClass $smt): array
     {
         if (! $tp || ! $smt || ! Schema::hasTable('jabatan_guru') || ! Schema::hasTable('level_guru')) {
             return [];

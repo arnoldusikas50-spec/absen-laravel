@@ -34,7 +34,7 @@ class JabatanGuruModel extends Model
     }
 
     /** Baris jabatan milik guru pada satu periode, apa pun format kuncinya. */
-    public function findForGuru(int $idGuru, int $idTp, int $idSmt): ?object
+    public function findForGuru(int $idGuru, int $idTp, int $idSmt): ?\stdClass
     {
         return DB::table($this->getTable())
             ->where('id_guru', $idGuru)
@@ -48,6 +48,8 @@ class JabatanGuruModel extends Model
      * Simpan jabatan guru pada satu periode tanpa membuat baris ganda.
      * Baris lama dicari lewat guru + periode sehingga data dengan kunci
      * format lama tetap ikut diperbarui.
+     *
+     * @param  array<string, mixed>  $data
      */
     public function upsert(int $idGuru, int $idTp, int $idSmt, array $data): bool
     {

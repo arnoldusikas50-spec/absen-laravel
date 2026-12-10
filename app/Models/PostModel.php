@@ -19,7 +19,8 @@ class PostModel extends Model
 
     public $timestamps = false;
 
-    public function getPostForUser($kepada, $kelas = null, $limit = null, $offset = null)
+    /** @return array<int, \stdClass> */
+    public function getPostForUser(string|int|null $kepada, string|int|null $kelas = null, ?int $limit = null, ?int $offset = null): array
     {
         $builder = DB::table('post as a');
         $builder->selectRaw('a.*, b.nama_guru, b.foto, (SELECT COUNT(post_comments.id_comment) FROM post_comments WHERE a.id_post = post_comments.id_post) AS jml');
@@ -29,7 +30,7 @@ class PostModel extends Model
         // Otherwise, filter by kepada and kelas
         if ($kepada !== '0' && $kepada !== 0 && $kepada !== null) {
             // Remove quotes from kepada if present (e.g., "'siswa'" -> "siswa")
-            $kepadaClean = trim($kepada, "'\"");
+            $kepadaClean = trim((string) $kepada, "'\"");
 
             // Build proper LIKE conditions for JSON array search.
             // padanannya, jadi karakter LIKE (backslash, %, _) di-escape
@@ -56,7 +57,8 @@ class PostModel extends Model
         return $builder->get()->all();
     }
 
-    public function getIdComments($id_post)
+    /** @return array<int, \stdClass> */
+    public function getIdComments(int $id_post): array
     {
         $builder = DB::table('post_comments');
         $builder->select('id_comment');
@@ -65,7 +67,11 @@ class PostModel extends Model
         return $builder->get()->all();
     }
 
-    public function getIdReplies($id_comment)
+    /**
+     * @param  int|array<int, int>  $id_comment
+     * @return array<int, \stdClass>
+     */
+    public function getIdReplies(int|array $id_comment): array
     {
         $builder = DB::table('post_reply');
         $builder->select('id_reply');

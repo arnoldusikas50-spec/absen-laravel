@@ -98,7 +98,7 @@ class QrToken
      *
      * @param  mixed  $db  Koneksi database pemanggil (diabaikan; dipakai DB facade).
      */
-    public static function findEvent($db, string $token, string $date): ?object
+    public static function findEvent($db, string $token, string $date): ?\stdClass
     {
         if ($token === '' || ! Schema::hasTable('absensi_qr')) {
             return null;

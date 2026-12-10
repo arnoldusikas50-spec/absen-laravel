@@ -23,7 +23,7 @@ class DashboardModel extends Model
      * Get application settings
      * Adds compatibility aliases for property names used in different views
      */
-    public function getSetting(): ?object
+    public function getSetting(): ?\stdClass
     {
         try {
             if (! Schema::hasTable('setting')) {
@@ -57,7 +57,7 @@ class DashboardModel extends Model
      * Guru/AttendanceController), jadi alias ini diperlukan agar
      * pemanggilan tersebut tidak gagal (BadMethodCallException).
      */
-    public function getSettingRow(): ?object
+    public function getSettingRow(): ?\stdClass
     {
         return $this->getSetting();
     }
@@ -65,7 +65,7 @@ class DashboardModel extends Model
     /**
      * Get active tahun pelajaran
      */
-    public function getTahunActive(): ?object
+    public function getTahunActive(): ?\stdClass
     {
         return DB::table('master_tp')
             ->where('active', 1)
@@ -75,7 +75,7 @@ class DashboardModel extends Model
     /**
      * Get active semester
      */
-    public function getSemesterActive(): ?object
+    public function getSemesterActive(): ?\stdClass
     {
         return DB::table('master_smt')
             ->where('active', 1)
@@ -84,6 +84,8 @@ class DashboardModel extends Model
 
     /**
      * Get all tahun pelajaran
+     *
+     * @return array<int, \stdClass>
      */
     public function getTahun(): array
     {
@@ -95,6 +97,8 @@ class DashboardModel extends Model
 
     /**
      * Get all semesters
+     *
+     * @return array<int, \stdClass>
      */
     public function getSemester(): array
     {
@@ -106,6 +110,7 @@ class DashboardModel extends Model
     /**
      * Count total records in a table
      */
+    /** @param literal-string|null $where */
     public function total(string $table, ?string $where = null): int
     {
         if (empty($table)) {
@@ -162,7 +167,7 @@ class DashboardModel extends Model
     /**
      * Get data siswa by username
      */
-    public function getDataSiswa(string $username, int $tp, int $smt): ?object
+    public function getDataSiswa(string $username, int $tp, int $smt): ?\stdClass
     {
         return DB::table('master_siswa as a')
             ->select('a.*', 'b.id_kelas', 'c.nama_kelas', 'c.kode_kelas', 'c.level_id')
@@ -177,7 +182,7 @@ class DashboardModel extends Model
     /**
      * Get data guru by user ID
      */
-    public function getDataGuruByUserId(int $userId): ?object
+    public function getDataGuruByUserId(int $userId): ?\stdClass
     {
         return DB::table('master_guru as a')
             ->select('a.*')
@@ -188,7 +193,7 @@ class DashboardModel extends Model
     /**
      * Get data guru by username including wali_kelas info
      */
-    public function getDataGuruByUsername(string $username, int $tp, int $smt): ?object
+    public function getDataGuruByUsername(string $username, int $tp, int $smt): ?\stdClass
     {
         return DB::table('master_guru as a')
             ->select('a.*', 'a.nama_guru as nama_lengkap', 'b.id_jabatan', 'b.id_kelas as wali_kelas', 'f.level_id', 'g.level as jabatan')
@@ -210,7 +215,7 @@ class DashboardModel extends Model
     /**
      * Get data guru by ID including wali_kelas info
      */
-    public function getDataGuruById(int $id_guru, int $tp, int $smt): ?object
+    public function getDataGuruById(int $id_guru, int $tp, int $smt): ?\stdClass
     {
         return DB::table('master_guru as a')
             ->select('a.*', 'a.nama_guru as nama_lengkap', 'b.id_jabatan', 'b.id_kelas as wali_kelas', 'f.level_id', 'g.level as jabatan')
@@ -231,6 +236,8 @@ class DashboardModel extends Model
 
     /**
      * Get running text/announcements
+     *
+     * @return array<int, \stdClass>
      */
     public function getRunningText(): array
     {
@@ -248,8 +255,10 @@ class DashboardModel extends Model
 
     /**
      * Update any table (Multi or Single)
+     *
+     * @param  array<string, mixed>|list<array<string, mixed>>  $data
      */
-    public function updateData(string $table, $data, string $pk, $id = null, bool $batch = false): bool
+    public function updateData(string $table, array $data, string $pk, int|string|null $id = null, bool $batch = false): bool
     {
         if ($batch) {
             // di-update satu per satu berdasarkan kunci primernya.
@@ -261,15 +270,21 @@ class DashboardModel extends Model
         }
 
         // jumlah baris — query yang berjalan tanpa exception dianggap
-        DB::table($table)->where($pk, $id)->update($data);
+        $values = [];
+        foreach ($data as $k => $v) {
+            $values[(string) $k] = $v;
+        }
+        DB::table($table)->where($pk, $id)->update($values);
 
         return true;
     }
 
     /**
      * Delete from any table
+     *
+     * @param  int|string|list<int|string>  $ids
      */
-    public function hapus(string $table, $ids, string $pk): bool
+    public function hapus(string $table, int|string|array $ids, string $pk): bool
     {
         // jumlah baris — query yang berjalan tanpa exception dianggap
         if (is_array($ids)) {
@@ -283,6 +298,8 @@ class DashboardModel extends Model
 
     /**
      * Get Data Tahun for Datatable
+     *
+     * @return array<int, \stdClass>
      */
     public function getDataTahun(): array
     {
@@ -292,14 +309,14 @@ class DashboardModel extends Model
             ->all();
     }
 
-    public function getTahunByTahun($tahun)
+    public function getTahunByTahun(int|string $tahun): ?\stdClass
     {
         return DB::table('master_tp')
             ->where('tahun', $tahun)
             ->first();
     }
 
-    public function getTpBefore($tahun)
+    public function getTpBefore(?string $tahun): ?\stdClass
     {
         $thns = explode('/', $tahun ?? '');
         if (count($thns) < 2) {
@@ -313,7 +330,7 @@ class DashboardModel extends Model
     /**
      * Get setting rapor
      */
-    public function getSettingRapor()
+    public function getSettingRapor(): ?\stdClass
     {
         if (! Schema::hasTable('setting_rapor')) {
             return null;

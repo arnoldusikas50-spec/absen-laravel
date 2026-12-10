@@ -36,7 +36,7 @@ trait PatchAbsensiGuruTables
         return false;
     }
 
-    private function patchAbsensiHarianTable()
+    private function patchAbsensiHarianTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);
@@ -175,7 +175,7 @@ trait PatchAbsensiGuruTables
     /**
      * Patch absensi_koreksi table schema
      */
-    private function patchAbsensiKoreksiTable()
+    private function patchAbsensiKoreksiTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

@@ -65,17 +65,17 @@ final class AttendancePolicy
 
     private const NAMA_HARI = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    private static ?object $setting = null;
+    private static ?\stdClass $setting = null;
 
     private static bool $settingLoaded = false;
 
-    /** @var array<int, object>|null map hari ISO => baris absensi_jadwal_kerja */
+    /** @var array<int, \stdClass>|null map hari ISO => baris absensi_jadwal_kerja */
     private static ?array $jadwalKerja = null;
 
     /** @var array<string, string>|null map tanggal Y-m-d => keterangan libur */
     private static ?array $liburNasional = null;
 
-    /** @var array<string, array<string, mixed>> cache jadwal per tanggal/user */
+    /** @var array<string, array{jam_masuk: string, jam_pulang: string, grace_menit: int, sumber: string}> cache jadwal per tanggal/user */
     private static array $jadwalCache = [];
 
     private static ?ShiftModel $shiftModel = null;
@@ -92,7 +92,7 @@ final class AttendancePolicy
     }
 
     /** Baris utama absensi_setting (id terkecil) — null bila tabel/baris belum ada. */
-    public static function setting(): ?object
+    public static function setting(): ?\stdClass
     {
         if (self::$settingLoaded) {
             return self::$setting;
@@ -135,7 +135,7 @@ final class AttendancePolicy
         return array_values(array_filter($out, static fn ($d) => $d !== ''));
     }
 
-    /** @return array<int, object> map hari ISO (1=Senin) => baris jadwal */
+    /** @return array<int, \stdClass> map hari ISO (1=Senin) => baris jadwal */
     public static function jadwalKerja(): array
     {
         if (self::$jadwalKerja !== null) {
@@ -196,7 +196,7 @@ final class AttendancePolicy
     public static function isLiburMingguan(string $tanggal): bool
     {
         $iso = self::isoHari($tanggal);
-        $kode = self::NAMA_HARI[(int) date('w', strtotime(self::normalisasiTanggal($tanggal)))];
+        $kode = self::NAMA_HARI[(int) date('w', (strtotime(self::normalisasiTanggal($tanggal)) ?: time()))];
 
         if (in_array($kode, self::hariLiburMingguan(), true)) {
             return true;
@@ -256,7 +256,7 @@ final class AttendancePolicy
             'Sun' => 'Minggu', 'Mon' => 'Senin', 'Tue' => 'Selasa', 'Wed' => 'Rabu',
             'Thu' => 'Kamis', 'Fri' => 'Jumat', 'Sat' => 'Sabtu',
         ];
-        $kode = self::NAMA_HARI[(int) date('w', strtotime(self::normalisasiTanggal($tanggal)))];
+        $kode = self::NAMA_HARI[(int) date('w', (strtotime(self::normalisasiTanggal($tanggal)) ?: time()))];
 
         return $nama[$kode];
     }
@@ -438,7 +438,7 @@ final class AttendancePolicy
             return false;
         }
 
-        return strtotime($tanggal) < strtotime('-'.self::PENDING_REVIEW_HARI.' day', strtotime(date('Y-m-d')));
+        return strtotime($tanggal) < strtotime('-'.self::PENDING_REVIEW_HARI.' day', (strtotime(date('Y-m-d')) ?: time()));
     }
 
     /**
@@ -478,11 +478,14 @@ final class AttendancePolicy
     /**
      * Fragmen SQL: kolom status tertentu tidak menandai pembebasan "belum
      * pulang". NULL = tidak membebaskan (barisnya masih bisa kena penalti).
+     *
+     * @param  literal-string  $kolom
+     * @return literal-string
      */
     public static function sqlBebasPulangStatus(string $kolom): string
     {
         $kolom = preg_match('/^[A-Za-z_][A-Za-z0-9_.]*$/', $kolom) ? $kolom : 'a.status_masuk';
-        $list = "'".implode("', '", self::statusBebasPenaltiPulang())."'";
+        $list = "'".implode("', '", ['IJIN', 'IZIN', 'SAKIT', 'CUTI', 'ALPHA', 'ALPA', 'PENDING_VERIFICATION', 'WFH', 'DINAS', 'DINAS_OUT', 'DINAS_PENDING', 'DINAS_APPROVED', 'DINAS_REJECTED'])."'";
 
         return "({$kolom} IS NULL OR ({$kolom} NOT IN ({$list}) AND {$kolom} NOT LIKE 'DINAS%'))";
     }
@@ -510,6 +513,9 @@ final class AttendancePolicy
      * tidak termasuk daftar bebas (mis. dibuat manual dengan status ONTIME tapi
      * tanpa jam) otomatis dikenai 5 poin. Saat ini 0 baris terdampak, jadi ini
      * pengaman supaya definisinya sama dengan cron lupa-pulang.
+     *
+     * @param  literal-string  $alias
+     * @return literal-string
      */
     public static function sqlTermBelumPulang(string $alias = 'a'): string
     {
@@ -517,7 +523,7 @@ final class AttendancePolicy
 
         return "SUM(CASE WHEN ({$alias}.jam_masuk IS NOT NULL AND {$alias}.jam_masuk <> '0000-00-00 00:00:00')"
             ." AND ({$alias}.jam_pulang IS NULL OR {$alias}.jam_pulang = '0000-00-00 00:00:00')"
-            ." AND {$alias}.tgl < '".self::hariIniWita()."'"
+            ." AND {$alias}.tgl < ?"
             .' AND '.self::sqlBebasPulangStatus($alias.'.status_masuk')
             .' AND '.self::sqlBebasPulangStatus($alias.'.status_pulang')
             .' THEN 5 ELSE 0 END)';
@@ -530,6 +536,9 @@ final class AttendancePolicy
      * bukan kehadiran — dulu tabel poin menghitung COUNT(*) sehingga hari alpha
      * tampil sebagai "hadir" di layar reward sementara halaman presensi memakai
      * angka yang lain untuk orang yang sama.
+     *
+     * @param  literal-string  $alias
+     * @return literal-string
      */
     public static function sqlTermHadir(string $alias = 'a'): string
     {
@@ -571,7 +580,9 @@ final class AttendancePolicy
      *  - menit telat/pulang-cepat tidak dipotong untuk hari dinas;
      *  - WFH/dinas tidak pernah dikenai penalti "belum pulang".
      *
+     * @param  literal-string  $alias
      * @param  array<string, bool>  $adaKolom
+     * @return literal-string
      */
     public static function sqlExprSkorHarian(string $alias = 'a', array $adaKolom = []): string
     {

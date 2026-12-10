@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class KalenderController extends BaseController
 {
-    protected $kalenderModel;
+    protected KalenderModel $kalenderModel;
 
     protected $db;
 
@@ -20,7 +20,7 @@ class KalenderController extends BaseController
         $this->db = DB::connection();
     }
 
-    public function index()
+    public function index(): mixed
     {
         // Grup rute hanya 'auth' (semua peran) — halaman ini milik guru.
         if (! $this->inGroup('guru')) {
@@ -50,7 +50,7 @@ class KalenderController extends BaseController
         ]);
     }
 
-    public function getEvents()
+    public function getEvents(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->statusCode(403)->json(['error' => 'Akses ditolak']);
@@ -73,7 +73,7 @@ class KalenderController extends BaseController
                 'title' => $e->judul,
                 'start' => $e->tgl_mulai,
                 'end' => $e->tgl_selesai ?: $e->tgl_mulai,
-                'end_exclusive' => $e->tgl_selesai ? date('Y-m-d', strtotime($e->tgl_selesai.' +1 day')) : $e->tgl_mulai,
+                'end_exclusive' => $e->tgl_selesai ? date('Y-m-d', (strtotime($e->tgl_selesai.' +1 day') ?: time())) : $e->tgl_mulai,
                 'description' => $e->deskripsi ?? '',
                 'color' => $e->warna ?: '#6366f1',
                 'tipe' => strtoupper($e->tipe ?: 'EVENT'),

@@ -181,7 +181,7 @@ class GuruTerawalService
      * yang tercatat dari perangkat/scan guru sendiri.
      * Diurutkan jam_masuk ASC lalu id ASC sebagai pemutus saat jam sama persis.
      */
-    public function guruTerawal(string $tanggal = ''): ?object
+    public function guruTerawal(string $tanggal = ''): ?\stdClass
     {
         $builder = DB::table('absensi_harian as a')
             ->select('a.user_id', 'a.jam_masuk', 'a.id', 'g.nama_guru', 'g.jenis_kelamin')
@@ -207,7 +207,7 @@ class GuruTerawalService
      * Pastikan nama & sapaan terisi. Guru yang belum punya baris master_guru
      * (mis. akun admin) tetap bisa dapat nama dari tabel users.
      */
-    private function isiNama(object $row): object
+    private function isiNama(\stdClass $row): \stdClass
     {
         $row->nama_guru = trim((string) ($row->nama_guru ?? ''));
         $row->sapaan = 'Bapak atau Ibu';

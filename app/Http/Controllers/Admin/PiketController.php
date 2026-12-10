@@ -7,21 +7,22 @@ use App\Models\DashboardModel;
 use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
 use App\Services\HariSekolahService;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema; // To see monitoring stats
 
 class PiketController extends BaseController
 {
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $piketJadwalModel;
+    protected PiketJadwalModel $piketJadwalModel;
 
-    protected $piketModel;
+    protected PiketModel $piketModel;
 
-    protected $tp;
+    protected ?\stdClass $tp = null;
 
-    protected $smt;
+    protected ?\stdClass $smt = null;
 
     public function __construct()
     {
@@ -33,7 +34,7 @@ class PiketController extends BaseController
         $this->piketModel->initialize();
     }
 
-    private function initData()
+    private function initData(): void
     {
         $tpSmt = $this->getTpSmt();
 
@@ -50,7 +51,8 @@ class PiketController extends BaseController
         }
     }
 
-    private function getCommonData($title)
+    /** @return array<string, mixed> */
+    private function getCommonData(string $title): array
     {
         $this->initData();
         $setting = $this->getSettingRow();
@@ -67,7 +69,7 @@ class PiketController extends BaseController
         ];
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -152,7 +154,7 @@ class PiketController extends BaseController
         }
     }
 
-    public function saveJadwal()
+    public function saveJadwal(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -216,7 +218,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Guru piket ditambahkan']);
     }
 
-    public function deleteJadwal()
+    public function deleteJadwal(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -240,7 +242,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Jadwal dihapus']);
     }
 
-    public function monitoring()
+    public function monitoring(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -320,7 +322,7 @@ class PiketController extends BaseController
      * Admin = override: tanpa batas H-7 / blokir libur (tanggung jawab admin).
      * POST: tanggal (Y-m-d, tak boleh future), id_siswa.
      */
-    public function selarasDivergensi()
+    public function selarasDivergensi(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -359,7 +361,7 @@ class PiketController extends BaseController
                     'status' => $piketSt,
                     'updated_by' => $user ? (int) $user->id : null,
                 ]], $tanggal);
-                if ((int) ($sync['dibuat'] ?? 0) + (int) ($sync['diupdate'] ?? 0) <= 0) {
+                if ((int) $sync['dibuat'] + (int) $sync['diupdate'] <= 0) {
                     return $this->response->json(['status' => false, 'message' => 'Gagal menyelaraskan']);
                 }
 
@@ -395,7 +397,7 @@ class PiketController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Diselaraskan mengikuti sistem ('.$target.')']);
     }
 
-    public function generateJadwal()
+    public function generateJadwal(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json([
@@ -572,7 +574,10 @@ class PiketController extends BaseController
     /**
      * Identifikasi ID Guru Kepala Sekolah untuk pengecualian
      */
-    protected function getKepsekGuruIds($db, $setting = null)
+    /**
+     * @return list<int>
+     */
+    protected function getKepsekGuruIds(Connection $db, ?object $setting = null): array
     {
         $kepsekIds = [];
 

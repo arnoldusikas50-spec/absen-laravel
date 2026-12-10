@@ -15,6 +15,9 @@ use App\Services\GuruTerawalService;
 use App\Services\PresensiSiswaSyncService;
 use App\Services\WajibJurnalPulangService;
 use App\Support\Geo;
+use Illuminate\Database\Connection;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -224,7 +227,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         try {
-            return trim((string) ($this->request->cookie(self::KIOSK_GATE_COOKIE) ?? ''));
+            return is_scalar($this->request->cookie(self::KIOSK_GATE_COOKIE)) ? trim((string) $this->request->cookie(self::KIOSK_GATE_COOKIE)) : '';
         } catch (\Throwable $e) {
         }
 
@@ -258,7 +261,7 @@ class PresensiSiswaQrController extends BaseController
      * cookie perangkat tidak membocorkan rahasia yang dipakai admin untuk
      * mendaftarkan perangkat lain.
      */
-    protected function pasangKioskGate($response, string $token): void
+    protected function pasangKioskGate(mixed $response, string $token): void
     {
         $response->cookie(
             self::KIOSK_GATE_COOKIE,
@@ -274,7 +277,7 @@ class PresensiSiswaQrController extends BaseController
     }
 
     /** URL halaman kiosk untuk kelas ini (tanpa token di query string). */
-    protected function urlKiosk($idKelas = null): string
+    protected function urlKiosk(?int $idKelas = null): string
     {
         $path = str_contains(request()->path(), 'kiosk') ? 'kiosk' : 'scanner';
         $id = (int) ($idKelas ?? 0);
@@ -318,6 +321,8 @@ class PresensiSiswaQrController extends BaseController
      * Periksa apakah pengguna yang login adalah Admin, Kepala Sekolah, Guru Piket, atau Wali Kelas
      * Mengembalikan array dengan info otorisasi.
      * Wali kelas hanya diberi akses terbatas pada kelas perwaliannya (wali_kelas = [id_kelas...]).
+     *
+     * @return array<string, mixed>
      */
     public function checkAuthorization(): array
     {
@@ -690,7 +695,7 @@ class PresensiSiswaQrController extends BaseController
     // Wali kelas dikunci hanya pada kelas perwaliannya.
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function index($idKelas = null)
+    public function index(?int $idKelas = null): mixed
     {
         // 1. Otorisasi: HANYA Admin, Kepala Sekolah, Guru Piket, dan Wali Kelas
         $auth = $this->checkAuthorization();
@@ -853,7 +858,7 @@ class PresensiSiswaQrController extends BaseController
     // Otomatis tampilkan versi mobile bila dibuka dari HP.
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function desktop($idKelas = null)
+    public function desktop(?int $idKelas = null): mixed
     {
         $isLoggedIn = $this->isLoggedIn();
 
@@ -994,7 +999,7 @@ class PresensiSiswaQrController extends BaseController
             // Token datang lewat URL sekali untuk mendaftarkan perangkat.
             // Halaman view membuang ?k= dari address bar (lihat skripnya),
             // jadi token tidak tertinggal di riwayat browser kiosk.
-            $this->pasangKioskGate($response, trim((string) $this->request->query('k')));
+            $this->pasangKioskGate($response, is_scalar($this->request->query('k')) ? trim((string) $this->request->query('k')) : '');
         }
 
         return $response;
@@ -1004,7 +1009,7 @@ class PresensiSiswaQrController extends BaseController
      * HALAMAN KIOSK KHUSUS RFID / NFC (SISWA & GURU)
      * Didesain khusus untuk terminal / tablet kiosk RFID & USB reader tanpa kamera.
      */
-    public function kioskRfid($idKelas = null)
+    public function kioskRfid(?int $idKelas = null): mixed
     {
         $isLoggedIn = $this->isLoggedIn();
 
@@ -1124,7 +1129,7 @@ class PresensiSiswaQrController extends BaseController
         $response = $this->response->body(view('admin.presensi.kiosk_rfid', $data));
 
         if ($gateBaru) {
-            $this->pasangKioskGate($response, trim((string) $this->request->query('k')));
+            $this->pasangKioskGate($response, is_scalar($this->request->query('k')) ? trim((string) $this->request->query('k')) : '');
         }
 
         return $response;
@@ -1134,7 +1139,7 @@ class PresensiSiswaQrController extends BaseController
      * Pendaftaran perangkat kiosk lewat form di halaman terkunci.
      * Token dikirim sebagai POST supaya tidak tertinggal di riwayat URL.
      */
-    public function unlockKiosk($idKelas = null)
+    public function unlockKiosk(?int $idKelas = null): mixed
     {
         $target = $this->urlKiosk($idKelas);
         $tokenKiosk = $this->tokenKioskDiset();
@@ -1169,7 +1174,7 @@ class PresensiSiswaQrController extends BaseController
     // POST: qr_value, mode (masuk|keluar), id_kelas (opsional)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function scanQr()
+    public function scanQr(): mixed
     {
         // Rate limit: kiosk bersama 1 IP — 240/menit (~4 scan/detik) agar antrean padat tak terblokir
         try {
@@ -1606,40 +1611,34 @@ class PresensiSiswaQrController extends BaseController
      * Validasi lokasi perangkat pemindai (kiosk) terhadap titik absensi sekolah.
      * Fail-closed: tanpa koordinat valid di dalam radius → scan ditolak.
      *
-     * @return array{ok:bool, message?:string, lat?:float, lng?:float, accuracy?:int, lokasi_id?:int}
+     * @return array{ok:bool, message:string, lat:float, lng:float, accuracy:int, lokasi_id:int}
      */
-    private function checkScanLokasi($lat, $lng, $accuracy): array
+    private function checkScanLokasi(float $lat, float $lng, float $accuracy): array
     {
-        if ($lat === null || $lat === '' || $lng === null || $lng === '') {
-            return ['ok' => false, 'message' => 'Lokasi kiosk belum terkunci. Aktifkan GPS & izinkan akses lokasi di browser, lalu scan ulang.'];
-        }
-
-        $lat = (float) $lat;
-        $lng = (float) $lng;
-        $acc = is_numeric($accuracy) ? (int) $accuracy : 9999;
+        $acc = (int) $accuracy;
 
         if (($lat === 0.0 && $lng === 0.0) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
-            return ['ok' => false, 'message' => 'Koordinat GPS tidak valid. Pindah ke area terbuka lalu scan ulang.'];
+            return ['ok' => false, 'message' => 'Koordinat GPS tidak valid. Pindah ke area terbuka lalu scan ulang.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
         }
 
         // Sinyal mock: hanya akurasi 0 yang pasti palsu. Nilai 1/5 dan
         // koordinat bulat (.0000) sering muncul dari GPS asli presisi
         // tinggi, jadi jangan ditolak agar tidak false-positive.
         if ($acc === 0) {
-            return ['ok' => false, 'message' => 'Terdeteksi lokasi palsu (mock location). Matikan Fake GPS lalu scan ulang.'];
+            return ['ok' => false, 'message' => 'Terdeteksi lokasi palsu (mock location). Matikan Fake GPS lalu scan ulang.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
         }
         if ($acc > 1000) {
-            return ['ok' => false, 'message' => 'Akurasi GPS terlalu rendah (±'.$acc.'m). Nyalakan GPS presisi tinggi lalu scan ulang.'];
+            return ['ok' => false, 'message' => 'Akurasi GPS terlalu rendah (±'.$acc.'m). Nyalakan GPS presisi tinggi lalu scan ulang.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
         }
 
         try {
             $db = DB::connection();
             if (! Schema::hasTable('absensi_lokasi')) {
-                return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.'];
+                return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
             }
             $rows = $db->table('absensi_lokasi')->get();
             if ($rows->isEmpty()) {
-                return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.'];
+                return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
             }
 
             $setting = $this->getSettingRow();
@@ -1661,14 +1660,14 @@ class PresensiSiswaQrController extends BaseController
             }
 
             if ($best === null) {
-                return ['ok' => false, 'message' => 'Di luar area sekolah. Scan QR hanya bisa dilakukan di lokasi yang sudah ditentukan.'];
+                return ['ok' => false, 'message' => 'Di luar area sekolah. Scan QR hanya bisa dilakukan di lokasi yang sudah ditentukan.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
             }
 
-            return ['ok' => true, 'lat' => $lat, 'lng' => $lng, 'accuracy' => $acc, 'lokasi_id' => $best['lokasi_id']];
+            return ['ok' => true, 'message' => '', 'lat' => $lat, 'lng' => $lng, 'accuracy' => $acc, 'lokasi_id' => $best['lokasi_id']];
         } catch (\Throwable $e) {
             Log::error('[PresensiSiswaQr::checkScanLokasi] '.$e->getMessage());
 
-            return ['ok' => false, 'message' => 'Gagal memverifikasi lokasi. Coba scan ulang.'];
+            return ['ok' => false, 'message' => 'Gagal memverifikasi lokasi. Coba scan ulang.', 'lat' => 0.0, 'lng' => 0.0, 'accuracy' => $acc, 'lokasi_id' => 0];
         }
     }
 
@@ -1930,7 +1929,7 @@ class PresensiSiswaQrController extends BaseController
     // GET: ?tanggal=YYYY-MM-DD (opsional), ?id_kelas=X (opsional), ?limit=50
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getHistory()
+    public function getHistory(): mixed
     {
         // Otorisasi & validasi hash jika dipanggil dari /guru/presensi-siswa atau /presensi-siswa
         $uriStr = request()->path();
@@ -2132,7 +2131,7 @@ class PresensiSiswaQrController extends BaseController
     // ─────────────────────────────────────────────────────────────────────────
 
     /** Cari siswa berdasarkan NIS, NISN, atau id_siswa yang di-encode di QR */
-    private function findSiswaByQr(string $qrValue): ?object
+    private function findSiswaByQr(string $qrValue): ?\stdClass
     {
         try {
             $db = DB::connection();
@@ -2190,7 +2189,7 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Cari siswa berdasarkan nomor_rfid (UID kartu RFID).
      */
-    private function findSiswaByRfid(string $rfidValue): ?object
+    private function findSiswaByRfid(string $rfidValue): ?\stdClass
     {
         try {
             $db = DB::connection();
@@ -2302,10 +2301,11 @@ class PresensiSiswaQrController extends BaseController
     }
 
     /** Proses check-in */
+    /** @param array{lat?: float|int|null, lng?: float|int|null, akurasi?: int|float|null, lokasi_id?: int|null} $scanLoc */
     private function processCheckIn(
-        $db, object $siswa, ?object $existing,
+        Connection $db, \stdClass $siswa, ?\stdClass $existing,
         int $idKelas, ?int $idGuru, string $tanggal, string $jam, array $scanLoc = [], string $source = 'qr'
-    ) {
+    ): JsonResponse {
         $hasJamCol = Schema::hasColumn('presensi_siswa', 'jam');
         $locCols = [];
         foreach (['lat_masuk' => $scanLoc['lat'] ?? null, 'lng_masuk' => $scanLoc['lng'] ?? null,
@@ -2453,10 +2453,11 @@ class PresensiSiswaQrController extends BaseController
     }
 
     /** Proses check-out */
+    /** @param array{lat?: float|int|null, lng?: float|int|null, akurasi?: int|float|null, lokasi_id?: int|null} $scanLoc */
     private function processCheckOut(
-        $db, object $siswa, ?object $existing,
+        Connection $db, \stdClass $siswa, ?\stdClass $existing,
         int $idKelas, ?int $idGuru, string $tanggal, string $jam, array $scanLoc = [], string $source = 'qr'
-    ) {
+    ): JsonResponse {
         if (! $existing || empty($existing->jam_masuk)) {
             return $this->response->json([
                 'status' => false,
@@ -2537,8 +2538,12 @@ class PresensiSiswaQrController extends BaseController
         ]);
     }
 
-    /** Format info ringkas siswa untuk response JSON */
-    private function formatSiswaInfo(object $siswa, ?object $presensi = null, int $idKelas = 0): array
+    /**
+     * Format info ringkas siswa untuk response JSON
+     *
+     * @return array<string, mixed>
+     */
+    private function formatSiswaInfo(\stdClass $siswa, ?\stdClass $presensi = null, int $idKelas = 0): array
     {
         $resolvedKelasId = $idKelas > 0 ? $idKelas : (int) ($presensi->id_kelas ?? 0);
         $namaKelas = $resolvedKelasId > 0 ? $this->getKelasName($resolvedKelasId) : '';
@@ -2563,12 +2568,16 @@ class PresensiSiswaQrController extends BaseController
     }
 
     /** Resolusi URL foto siswa */
-    private function resolveAvatar(object $siswa): string
+    private function resolveAvatar(\stdClass $siswa): string
     {
         return AvatarService::untukSiswa($siswa, '#e11d48');
     }
 
-    /** Stats ringkas scan hari ini */
+    /**
+     * Stats ringkas scan hari ini
+     *
+     * @return array<string, mixed>
+     */
     private function getStatsHariIni(string $tanggal, ?int $idKelas = null): array
     {
         try {
@@ -2643,7 +2652,7 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Cari guru berdasarkan NIP, kode_guru, username, nuptk, no_ktp, atau id_guru
      */
-    private function findGuruByQr(string $qrValue): ?object
+    private function findGuruByQr(string $qrValue): ?\stdClass
     {
         $clean = trim($qrValue);
         if (stripos($clean, 'GURU:') === 0 || stripos($clean, 'GTK:') === 0) {
@@ -2726,7 +2735,7 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Cari guru/GTK berdasarkan nomor_rfid (UID kartu RFID).
      */
-    private function findGuruByRfid(string $rfidValue): ?object
+    private function findGuruByRfid(string $rfidValue): ?\stdClass
     {
         try {
             $db = DB::connection();
@@ -2753,7 +2762,7 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Cari siswa berdasarkan fingerprint_uid (UserID mesin sidik jari GEISA).
      */
-    private function findSiswaByFingerprint(string $fingerprintUid): ?object
+    private function findSiswaByFingerprint(string $fingerprintUid): ?\stdClass
     {
         try {
             $db = DB::connection();
@@ -2774,7 +2783,7 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Cari guru/GTK berdasarkan fingerprint_uid (UserID mesin sidik jari GEISA).
      */
-    private function findGuruByFingerprint(string $fingerprintUid): ?object
+    private function findGuruByFingerprint(string $fingerprintUid): ?\stdClass
     {
         try {
             $db = DB::connection();
@@ -2795,7 +2804,8 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Proses absensi harian Guru via QR Scan (Masuk & Keluar)
      */
-    private function processGuruScan(object $guru, string $mode, string $tanggal, array $scanLoc = [], string $source = 'qr')
+    /** @param array{lat?: float|int|null, lng?: float|int|null, akurasi?: int|float|null, lokasi_id?: int|null} $scanLoc */
+    private function processGuruScan(\stdClass $guru, string $mode, string $tanggal, array $scanLoc = [], string $source = 'qr'): JsonResponse
     {
         $db = DB::connection();
         if (! Schema::hasTable('absensi_harian')) {
@@ -2851,10 +2861,11 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Check-in harian guru via QR
      */
+    /** @param array{lat?: float|int|null, lng?: float|int|null, akurasi?: int|float|null, lokasi_id?: int|null} $scanLoc */
     private function processGuruCheckIn(
-        $db, object $guru, ?object $existing, int $userId,
+        Connection $db, \stdClass $guru, ?\stdClass $existing, int $userId,
         string $tanggal, string $jam, string $recordedTime, array $scanLoc = [], string $source = 'qr'
-    ) {
+    ): JsonResponse {
         if ($existing && ! empty($existing->jam_masuk)) {
             $masukStr = strlen((string) $existing->jam_masuk) >= 16
                 ? substr((string) $existing->jam_masuk, 11, 5)
@@ -2871,7 +2882,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // Resolusi jadwal kerja & shift
-        $dayIso = (int) date('N', strtotime($tanggal));
+        $dayIso = (int) date('N', (strtotime($tanggal) ?: time()));
         $jadwalHarian = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalHarian = $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first();
@@ -3030,10 +3041,11 @@ class PresensiSiswaQrController extends BaseController
     /**
      * Check-out harian guru via QR
      */
+    /** @param array{lat?: float|int|null, lng?: float|int|null, akurasi?: int|float|null, lokasi_id?: int|null} $scanLoc */
     private function processGuruCheckOut(
-        $db, object $guru, ?object $existing, int $userId,
+        Connection $db, \stdClass $guru, ?\stdClass $existing, int $userId,
         string $tanggal, string $jam, string $recordedTime, array $scanLoc = [], string $source = 'qr'
-    ) {
+    ): JsonResponse {
         if (! $existing || empty($existing->jam_masuk)) {
             return $this->response->json([
                 'status' => false,
@@ -3072,7 +3084,6 @@ class PresensiSiswaQrController extends BaseController
                 (int) ($guru->id_guru ?? 0),
                 $tanggal,
                 AttendancePolicy::setting(),
-                $db,
                 $jam,
                 (string) ($guru->nama_guru ?? '')
             );
@@ -3094,7 +3105,7 @@ class PresensiSiswaQrController extends BaseController
         // --- END WAJIB JURNAL ---
 
         // Resolusi jadwal kerja & shift untuk jam pulang
-        $dayIso = (int) date('N', strtotime($tanggal));
+        $dayIso = (int) date('N', (strtotime($tanggal) ?: time()));
         $jadwalHarian = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalHarian = $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first();
@@ -3239,8 +3250,12 @@ class PresensiSiswaQrController extends BaseController
         ]);
     }
 
-    /** Format info ringkas guru untuk response JSON */
-    private function formatGuruInfo(object $guru, ?object $presensi = null): array
+    /**
+     * Format info ringkas guru untuk response JSON
+     *
+     * @return array<string, mixed>
+     */
+    private function formatGuruInfo(\stdClass $guru, ?\stdClass $presensi = null): array
     {
         $jamMasuk = null;
         if (! empty($presensi->jam_masuk)) {
@@ -3271,7 +3286,7 @@ class PresensiSiswaQrController extends BaseController
     }
 
     /** Resolusi URL foto guru */
-    private function resolveGuruAvatar(object $guru): string
+    private function resolveGuruAvatar(\stdClass $guru): string
     {
         return AvatarService::tampilan(
             (string) ($guru->foto ?? ''),

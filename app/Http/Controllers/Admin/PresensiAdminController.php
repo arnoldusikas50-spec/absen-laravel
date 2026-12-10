@@ -24,9 +24,9 @@ class PresensiAdminController extends BaseController
     use Concerns\PatchAbsensiSettingTable;
     use Concerns\RekapPeriodeHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -41,7 +41,7 @@ class PresensiAdminController extends BaseController
     /**
      * Dashboard / Daily Monitoring
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -91,9 +91,9 @@ class PresensiAdminController extends BaseController
         }
 
         // --- NEW: Monthly Recap for Table Columns ---
-        $bulanIni = date('Y-m', strtotime($date));
+        $bulanIni = date('Y-m', (strtotime($date) ?: time()));
         $bulanAwal = $bulanIni.'-01';
-        $bulanAkhir = date('Y-m-t', strtotime($bulanAwal));
+        $bulanAkhir = date('Y-m-t', (strtotime($bulanAwal) ?: time()));
         $rekapRaw = $db->table('absensi_harian')
             ->select('user_id', 'status_masuk')
             ->selectRaw('COUNT(*) as jumlah')
@@ -327,8 +327,8 @@ class PresensiAdminController extends BaseController
         // 3. Alert Persentase Kehadiran (standar SMA: min 90%), mengikuti bulan yang dilihat
         $alertKehadiran = [];
         $minPersen = (float) ($absenSetting->min_kehadiran_persen ?? 90.0);
-        $bulanAngka = (int) date('n', strtotime($bulanAwal));
-        $tahunAngka = (int) date('Y', strtotime($bulanAwal));
+        $bulanAngka = (int) date('n', (strtotime($bulanAwal) ?: time()));
+        $tahunAngka = (int) date('Y', (strtotime($bulanAwal) ?: time()));
         $bulanSudahMulai = $bulanAwal <= date('Y-m-d');
         if ((int) ($absenSetting->alert_kehadiran_enabled ?? 1) === 1 && $bulanSudahMulai) {
             $penaltyService = new AttendancePenaltyService;
@@ -401,7 +401,7 @@ class PresensiAdminController extends BaseController
     /**
      * Analytics Dashboard
      */
-    public function dashboard()
+    public function dashboard(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -436,7 +436,7 @@ class PresensiAdminController extends BaseController
             }
 
             $lateTrend[] = [
-                'month' => IndonesianDate::buatTanggal(date('M Y', strtotime($month.'-01'))),
+                'month' => IndonesianDate::buatTanggal(date('M Y', (strtotime($month.'-01') ?: time()))),
                 'total_late' => (int) ($result->total_late ?? 0),
                 'total_menit' => (int) ($result->total_menit ?? 0),
             ];
@@ -523,7 +523,7 @@ class PresensiAdminController extends BaseController
                     GROUP BY a.user_id
                     ORDER BY score DESC
                     LIMIT 20
-                ");
+                ", [AttendancePolicy::hariIniWita()]);
             } else {
                 $skor = AttendancePolicy::sqlExprSkorHarian('a', [
                     'telat_menit' => false, 'pulang_cepat_menit' => false,
@@ -546,7 +546,7 @@ class PresensiAdminController extends BaseController
                     GROUP BY a.user_id
                     ORDER BY score DESC
                     LIMIT 20
-                ");
+                ", [AttendancePolicy::hariIniWita()]);
             }
         } catch (\Throwable $e) {
             $ranking = [];

@@ -11,6 +11,7 @@ use App\Models\LogModel;
 use App\Services\OpenWAService;
 use App\Support\ByteSize;
 use App\Support\SchemaForge;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -43,7 +44,7 @@ class SettingsController extends BaseController
         parent::__construct();
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -98,7 +99,7 @@ class SettingsController extends BaseController
         return view('admin.presensi.setting', $data);
     }
 
-    public function dbManager()
+    public function dbManager(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth');
@@ -115,7 +116,7 @@ class SettingsController extends BaseController
         $data['smt'] = DB::table('master_smt')->get();
         $data['smt_active'] = DB::table('master_smt')->where('active', 1)->first();
         $data['setting'] = $this->getSettingRow();
-        // Arsip backup disimpan di writable/backups (di luar webroot) dan
+        // Arsip backup disimpan di storage/app/backups (di luar webroot) dan
         // diunduh lewat downloadBackup(), bukan sebagai file publik.
         $backupPath = storage_path('app').'/'.'backups/';
         if (! is_dir($backupPath)) {
@@ -248,7 +249,7 @@ class SettingsController extends BaseController
         return strpos($out, 'uploads/settings/') === 0 ? $out : null;
     }
 
-    public function uploadFile($logo)
+    public function uploadFile(string $logo): mixed
     {
         if (strtolower($this->request->method()) !== 'post') {
             return $this->response->statusCode(405);
@@ -374,7 +375,7 @@ class SettingsController extends BaseController
         ]);
     }
 
-    public function deleteFile()
+    public function deleteFile(): mixed
     {
         if (strtolower($this->request->method()) !== 'post') {
             return $this->response->statusCode(405);
@@ -439,14 +440,14 @@ class SettingsController extends BaseController
      * Nilai tak dikenal turunkan ke 'off' — lebih aman daripada menebak
      * dan diam-diam mengirim ke gateway yang tidak diinginkan.
      */
-    private function normalizeWaMode($mode): string
+    private function normalizeWaMode(mixed $mode): string
     {
         $mode = strtolower(trim((string) $mode));
 
         return in_array($mode, ['off', 'openwa', 'fonnte'], true) ? $mode : 'off';
     }
 
-    private function normalizeMediaPath($path)
+    private function normalizeMediaPath(mixed $path): string
     {
         $path = trim((string) $path);
         if ($path === '') {
@@ -458,7 +459,7 @@ class SettingsController extends BaseController
         return ltrim($normalized, '/');
     }
 
-    public function saveSetting()
+    public function saveSetting(): mixed
     {
         if (strtolower($this->request->method()) !== 'post') {
             return $this->response->statusCode(405);
@@ -681,7 +682,7 @@ class SettingsController extends BaseController
      * AttendanceSettingModel::first(). Update tanpa WHERE dulu menyapu semua
      * baris, termasuk duplikat sisa migrate yang berjalan ulang.
      */
-    private function mainAbsensiSettingId($db): int
+    private function mainAbsensiSettingId(Connection $db): int
     {
         try {
             $row = $db->table('absensi_setting')->select('id')
@@ -696,7 +697,7 @@ class SettingsController extends BaseController
     /**
      * Simpan preferensi tema tampilan (Theme Customizer).
      */
-    public function saveTheme()
+    public function saveTheme(): mixed
     {
         if (strtolower($this->request->method()) !== 'post') {
             return $this->response->statusCode(405);
@@ -808,6 +809,9 @@ class SettingsController extends BaseController
 
     /**
      * Buang key yang kolomnya belum tersedia agar update tidak gagal total.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
      */
     private function filterExistingSettingFields(array $data): array
     {
@@ -831,7 +835,7 @@ class SettingsController extends BaseController
     /**
      * Validasi jumlah digit nomor urut (1-6).
      */
-    private function normalizeTeguranPadding($value): int
+    private function normalizeTeguranPadding(mixed $value): int
     {
         $pad = (int) $value;
         if ($pad < 1 || $pad > 6) {
@@ -844,7 +848,7 @@ class SettingsController extends BaseController
     /**
      * Backup Database only
      */
-    public function backupDb()
+    public function backupDb(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1055,7 +1059,7 @@ class SettingsController extends BaseController
     /**
      * Backup File Uploads (public/uploads)
      */
-    public function backupData()
+    public function backupData(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1108,7 +1112,7 @@ class SettingsController extends BaseController
 
             return $this->response->json([
                 'status' => false,
-                'message' => 'Backup file gagal ditutup/dirusak — arsip tidak disimpan. Periksa ruang disk folder writable.',
+                'message' => 'Backup file gagal ditutup/dirusak — arsip tidak disimpan. Periksa ruang disk folder storage.',
                 'csrfName' => '_token',
                 'csrfHash' => csrf_token(),
             ]);
@@ -1139,7 +1143,7 @@ class SettingsController extends BaseController
     /**
      * Delete all backup files
      */
-    public function delBackup()
+    public function delBackup(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1217,7 +1221,7 @@ class SettingsController extends BaseController
     /**
      * Delete single backup file (alias for view)
      */
-    public function hapusBackup()
+    public function hapusBackup(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1262,6 +1266,8 @@ class SettingsController extends BaseController
      * explode(';') tidak aman untuk data sekolah: alamat, catatan wali, dan
      * token bisa mengandung tanda titik koma, sehingga statement terpotong di
      * tengah string literal dan restore menulis data yang sudah rusak.
+     *
+     * @return list<string>
      */
     private function pisahStatement(string $sql): array
     {
@@ -1341,7 +1347,7 @@ class SettingsController extends BaseController
     /**
      * Restore database from SQL backup
      */
-    public function restore()
+    public function restore(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1510,7 +1516,7 @@ class SettingsController extends BaseController
     /**
      * Download backup file
      */
-    public function downloadBackup()
+    public function downloadBackup(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth');

@@ -10,6 +10,28 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * @property int $id
+ * @property string $ip_address
+ * @property string|null $username
+ * @property string $password
+ * @property string|null $email
+ * @property int|null $active
+ * @property string|null $first_name
+ * @property string|null $last_name
+ * @property string|null $company
+ * @property string|null $phone
+ * @property string|null $foto
+ * @property string|null $jabatan
+ * @property int $created_on
+ * @property int|null $last_login
+ * @property string|null $face_descriptor
+ * @property string|null $nama_guru Di-merge dari master_guru oleh AttendanceController.
+ * @property string|null $nip Di-merge dari master_guru.
+ * @property string|null $kode_guru Di-merge dari master_guru.
+ * @property string|null $nuptk Di-merge dari master_guru.
+ * @property int|null $id_guru Di-merge dari master_guru.
+ * @property string|null $jenis_ptk Di-merge dari master_guru.
+ * @property string|null $tgs_tambahan Di-merge dari master_guru.
  * @property int|null $role ID grup pertama user (accessor, memoized).
  * @property string|null $role_name Nama grup pertama user (accessor).
  * @property string $nama Nama lengkap dari first_name + last_name (accessor).
@@ -114,6 +136,7 @@ class User extends Authenticatable
         );
     }
 
+    /** @return Attribute<int|null, mixed> */
     protected function role(): Attribute
     {
         return Attribute::get(function (): ?int {
@@ -136,6 +159,7 @@ class User extends Authenticatable
         });
     }
 
+    /** @return Attribute<string|null, mixed> */
     protected function roleName(): Attribute
     {
         return Attribute::get(function (): ?string {
@@ -159,6 +183,7 @@ class User extends Authenticatable
         });
     }
 
+    /** @return Attribute<string, mixed> */
     protected function nama(): Attribute
     {
         return Attribute::get(function (): string {

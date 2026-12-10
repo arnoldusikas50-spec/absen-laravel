@@ -29,7 +29,7 @@ class PresensiController extends BaseController
     /**
      * Resolve baris master_siswa milik user login + kelas aktif TP/SMT berjalan.
      */
-    private function resolveSiswa(): ?object
+    private function resolveSiswa(): ?\stdClass
     {
         $user = $this->getUser();
         if (! $user || empty($user->username)) {
@@ -109,6 +109,7 @@ class PresensiController extends BaseController
         return 'lainnya';
     }
 
+    /** @return array<string, int|float> */
     private function monthStats(int $idSiswa, string $yyyymm): array
     {
         $out = [
@@ -150,7 +151,7 @@ class PresensiController extends BaseController
      * Rangkuman denda siswa untuk satu bulan — angka yang sama dengan kolom
      * "Denda" di rekap admin (SiswaDendaService::ringkasBulan).
      *
-     * @return array{brutto:float, netto:float, perBulan:array, cap:?float,
+     * @return array{brutto:float, netto:float, perBulan:array<string, float>, cap:?float,
      *               alpha:int, bolos:int, tanpa_baris:int}|null
      */
     private function infoDendaBulan(int $idSiswa, int $idKelas, string $yyyymm): ?array
@@ -162,7 +163,7 @@ class PresensiController extends BaseController
 
         [$tahun, $bulan] = array_map('intval', explode('-', $yyyymm, 2));
         $awal = $yyyymm.'-01';
-        $akhir = date('Y-m-t', strtotime($awal));
+        $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
 
         // Semua baris presensi siswa di bulan ini (sertakan kolom denda bila ada).
         $mapBySiswa = [];
@@ -233,7 +234,7 @@ class PresensiController extends BaseController
         }
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isSiswa()) {
             return redirect()->to('auth')->with('error', 'Akses khusus siswa');
@@ -302,7 +303,7 @@ class PresensiController extends BaseController
     /**
      * JSON riwayat bulan berjalan untuk tabel (filter bulan dinamis).
      */
-    public function history()
+    public function history(): mixed
     {
         if (! $this->isSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses khusus siswa']);

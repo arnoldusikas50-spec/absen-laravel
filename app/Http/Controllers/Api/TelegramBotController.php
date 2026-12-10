@@ -9,6 +9,7 @@ use App\Models\UserNotifikasiModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\NotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -36,7 +37,7 @@ class TelegramBotController extends BaseController
      * Info setup (secret + URL webhook) untuk admin pemegang API key.
      * GET /api/telegram/setup?key=XXX  (atau header X-API-KEY)
      */
-    public function setup()
+    public function setup(): mixed
     {
         $key = $this->extractKey();
         try {
@@ -91,7 +92,7 @@ class TelegramBotController extends BaseController
         return $key;
     }
 
-    private function json(bool $status, string $message, $data, int $code = 200)
+    private function json(bool $status, string $message, mixed $data, int $code = 200): JsonResponse
     {
         $body = ['status' => $status, 'message' => $message];
         if ($data !== null) {
@@ -104,7 +105,7 @@ class TelegramBotController extends BaseController
     /**
      * POST /api/telegram/webhook?secret=XXX  (dipanggil server Telegram)
      */
-    public function webhook()
+    public function webhook(): mixed
     {
         try {
             $setting = (new AttendanceSettingModel)->first();
@@ -178,7 +179,7 @@ class TelegramBotController extends BaseController
         return $this->response->statusCode(200);
     }
 
-    private function linkedUser(string $chatId): ?object
+    private function linkedUser(string $chatId): ?\stdClass
     {
         $model = new UserNotifikasiModel;
         $row = $model->getByChatId($chatId);

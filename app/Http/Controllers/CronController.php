@@ -18,7 +18,7 @@ class CronController extends BaseController
      *
      * Hanya berjalan jika 'Auto Sync' aktif di pengaturan Integrasi Dapodik.
      */
-    public function dapodik_sync()
+    public function dapodik_sync(): mixed
     {
         // Validasi secret key — mencegah akses publik sembarangan.
         // Header Authorization: Bearer diutamakan agar key tidak tercatat di
@@ -41,7 +41,7 @@ class CronController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Forbidden']);
         }
 
-        if (! hash_equals($raw, (string) $key)) {
+        if (! hash_equals($raw, is_string($key) ? $key : '')) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Forbidden']);
         }
 

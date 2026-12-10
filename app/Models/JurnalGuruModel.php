@@ -9,6 +9,18 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Tabel: guru_jurnal
+ *
+ * @property int $id_jurnal
+ * @property int $id_guru
+ * @property int|null $id_jadwal
+ * @property int $id_kelas
+ * @property int $id_mapel
+ * @property int $id_tp
+ * @property int $id_smt
+ * @property string $tanggal
+ * @property string|null $jam_ke
+ * @property string|null $materi_pokok
+ * @property string|null $validasi_status
  */
 class JurnalGuruModel extends Model
 {
@@ -138,6 +150,7 @@ class JurnalGuruModel extends Model
 
     public const VALIDASI_REJECTED = 'REJECTED';
 
+    /** @return list<string> */
     public static function validasiStatusList(): array
     {
         return [self::VALIDASI_PENDING, self::VALIDASI_APPROVED, self::VALIDASI_REJECTED];
@@ -188,6 +201,7 @@ class JurnalGuruModel extends Model
      * hampir bersamaan tidak saling menimpa tanpa kabar — yang kedua
      * menerima kode 'berubah' dan UI diminta memuat ulang.
      *
+     * @param  list<string>  $dariStatus
      * @return array{kode:string,status:string} kode: ok|berubah|hilang
      */
     public function setValidasi(int $idJurnal, string $status, int $olehUserId, ?string $catatan = null, array $dariStatus = []): array
@@ -238,7 +252,8 @@ class JurnalGuruModel extends Model
             ]);
     }
 
-    public function getJurnalGuru($id_guru, $tp, $smt, $bulan = null)
+    /** @return array<int, \stdClass> */
+    public function getJurnalGuru(int $id_guru, int $tp, int $smt, ?int $bulan = null): array
     {
         $builder = DB::table($this->getTable().' as j');
         $builder->select('j.*', 'k.nama_kelas', 'm.nama_mapel', 'm.kode as kode_mapel');
@@ -256,7 +271,7 @@ class JurnalGuruModel extends Model
         return $builder->get()->all();
     }
 
-    public function getJurnalById($id_jurnal)
+    public function getJurnalById(int $id_jurnal): ?\stdClass
     {
         return DB::table($this->getTable().' as j')
             ->select('j.*', 'k.nama_kelas', 'm.nama_mapel')
@@ -277,6 +292,7 @@ class JurnalGuruModel extends Model
      * $kronologis = true memakai urutan ASC untuk rekap cetak.
      *
      * @param  array{id_kelas?:int,id_mapel?:int,q?:string}  $filter
+     * @return array<int, \stdClass>
      */
     public function getRiwayatBulan(int $idGuru, int $idTp, int $idSmt, string $mulai, string $selesai, array $filter = [], bool $kronologis = false): array
     {
@@ -290,11 +306,13 @@ class JurnalGuruModel extends Model
             ->where('j.tanggal', '>=', $mulai)
             ->where('j.tanggal', '<=', $selesai);
 
-        if ((int) ($filter['id_kelas'] ?? 0) > 0) {
-            $builder->where('j.id_kelas', (int) $filter['id_kelas']);
+        $idKelas = (int) ($filter['id_kelas'] ?? 0);
+        if ($idKelas > 0) {
+            $builder->where('j.id_kelas', $idKelas);
         }
-        if ((int) ($filter['id_mapel'] ?? 0) > 0) {
-            $builder->where('j.id_mapel', (int) $filter['id_mapel']);
+        $idMapel = (int) ($filter['id_mapel'] ?? 0);
+        if ($idMapel > 0) {
+            $builder->where('j.id_mapel', $idMapel);
         }
         $search = trim((string) ($filter['q'] ?? ''));
         if ($search !== '') {
@@ -315,7 +333,7 @@ class JurnalGuruModel extends Model
      * Statistik ringkas guru dalam satu query: total jurnal bulan terpilih,
      * jurnal hari ini, dan aktivitas 7 hari terakhir.
      */
-    public function getStatistik(int $idGuru, int $idTp, int $idSmt, string $mulai, string $selesai): object
+    public function getStatistik(int $idGuru, int $idTp, int $idSmt, string $mulai, string $selesai): \stdClass
     {
         $today = date('Y-m-d');
         $mingguMulai = date('Y-m-d', strtotime('-6 days'));
@@ -333,6 +351,9 @@ class JurnalGuruModel extends Model
 
     /**
      * Baris jurnal per ID, dipetakan [id_jurnal] => row agar lookup O(1).
+     *
+     * @param  array<array-key, mixed>  $ids
+     * @return array<int, \stdClass>
      */
     public function getByIds(array $ids): array
     {
@@ -353,6 +374,8 @@ class JurnalGuruModel extends Model
      * Lampirkan ringkasan siswa tidak hadir (absen_jumlah & absen_label) pada
      * tiap baris jurnal. Memakai parser yang sama dengan monitoring piket agar
      * nilai "[]", JSON ID, dan "Nihil" tidak tampil mentah di daftar.
+     *
+     * @param  array<array-key, \stdClass>  $jurnals
      */
     public function lampirkanRingkasanAbsen(array $jurnals): void
     {
@@ -407,7 +430,7 @@ class JurnalGuruModel extends Model
      * Detail satu jurnal lengkap dengan nama guru, kelas, dan mapel
      * (dipakai modal rincian, halaman detail, dan cetak tunggal).
      */
-    public function getJurnalDetail(int $id): ?object
+    public function getJurnalDetail(int $id): ?\stdClass
     {
         return DB::table($this->getTable().' as j')
             ->select('j.*', 'g.nama_guru', 'g.nip', 'k.nama_kelas', 'm.nama_mapel', 'm.kode as kode_mapel')
@@ -419,7 +442,7 @@ class JurnalGuruModel extends Model
     }
 
     /** Jurnal milik guru tertentu — penjaga kepemilikan pada form edit. */
-    public function findMilikGuru(int $id, int $idGuru): ?object
+    public function findMilikGuru(int $id, int $idGuru): ?\stdClass
     {
         return DB::table($this->getTable())
             ->where('id_jurnal', (int) $id)
@@ -428,7 +451,7 @@ class JurnalGuruModel extends Model
     }
 
     /** Sumber salin: jurnal milik guru pada periode aktif. */
-    public function findSumberSalin(int $id, int $idGuru, int $idTp, int $idSmt): ?object
+    public function findSumberSalin(int $id, int $idGuru, int $idTp, int $idSmt): ?\stdClass
     {
         return DB::table($this->getTable())
             ->where('id_jurnal', (int) $id)
@@ -439,7 +462,7 @@ class JurnalGuruModel extends Model
     }
 
     /** Jurnal terakhir guru pada periode aktif (tombol salin cepat di form). */
-    public function jurnalTerakhir(int $idGuru, int $idTp, int $idSmt): ?object
+    public function jurnalTerakhir(int $idGuru, int $idTp, int $idSmt): ?\stdClass
     {
         return DB::table($this->getTable())
             ->where('id_guru', $idGuru)
@@ -499,7 +522,7 @@ class JurnalGuruModel extends Model
      * Slot yang sebenarnya sudah ada jurnalnya ditandai 'menunggu_validasi'
      * supaya layar bisa membedakan "belum diisi" dan "menunggu validasi".
      *
-     * @return array<int,array{slot:object,sudah_dijurnal:bool,id_jurnal:int,menunggu_validasi?:bool,validasi_status?:string}>
+     * @return array<int,array{slot:\stdClass,sudah_dijurnal:bool,id_jurnal:int,menunggu_validasi?:bool,validasi_status?:string}>
      */
     public function getStatusJurnalHarian(int $idGuru, int $idTp, int $idSmt, int $hari, string $tanggal, bool $hanyaTervalidasi = false): array
     {
@@ -555,9 +578,9 @@ class JurnalGuruModel extends Model
      * jam hanya dipakai sebagai cadangan untuk data lama, sedangkan jurnal berjam
      * yang tidak cocok tidak boleh menutupi slot lain.
      *
-     * @param  array<int,object>  $slots  baris jadwal (id_jadwal, id_kelas, id_mapel, jam_ke)
-     * @param  array<int,object>  $jurnal  baris jurnal guru (id_jurnal, id_jadwal, id_kelas, id_mapel, jam_ke)
-     * @return array<int,array{slot:object,sudah_dijurnal:bool,id_jurnal:int}>
+     * @param  array<int,\stdClass>  $slots  baris jadwal (id_jadwal, id_kelas, id_mapel, jam_ke)
+     * @param  array<int,\stdClass>  $jurnal  baris jurnal guru (id_jurnal, id_jadwal, id_kelas, id_mapel, jam_ke)
+     * @return array<int,array{slot:\stdClass,sudah_dijurnal:bool,id_jurnal:int}>
      */
     public static function cocokkanJurnalKeSlot(array $slots, array $jurnal): array
     {
@@ -663,7 +686,7 @@ class JurnalGuruModel extends Model
      * Rentang multi-jam diwakili nomor jam pertamanya, sesuai satu baris jadwal
      * untuk sesi gabungan.
      */
-    public static function normalizeJamKe($value): string
+    public static function normalizeJamKe(mixed $value): string
     {
         $jam = trim((string) $value);
         if ($jam === '' || $jam === '-') {
@@ -691,7 +714,7 @@ class JurnalGuruModel extends Model
      * tidak ada bukti sesinya sudah lewat, dan data jadwal yang tidak lengkap
      * tidak boleh mengunci guru di gerbang.
      *
-     * @return array<int,object> baris jadwal yang belum memenuhi gerbang
+     * @return array<int,\stdClass> baris jadwal yang belum memenuhi gerbang
      */
     public function getSesiBelumDijurnal(int $idGuru, int $idTp, int $idSmt, int $hari, string $tanggal, string $batasWaktu = '', bool $hanyaTervalidasi = false): array
     {

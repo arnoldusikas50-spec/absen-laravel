@@ -15,6 +15,7 @@ use App\Services\NotificationService;
 use App\Services\SuratPanggilanService;
 use App\Services\SuratTeguranService;
 use Dompdf\Dompdf;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -27,9 +28,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class SuratController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -41,7 +42,7 @@ class SuratController extends BaseController
     /**
      * List Surat Teguran
      */
-    public function suratTeguran()
+    public function suratTeguran(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -112,9 +113,10 @@ class SuratController extends BaseController
      * Section ini murni untuk memutuskan apakah operator ingin menerbitkan
      * manual lewat tombol di halaman.
      *
+     * @param  iterable<\stdClass>  $letters
      * @return list<array{id_guru:int,nama_guru:string,nip:string,alpha:int,level:int}>
      */
-    private function kandidatSuratTeguran($db, $letters, int $bulan, int $tahun): array
+    private function kandidatSuratTeguran(Connection $db, iterable $letters, int $bulan, int $tahun): array
     {
         if (! Schema::hasTable('master_guru')) {
             return [];
@@ -192,7 +194,7 @@ class SuratController extends BaseController
      * Hitung alpha untuk periode (bulan/tahun) sebuah surat — metode kanonik
      * yang sama dengan saat penerbitan (CronController::generateWarningLetters).
      */
-    private function alphaForLetterPeriod(int $userId, int $bulan, int $tahun, $setting, $db): int
+    private function alphaForLetterPeriod(int $userId, int $bulan, int $tahun, ?object $setting): int
     {
         try {
             if ($userId <= 0) {
@@ -214,8 +216,10 @@ class SuratController extends BaseController
      * Satu sumber untuk unduh admin dan kirim PDF personal: snapshot
      * alpha, nomor tersimpan, tanggal terbit, dan QR TTE semuanya dari
      * arsip — isi dokumen identik di semua jalur.
+     *
+     * @return array<string, mixed>
      */
-    private function dataPdfSuratTeguran(object $letter): array
+    private function dataPdfSuratTeguran(\stdClass $letter): array
     {
         $db = DB::connection();
 
@@ -227,8 +231,9 @@ class SuratController extends BaseController
         } // Prevent crash if empty
 
         $globalSetting = $this->getSettingRow();
-        // Merge
-        $setting = clone $baseSetting;
+        // Merge ke stdClass: nilai absensi_setting + setting global; pemakai
+        // hanya membaca properti, jadi bentuk model Eloquent tidak diperlukan.
+        $setting = (object) ($baseSetting instanceof AttendanceSettingModel ? $baseSetting->getAttributes() : []);
         if ($globalSetting) {
             foreach (get_object_vars($globalSetting) as $key => $val) {
                 if (! isset($setting->$key)) {
@@ -254,8 +259,7 @@ class SuratController extends BaseController
                 (int) ($letter->id_user ?? 0),
                 (int) ($letter->bulan ?? date('n')),
                 (int) ($letter->tahun ?? date('Y')),
-                $setting,
-                $db
+                $setting
             );
             $jumlahAlpha = max((int) ($letter->level ?? 0), $calcAlpha);
         }
@@ -336,7 +340,7 @@ class SuratController extends BaseController
     /**
      * Download Surat Teguran PDF (Admin)
      */
-    public function downloadTeguran($id)
+    public function downloadTeguran(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -381,7 +385,7 @@ class SuratController extends BaseController
      *
      * GET /admin/presensi/surat-panggilan?bulan=MM&tahun=YYYY
      */
-    public function suratPanggilan()
+    public function suratPanggilan(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -552,7 +556,7 @@ class SuratController extends BaseController
      * POST /admin/presensi/surat-panggilan/notifikasi
      * Body: bulan, tahun
      */
-    public function kirimNotifikasiPanggilan()
+    public function kirimNotifikasiPanggilan(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -590,7 +594,6 @@ class SuratController extends BaseController
             }
 
             $daftar = SuratPanggilanService::buildDaftarPanggilanDenganWaliKelas(
-                $db,
                 $bulan,
                 $tahun,
                 $hasil['detail']
@@ -621,7 +624,7 @@ class SuratController extends BaseController
      * POST /admin/presensi/surat-panggilan/buat
      * Body: id_siswa, bulan, tahun, level, keterangan
      */
-    public function buatSuratPanggilan()
+    public function buatSuratPanggilan(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -678,7 +681,7 @@ class SuratController extends BaseController
      * surat paksa tetap perlu dibiarkan ada di sistem, tapi harus lewat
      * keputusan sadar — bukan tombol yang diam-diam mengabaikan perhitungan.
      */
-    public function buatSuratTeguran()
+    public function buatSuratTeguran(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -764,7 +767,7 @@ class SuratController extends BaseController
      * sinkronisasi otomatis tidak menghidupkan kembalinya: keputusan operator
      * tidak ditimpa perhitungan alpha.
      */
-    public function batalkanSuratTeguran($id)
+    public function batalkanSuratTeguran(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -811,7 +814,7 @@ class SuratController extends BaseController
      * dengan unduhan (satu builder data). Sengaja HANYA ke personal, tanpa
      * fallback/pengumuman grup: dokumen pribadi tidak boleh terekspos.
      */
-    public function kirimSuratTeguran($id)
+    public function kirimSuratTeguran(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -914,7 +917,7 @@ class SuratController extends BaseController
      *
      * @return array{ok:bool, pesan:string, channel:string}
      */
-    private function kirimNotifikasiTeguran(string $namaGuru, int $level, $bulan, $tahun, int $userId): array
+    private function kirimNotifikasiTeguran(string $namaGuru, int $level, int|string $bulan, int|string $tahun, int $userId): array
     {
         try {
             $notif = new NotificationService;
@@ -969,7 +972,7 @@ class SuratController extends BaseController
      * Dibatalkan, bukan dihapus — surat yang sudah keluar dari sekolah tetap
      * harus bisa dibuktikan keberadaannya.
      */
-    public function batalkanSuratPanggilan($id)
+    public function batalkanSuratPanggilan(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1001,7 +1004,7 @@ class SuratController extends BaseController
      * cron & rekap). Surat yang syarat alphanya sudah gugur dibatalkan
      * otomatis. Level dan penerima tidak diubah.
      */
-    public function hitungUlangSuratPanggilan()
+    public function hitungUlangSuratPanggilan(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1055,7 +1058,7 @@ class SuratController extends BaseController
      * ulang tahun depan akan menampilkan angka berbeda dari yang pernah
      * dibaca orang tua — dan arsip jadi tidak bisa dipercaya.
      */
-    public function downloadSuratPanggilan($id)
+    public function downloadSuratPanggilan(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1167,16 +1170,14 @@ class SuratController extends BaseController
      * Dipisah supaya dipakai ulang oleh downloadSuratPanggilan() tanpa
      * menyalin 20 baris merge lagi.
      */
-    private function mergeSettingUntukSurat(): object
+    private function mergeSettingUntukSurat(): \stdClass
     {
         $attSetting = (new AttendanceSettingModel)->first();
-        if (! $attSetting) {
-            $attSetting = (object) [];
-        }
 
         $globalSetting = $this->getSettingRow();
 
-        $setting = clone $attSetting;
+        // stdClass dari atribut model: pemakai hanya membaca properti.
+        $setting = (object) ($attSetting ? $attSetting->getAttributes() : []);
         if ($globalSetting) {
             foreach (get_object_vars($globalSetting) as $key => $val) {
                 if (! isset($setting->$key)) {

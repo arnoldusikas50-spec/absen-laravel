@@ -14,6 +14,21 @@ use Illuminate\Support\Str;
  * Tabel: users
  *
  * Handles user authentication, login attempts, and user management
+ *
+ * @property int $id
+ * @property string|null $username
+ * @property string $password
+ * @property string|null $email
+ * @property int|null $active
+ * @property string|null $first_name
+ * @property string|null $last_name
+ * @property string|null $company
+ * @property string|null $phone
+ * @property string|null $foto
+ * @property string|null $jabatan
+ * @property int|null $role
+ * @property string|null $role_name
+ * @property string|null $nama_lengkap
  */
 class AuthModel extends Model
 {
@@ -51,6 +66,8 @@ class AuthModel extends Model
 
     /**
      * Cek grup pengguna saat ini berdasarkan role_name dari accessor User.
+     *
+     * @param  string|list<string>  $group
      */
     public function inGroup(string|array $group): bool
     {
@@ -88,7 +105,7 @@ class AuthModel extends Model
     /**
      * Ambil data user berdasarkan ID, atau user yang sedang login.
      */
-    public function user(?int $id = null): ?object
+    public function user(?int $id = null): ?User
     {
         $currentUser = auth()->user();
         $userId = $id ?? ($currentUser === null ? 0 : (int) $currentUser->getAuthIdentifier());
@@ -98,7 +115,7 @@ class AuthModel extends Model
 
         $user = $currentUser !== null && (int) $currentUser->getAuthIdentifier() === $userId
             ? $currentUser
-            : static::find($userId);
+            : User::find($userId);
 
         if ($user) {
             $user->nama_lengkap = $user->first_name === $user->last_name
@@ -112,13 +129,16 @@ class AuthModel extends Model
     /**
      * Get user profile
      */
-    public function userProfile(int $userId): ?object
+    public function userProfile(int $userId): ?self
     {
         return static::find($userId);
     }
 
     /**
      * Get all profiles by user IDs
+     *
+     * @param  array<array-key, mixed>  $userIds
+     * @return array<int, static>
      */
     public function allProfiles(array $userIds): array
     {
@@ -139,6 +159,8 @@ class AuthModel extends Model
      * Transaksinya melindungi dua tulisannya. Semua pemanggil saat ini
      * (Useradmin/Userguru/Usersiswa/Userpanitia) memanggil tanpa transaksi
      * sendiri. BaseController::authRegister() mendelegasikan ke sini.
+     *
+     * @param  array<string, mixed>  $data
      */
     public function register(array $data, string $group): int
     {
@@ -198,7 +220,7 @@ class AuthModel extends Model
     /**
      * Check if username exists
      */
-    public function isExist(string $username): ?object
+    public function isExist(string $username): ?static
     {
         return static::query()->where('username', $username)->first();
     }
@@ -211,6 +233,8 @@ class AuthModel extends Model
      * guru/siswa kehilangan akunnya secara efektif — "aktifkan akun" lalu
      * membuatkan akun KEDUA untuk orang yang sama.
      * BaseController::authRenameUser() mendelegasikan ke sini.
+     *
+     * @return array{status: bool, message: string, changed?: bool, old?: string}
      */
     public function renameUser(int $userId, string $newUsername): array
     {
@@ -278,6 +302,9 @@ class AuthModel extends Model
 
     /**
      * Register multiple users
+     *
+     * @param  array<array-key, array<string, mixed>>  $users
+     * @return list<array{id: int, username: mixed}>
      */
     public function registerAll(array $users, string $group): array
     {
@@ -297,7 +324,7 @@ class AuthModel extends Model
     /**
      * Login - get user with role information
      */
-    public function login(string $username): ?object
+    public function login(string $username): ?\stdClass
     {
         return DB::table('users as a')
             ->select('a.*', 'b.user_id', 'b.group_id', 'c.id as role', 'c.name as role_name', 'c.description')
@@ -310,6 +337,8 @@ class AuthModel extends Model
     /**
      * Record failed login attempt (jejak audit untuk daftar user;
      * enforcement lockout ada di RateLimiter, bukan tabel ini).
+     *
+     * @param  array<string, mixed>  $data
      */
     public function errorLogin(array $data): bool
     {
@@ -349,7 +378,7 @@ class AuthModel extends Model
     /**
      * Check if student is active
      */
-    public function isAktif(string $username): ?object
+    public function isAktif(string $username): ?\stdClass
     {
         return DB::table('master_siswa as a')
             ->select('a.id_siswa', 'b.status')
@@ -374,6 +403,8 @@ class AuthModel extends Model
 
     /**
      * Update user data
+     *
+     * @param  array<string, mixed>  $userData
      */
     public function changeUser(int $id, array $userData): bool
     {
@@ -425,6 +456,8 @@ class AuthModel extends Model
 
     /**
      * Get all user groups
+     *
+     * @return array<int, \stdClass>
      */
     public function groups(): array
     {
@@ -433,6 +466,8 @@ class AuthModel extends Model
 
     /**
      * Get groups for specific user
+     *
+     * @return array<int, \stdClass>
      */
     public function getUsersGroups(int $userId): array
     {
@@ -445,7 +480,7 @@ class AuthModel extends Model
     /**
      * Check user level by username
      */
-    public function checkLevel(string $username): ?object
+    public function checkLevel(string $username): ?\stdClass
     {
         return DB::table('users as a')
             ->select('a.id', 'a.username', 'b.group_id')

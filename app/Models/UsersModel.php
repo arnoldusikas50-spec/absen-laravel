@@ -19,7 +19,8 @@ class UsersModel extends Model
 
     public $timestamps = false;
 
-    public function getDuplicateUsernames($table)
+    /** @return array<int, \stdClass> */
+    public function getDuplicateUsernames(string $table): array
     {
         $builder = DB::table($table);
         $builder->selectRaw('username, COUNT(*) as total');
@@ -29,7 +30,8 @@ class UsersModel extends Model
         return $builder->get()->all();
     }
 
-    public function usernameCheck($username, $table)
+    /** @return array<int, \stdClass> */
+    public function usernameCheck(string $username, string $table): array
     {
         switch ($table) {
             case 'master_siswa':
@@ -45,7 +47,8 @@ class UsersModel extends Model
             ->get()->all();
     }
 
-    public function getDatausers($id = null)
+    /** @return array<int, \stdClass> */
+    public function getDatausers(?int $id = null): array
     {
         $builder = DB::table('users_groups');
         $builder->selectRaw('users.id, username, first_name, last_name, email, FROM_UNIXTIME(created_on) as created_on, last_login, active, groups.name as level');
@@ -58,12 +61,14 @@ class UsersModel extends Model
         return $builder->get()->all();
     }
 
-    public function getLevelGuru()
+    /** @return array<int, \stdClass> */
+    public function getLevelGuru(): array
     {
         return DB::table('level_guru')->get()->all();
     }
 
-    public function getAllAdmin()
+    /** @return array<int, \stdClass> */
+    public function getAllAdmin(): array
     {
         $builder = DB::table('users_groups');
         $builder->selectRaw('users.id, username, first_name, last_name, email, FROM_UNIXTIME(created_on) as created_on, last_login, active, groups.name as level');
@@ -75,12 +80,14 @@ class UsersModel extends Model
     }
 
     // Alias for compatibility
-    public function getDataadmin()
+    /** @return array<int, \stdClass> */
+    public function getDataadmin(): array
     {
         return $this->getAllAdmin();
     }
 
-    public function getUserGuru($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getUserGuru(int $tp, int $smt): array
     {
         $builder = DB::table('master_guru as a');
         $builder->select('a.id_guru', 'a.nama_guru', 'a.username', 'a.foto', 'c.level', 'e.id', 'e.active');
@@ -102,12 +109,12 @@ class UsersModel extends Model
         return $builder->get()->all();
     }
 
-    public function getDataGuru($id)
+    public function getDataGuru(int $id): ?\stdClass
     {
         return DB::table('master_guru')->where('id_guru', $id)->first();
     }
 
-    public function getDetailGuru($id)
+    public function getDetailGuru(int $id): ?\stdClass
     {
         $builder = DB::table('master_guru as a');
         $builder->select('a.id_guru', 'a.nama_guru', 'a.username', 'a.email', 'c.level', 'e.id', 'e.active');
@@ -119,17 +126,18 @@ class UsersModel extends Model
         return $builder->first();
     }
 
-    public function getUsers($username)
+    public function getUsers(string $username): ?\stdClass
     {
         return DB::table('users')->where('username', $username)->first();
     }
 
-    public function getGuruByUsername($username)
+    public function getGuruByUsername(string $username): ?\stdClass
     {
         return DB::table('master_guru')->where('username', $username)->first();
     }
 
-    public function getKelas($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getKelas(int $tp, int $smt): array
     {
         $builder = DB::table('master_kelas');
         $builder->where('id_tp', $tp)->where('id_smt', $smt);
@@ -142,7 +150,8 @@ class UsersModel extends Model
         return $builder->get()->all();
     }
 
-    public function getMapel()
+    /** @return array<int, \stdClass> */
+    public function getMapel(): array
     {
         $builder = DB::table('master_mapel');
         $school_uuid = auth()->user()?->company;
@@ -153,7 +162,8 @@ class UsersModel extends Model
         return $builder->get()->all();
     }
 
-    public function getUserSiswaPage($id_tp, $id_smt, $offset, $limit, $search = null, $sort = null, $order = null, $reset = false)
+    /** @return array<int, \stdClass> */
+    public function getUserSiswaPage(int $id_tp, int $id_smt, int $offset, int $limit, ?string $search = null, ?string $sort = null, ?string $order = null, bool $reset = false): array
     {
         $builder = DB::table('master_siswa as a');
         $builder->select('a.id_siswa', 'a.nis', 'a.foto', 'a.nama', 'a.username', 'd.id_kelas', 'f.nama_kelas', 'us.active');
@@ -196,7 +206,7 @@ class UsersModel extends Model
         return $builder->limit($limit)->offset($offset)->get()->all();
     }
 
-    public function getUserSiswaTotalPage($search = null, $reset = false)
+    public function getUserSiswaTotalPage(?string $search = null, bool $reset = false): int
     {
         $builder = DB::table('master_siswa as a');
 
@@ -225,7 +235,8 @@ class UsersModel extends Model
         return $builder->count();
     }
 
-    public function getUserSiswa($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getUserSiswa(int $tp, int $smt): array
     {
         $builder = DB::table('master_siswa as a');
         $builder->select('a.id_siswa', 'a.nis', 'a.nama', 'a.username', 'c.nama_kelas', 'd.id', 'd.active');

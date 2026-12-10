@@ -80,7 +80,7 @@ class PresensiSiswaController extends BaseController
     }
 
     /** Normalisasi "HH:MM:SS"/"HH:MM" → "HH:MM", fallback bila kosong/tak valid. */
-    private static function jamPendek($jam, string $fallback): string
+    private static function jamPendek(mixed $jam, string $fallback): string
     {
         $s = substr(trim((string) ($jam ?? '')), 0, 5);
 
@@ -174,6 +174,8 @@ class PresensiSiswaController extends BaseController
      * - Baris jabatan ada tapi tanpa kelas/mapel (mis. kepala sekolah yang
      *   tidak mengampu kelas): juga semua, karena tidak ada scope untuk
      *   dikunci — daftar kosong akan memblokir seluruh rekap/absen.
+     *
+     * @return list<int>|null
      */
     private function allowedKelasIds(): ?array
     {
@@ -271,7 +273,8 @@ class PresensiSiswaController extends BaseController
     }
 
     /** Ambil id_kelas numerik dari kolom mapel_kelas (JSON baru / serialize lama). */
-    private static function parseKelasMapel($raw): array
+    /** @return list<int> */
+    private static function parseKelasMapel(mixed $raw): array
     {
         if ($raw === null || $raw === '' || $raw === 'b:0;') {
             return [];
@@ -325,6 +328,9 @@ class PresensiSiswaController extends BaseController
      * "Belum" = seluruh siswa tanpa status HADIR/SAKIT/IZIN/ALPA/BDR
      * (mencakup baris TANPA_KETERANGAN maupun yang belum ada barisnya).
      * Kunci 'tanpa' (JSON) dan 'belum' (PDF) sengaja dua-duanya diisi.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<string, int>
      */
     private static function hitungStatHarian(array $data, ?object $stat): array
     {
@@ -362,7 +368,7 @@ class PresensiSiswaController extends BaseController
     // HALAMAN UTAMA — input presensi harian
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -427,7 +433,7 @@ class PresensiSiswaController extends BaseController
     // AJAX: Daftar siswa per kelas
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getSiswa()
+    public function getSiswa(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -466,7 +472,7 @@ class PresensiSiswaController extends BaseController
     // AJAX: Data presensi yang sudah ada hari ini (untuk pre-fill form)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getPresensi()
+    public function getPresensi(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -494,7 +500,7 @@ class PresensiSiswaController extends BaseController
     // di sekolah (mis. ujian kelas XII meliburkan kelas X & XI).
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getBdr()
+    public function getBdr(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -522,7 +528,7 @@ class PresensiSiswaController extends BaseController
     // Dipakai untuk input massal status HADIR/SAKIT/IZIN/ALPA/TANPA_KETERANGAN/BDR
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function save()
+    public function save(): mixed
     {
         // Panitia boleh input seperti di halaman index (hapus tetap admin/guru)
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
@@ -714,7 +720,7 @@ class PresensiSiswaController extends BaseController
     // POST: id_siswa, id_kelas, tgl, jam_masuk, id_guru
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function checkIn()
+    public function checkIn(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -858,7 +864,7 @@ class PresensiSiswaController extends BaseController
     // POST: id_siswa, id_kelas, tgl, jam_keluar
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function checkOut()
+    public function checkOut(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -990,7 +996,7 @@ class PresensiSiswaController extends BaseController
     // POST: id_siswa, id_kelas, tgl, jam_masuk (opsional), jam_keluar (opsional)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function updateJam()
+    public function updateJam(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -1099,7 +1105,7 @@ class PresensiSiswaController extends BaseController
     // AJAX: Rekap bulanan per kelas
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function rekapBulanan()
+    public function rekapBulanan(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1129,7 +1135,7 @@ class PresensiSiswaController extends BaseController
     // AJAX: Hapus satu record presensi
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function delete()
+    public function delete(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -1169,7 +1175,7 @@ class PresensiSiswaController extends BaseController
     // HALAMAN: Monitoring harian siswa
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function monitoringHarian()
+    public function monitoringHarian(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -1211,7 +1217,7 @@ class PresensiSiswaController extends BaseController
     // AJAX: Data monitoring harian per kelas + tanggal
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getMonitoringHarian()
+    public function getMonitoringHarian(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1261,7 +1267,7 @@ class PresensiSiswaController extends BaseController
     // GET: id_kelas, tgl
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function monitoringHarianPdf()
+    public function monitoringHarianPdf(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1355,7 +1361,7 @@ class PresensiSiswaController extends BaseController
     // Menampilkan rekapitulasi presensi bulanan siswa seperti guru di /admin/presensi/rekap
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function rekapBulananView()
+    public function rekapBulananView(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -1397,7 +1403,7 @@ class PresensiSiswaController extends BaseController
     /**
      * Export Rekap Bulanan Siswa ke format Microsoft Excel (.xls)
      */
-    public function exportRekapExcel()
+    public function exportRekapExcel(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1426,7 +1432,7 @@ class PresensiSiswaController extends BaseController
     /**
      * Export Rekap Bulanan Siswa ke format PDF (Dompdf A4 Landscape)
      */
-    public function exportRekapPdf()
+    public function exportRekapPdf(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1469,7 +1475,7 @@ class PresensiSiswaController extends BaseController
      * Daftar kelas yang boleh dipakai untuk rekap bulanan pengguna ini.
      * Dipakai dropdown kelas di modal "Rekap PDF" halaman mobile guru.
      */
-    public function kelasRekapOptions()
+    public function kelasRekapOptions(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->canManageSiswa()) {
             return $this->response->statusCode(403)->json([
@@ -1507,7 +1513,7 @@ class PresensiSiswaController extends BaseController
     /**
      * Daftar kelas aktif + batas akses guru untuk rekap bulanan.
      *
-     * @return array{0: array<int, object>, 1: array<int, int>|null}
+     * @return array{0: array<int, \stdClass>, 1: array<int, int>|null}
      */
     private function daftarKelasRekap(bool $hasBukuInduk, int $idTp, int $idSmt): array
     {
@@ -1552,6 +1558,8 @@ class PresensiSiswaController extends BaseController
 
     /**
      * Helper untuk mempersiapkan data rekapitulasi bulanan siswa
+     *
+     * @return array<string, mixed>
      */
     private function getRekapBulananData(?string $bulan, ?string $tahun, ?int $idKelas = null): array
     {
@@ -1694,7 +1702,7 @@ class PresensiSiswaController extends BaseController
         $students = $siswaBuilder->orderBy('mk.nama_kelas', 'asc')->orderBy('ms.nama', 'asc')->get();
 
         // Ambil presensi siswa selama 1 bulan
-        $daysInMonth = (int) date('t', mktime(0, 0, 0, (int) $bulan, 1, (int) $tahun));
+        $daysInMonth = (int) date('t', (mktime(0, 0, 0, (int) $bulan, 1, (int) $tahun) ?: time()));
         $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
         $tglAkhir = sprintf('%04d-%02d-%02d', $tahun, $bulan, $daysInMonth);
 

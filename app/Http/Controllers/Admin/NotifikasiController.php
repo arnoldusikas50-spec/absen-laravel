@@ -24,9 +24,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class NotifikasiController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -38,7 +38,7 @@ class NotifikasiController extends BaseController
     /**
      * Test Notification (Telegram / WhatsApp)
      */
-    public function testNotification()
+    public function testNotification(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -123,7 +123,7 @@ class NotifikasiController extends BaseController
      * benar-benar menerima kiriman (lihat UserNotifikasiModel::getVerifiedWaNumber).
      * Halaman ini tempat admin mengonfirmasi nomor yang diketik guru.
      */
-    public function waLinks()
+    public function waLinks(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -174,7 +174,7 @@ class NotifikasiController extends BaseController
      * nomor aktif dari nomor salah ketik, jadi satu digit keliru akan
      * membocorkan data absensi ke orang tak dikenal.
      */
-    public function waVerifyUser()
+    public function waVerifyUser(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -258,7 +258,7 @@ class NotifikasiController extends BaseController
      *     hanya ditulis, tidak pernah dibaca)
      *   - status gateway         : OpenWA + webhook Telegram, live
      */
-    public function notifikasiStatus()
+    public function notifikasiStatus(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -339,7 +339,7 @@ class NotifikasiController extends BaseController
     /**
      * Daftar akun Telegram guru yang tertaut (notifikasi personal).
      */
-    public function telegramLinks()
+    public function telegramLinks(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -405,7 +405,7 @@ class NotifikasiController extends BaseController
     /**
      * Lepas tautan Telegram seorang guru (admin).
      */
-    public function telegramUnlinkUser()
+    public function telegramUnlinkUser(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -441,7 +441,7 @@ class NotifikasiController extends BaseController
     /**
      * Kirim pesan tes ke chat personal guru (admin).
      */
-    public function telegramTestUser()
+    public function telegramTestUser(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -472,7 +472,7 @@ class NotifikasiController extends BaseController
      * Halaman pengaturan channel notifikasi per jenis.
      * GET /admin/presensi/notif-config
      */
-    public function notifConfig()
+    public function notifConfig(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -505,7 +505,7 @@ class NotifikasiController extends BaseController
      * Simpan konfigurasi channel notifikasi.
      * POST /admin/presensi/notif-config/save
      */
-    public function saveNotifConfig()
+    public function saveNotifConfig(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->statusCode(403)

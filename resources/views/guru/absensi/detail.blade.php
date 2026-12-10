@@ -168,7 +168,7 @@ $infoAbsensi = [
 @endsection
 
 @section('styles')
-<link rel="stylesheet" href="{{ asset('assets/plugins/leaflet/leaflet.css') }}">
+@vite('resources/css/leaflet.css')
 <style>
     /* Leaflet default z-index menutupi navbar shell admin. */
     .leaflet-pane { z-index: 1 !important; }

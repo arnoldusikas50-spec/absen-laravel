@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class BackupController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -46,7 +46,7 @@ class BackupController extends BaseController
     /**
      * Backup Database for Attendance Tables
      */
-    public function backupDatabase()
+    public function backupDatabase(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->back()->with('error', 'Akses ditolak');
@@ -112,7 +112,7 @@ class BackupController extends BaseController
 
         $filename = 'backup_absensi_'.date('Y-m-d_H-i-s').'.sql';
 
-        $this->auditLog('sistem_backup', null, 'backup_database', json_encode([
+        $this->auditLog('sistem_backup', null, 'backup_database', (string) json_encode([
             'file' => $filename,
             'tables' => $tables,
             'source' => 'presensi_admin',
@@ -128,7 +128,7 @@ class BackupController extends BaseController
     /**
      * Backup Data as JSON
      */
-    public function backupDataJson()
+    public function backupDataJson(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->back()->with('error', 'Akses ditolak');
@@ -180,7 +180,7 @@ class BackupController extends BaseController
 
         $filename = 'backup_absensi_json_'.date('Y-m_d_H-i-s').'.json';
 
-        $this->auditLog('sistem_backup', null, 'backup_data_json', json_encode([
+        $this->auditLog('sistem_backup', null, 'backup_data_json', (string) json_encode([
             'file' => $filename,
             'tables' => array_keys($data['tables']),
             'source' => 'presensi_admin',
@@ -196,7 +196,7 @@ class BackupController extends BaseController
     /**
      * Restore Data from JSON
      */
-    public function restoreDataJson()
+    public function restoreDataJson(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -269,7 +269,7 @@ class BackupController extends BaseController
                 $pkColumns = ['id'];
                 foreach (Schema::getIndexes($tableName) as $index) {
                     if (! empty($index['primary'])) {
-                        $pkColumns = $index['columns'];
+                        $pkColumns = array_values(array_filter($index['columns'], static fn (string $c): bool => $c !== '')) ?: ['id'];
                         break;
                     }
                 }
@@ -321,7 +321,7 @@ class BackupController extends BaseController
                 DB::rollBack();
                 Log::error('[restoreDataJson] rollback, '.count($alasan).' masalah: '.json_encode(array_slice($alasan, 0, 20)));
 
-                $this->auditLog('sistem_restore', null, 'restore_data_json', json_encode([
+                $this->auditLog('sistem_restore', null, 'restore_data_json', (string) json_encode([
                     'status' => 'gagal',
                     'alasan' => array_slice($alasan, 0, 20),
                     'source' => 'presensi_admin',
@@ -335,7 +335,7 @@ class BackupController extends BaseController
 
             $msg = 'Restore berhasil. '.$ditulis.' baris data ditulis.';
 
-            $this->auditLog('sistem_restore', null, 'restore_data_json', json_encode([
+            $this->auditLog('sistem_restore', null, 'restore_data_json', (string) json_encode([
                 'status' => 'berhasil',
                 'ditulis' => $ditulis,
                 'source' => 'presensi_admin',
@@ -363,7 +363,7 @@ class BackupController extends BaseController
      * Clean old attendance photos (before current month)
      * to save disk space
      */
-    public function cleanOldPhotos()
+    public function cleanOldPhotos(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class ShiftController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -32,7 +32,7 @@ class ShiftController extends BaseController
     /**
      * Shift kerja per guru: daftar shift + penugasan.
      */
-    public function shiftPage()
+    public function shiftPage(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -87,7 +87,7 @@ class ShiftController extends BaseController
         ]);
     }
 
-    public function saveShift()
+    public function saveShift(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -155,7 +155,7 @@ class ShiftController extends BaseController
         return $this->respond(true, 'Shift berhasil disimpan', ['id' => $id]);
     }
 
-    public function deleteShift()
+    public function deleteShift(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -192,7 +192,7 @@ class ShiftController extends BaseController
         return $this->respond(true, $msg.'.');
     }
 
-    public function assignShift()
+    public function assignShift(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -264,7 +264,7 @@ class ShiftController extends BaseController
         return $this->respond(true, 'Guru ditugaskan ke shift.');
     }
 
-    public function unassignShift()
+    public function unassignShift(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -287,7 +287,7 @@ class ShiftController extends BaseController
     /**
      * Aktif/nonaktif shift (shift nonaktif diabaikan resolver & tak bisa ditugaskan).
      */
-    public function toggleShift()
+    public function toggleShift(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -311,7 +311,7 @@ class ShiftController extends BaseController
         return $this->respond(true, $active ? 'Shift diaktifkan.' : 'Shift dinonaktifkan (resolver mengabaikannya).');
     }
 
-    private function patchAbsensiShiftTables()
+    private function patchAbsensiShiftTables(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

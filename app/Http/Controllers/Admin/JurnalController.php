@@ -10,19 +10,20 @@ use App\Models\PiketModel;
 use App\Services\AttendancePolicy;
 use App\Services\WajibJurnalPulangService;
 use App\Support\Attendance\IndonesianDate;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class JurnalController extends BaseController
 {
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
-    protected $elearningModel;
+    protected ElearningModel $elearningModel;
 
-    protected $jurnalModel;
+    protected JurnalGuruModel $jurnalModel;
 
-    protected $piketModel;
+    protected PiketModel $piketModel;
 
     public function __construct()
     {
@@ -43,7 +44,7 @@ class JurnalController extends BaseController
     /**
      * Monitoring Jurnal Harian Seluruh Guru
      */
-    public function index()
+    public function index(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -103,7 +104,7 @@ class JurnalController extends BaseController
         $mulai = $modeBulanan
             ? sprintf('%04d-%02d-01', $p['tahun'], $p['bulan'])
             : $p['tanggal'];
-        $selesai = $modeBulanan ? date('Y-m-t', strtotime($mulai)) : $p['tanggal'];
+        $selesai = $modeBulanan ? date('Y-m-t', (strtotime($mulai) ?: time())) : $p['tanggal'];
         $presensiRows = $this->presensiRange($mulai, $selesai);
 
         $guruHadirMap = [];
@@ -210,7 +211,7 @@ class JurnalController extends BaseController
                 $idTp,
                 $idSmt,
                 $mulai,
-                min(date('Y-m-t', strtotime($mulai)), date('Y-m-d'))
+                min(date('Y-m-t', (strtotime($mulai) ?: time())), date('Y-m-d'))
             );
             $wajibBulanan = array_keys($scheduledBulan['per_guru']);
             $penulisBulanan = [];
@@ -237,12 +238,12 @@ class JurnalController extends BaseController
         // saring status agar angkanya tidak berubah saat layar disaring.
         $validasiStats = $this->validasiCounts($idTp, $idSmt, $p);
         $petugasValidasi = ($modeKetat && ! $modeBulanan && $p['tanggal'] !== '')
-            ? WajibJurnalPulangService::petugasValidasi($p['tanggal'], $db)
+            ? WajibJurnalPulangService::petugasValidasi($p['tanggal'])
             : [];
 
         $periodeLabel = $modeBulanan
-            ? IndonesianDate::buatTanggal(date('F Y', mktime(0, 0, 0, $p['bulan'], 1, $p['tahun'])))
-            : IndonesianDate::buatTanggal(date('l, d F Y', strtotime($p['tanggal'])));
+            ? IndonesianDate::buatTanggal(date('F Y', (mktime(0, 0, 0, $p['bulan'], 1, $p['tahun']) ?: time())))
+            : IndonesianDate::buatTanggal(date('l, d F Y', (strtotime($p['tanggal']) ?: time())));
 
         $data = [
             'title' => 'Monitoring Jurnal Mengajar',
@@ -302,15 +303,18 @@ class JurnalController extends BaseController
      * Pencocokan jurnal memakai aturan yang sama dengan gerbang wajib jurnal
      * di halaman guru (JurnalGuruModel::cocokkanJurnalKeSlot), sehingga admin
      * dan guru tidak pernah berbeda status untuk sesi yang sama.
+     *
+     * @param  array{mode_bulanan: bool, bulan: int, tahun: int, tanggal: string, id_guru: int, id_kelas: int, id_mapel: int, validasi: string}  $p
+     * @return list<array<string, mixed>>
      */
     private function scheduledSessions(int $idTp, int $idSmt, array $p): array
     {
-        $tanggal = (string) ($p['tanggal'] ?? '');
+        $tanggal = $p['tanggal'];
         if ($tanggal === '') {
             return [];
         }
 
-        $weekday = (int) date('N', strtotime($tanggal));
+        $weekday = (int) date('N', (strtotime($tanggal) ?: time()));
         $db = DB::connection();
 
         $builder = $db->table('kelas_jadwal_mapel as jm')
@@ -458,6 +462,9 @@ class JurnalController extends BaseController
      * Ringkasan sesi untuk daftar "guru belum melengkapi jurnal".
      * Status validasi ikut dibawa agar admin tahu bedanya sesi yang belum
      * ditulis dan sesi yang tulisannya menunggu persetujuan piket.
+     *
+     * @param  array<string, mixed>  $sesi
+     * @return array{jam_ke: int, dari: string, sampai: string, nama_kelas: string, nama_mapel: string, id_jurnal: int, validasi_status: string, menunggu_validasi: bool}
      */
     private function sesiBelumLabel(array $sesi): array
     {
@@ -517,7 +524,7 @@ class JurnalController extends BaseController
         }
 
         $dayCounts = [];
-        for ($ts = strtotime($firstDay); $ts <= strtotime($endDay); $ts = strtotime('+1 day', $ts)) {
+        for ($ts = (strtotime($firstDay) ?: time()); $ts <= strtotime($endDay); $ts = (strtotime('+1 day', $ts) ?: time())) {
             $w = (int) date('N', $ts);
             if ($w <= 6) {
                 $dayCounts[$w] = ($dayCounts[$w] ?? 0) + 1;
@@ -555,7 +562,11 @@ class JurnalController extends BaseController
         return $out;
     }
 
-    /** Parameter filter monitoring yang dipakai halaman & ekspor CSV. */
+    /**
+     * Parameter filter monitoring yang dipakai halaman & ekspor CSV.
+     *
+     * @return array{mode_bulanan: bool, bulan: int, tahun: int, tanggal: string, id_guru: int, id_kelas: int, id_mapel: int, validasi: string}
+     */
     private function monitoringParams(): array
     {
         $bulan = (int) ($this->request->query('bulan') ?: 0);
@@ -609,7 +620,7 @@ class JurnalController extends BaseController
     }
 
     /** Status validasi baris jurnal; kolom kosong (data lama) = belum divalidasi. */
-    private function normalisasiValidasi($status): string
+    private function normalisasiValidasi(mixed $status): string
     {
         $st = strtoupper(trim((string) ($status ?? '')));
 
@@ -618,7 +629,8 @@ class JurnalController extends BaseController
             : JurnalGuruModel::VALIDASI_PENDING;
     }
 
-    private function monitoringBuilder(int $idTp, int $idSmt, array $p, bool $saringValidasi = true)
+    /** @param array{mode_bulanan: bool, bulan: int, tahun: int, tanggal: string, id_guru: int, id_kelas: int, id_mapel: int, validasi: string} $p */
+    private function monitoringBuilder(int $idTp, int $idSmt, array $p, bool $saringValidasi = true): Builder
     {
         $db = DB::connection();
         $builder = $db->table('guru_jurnal as j')
@@ -641,15 +653,17 @@ class JurnalController extends BaseController
      *
      * $saringValidasi=false dipakai kartu hitungan status: jumlahnya harus tetap
      * menunjukkan seluruh periode walau layar sedang disaring per status.
+     *
+     * @param  array{mode_bulanan: bool, bulan: int, tahun: int, tanggal: string, id_guru: int, id_kelas: int, id_mapel: int, validasi: string}  $p
      */
-    private function terapkanFilterMonitoring($builder, int $idTp, int $idSmt, array $p, bool $saringValidasi = true)
+    private function terapkanFilterMonitoring(Builder $builder, int $idTp, int $idSmt, array $p, bool $saringValidasi = true): Builder
     {
         $builder->where('j.id_tp', $idTp)->where('j.id_smt', $idSmt);
 
         if ($p['mode_bulanan']) {
             $mulai = sprintf('%04d-%02d-01', $p['tahun'], $p['bulan']);
             $builder->where('j.tanggal', '>=', $mulai)
-                ->where('j.tanggal', '<=', date('Y-m-t', strtotime($mulai)));
+                ->where('j.tanggal', '<=', date('Y-m-t', (strtotime($mulai) ?: time())));
         } else {
             $builder->where('j.tanggal', $p['tanggal']);
         }
@@ -664,7 +678,7 @@ class JurnalController extends BaseController
             $builder->where('j.id_mapel', $p['id_mapel']);
         }
 
-        $validasi = (string) ($p['validasi'] ?? '');
+        $validasi = $p['validasi'];
         if ($saringValidasi && $validasi !== '' && $this->adaKolomValidasi()) {
             if ($validasi === JurnalGuruModel::VALIDASI_PENDING) {
                 // Jurnal lama dibuat sebelum fitur validasi ada, jadi ikut
@@ -683,6 +697,7 @@ class JurnalController extends BaseController
     /**
      * Hitungan status validasi pada periode + filter aktif (tanpa saring status).
      *
+     * @param  array{mode_bulanan: bool, bulan: int, tahun: int, tanggal: string, id_guru: int, id_kelas: int, id_mapel: int, validasi: string}  $p
      * @return array{total:int,disetujui:int,menunggu:int,ditolak:int}
      */
     private function validasiCounts(int $idTp, int $idSmt, array $p): array
@@ -719,7 +734,11 @@ class JurnalController extends BaseController
         return $out;
     }
 
-    /** Baris presensi guru pada rentang tanggal (untuk cross-check jurnal). */
+    /**
+     * Baris presensi guru pada rentang tanggal (untuk cross-check jurnal).
+     *
+     * @return array<int, \stdClass>
+     */
     private function presensiRange(string $mulai, string $selesai): array
     {
         $db = DB::connection();
@@ -739,7 +758,7 @@ class JurnalController extends BaseController
             ->all();
     }
 
-    private function hasCheckIn(?object $row): bool
+    private function hasCheckIn(?\stdClass $row): bool
     {
         if (! $row) {
             return false;
@@ -751,7 +770,7 @@ class JurnalController extends BaseController
     }
 
     /** Label status presensi guru yang ramah dibaca (tanpa menampilkan tanggal). */
-    private function presenceMeta(?object $row): string
+    private function presenceMeta(?\stdClass $row): string
     {
         if (! $row) {
             return 'Belum Absen';
@@ -777,7 +796,7 @@ class JurnalController extends BaseController
     /**
      * Ekspor CSV jurnal sesuai filter monitoring aktif.
      */
-    public function export()
+    public function export(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -802,7 +821,7 @@ class JurnalController extends BaseController
         $mulai = $p['mode_bulanan']
             ? sprintf('%04d-%02d-01', $p['tahun'], $p['bulan'])
             : $p['tanggal'];
-        $selesai = $p['mode_bulanan'] ? date('Y-m-t', strtotime($mulai)) : $p['tanggal'];
+        $selesai = $p['mode_bulanan'] ? date('Y-m-t', (strtotime($mulai) ?: time())) : $p['tanggal'];
 
         $hadirMap = [];
         foreach ($this->presensiRange($mulai, $selesai) as $ph) {
@@ -813,6 +832,9 @@ class JurnalController extends BaseController
         $namaValidator = $kolomValidasi ? $this->validatorNames($jurnals) : [];
 
         $fh = fopen('php://temp', 'r+');
+        if ($fh === false) {
+            throw new \RuntimeException('Gagal membuat stream CSV sementara');
+        }
         fwrite($fh, "\xEF\xBB\xBF");
         fputcsv($fh, array_merge([
             'Tanggal', 'Hari', 'Jam Ke', 'Guru', 'NIP', 'Kelas', 'Mata Pelajaran',
@@ -883,7 +905,7 @@ class JurnalController extends BaseController
      * Nama penanda tangan validasi: users.id => nama. validasi_oleh menyimpan
      * id akun, bukan id_guru, jadi lookup-nya ke tabel users.
      *
-     * @param  array<int, object>  $jurnals
+     * @param  array<int, \stdClass>  $jurnals
      * @return array<int, string>
      */
     private function validatorNames(array $jurnals): array
@@ -918,7 +940,7 @@ class JurnalController extends BaseController
     }
 
     /** Cegah formula injection saat CSV dibuka di spreadsheet. */
-    private function csvSafe($value): string
+    private function csvSafe(mixed $value): string
     {
         $value = (string) ($value ?? '');
         // '-' tunggal hanya penanda kosong, bukan awal formula.
@@ -932,7 +954,7 @@ class JurnalController extends BaseController
     /**
      * Baca detail jurnal dari halaman monitoring (read-only).
      */
-    public function detail($id)
+    public function detail(int $id): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1003,7 +1025,7 @@ class JurnalController extends BaseController
     /**
      * Rekap Keterisian Jurnal Bulanan Seluruh Guru
      */
-    public function rekap()
+    public function rekap(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1042,7 +1064,11 @@ class JurnalController extends BaseController
         ]);
     }
 
-    /** Data rekap yang dipakai halaman, CSV, dan cetak. */
+    /**
+     * Data rekap yang dipakai halaman, CSV, dan cetak.
+     *
+     * @return array<string, mixed>
+     */
     private function rekapData(): array
     {
         $tp = DB::table('master_tp')->where('active', 1)->first();
@@ -1074,7 +1100,7 @@ class JurnalController extends BaseController
             ->select('id_guru')
             ->selectRaw('COUNT(*) AS total_jurnal, COUNT(DISTINCT tanggal) AS hari_aktif, MAX(tanggal) AS last_tanggal')
             ->where('tanggal', '>=', $tahun.'-'.$bulan.'-01')
-            ->where('tanggal', '<=', date('Y-m-t', strtotime($tahun.'-'.$bulan.'-01')))
+            ->where('tanggal', '<=', date('Y-m-t', (strtotime($tahun.'-'.$bulan.'-01') ?: time())))
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt);
         if ($kolomValidasi) {
@@ -1102,7 +1128,7 @@ class JurnalController extends BaseController
 
         // Sesi terjadwal bulan terpilih, dihitung per guru hingga hari ini.
         $firstDay = $tahun.'-'.$bulan.'-01';
-        $endDay = min(date('Y-m-t', strtotime($firstDay)), date('Y-m-d'));
+        $endDay = min(date('Y-m-t', (strtotime($firstDay) ?: time())), date('Y-m-d'));
         $scheduled = $this->scheduledCountPerGuru($idTp, $idSmt, $firstDay, $endDay);
         $scheduledMap = $scheduled['per_guru'];
         $totalScheduled = $scheduled['total'];
@@ -1143,7 +1169,7 @@ class JurnalController extends BaseController
     }
 
     /** Ekspor rekap CSV sesuai filter pencarian. */
-    public function rekapExport()
+    public function rekapExport(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1156,6 +1182,9 @@ class JurnalController extends BaseController
         $r = $this->rekapData();
 
         $fh = fopen('php://temp', 'r+');
+        if ($fh === false) {
+            throw new \RuntimeException('Gagal membuat stream CSV sementara');
+        }
         fwrite($fh, "\xEF\xBB\xBF");
         $header = ['No', 'Nama Guru', 'NIP', 'Sesi Terjadwal', 'Total Jurnal', 'Kepatuhan (%)', 'Hari Aktif', 'Terakhir Mengisi'];
         if ($r['kolomValidasi']) {
@@ -1203,7 +1232,7 @@ class JurnalController extends BaseController
     }
 
     /** Versi cetak rekap untuk kepala sekolah / arsip. */
-    public function rekapCetak()
+    public function rekapCetak(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1243,7 +1272,7 @@ class JurnalController extends BaseController
      *
      * GET /admin/jurnal/rekap-kelas?bulan=MM&tahun=YYYY&id_kelas=&id_guru=&id_mapel=
      */
-    public function rekapKelas()
+    public function rekapKelas(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1285,7 +1314,7 @@ class JurnalController extends BaseController
      *
      * GET /admin/jurnal/rekap-kelas/cetak?bulan=MM&tahun=YYYY&id_kelas=&id_guru=&id_mapel=
      */
-    public function rekapKelasCetak()
+    public function rekapKelasCetak(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -1488,7 +1517,7 @@ class JurnalController extends BaseController
      * Nama siswa untuk kolom "tidak hadir". siswa_absent menyimpan JSON id
      * siswa; mencetak id mentah tidak berguna di dokumen cetak.
      *
-     * @param  array<int, object>  $jurnals
+     * @param  array<int, \stdClass>  $jurnals
      * @return array<int, string>
      */
     private function namaSiswaAbsen(array $jurnals): array

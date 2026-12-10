@@ -973,7 +973,7 @@
 
 @section('scripts')
 <!-- Library QRCode JS -->
-<script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
+@vite('resources/js/pages/qrcode.js')
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('kartuSiswaPage', (config = {}) => ({

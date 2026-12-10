@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class LokasiController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -32,7 +32,7 @@ class LokasiController extends BaseController
     /**
      * Location Management Page
      */
-    public function locations()
+    public function locations(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -66,7 +66,7 @@ class LokasiController extends BaseController
     /**
      * Save Location
      */
-    public function saveLocation()
+    public function saveLocation(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -153,7 +153,7 @@ class LokasiController extends BaseController
      * Tandai / lepas lokasi utama dari daftar (tombol bintang di kartu).
      * POST admin/presensi/lokasi/utama {id, aktif: 1|0}
      */
-    public function setLocationUtama()
+    public function setLocationUtama(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -182,7 +182,7 @@ class LokasiController extends BaseController
     /**
      * Delete Location
      */
-    public function deleteLocation()
+    public function deleteLocation(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -206,7 +206,7 @@ class LokasiController extends BaseController
     /**
      * Helper to patch absensi_lokasi table if columns are missing
      */
-    private function patchAbsensiLokasiTable()
+    private function patchAbsensiLokasiTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

@@ -59,6 +59,8 @@ class LogModel extends Model
 
     /**
      * Get recent logs
+     *
+     * @return array<int, static>
      */
     public function getRecentLogs(int $limit = 50): array
     {
@@ -69,6 +71,8 @@ class LogModel extends Model
 
     /**
      * Get logs by user
+     *
+     * @return array<int, static>
      */
     public function getLogsByUser(int $userId, int $limit = 50): array
     {
@@ -87,7 +91,8 @@ class LogModel extends Model
         return static::query()->whereKey($idLog)->delete() >= 0;
     }
 
-    public function getLog($offset, $limit, $search = null, $filters = null)
+    /** @return array<int, \stdClass> */
+    public function getLog(int $offset, int $limit, ?string $search = null, mixed $filters = null): array
     {
         $builder = DB::table('logs as a');
         $builder->select('a.*', 'b.first_name', 'b.last_name', 'b.foto');
@@ -113,7 +118,7 @@ class LogModel extends Model
         return $builder->get()->all();
     }
 
-    public function getCountLog($search = null, $filters = null)
+    public function getCountLog(?string $search = null, mixed $filters = null): int
     {
         $builder = DB::table('logs as a');
         $builder->leftJoin('users as b', 'b.id', '=', 'a.id_user');

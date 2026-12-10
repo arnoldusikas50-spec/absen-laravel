@@ -39,7 +39,8 @@ class LemburModel extends Model
         'updated_at' => 'datetime',
     ];
 
-    public function getLemburUser($userId, $limit = 20)
+    /** @return array<int, \stdClass> */
+    public function getLemburUser(int $userId, int $limit = 20): array
     {
         return DB::table('presensi_lembur')
             ->where('user_id', $userId)
@@ -49,7 +50,8 @@ class LemburModel extends Model
             ->get()->all();
     }
 
-    public function getPending()
+    /** @return array<int, \stdClass> */
+    public function getPending(): array
     {
         return DB::table('presensi_lembur as pl')
             ->selectRaw("pl.*, COALESCE(mg.nama_guru, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), u.username) as nama_guru, mg.nip")
@@ -61,12 +63,13 @@ class LemburModel extends Model
             ->get()->all();
     }
 
-    public function getRekap($bulan, $tahun)
+    /** @return array<int, \stdClass> */
+    public function getRekap(int|string $bulan, int|string $tahun): array
     {
         $bulan = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
         $tahun = (int) $tahun;
         $tglAwal = "{$tahun}-{$bulan}-01";
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         return DB::table('presensi_lembur as pl')
             ->selectRaw("pl.user_id,
@@ -89,12 +92,13 @@ class LemburModel extends Model
             ->get()->all();
     }
 
-    public function getRiwayat($bulan, $tahun, $limit = 200)
+    /** @return array<int, \stdClass> */
+    public function getRiwayat(int|string $bulan, int|string $tahun, int $limit = 200): array
     {
         $bulan = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
         $tahun = (int) $tahun;
         $tglAwal = "{$tahun}-{$bulan}-01";
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         return DB::table('presensi_lembur as pl')
             ->selectRaw("pl.*, COALESCE(mg.nama_guru, TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), u.username) as nama_guru, mg.nip")

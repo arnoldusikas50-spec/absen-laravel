@@ -32,7 +32,7 @@ class ShiftModel extends Model
     /**
      * Ambil shift yang berlaku untuk user pada weekday ISO tertentu.
      */
-    public function getShiftForUser(int $userId, int $dayIso): ?object
+    public function getShiftForUser(int $userId, int $dayIso): ?\stdClass
     {
         if ($userId <= 0 || ! Schema::hasTable('absensi_shift_anggota')) {
             return null;

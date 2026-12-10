@@ -39,7 +39,7 @@ class PoinSiswaController extends BaseController
     /**
      * Leaderboard + kelola kategori.
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -104,7 +104,7 @@ class PoinSiswaController extends BaseController
     /**
      * Detail satu siswa: skor + grafik bulanan + riwayat.
      */
-    public function detail($idSiswa)
+    public function detail(int $idSiswa): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -142,7 +142,7 @@ class PoinSiswaController extends BaseController
      * Catat poin manual (admin & guru piket via endpoint guru).
      * HANYA kategori master aktif.
      */
-    public function record()
+    public function record(): mixed
     {
         if (! $this->isLoggedIn() || (! $this->isAdmin() && ! $this->isGuru())) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -154,13 +154,13 @@ class PoinSiswaController extends BaseController
             $this->getUserId()
         );
 
-        return $this->respond($res['status'], $res['message'] ?? '', $res['skor'] ?? null);
+        return $this->respond($res['status'], $res['message'], $res['skor'] ?? null);
     }
 
     /**
      * CRUD master kategori (admin saja).
      */
-    public function saveKategori()
+    public function saveKategori(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -173,23 +173,23 @@ class PoinSiswaController extends BaseController
             'is_active' => (int) ($this->request->input('is_active') ?? 1),
         ], $id);
 
-        return $this->respond($res['status'], $res['message'] ?? '');
+        return $this->respond($res['status'], $res['message']);
     }
 
-    public function deleteKategori()
+    public function deleteKategori(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
         $res = $this->poinModel->deleteKategori((int) $this->request->input('id'));
 
-        return $this->respond($res['status'], $res['message'] ?? '');
+        return $this->respond($res['status'], $res['message']);
     }
 
     /**
      * Riwayat JSON untuk modal (limit 10–100).
      */
-    public function getHistory($idSiswa)
+    public function getHistory(int $idSiswa): mixed
     {
         if (! $this->isLoggedIn() || (! $this->isAdmin() && ! $this->isGuru())) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -209,7 +209,7 @@ class PoinSiswaController extends BaseController
      * keterlambatan yang terlama lalu juga ikut tertangkap, sekaligus
      * mencabut pengurangan yang tak lagi berlaku.
      */
-    public function syncPresensi()
+    public function syncPresensi(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -261,7 +261,7 @@ class PoinSiswaController extends BaseController
         $denda = new SiswaDendaService;
         foreach ($rows as $r) {
             $res = $this->poinModel->syncPresensi($r);
-            if (! ($res['status'] ?? false)) {
+            if (! $res['status']) {
                 $gagal++;
             } elseif (! empty($res['skipped'])) {
                 $lewat++;

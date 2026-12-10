@@ -20,6 +20,7 @@ use App\Services\SiswaPoinService;
 use App\Services\SuratPanggilanService;
 use App\Services\SuratTeguranService;
 use App\Support\SchemaForge;
+use Illuminate\Database\Connection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +60,7 @@ class CronJobController extends BaseController
     // ENDPOINT PUBLIK (dilindungi key)
     // ----------------------------------------------------------------
 
-    public function index()
+    public function index(): mixed
     {
         return redirect()->to('dashboard');
     }
@@ -74,7 +75,7 @@ class CronJobController extends BaseController
      *
      * @param  array<string, string>  $params  query string yang sama seperti endpoint HTTP
      */
-    public function runInternal(string $method, array $params = [])
+    public function runInternal(string $method, array $params = []): mixed
     {
         $diizinkan = [
             'dailyProcess', 'rekapPiket', 'markAlpha', 'poinSiswa',
@@ -95,7 +96,7 @@ class CronJobController extends BaseController
      * Proses harian lengkap — dijalankan lewat cron jam 18:00.
      * GET /cron/daily?key=...
      */
-    public function dailyProcess()
+    public function dailyProcess(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -172,7 +173,7 @@ class CronJobController extends BaseController
      * dicatat "Cron otomatis". Idempotensi memakai cron_notifikasi_log,
      * jadi kirim manual petugas hari ini membuat cron sore selewati hari itu.
      */
-    public function rekapPiket()
+    public function rekapPiket(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -199,7 +200,7 @@ class CronJobController extends BaseController
      * Tandai guru yang tidak hadir sebagai ALPHA.
      * GET /cron/mark-alpha?key=...
      */
-    public function markAlpha()
+    public function markAlpha(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -227,7 +228,7 @@ class CronJobController extends BaseController
      * setelah jam kerjanya selesai.
      * GET /cron/poin-siswa?key=...&bulan=9&tahun=2026
      */
-    public function poinSiswa()
+    public function poinSiswa(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -256,7 +257,7 @@ class CronJobController extends BaseController
      * Generate rekap kehadiran per semester (simpan ke absensi_rekap_semester).
      * GET /cron/semester-recap?key=...
      */
-    public function semesterRecap()
+    public function semesterRecap(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -392,7 +393,7 @@ class CronJobController extends BaseController
             return false;
         }
 
-        if ($key === null || ! hash_equals($raw, (string) $key)) {
+        if ($key === null || ! hash_equals($raw, is_string($key) ? $key : '')) {
             return false;
         }
 
@@ -421,7 +422,7 @@ class CronJobController extends BaseController
      * dijurnal" di monitoring, laporan piket, dan gerbang absen pulang guru
      * memakai tautan yang masih benar.
      */
-    private function selarasJurnalJadwal($db): string
+    private function selarasJurnalJadwal(Connection $db): string
     {
         try {
             $tpRow = Schema::hasTable('master_tp') ? $db->table('master_tp')->where('active', 1)->first() : null;
@@ -452,7 +453,7 @@ class CronJobController extends BaseController
      * Tandai guru yang tidak absen hari ini sebagai ALPHA.
      * Hanya berjalan pada hari kerja dan setelah jam cutoff (jam masuk + 2 jam).
      */
-    private function markAbsentTeachers($db, $setting): string
+    private function markAbsentTeachers(Connection $db, ?object $setting): string
     {
         $today = date('Y-m-d');
 
@@ -531,7 +532,7 @@ class CronJobController extends BaseController
             }
 
             $sched = $shiftModel->getScheduleForUser((int) $guru->id, $dayNumISO, $globalJadwal, $setting);
-            $cutoffTime = date('H:i:s', strtotime('+2 hours', strtotime($sched['jam_masuk'])));
+            $cutoffTime = date('H:i:s', strtotime('+2 hours', (strtotime($sched['jam_masuk']) ?: time())));
             if (date('H:i:s') < $cutoffTime) {
                 $skipCutoff++;
 
@@ -685,7 +686,7 @@ class CronJobController extends BaseController
      * PresensiAdmin::rejectVerification() (denda + cap bulanan, poin,
      * keterangan) supaya tidak ada dua versi kebenaran soal alpha.
      */
-    private function finalisasiPendingVerifikasi($db, $setting): string
+    private function finalisasiPendingVerifikasi(Connection $db, ?object $setting): string
     {
         if (! Schema::hasTable('absensi_harian')) {
             return 'Skip: tabel absensi_harian tidak ada';
@@ -734,11 +735,11 @@ class CronJobController extends BaseController
                     ->where('tgl_selesai', '>=', $awal)
                     ->get();
                 foreach ($coverRows as $cv) {
-                    $d = strtotime(max($awal, (string) $cv->tgl_mulai));
+                    $d = (strtotime(max($awal, (string) $cv->tgl_mulai)) ?: time());
                     $e2 = strtotime(min($batas, (string) $cv->tgl_selesai));
                     while ($d <= $e2) {
                         $izinMap[(int) $cv->user_id][date('Y-m-d', $d)] = true;
-                        $d = strtotime('+1 day', $d);
+                        $d = (strtotime('+1 day', $d) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -815,8 +816,8 @@ class CronJobController extends BaseController
                 try {
                     $this->penaltyService->syncSuratTeguranOnAttendanceChange(
                         $userId,
-                        (int) date('n', strtotime($tanggal)),
-                        (int) date('Y', strtotime($tanggal)),
+                        (int) date('n', (strtotime($tanggal) ?: time())),
+                        (int) date('Y', (strtotime($tanggal) ?: time())),
                         $setting
                     );
                 } catch (\Throwable $e) {
@@ -875,7 +876,7 @@ class CronJobController extends BaseController
      * baris baru ke presensi formal (ALPA + poin) via syncPiketKeFormal.
      * Isian manual piket tak pernah ditimpa.
      */
-    private function markAbsentStudents($db, $setting): string
+    private function markAbsentStudents(Connection $db, ?object $setting): string
     {
         try {
             $today = date('Y-m-d');
@@ -930,7 +931,7 @@ class CronJobController extends BaseController
      * memindai tahun-tahun lama; hari yang cronenya mati di luar itu tetap
      * terbuka dan masih terlihat di daftar tanpa-pulang piket.
      */
-    private function markSiswaBelumPulang($db, $setting): string
+    private function markSiswaBelumPulang(Connection $db, ?object $setting): string
     {
         $today = date('Y-m-d');
 
@@ -953,7 +954,7 @@ class CronJobController extends BaseController
 
             $dari = trim((string) ($setting->pulang_close_dari_tgl ?? ''));
             if ($dari === '' || strtotime($dari) === false || $dari > $today) {
-                $db->table('absensi_setting')->where('id', (int) $setting->id)
+                $db->table('absensi_setting')->where('id', (int) ($setting->id ?? 0))
                     ->update(['pulang_close_dari_tgl' => $today]);
 
                 return 'Tanda pulang siswa: mulai dihitung dari '.$today.' (baris sebelumnya tidak disentuh)';
@@ -966,7 +967,7 @@ class CronJobController extends BaseController
             $hariDitut = 0;
             $denda = new SiswaDendaService;
             $dendaTertulis = 0;
-            for ($ts = strtotime($batas); $ts <= strtotime($kemarin); $ts = strtotime('+1 day', $ts)) {
+            for ($ts = (strtotime($batas) ?: time()); $ts <= strtotime($kemarin); $ts = (strtotime('+1 day', $ts) ?: time())) {
                 $tgl = date('Y-m-d', $ts);
                 if (AttendancePolicy::isLibur($tgl)) {
                     continue;
@@ -1028,7 +1029,8 @@ class CronJobController extends BaseController
      * fieldExists() tetap menjawab false pada request yang sama walau
      * addColumn() baru saja berhasil, jadi kolom dibaca lewat SHOW COLUMNS.
      */
-    private function pastikanKolom($db, string $tabel, string $kolom, array $definisi): bool
+    /** @param array<string, mixed> $definisi */
+    private function pastikanKolom(Connection $db, string $tabel, string $kolom, array $definisi): bool
     {
         if ($this->kolomAda($db, $tabel, $kolom)) {
             return true;
@@ -1045,7 +1047,7 @@ class CronJobController extends BaseController
         return $this->kolomAda($db, $tabel, $kolom);
     }
 
-    private function kolomAda($db, string $tabel, string $kolom): bool
+    private function kolomAda(Connection $db, string $tabel, string $kolom): bool
     {
         try {
             foreach ($db->select('SHOW COLUMNS FROM `'.str_replace('`', '``', $tabel).'`') as $c) {
@@ -1064,7 +1066,7 @@ class CronJobController extends BaseController
      * Generate surat teguran otomatis pada tanggal 7, 14, 21, dan akhir bulan.
      * Menggunakan perhitungan kanonik terstandarisasi yang tidak menghitung jam berjalan.
      */
-    private function generateWarningLetters($db, $setting): string
+    private function generateWarningLetters(Connection $db, ?object $setting): string
     {
         $dayOfMonth = (int) date('j');
         $lastDayOfMonth = (int) date('t');
@@ -1167,7 +1169,7 @@ class CronJobController extends BaseController
      * tingkat III terbit, tidak perlu juga surat tingkat I dan II: keduanya
      * sudah terlewati dan hanya menambah surat sia-sia ke orang tua.
      */
-    private function generateSuratPanggilan($db, $setting): string
+    private function generateSuratPanggilan(Connection $db, ?object $setting): string
     {
         $dayOfMonth = (int) date('j');
         $lastDayOfMonth = (int) date('t');
@@ -1223,7 +1225,7 @@ class CronJobController extends BaseController
      * @param  array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int}>  $detail
      * @return array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int,id_user_wali:int}>
      */
-    private function buildDaftarPanggilanDenganWaliKelas(object $db, int $bulan, int $tahun, array $detail): array
+    private function buildDaftarPanggilanDenganWaliKelas(Connection $db, int $bulan, int $tahun, array $detail): array
     {
         if (empty($detail)) {
             return [];
@@ -1310,7 +1312,7 @@ class CronJobController extends BaseController
     /**
      * Cek persentase kehadiran bulan ini, kirim notifikasi jika ada di bawah threshold.
      */
-    private function checkKehadiranThreshold($db, $setting): string
+    private function checkKehadiranThreshold(Connection $db, ?object $setting): string
     {
         if ((int) ($setting->notif_kehadiran_rendah ?? 1) !== 1) {
             return 'Skip: notif kehadiran rendah dinonaktifkan di Pengaturan > Presensi';
@@ -1459,10 +1461,10 @@ class CronJobController extends BaseController
         $piket = new PiketModel;
         $piketJadwal = new PiketJadwalModel;
 
-        $hariIndo = $this->hariIndo(date('l', strtotime($tanggal)));
+        $hariIndo = $this->hariIndo(date('l', (strtotime($tanggal) ?: time())));
         $bulanList = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        $ts = strtotime($tanggal);
+        $ts = (strtotime($tanggal) ?: time());
         $labelTgl = $this->hariIndo(date('l', $ts)).', '.date('j', $ts).' '
             .$bulanList[(int) date('n', $ts)].' '.date('Y', $ts);
 
@@ -1624,8 +1626,8 @@ class CronJobController extends BaseController
     /**
      * Catat kegagalan notifikasi ke log aplikasi.
      *
-     * Cron.log hanya berisi output endpoint; log_message() memastikan penyebab
-     * kegagalan juga ada di writable/logs/log-YYYY-MM-DD.log.
+     * Cron.log hanya berisi output endpoint; Log::error() memastikan penyebab
+     * kegagalan juga tercatat di storage/logs/laravel.log.
      */
     private function logCronFailure(string $step, string $reason): void
     {
@@ -1766,7 +1768,7 @@ class CronJobController extends BaseController
     /**
      * Tandai guru yang lupa checkout (sudah masuk, belum pulang, hari sudah lewat).
      */
-    private function markForgotCheckout($db, $setting): string
+    private function markForgotCheckout(Connection $db, ?object $setting): string
     {
         $today = date('Y-m-d');
 
@@ -1868,7 +1870,7 @@ class CronJobController extends BaseController
      * ada baris yang ditandai, supaya mengaktifkannya kembali nanti tetap
      * menghitung dari tanggal aktivasi, bukan dari hari-hari yang terlewat.
      */
-    private function penaltiGuruLupaPulang($db, $setting): string
+    private function penaltiGuruLupaPulang(Connection $db, ?object $setting): string
     {
         $today = date('Y-m-d');
         $poin = max(0, (int) ($setting->point_lupa_pulang ?? 5));
@@ -1898,7 +1900,7 @@ class CronJobController extends BaseController
 
             $dari = trim((string) ($setting->lupa_pulang_dari_tgl ?? ''));
             if ($dari === '' || strtotime($dari) === false || $dari > $today) {
-                $db->table('absensi_setting')->where('id', (int) $setting->id)
+                $db->table('absensi_setting')->where('id', (int) ($setting->id ?? 0))
                     ->update(['lupa_pulang_dari_tgl' => $today]);
 
                 return 'Penalti tidak absen pulang guru: mulai dihitung dari '.$today
@@ -1998,7 +2000,7 @@ class CronJobController extends BaseController
      * - ALPHA  = sisa hari efektif tanpa catatan (mencakup ALPHA/ALPA & DINAS_REJECTED).
      * - Persentase = HADIR / hari_efektif * 100.
      */
-    private function generateSemesterRekap($db, $setting, int $tahun = 0, int $semester = 0): string
+    private function generateSemesterRekap(Connection $db, ?object $setting, int $tahun = 0, int $semester = 0): string
     {
         if (! Schema::hasTable('absensi_rekap_semester')) {
             return 'GAGAL: tabel absensi_rekap_semester tidak ada — jalankan php artisan migrate.';
@@ -2015,7 +2017,7 @@ class CronJobController extends BaseController
         $startBulan = ($semester === 1) ? 7 : 1;
         $endBulan = ($semester === 1) ? 12 : 6;
         $startDate = sprintf('%04d-%02d-01', $tahun, $startBulan);
-        $endDate = date('Y-m-t', mktime(0, 0, 0, $endBulan, 1, $tahun));
+        $endDate = date('Y-m-t', (mktime(0, 0, 0, $endBulan, 1, $tahun) ?: time()));
         $today = date('Y-m-d');
         $isPartial = false;
         if ($endDate > $today) {
@@ -2036,13 +2038,13 @@ class CronJobController extends BaseController
         // Hitung hari efektif semester (libur: mingguan ternormalisasi +
         // kalender + jadwal sekolah — sumber tunggal AttendancePolicy).
         $effDays = 0;
-        $cur = strtotime($startDate);
+        $cur = (strtotime($startDate) ?: time());
         $endTs = strtotime($endDate);
         while ($cur <= $endTs) {
             if (! AttendancePolicy::isLibur(date('Y-m-d', $cur))) {
                 $effDays++;
             }
-            $cur = strtotime('+1 day', $cur);
+            $cur = (strtotime('+1 day', $cur) ?: time());
         }
 
         $count = 0;
@@ -2171,7 +2173,7 @@ class CronJobController extends BaseController
      * Kirim rekap denda mingguan — dijalankan setiap Sabtu.
      * GET /cron/weekly-denda?key=...
      */
-    public function weeklyDendaRecap()
+    public function weeklyDendaRecap(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -2183,8 +2185,8 @@ class CronJobController extends BaseController
 
         // Periode: Senin – Sabtu minggu ini
         $saturday = ($dayName === 'Sat') ? $today : date('Y-m-d', strtotime('last Saturday'));
-        $monday = date('Y-m-d', strtotime('-5 days', strtotime($saturday)));
-        $periode = date('d/m/Y', strtotime($monday)).' – '.date('d/m/Y', strtotime($saturday));
+        $monday = date('Y-m-d', strtotime('-5 days', (strtotime($saturday) ?: time())));
+        $periode = date('d/m/Y', (strtotime($monday) ?: time())).' — '.date('d/m/Y', ((strtotime($saturday) ?: time()) ?: time()));
 
         // Pengamanan: periode tidak boleh kosong / tidak ter-parse agar
         // kunci idempotensi (`denda_mingguan_<tgl>`) selalu valid dan unik.
@@ -2221,7 +2223,7 @@ class CronJobController extends BaseController
      * Masing-masing PDF menghormati switch channel-nya sendiri di
      * notif-config ('rekap_bulanan' vs 'rekap_denda_bulanan').
      */
-    public function monthlyPdf()
+    public function monthlyPdf(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -2313,8 +2315,8 @@ class CronJobController extends BaseController
      */
     public static function bulanLaluDari(string $ymd): array
     {
-        $jangkar = date('Y-m-01', strtotime($ymd));
-        $prev = strtotime($jangkar.' -1 month');
+        $jangkar = date('Y-m-01', (strtotime($ymd) ?: time()));
+        $prev = (strtotime($jangkar.' -1 month') ?: time());
 
         return [date('m', $prev), date('Y', $prev)];
     }
@@ -2474,7 +2476,7 @@ class CronJobController extends BaseController
      * Param `?tanggal=YYYY-MM-DD` dipakai untuk menguji varian lain tanpa
      * harus menunggu hari tersebut — tetap mengirim pesan sungguhan.
      */
-    public function ucapanPagi()
+    public function ucapanPagi(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -2549,7 +2551,7 @@ class CronJobController extends BaseController
      * penjaga "sudah terkirim", sama seperti skip tanggal evaluasi
      * surat teguran.
      */
-    public function ucapanSore()
+    public function ucapanSore(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -2608,14 +2610,14 @@ class CronJobController extends BaseController
      * GET /cron/apel-kesadaran?key=...
      * Opsional: &force=1 untuk pengujian atau pengiriman ulang.
      */
-    public function apelKesadaran()
+    public function apelKesadaran(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
         }
 
         $tanggal = date('Y-m-d');
-        $tglHariIni = (int) date('j', strtotime($tanggal));
+        $tglHariIni = (int) date('j', (strtotime($tanggal) ?: time()));
 
         // Hanya dikirim pada tanggal 16 (kecuali dengan ?force=1 untuk pengujian manual)
         if ($tglHariIni !== 16 && ! $this->dimintaForce()) {
@@ -2625,9 +2627,9 @@ class CronJobController extends BaseController
         }
 
         // Tentukan tanggal 17 untuk teks pesan (besok atau bulan ini bila force)
-        $tsBesok = strtotime('+1 day', strtotime($tanggal));
+        $tsBesok = (strtotime('+1 day', (strtotime($tanggal) ?: time())) ?: time());
         if ($tglHariIni !== 16 && $this->dimintaForce()) {
-            $tsBesok = strtotime(date('Y-m-17'));
+            $tsBesok = (strtotime(date('Y-m-17')) ?: time());
         }
 
         $bulanNum = (int) date('n', $tsBesok);
@@ -2681,7 +2683,7 @@ class CronJobController extends BaseController
      * GET /cron/ulang-tahun?key=...
      * Opsional: ?tanggal=YYYY-MM-DD (untuk testing/replay), ?force=1 (bypass idempotensi)
      */
-    public function ulangTahun()
+    public function ulangTahun(): mixed
     {
         if (! $this->validateKey()) {
             return $this->response->statusCode(403)->body('Invalid key');
@@ -2746,7 +2748,7 @@ class CronJobController extends BaseController
     /**
      * Cari daftar guru yang berulang tahun pada tanggal target.
      *
-     * @return array<int,object>
+     * @return array<int, \stdClass>
      */
     public function getGuruUlangTahun(string $tanggal): array
     {
@@ -2830,7 +2832,7 @@ class CronJobController extends BaseController
     {
         try {
             $db = DB::connection();
-            $iso = (int) date('N', strtotime($tanggal));
+            $iso = (int) date('N', (strtotime($tanggal) ?: time()));
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $row = $db->table('absensi_jadwal_kerja')->where('hari', $iso)->first();
                 if ($row !== null && ! empty($row->jam_masuk)) {
@@ -2948,8 +2950,8 @@ class CronJobController extends BaseController
                 ", [$startDate, $endDate]);
             } else {
                 // Fallback: gunakan bulan/tahun
-                $bln = (int) date('m', strtotime($startDate));
-                $thn = (int) date('Y', strtotime($startDate));
+                $bln = (int) date('m', (strtotime($startDate) ?: time()));
+                $thn = (int) date('Y', (strtotime($startDate) ?: time()));
                 $nominalCol = $hasNominalBayar
                     ? 'COALESCE(NULLIF(nominal_bayar, 0), total_denda, 0)'
                     : 'COALESCE(total_denda, 0)';

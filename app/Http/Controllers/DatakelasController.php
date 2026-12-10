@@ -8,6 +8,7 @@ use App\Models\JabatanGuruModel;
 use App\Models\KelasModel;
 use App\Models\LogModel;
 use App\Models\MasterModel;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -42,7 +43,7 @@ class DatakelasController extends BaseController
     /**
      * Index page - List of classes
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth');
@@ -76,7 +77,7 @@ class DatakelasController extends BaseController
 
         $tp_before = $this->dashboardModel->getTpBefore($tp->tahun);
         if ($tp_before) {
-            $kelas_lama = $this->kelasModel->getKelasList($tp_before->id_tp, '2');
+            $kelas_lama = $this->kelasModel->getKelasList($tp_before->id_tp, 2);
         }
 
         $data['kelas'] = $kelas;
@@ -91,7 +92,7 @@ class DatakelasController extends BaseController
     /**
      * Detail page - Student list in a class
      */
-    public function detail($id)
+    public function detail(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -133,7 +134,7 @@ class DatakelasController extends BaseController
     /**
      * Add new class page
      */
-    public function add()
+    public function add(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('dashboard');
@@ -165,7 +166,7 @@ class DatakelasController extends BaseController
     /**
      * Edit class page
      */
-    public function edit($id)
+    public function edit(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('dashboard');
@@ -213,7 +214,7 @@ class DatakelasController extends BaseController
     /**
      * Save/Update class and student assignments
      */
-    public function save()
+    public function save(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -323,14 +324,14 @@ class DatakelasController extends BaseController
             // dan master_kelas.guru_id. Keduanya wajib ikut berubah agar
             // dashboard dan scoping presensi tidak melihat wali berbeda.
             if ($guru_id > 0) {
-                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, $id_kelas, $guru_id);
+                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, (int) $id_kelas, $guru_id);
                 $this->jabatanModel->upsert($guru_id, (int) $id_tp, (int) $id_smt, [
                     'id_jabatan' => '4',
                     'id_kelas' => $id_kelas,
                 ]);
-                $this->jabatanModel->syncWaliToMasterKelas($guru_id, (int) $id_tp, (int) $id_smt, $id_kelas);
+                $this->jabatanModel->syncWaliToMasterKelas($guru_id, (int) $id_tp, (int) $id_smt, (int) $id_kelas);
             } else {
-                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, $id_kelas);
+                $this->jabatanModel->releaseWaliKelas((int) $id_tp, (int) $id_smt, (int) $id_kelas);
             }
 
             // Penempatan siswa. kelas_siswa dikenali dari pasangan unik
@@ -344,7 +345,7 @@ class DatakelasController extends BaseController
             $gagal = 0;
 
             // Pertama, siswa yang ada di rombel ini saat ini.
-            $existing_siswa = $this->kelasModel->get_status_siswa_kelas($id_kelas, $id_tp, $id_smt);
+            $existing_siswa = $this->kelasModel->get_status_siswa_kelas((int) $id_kelas, $id_tp, $id_smt);
 
             if (! $id_new) {
                 // Yang tidak lagi dicentang dikeluarkan dari rombel (id_kelas = 0);
@@ -400,7 +401,7 @@ class DatakelasController extends BaseController
      * id_kelas diisi NULL, bukan 0, karena statistik "tanpa kelas" dan join
      * lain membaca IS NULL.
      */
-    private function tempatkanSiswa($db, int $idSiswa, int $idKelas, int $idTp, int $idSmt, int $pkKnown = 0): bool
+    private function tempatkanSiswa(Connection $db, int $idSiswa, int $idKelas, int $idTp, int $idSmt, int $pkKnown = 0): bool
     {
         if ($idSiswa <= 0) {
             return false;
@@ -418,9 +419,11 @@ class DatakelasController extends BaseController
         }
 
         if ($idKelasSiswa > 0) {
-            return $db->table('kelas_siswa')
+            $db->table('kelas_siswa')
                 ->where('id_kelas_siswa', $idKelasSiswa)
-                ->update(['id_kelas' => $idKelas > 0 ? $idKelas : null]) !== false;
+                ->update(['id_kelas' => $idKelas > 0 ? $idKelas : null]);
+
+            return true;
         }
 
         if ($idKelas === 0) {
@@ -439,7 +442,7 @@ class DatakelasController extends BaseController
     /**
      * Bulk create classes from modal
      */
-    public function bulk_create()
+    public function bulk_create(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['success' => false, 'message' => 'Unauthorized']);
@@ -548,7 +551,7 @@ class DatakelasController extends BaseController
     /**
      * Delete class
      */
-    public function hapus($id)
+    public function hapus(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['kelas' => false, 'message' => 'Unauthorized']);
@@ -597,7 +600,7 @@ class DatakelasController extends BaseController
         ]);
     }
 
-    public function manage()
+    public function manage(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('dashboard');
@@ -619,14 +622,14 @@ class DatakelasController extends BaseController
             'smt_active' => $smt,
             'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
-            'kelas' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, '1'),
-            'kelas2' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, '2'),
+            'kelas' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, 1),
+            'kelas2' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, 2),
         ];
 
         return view('master.kelas.persemester', $data);
     }
 
-    public function copyallfromsmt1()
+    public function copyallfromsmt1(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['success' => false, 'message' => 'Unauthorized']);
@@ -748,7 +751,7 @@ class DatakelasController extends BaseController
         ]);
     }
 
-    public function kenaikan()
+    public function kenaikan(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('dashboard');
@@ -781,12 +784,12 @@ class DatakelasController extends BaseController
         $data['tpBefore'] = $tpBefore;
 
         if ($tpBefore) {
-            $data['kelas_lama'] = $this->kelasModel->getNamaKelasByNama($tpBefore->id_tp, '2');
+            $data['kelas_lama'] = $this->kelasModel->getNamaKelasByNama($tpBefore->id_tp, 2);
             if ($kelas_selected != null) {
-                $data['siswas'] = $this->kelasModel->get_siswa_kelas($kelas_selected, $tpBefore->id_tp, '2');
+                $data['siswas'] = $this->kelasModel->get_siswa_kelas($kelas_selected, $tpBefore->id_tp, 2);
                 $kelas_now = $this->kelasModel->get_one($kelas_selected);
 
-                $data['kelases'] = $this->kelasModel->getNamaKelasByNama($tp->id_tp, '1');
+                $data['kelases'] = $this->kelasModel->getNamaKelasByNama($tp->id_tp, 1);
 
                 if ($kelas_now) {
                     $level_now = $kelas_now->level_id;
@@ -797,7 +800,7 @@ class DatakelasController extends BaseController
                 $data['buat_kelas_baru'] = $this->group_kelas_by_level($data['kelases']);
                 $data['all_kelas_baru'] = $this->get_kelas_next($data['kelas_lama']);
 
-                $siswa_baru = $this->kelasModel->get_siswa_kelas_baru($tp->id_tp, '1');
+                $siswa_baru = $this->kelasModel->get_siswa_kelas_baru($tp->id_tp, 1);
                 $data['siswa_kelas_baru'] = [];
                 foreach ($siswa_baru as $sb) {
                     $data['siswa_kelas_baru'][$sb->id_siswa] = $sb;
@@ -808,7 +811,11 @@ class DatakelasController extends BaseController
         return view('master.kelas.naikkelas', $data);
     }
 
-    private function group_kelas_by_level($kelases)
+    /**
+     * @param  array<array-key, string>  $kelases
+     * @return array<string, array<array-key, string>>
+     */
+    private function group_kelas_by_level(array $kelases): array
     {
         $ret = [];
         foreach ($kelases as $id => $nama) {
@@ -823,7 +830,11 @@ class DatakelasController extends BaseController
         return $ret;
     }
 
-    private function get_kelas_next($kelas_lama)
+    /**
+     * @param  array<array-key, string>  $kelas_lama
+     * @return array<array-key, mixed>
+     */
+    private function get_kelas_next(array $kelas_lama): array
     {
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
@@ -839,7 +850,7 @@ class DatakelasController extends BaseController
         return $ret;
     }
 
-    private function get_next_name($name)
+    private function get_next_name(string $name): string
     {
         $arr = explode(' ', $name);
         if (count($arr) > 1) {
@@ -851,12 +862,12 @@ class DatakelasController extends BaseController
         return implode(' ', $arr);
     }
 
-    private function is_roman($str)
+    private function is_roman(string $str): bool
     {
-        return preg_match('/^[IVXLCDM]+$/', $str);
+        return (bool) preg_match('/^[IVXLCDM]+$/', $str);
     }
 
-    private function roman_to_int($roman)
+    private function roman_to_int(string $roman): int
     {
         $romans = [
             'M' => 1000,
@@ -884,7 +895,7 @@ class DatakelasController extends BaseController
         return $result;
     }
 
-    private function int_to_roman($number)
+    private function int_to_roman(int $number): string
     {
         $map = [
             'M' => 1000,
@@ -915,7 +926,7 @@ class DatakelasController extends BaseController
         return $returnValue;
     }
 
-    public function naikkelas()
+    public function naikkelas(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['res' => 0, 'message' => 'Unauthorized']);
@@ -997,7 +1008,7 @@ class DatakelasController extends BaseController
         ]);
     }
 
-    public function naikkan_semua()
+    public function naikkan_semua(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['res' => 0, 'message' => 'Unauthorized']);

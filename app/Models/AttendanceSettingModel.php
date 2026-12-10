@@ -6,6 +6,38 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Tabel: absensi_setting
+ *
+ * Kolom tanpa cast bertipe mixed (PDO mengembalikan string); cast di atas
+ * tidak dinyatakan ulang di sini agar tidak menutupi tipe hasil cast.
+ *
+ * @property int $id
+ * @property mixed $jam_masuk
+ * @property mixed $jam_pulang
+ * @property mixed $radius_meter
+ * @property mixed $hari_kerja
+ * @property mixed $hari_libur_mingguan
+ * @property mixed $max_izin_hari
+ * @property mixed $max_cuti_hari
+ * @property mixed $max_sakit_hari
+ * @property mixed $point_hadir
+ * @property mixed $point_telat
+ * @property mixed $point_pulang_awal
+ * @property mixed $point_izin
+ * @property mixed $point_sakit
+ * @property mixed $point_cuti
+ * @property mixed $point_alpa
+ * @property mixed $point_lupa_pulang
+ * @property mixed $denda_per_menit
+ * @property mixed $pulang_close_dari_tgl
+ * @property mixed $lupa_pulang_dari_tgl
+ * @property mixed $logo_kiri
+ * @property mixed $logo
+ * @property mixed $nama_sekolah
+ * @property mixed $sekolah
+ * @property mixed $kota
+ * @property mixed $kepsek
+ * @property mixed $nip
+ * @property mixed $kopsekolah
  */
 class AttendanceSettingModel extends Model
 {
@@ -147,7 +179,7 @@ class AttendanceSettingModel extends Model
     // Jangan panggil AttendanceSettingModel::first() secara statis
     // (method non-statis) dan jangan oper argumen kolom ke method ini;
     // untuk itu pakai static::query()->orderBy(...)->first($columns).
-    public function first()
+    public function first(): ?static
     {
         return static::query()->orderBy('id', 'asc')->first();
     }

@@ -24,7 +24,7 @@ class RewardController extends BaseController
         $this->db = DB::connection();
     }
 
-    public function index()
+    public function index(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -40,7 +40,7 @@ class RewardController extends BaseController
         $bulan = date('m');
         $tahun = date('Y');
         $scoreResult = $poinHistory->syncMonthlyScoreBonus($user->id, $bulan, $tahun);
-        if (isset($scoreResult['action']) && $scoreResult['action'] === 'created') {
+        if ($scoreResult['action'] === 'created') {
             $poinHistory->updateTotalPoin($user->id);
         }
         $monthlyScore = $poinHistory->calculateMonthlyScore($user->id, $bulan, $tahun);
@@ -68,7 +68,7 @@ class RewardController extends BaseController
         ]);
     }
 
-    public function dendaInfo()
+    public function dendaInfo(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -81,7 +81,7 @@ class RewardController extends BaseController
         return $this->respond(true, 'OK', $dendaInfo);
     }
 
-    public function redeem()
+    public function redeem(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -224,7 +224,7 @@ class RewardController extends BaseController
         }
     }
 
-    public function potongDenda()
+    public function potongDenda(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -348,7 +348,7 @@ class RewardController extends BaseController
         }
     }
 
-    public function applyVoucher()
+    public function applyVoucher(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -460,7 +460,7 @@ class RewardController extends BaseController
         throw new \DomainException('Penukaran tidak dapat disimpan. Poin Anda belum berubah — muat ulang halaman lalu coba lagi. Bila berulang, hubungi admin.');
     }
 
-    public function leaderboard()
+    public function leaderboard(): mixed
     {
         $user = $this->getUser();
         if (! $user) {
@@ -487,17 +487,17 @@ class RewardController extends BaseController
         return $this->respond(true, 'OK', $data);
     }
 
-    public function monthlyReport($bulan = null, $tahun = null)
+    public function monthlyReport(?int $bulan = null, ?int $tahun = null): mixed
     {
         $user = $this->getUser();
         if (! $user) {
             return redirect()->to('auth');
         }
 
-        $bulan = $bulan ? str_pad($bulan, 2, '0', STR_PAD_LEFT) : date('m');
+        $bulan = $bulan ? str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) : date('m');
         $tahun = $tahun ?? date('Y');
         $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         $poinModel = new PoinHistoryModel;
 
@@ -560,7 +560,7 @@ class RewardController extends BaseController
         }
         $prevBulanStr = str_pad((string) $prevBulan, 2, '0', STR_PAD_LEFT);
         $prevTglAwal = "{$prevTahun}-{$prevBulanStr}-01";
-        $prevTglAkhir = date('Y-m-t', strtotime($prevTglAwal));
+        $prevTglAkhir = date('Y-m-t', (strtotime($prevTglAwal) ?: time()));
 
         $prevPoin = $this->db->table('poin_history')
             ->selectRaw('SUM(poin) as poin')
@@ -679,7 +679,8 @@ class RewardController extends BaseController
         return $fallback;
     }
 
-    protected function getUserDendaInfo($userId, $year = null)
+    /** @return array<string, mixed>|null */
+    protected function getUserDendaInfo(int $userId, int|string|null $year = null): ?array
     {
         // Hardening: keduanya diinterpolasi literal di query di bawah.
         $userId = (int) $userId;
@@ -758,7 +759,7 @@ class RewardController extends BaseController
         ];
     }
 
-    protected function parseNominal($nama, $deskripsi = '')
+    protected function parseNominal(string $nama, string $deskripsi = ''): float
     {
         $text = $nama.' '.$deskripsi;
         if (preg_match('/(\d+)\s*[kK]/', $text, $m)) {

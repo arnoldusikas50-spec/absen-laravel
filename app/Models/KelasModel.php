@@ -19,7 +19,8 @@ class KelasModel extends Model
 
     public $timestamps = false;
 
-    public function getCatatanMapelKelas($kelas, $mapel, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getCatatanMapelKelas(int $kelas, int $mapel, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_mapel')
             ->where('id_kelas', $kelas)
@@ -31,7 +32,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getCatatanMapelSiswa($id_tp, $id_smt, $id_kelas, $id_mapel)
+    /** @return array<int, \stdClass> */
+    public function getCatatanMapelSiswa(int $id_tp, int $id_smt, int $id_kelas, int $id_mapel): array
     {
         return DB::table('kelas_siswa as a')
             ->selectRaw('b.id_siswa, b.nama, b.nis, b.nisn, b.foto, (SELECT COUNT(id_siswa) FROM kelas_catatan_mapel c WHERE c.id_siswa = b.id_siswa AND c.id_mapel = ? AND c.type = \'2\') AS jml_catatan', [$id_mapel])
@@ -42,7 +44,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getAllCatatanMapelSiswa($id_siswa, $id_mapel, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getAllCatatanMapelSiswa(int $id_siswa, int $id_mapel, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_mapel')
             ->where('id_siswa', $id_siswa)
@@ -53,7 +56,7 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getGuruMapelKelas($id_guru, $tp, $smt)
+    public function getGuruMapelKelas(int $id_guru, int|string $tp, int|string $smt): ?\stdClass
     {
         return DB::table('master_guru as a')
             ->select('a.id_guru', 'a.nama_guru', 'a.kode_guru', 'b.mapel_kelas', 'b.ekstra_kelas', 'd.nama_kelas')
@@ -71,7 +74,7 @@ class KelasModel extends Model
             ->first();
     }
 
-    public function getJadwalKbm($tp, $smt, $kelas)
+    public function getJadwalKbm(int $tp, int $smt, int $kelas): ?\stdClass
     {
         return DB::table('kelas_jadwal_kbm')
             ->where('id_tp', $tp)
@@ -80,7 +83,11 @@ class KelasModel extends Model
             ->first();
     }
 
-    public function getJadwalMapelByMapel($kelas, $mapel, $tp, $smt)
+    /**
+     * @param  int|array<array-key, mixed>  $kelas
+     * @return array<int, \stdClass>
+     */
+    public function getJadwalMapelByMapel(int|array $kelas, ?int $mapel, int $tp, int $smt): array
     {
         $builder = DB::table('kelas_jadwal_mapel as a')
             ->select('a.*', 'b.nama_mapel', 'b.kode')
@@ -101,7 +108,8 @@ class KelasModel extends Model
         return $builder->get()->all();
     }
 
-    public function getCatatanKelas($kelas, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getCatatanKelas(int $kelas, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_wali')
             ->where('id_kelas', $kelas)
@@ -111,7 +119,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getCatatanSiswa($id_tp, $id_smt, $id_kelas)
+    /** @return array<int, \stdClass> */
+    public function getCatatanSiswa(int $id_tp, int $id_smt, int $id_kelas): array
     {
         return DB::table('kelas_siswa as a')
             ->selectRaw('b.id_siswa, b.nama, b.nis, b.nisn, b.foto, (SELECT COUNT(id_siswa) FROM kelas_catatan_wali c WHERE c.id_siswa = b.id_siswa AND c.type = \'2\') AS jml_catatan')
@@ -122,7 +131,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getAllCatatanSiswa($id_siswa, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getAllCatatanSiswa(int $id_siswa, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_wali')
             ->where('id_siswa', $id_siswa)
@@ -131,14 +141,15 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getStrukturKelas($kelas)
+    public function getStrukturKelas(int $kelas): ?\stdClass
     {
         return DB::table('kelas_struktur')
             ->where('id_kelas', $kelas)
             ->first();
     }
 
-    public function dummyStruktur()
+    /** @return array<string, string> */
+    public function dummyStruktur(): array
     {
         return [
             'id_kelas' => '',
@@ -162,7 +173,8 @@ class KelasModel extends Model
         ];
     }
 
-    public function loadJadwalSiswaHariIni($id_tp, $id_smt, $id_kelas, $id_hari)
+    /** @return array<int, \stdClass> */
+    public function loadJadwalSiswaHariIni(int $id_tp, int $id_smt, int $id_kelas, int $id_hari): array
     {
         return DB::table('kelas_jadwal_mapel as a')
             ->select('a.*', 'b.kode', 'b.nama_mapel')
@@ -174,7 +186,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function loadJadwalSiswaSeminggu($id_tp, $id_smt, $id_kelas)
+    /** @return array<array-key, array<array-key, object>> */
+    public function loadJadwalSiswaSeminggu(int $id_tp, int $id_smt, int $id_kelas): array
     {
         $result = DB::table('kelas_jadwal_mapel as a')
             ->select('a.*', 'b.kode', 'b.nama_mapel')
@@ -192,7 +205,11 @@ class KelasModel extends Model
         return $ret;
     }
 
-    public function getStatusMateriSiswaByJadwal($id_siswa, $arr_id_kjm)
+    /**
+     * @param  array<array-key, mixed>  $arr_id_kjm
+     * @return array<array-key, \stdClass>
+     */
+    public function getStatusMateriSiswaByJadwal(int $id_siswa, array $arr_id_kjm): array
     {
         $result = DB::table('log_materi')
             ->whereIn('id_materi', $arr_id_kjm)
@@ -207,7 +224,8 @@ class KelasModel extends Model
         return $ret;
     }
 
-    public function getCatatanMapelBySiswa($id_kelas, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getCatatanMapelBySiswa(int $id_kelas, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_mapel as a')
             ->select('a.*', 'b.nama_guru', 'b.nip', 'b.foto')
@@ -218,7 +236,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getCatatanSiswaBySiswa($id_kelas, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getCatatanSiswaBySiswa(int $id_kelas, int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_catatan_wali as a')
             ->select('a.*', 'c.nama_guru', 'c.nip', 'c.foto')
@@ -230,7 +249,7 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getCatatanMapelSiswaDetail($id_catatan)
+    public function getCatatanMapelSiswaDetail(int $id_catatan): ?\stdClass
     {
         return DB::table('kelas_catatan_mapel as a')
             ->select('a.*', 'b.nama_guru', 'b.nip', 'b.foto', 'd.level as jabatan', 'e.nama_mapel', 'e.kode')
@@ -242,7 +261,7 @@ class KelasModel extends Model
             ->first();
     }
 
-    public function getCatatanKelasSiswaDetail($id_catatan)
+    public function getCatatanKelasSiswaDetail(int $id_catatan): ?\stdClass
     {
         return DB::table('kelas_catatan_wali as a')
             ->select('a.*', 'c.nama_guru', 'c.nip', 'c.foto', 'e.level as jabatan', 'f.nama_kelas')
@@ -254,7 +273,7 @@ class KelasModel extends Model
             ->first();
     }
 
-    public function getReading($table, $id_catatan)
+    public function getReading(string $table, int $id_catatan): ?\stdClass
     {
         return DB::table($table)
             ->select('reading', 'type', 'readed')
@@ -262,7 +281,8 @@ class KelasModel extends Model
             ->first();
     }
 
-    public function getKelasList($tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getKelasList(int $tp, int $smt): array
     {
         // Get kelas list with wali kelas from jabatan_guru (id_jabatan = 4)
         // Use MIN() for joined columns to be compatible with MySQL strict mode
@@ -288,8 +308,10 @@ class KelasModel extends Model
 
     /**
      * Get all kelas from all TP/SMT (for building nested structure)
+     *
+     * @return array<int, \stdClass>
      */
-    public function getAllKelas()
+    public function getAllKelas(): array
     {
         return DB::table('master_kelas as a')
             ->select('a.*', 'b.nama_guru', 'c.nama_jurusan')
@@ -301,27 +323,31 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function get_jurusan()
+    /** @return array<int, \stdClass> */
+    public function get_jurusan(): array
     {
         return DB::table('master_jurusan')->get()->all();
     }
 
-    public function getJurusanById($id)
+    public function getJurusanById(int $id): ?\stdClass
     {
         return DB::table('master_jurusan')->where('id_jurusan', $id)->first();
     }
 
-    public function getLevel($jenjang)
+    /** @return array<int, \stdClass> */
+    public function getLevel(int|string $jenjang): array
     {
         return DB::table('level_guru')->where('jenjang', $jenjang)->get()->all();
     }
 
-    public function get_guru()
+    /** @return array<int, \stdClass> */
+    public function get_guru(): array
     {
         return DB::table('master_guru')->get()->all();
     }
 
-    public function get_one($id, $id_tp = null, $id_smt = null)
+    /** @param int|string|array<array-key, mixed> $id */
+    public function get_one(int|string|array $id, ?int $id_tp = null, ?int $id_smt = null): ?\stdClass
     {
         // Get kelas data first - using level_kelas table for class level (not level_guru)
         $builder = DB::table('master_kelas as a')
@@ -357,7 +383,11 @@ class KelasModel extends Model
         return $kelas;
     }
 
-    public function get_siswa_kelas($id, $tp, $smt)
+    /**
+     * @param  int|string|array<array-key, mixed>  $id
+     * @return array<int, \stdClass>
+     */
+    public function get_siswa_kelas(int|string|array $id, int $tp, int $smt): array
     {
         return DB::table('kelas_siswa as a')
             ->select('a.*', 'b.id_siswa', 'b.nama', 'b.nis', 'b.nisn', 'b.foto', 'b.jenis_kelamin')
@@ -369,12 +399,17 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getKelasSiswa($id, $tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getKelasSiswa(int $id, int $tp, int $smt): array
     {
         return $this->get_siswa_kelas($id, $tp, $smt);
     }
 
-    public function getNamaKelasById($arr_id)
+    /**
+     * @param  array<array-key, mixed>  $arr_id
+     * @return array<array-key, mixed>
+     */
+    public function getNamaKelasById(array $arr_id): array
     {
         if (empty($arr_id)) {
             return [];
@@ -391,7 +426,11 @@ class KelasModel extends Model
         return $ret;
     }
 
-    public function getNamaKelasByKode($arr_kode)
+    /**
+     * @param  array<array-key, mixed>  $arr_kode
+     * @return array<array-key, mixed>
+     */
+    public function getNamaKelasByKode(array $arr_kode): array
     {
         if (empty($arr_kode)) {
             return [];
@@ -408,7 +447,8 @@ class KelasModel extends Model
         return $ret;
     }
 
-    public function getNamaKelasByNama($id_tp, $id_smt)
+    /** @return array<array-key, mixed> */
+    public function getNamaKelasByNama(int $id_tp, int $id_smt): array
     {
         $result = DB::table('master_kelas')
             ->select('id_kelas', 'nama_kelas')
@@ -424,7 +464,8 @@ class KelasModel extends Model
         return $ret;
     }
 
-    public function get_siswa_kelas_baru($id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function get_siswa_kelas_baru(int $id_tp, int $id_smt): array
     {
         return DB::table('kelas_siswa as a')
             ->select('a.id_siswa', 'b.nama_kelas')
@@ -434,7 +475,8 @@ class KelasModel extends Model
             ->get()->all();
     }
 
-    public function getKelasEkskul($kelas, $tp, $smt)
+    /** @return array<int, \stdClass> */
+    public function getKelasEkskul(int $kelas, int $tp, int $smt): array
     {
         return DB::table('kelas_ekstra')
             ->where('id_kelas', $kelas)
@@ -445,8 +487,10 @@ class KelasModel extends Model
 
     /**
      * Get available wali kelas (teachers with jabatan wali kelas)
+     *
+     * @return array<array-key, mixed>
      */
-    public function getWaliKelas($tp, $smt)
+    public function getWaliKelas(int $tp, int $smt): array
     {
         $result = DB::table('jabatan_guru as a')
             ->select('a.id_guru', 'b.nama_guru')
@@ -468,8 +512,10 @@ class KelasModel extends Model
 
     /**
      * Get status siswa kelas (for removing from class)
+     *
+     * @return array<array-key, \stdClass>
      */
-    public function get_status_siswa_kelas($id_kelas, $id_tp, $id_smt)
+    public function get_status_siswa_kelas(int $id_kelas, int $id_tp, int $id_smt): array
     {
         $result = DB::table('kelas_siswa')
             ->where('id_kelas', $id_kelas)

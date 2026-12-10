@@ -27,9 +27,9 @@ class RekapController extends BaseController
 {
     use RekapPeriodeHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -41,7 +41,7 @@ class RekapController extends BaseController
     /**
      * Monthly Attendance Report
      */
-    public function rekap()
+    public function rekap(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -121,18 +121,18 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = strtotime(max($startDate, (string) $l->tgl_mulai));
+                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDate, (string) $l->tgl_selesai));
                     while ($cur <= $end) {
                         $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -162,7 +162,7 @@ class RekapController extends BaseController
     /**
      * Export Rekap to Excel (XLS)
      */
-    public function exportRekap()
+    public function exportRekap(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -247,18 +247,18 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = strtotime(max($startDate, (string) $l->tgl_mulai));
+                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDate, (string) $l->tgl_selesai));
                     while ($cur <= $end) {
                         $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -290,7 +290,7 @@ class RekapController extends BaseController
     /**
      * Export Rekap to PDF
      */
-    public function exportPdf()
+    public function exportPdf(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -373,18 +373,18 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDate = date('Y-m-t', strtotime($startDate));
+                $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
                 $leaveRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDate)
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get();
                 foreach ($leaveRows as $l) {
-                    $cur = strtotime(max($startDate, (string) $l->tgl_mulai));
+                    $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDate, (string) $l->tgl_selesai));
                     while ($cur <= $end) {
                         $leaveMap[(int) $l->user_id][date('Y-m-d', $cur)] = true;
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -397,7 +397,7 @@ class RekapController extends BaseController
         if (Schema::hasTable('absensi_izin')) {
             try {
                 $startDateIz = sprintf('%04d-%02d-01', $tahun, $bulan);
-                $endDateIz = date('Y-m-t', strtotime($startDateIz));
+                $endDateIz = date('Y-m-t', (strtotime($startDateIz) ?: time()));
                 $izinRows = $db->table('absensi_izin')
                     ->where('status', 'approved')
                     ->where('tgl_mulai', '<=', $endDateIz)
@@ -408,7 +408,7 @@ class RekapController extends BaseController
                     if (! in_array($jenis, ['dinas', 'ijin', 'izin', 'sakit', 'cuti'], true)) {
                         continue;
                     }
-                    $cur = strtotime(max($startDateIz, (string) $iz->tgl_mulai));
+                    $cur = (strtotime(max($startDateIz, (string) $iz->tgl_mulai)) ?: time());
                     $end = strtotime(min($endDateIz, (string) $iz->tgl_selesai));
                     while ($cur <= $end) {
                         $d = date('Y-m-d', $cur);
@@ -416,7 +416,7 @@ class RekapController extends BaseController
                             'jenis' => $jenis === 'izin' ? 'ijin' : $jenis,
                             'keterangan' => trim((string) ($iz->keterangan ?? '-')),
                         ];
-                        $cur = strtotime('+1 day', $cur);
+                        $cur = (strtotime('+1 day', $cur) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -456,7 +456,7 @@ class RekapController extends BaseController
     /**
      * Halaman rekap kehadiran per semester (standar SMA / Dinas Pendidikan).
      */
-    public function rekapSemester()
+    public function rekapSemester(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -530,7 +530,7 @@ class RekapController extends BaseController
         $startBulan = ($semester === 1) ? 7 : 1;
         $endBulan = ($semester === 1) ? 12 : 6;
         $startDate = sprintf('%04d-%02d-01', $tahun, $startBulan);
-        $endDate = date('Y-m-t', mktime(0, 0, 0, $endBulan, 1, $tahun));
+        $endDate = date('Y-m-t', (mktime(0, 0, 0, $endBulan, 1, $tahun) ?: time()));
         $today = date('Y-m-d');
         $isPartial = $endDate > $today;
 
@@ -609,7 +609,7 @@ class RekapController extends BaseController
      * Dijalankan langsung dalam proses ini (tanpa HTTP/curl) agar tidak
      * membocorkan secret key lewat URL dan tidak tergantung koneksi loopback.
      */
-    public function generateRekapSemester()
+    public function generateRekapSemester(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -658,7 +658,7 @@ class RekapController extends BaseController
     /**
      * Export rekap semester ke Excel.
      */
-    public function exportRekapSemester()
+    public function exportRekapSemester(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -712,7 +712,7 @@ class RekapController extends BaseController
      * Dipakai bersama oleh export Excel & PDF supaya kedua dokumen
      * selalu menampilkan baris dan urutan yang sama.
      *
-     * @return array{rekap: array, minPersen: float, semLabel: string, setting: ?object}
+     * @return array{rekap: array<int, \stdClass>, minPersen: float, semLabel: string, setting: ?\stdClass}
      */
     private function fetchRekapSemesterData(int $tahun, int $semester): array
     {
@@ -758,7 +758,7 @@ class RekapController extends BaseController
     /**
      * Download rekap semester ke PDF (Dompdf A4 landscape, lampiran).
      */
-    public function exportRekapSemesterPdf()
+    public function exportRekapSemesterPdf(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -834,7 +834,7 @@ class RekapController extends BaseController
      * POST /admin/presensi/rekap/kirim
      * Body: bulan (1–12), tahun (YYYY)
      */
-    public function kirimRekapBulanan()
+    public function kirimRekapBulanan(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

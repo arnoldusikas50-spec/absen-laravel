@@ -36,11 +36,11 @@ class KepsekController extends BaseController
     use ResolveIdGuruHelper;
     use TeguranHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -57,7 +57,7 @@ class KepsekController extends BaseController
      * absensi atas namanya (IJIN/SAKIT/CUTI/DINAS, atau ALPHA + denda saat
      * ditolak), dan tidak ada orang lain yang meninjaunya.
      */
-    private function adalahPemohon($row): bool
+    private function adalahPemohon(mixed $row): bool
     {
         $approver = (int) (auth()->id() ?? 0);
 
@@ -69,7 +69,7 @@ class KepsekController extends BaseController
      * date() mentah melempar TypeError bila diberi DateTime — pernah
      * tercatat di log ("Notifikasi pengajuan izin gagal: date(): ...").
      */
-    private function tglIzinYmd($val, string $fallback = ''): string
+    private function tglIzinYmd(mixed $val, string $fallback = ''): string
     {
         try {
             if ($val instanceof \DateTimeInterface) {
@@ -93,7 +93,7 @@ class KepsekController extends BaseController
     }
 
     /** Label d/m/Y dari nilai tanggal izin campuran. */
-    private function tglIzinLabel($val, string $fallback = ''): string
+    private function tglIzinLabel(mixed $val, string $fallback = ''): string
     {
         $ymd = $this->tglIzinYmd($val, $fallback);
         $ts = strtotime($ymd);
@@ -101,8 +101,12 @@ class KepsekController extends BaseController
         return $ts !== false ? date('d/m/Y', $ts) : $ymd;
     }
 
-    /** [tahun, bulan] dari nilai tanggal izin campuran. */
-    private function tahunBulanIzin($val, string $fallback = ''): array
+    /**
+     * [tahun, bulan] dari nilai tanggal izin campuran.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function tahunBulanIzin(mixed $val, string $fallback = ''): array
     {
         $ymd = $this->tglIzinYmd($val, $fallback);
         $parts = explode('-', $ymd);
@@ -110,7 +114,7 @@ class KepsekController extends BaseController
         return [(int) $parts[0], (int) ($parts[1] ?? date('n'))];
     }
 
-    public function kepsekDinasPage()
+    public function kepsekDinasPage(): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -150,7 +154,7 @@ class KepsekController extends BaseController
         ]);
     }
 
-    public function kepsekApproveDinas($id)
+    public function kepsekApproveDinas(int $id): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -228,8 +232,8 @@ class KepsekController extends BaseController
         // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
         try {
             $tglDinas = $attendance->tgl ?? date('Y-m-d');
-            $blnDinas = (int) date('n', strtotime($tglDinas));
-            $thnDinas = (int) date('Y', strtotime($tglDinas));
+            $blnDinas = (int) date('n', (strtotime($tglDinas) ?: time()));
+            $thnDinas = (int) date('Y', (strtotime($tglDinas) ?: time()));
             $penaltySvc = new AttendancePenaltyService;
             $penaltySvc->syncSuratTeguranOnAttendanceChange((int) ($attendance->user_id ?? 0), $blnDinas, $thnDinas, $setting);
         } catch (\Throwable $ex) {
@@ -254,7 +258,7 @@ class KepsekController extends BaseController
         return $this->respond(true, 'Dinas disetujui');
     }
 
-    public function kepsekRejectDinas($id)
+    public function kepsekRejectDinas(int $id): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -343,7 +347,7 @@ class KepsekController extends BaseController
         return $this->respond(true, 'Dinas ditolak');
     }
 
-    public function kepsekPermitsPage()
+    public function kepsekPermitsPage(): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -378,7 +382,7 @@ class KepsekController extends BaseController
         ]);
     }
 
-    public function kepsekApprovePermit($id)
+    public function kepsekApprovePermit(int $id): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -420,8 +424,8 @@ class KepsekController extends BaseController
         }
 
         if ($db && Schema::hasTable('absensi_harian')) {
-            $start = strtotime((string) $permit->tgl_mulai);
-            $end = strtotime((string) $permit->tgl_selesai);
+            $start = strtotime((string) $permit->tgl_mulai) ?: time();
+            $end = strtotime((string) $permit->tgl_selesai) ?: time();
 
             // Samakan enum dengan Admin\PresensiAdmin::approvePermit ('IJIN', bukan 'IZIN')
             $statusMasuk = 'IJIN';
@@ -476,7 +480,7 @@ class KepsekController extends BaseController
                     throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
                 }
 
-                for ($current = $start; $current <= $end; $current = strtotime('+1 day', $current)) {
+                for ($current = $start; $current <= $end; $current = (strtotime('+1 day', $current) ?: time())) {
                     $dateStr = date('Y-m-d', $current);
 
                     if ($svcLibur->isLibur($dateStr)) {
@@ -546,7 +550,7 @@ class KepsekController extends BaseController
                         }
                         $db->table('absensi_harian')->insert($insert);
                         $newId = DB::getPdo()->lastInsertId();
-                        (new PoinHistoryModel)->syncAttendancePoint($newId);
+                        (new PoinHistoryModel)->syncAttendancePoint((int) $newId);
                     }
                 }
                 DB::commit();
@@ -615,7 +619,7 @@ class KepsekController extends BaseController
         return $this->respond(true, $pesan);
     }
 
-    public function kepsekRejectPermit($id)
+    public function kepsekRejectPermit(int $id): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -782,7 +786,7 @@ class KepsekController extends BaseController
         return $this->respond(true, 'Pengajuan ditolak');
     }
 
-    public function kepsekTeguranPage()
+    public function kepsekTeguranPage(): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -825,7 +829,7 @@ class KepsekController extends BaseController
         ]);
     }
 
-    public function kepsekDownloadTeguran($id)
+    public function kepsekDownloadTeguran(int $id): mixed
     {
         $guard = $this->ensureKepsekAccess();
         if ($guard) {
@@ -875,7 +879,7 @@ class KepsekController extends BaseController
                 }
                 if ($letterUserId > 0) {
                     $calcAlpha = $this->alphaForLetterPeriod(
-                        $letterUserId, (int) ($letter->bulan ?? date('n')), (int) ($letter->tahun ?? date('Y')), $setting, $db
+                        $letterUserId, (int) ($letter->bulan ?? date('n')), (int) ($letter->tahun ?? date('Y')), $setting
                     );
                     $jumlahAlpha = max((int) ($letter->level ?? 0), $calcAlpha);
                 } else {

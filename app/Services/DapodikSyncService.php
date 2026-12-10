@@ -104,6 +104,8 @@ class DapodikSyncService
 
     /**
      * Sinkronisasi Seluruh Data dari API Dapodik
+     *
+     * @return array{status: bool, message: string, summary: array{total_processed: int, total_added: int, total_updated: int}, ...}
      */
     public function syncAllFromApi(DapodikClient $client, ?int $userId = null): array
     {
@@ -143,9 +145,6 @@ class DapodikSyncService
                         'updated' => 0,
                     ];
                 }
-                if (! isset($res[$nama]['status'])) {
-                    $res[$nama]['status'] = false;
-                }
             }
         } finally {
             $this->stempelDitangguhkan = false;
@@ -156,9 +155,9 @@ class DapodikSyncService
         $totalUpdated = 0;
         $failed = [];
         foreach ($res as $nama => $r) {
-            $totalProcessed += (int) ($r['processed'] ?? 0);
-            $totalAdded += (int) ($r['added'] ?? 0);
-            $totalUpdated += (int) ($r['updated'] ?? 0);
+            $totalProcessed += (int) $r['processed'];
+            $totalAdded += (int) $r['added'];
+            $totalUpdated += (int) $r['updated'];
             if (empty($r['status'])) {
                 $failed[] = $nama;
             }
@@ -199,6 +198,7 @@ class DapodikSyncService
 
     // ── SYNC SEKOLAH ────────────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int} */
     public function syncSekolahFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getSekolah();
@@ -284,6 +284,7 @@ class DapodikSyncService
 
     // ── SYNC GTK (GURU) ─────────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int, gagal?: int} */
     public function syncGtkFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getGtk();
@@ -301,6 +302,10 @@ class DapodikSyncService
         return $result;
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int, gagal: int}
+     */
     public function processGtkItems(array $items, string $metode = 'api', ?int $userId = null): array
     {
         $processed = 0;
@@ -553,6 +558,7 @@ class DapodikSyncService
 
     // ── SYNC SISWA ──────────────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int, gagal?: int} */
     public function syncSiswaFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getPesertaDidik();
@@ -570,6 +576,10 @@ class DapodikSyncService
         return $result;
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int, gagal: int}
+     */
     public function processSiswaItems(array $items, string $metode = 'api', ?int $userId = null): array
     {
         $processed = 0;
@@ -864,6 +874,7 @@ class DapodikSyncService
 
     // ── SYNC ROMBEL (KELAS) ──────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int, skipped?: int, mapped_siswa?: int, removed?: int, gagal?: int} */
     public function syncRombelFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getRombonganBelajar();
@@ -882,6 +893,10 @@ class DapodikSyncService
         return $result;
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int, skipped?: int, mapped_siswa?: int, removed?: int, gagal?: int}
+     */
     public function processRombelItems(array $items, string $metode = 'api', ?int $userId = null): array
     {
         $processed = 0;
@@ -949,7 +964,7 @@ class DapodikSyncService
                 $jurusanNama = trim($item['jurusan_id_str'] ?? '');
                 $jurusanKey = $jurusanNama !== '' ? $jurusanNama : $jurusanDapoId;
                 if ($jurusanKey === '' || ! isset($jurusanCache[$jurusanKey])) {
-                    $jurusanCache[$jurusanKey] = (int) ($this->resolveJurusanId($jurusanDapoId, $jurusanNama)['id'] ?? 0);
+                    $jurusanCache[$jurusanKey] = (int) $this->resolveJurusanId($jurusanDapoId, $jurusanNama)['id'];
                 }
                 $jurusanId = $jurusanCache[$jurusanKey];
 
@@ -1099,6 +1114,7 @@ class DapodikSyncService
 
     // ── SYNC MAPEL ──────────────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int} */
     public function syncMapelFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $mapelItems = [];
@@ -1178,6 +1194,10 @@ class DapodikSyncService
         return $result;
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int}
+     */
     public function processMapelItems(array $items, string $metode = 'api', ?int $userId = null): array
     {
         $processed = 0;
@@ -1259,6 +1279,9 @@ class DapodikSyncService
     /**
      * Sinkronisasi data jurusan dari respons getRombonganBelajar (jurusan_id/jurusan_id_str).
      * Jurusan baru dibuat, jurusan yang sudah ada hanya diperbarui nama/kode-nya.
+     *
+     * @param  array<array-key, mixed>  $rombelItems
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int}
      */
     public function syncJurusanFromRombel(array $rombelItems, ?int $userId = null): array
     {
@@ -1306,6 +1329,7 @@ class DapodikSyncService
     }
 
     // ── OFFLINE DUMP IMPORT ─────────────────────────────────────────────────
+    /** @return array{status: bool, message: string, processed?: int, added?: int, updated?: int, gagal?: int, skipped?: int, mapped_siswa?: int, removed?: int, results?: array<string, mixed>} */
     public function processOfflineDump(string $filePath, string $entitas, ?int $userId = null): array
     {
         if (! file_exists($filePath)) {
@@ -1320,7 +1344,7 @@ class DapodikSyncService
 
         if ($ext === 'json') {
             $content = file_get_contents($filePath);
-            $json = json_decode($content, true);
+            $json = json_decode($content ?: '', true);
             if (json_last_error() !== JSON_ERROR_NONE) {
                 return ['status' => false, 'message' => 'Format file JSON tidak valid.'];
             }
@@ -1357,6 +1381,7 @@ class DapodikSyncService
         return ['status' => false, 'message' => 'Format file tidak didukung. Harap upload file .json atau .zip.'];
     }
 
+    /** @return array{status: bool, message: string, results?: array<string, mixed>} */
     protected function processZipDump(string $zipPath, ?int $userId = null): array
     {
         $zip = new ZipArchive;
@@ -1390,7 +1415,7 @@ class DapodikSyncService
         }
 
         // Cleanup
-        array_map('unlink', glob("{$tmpDir}/*.*"));
+        array_map('unlink', glob("{$tmpDir}/*.*") ?: []);
         rmdir($tmpDir);
 
         return [
@@ -1405,6 +1430,8 @@ class DapodikSyncService
     /**
      * Resolusi id level_kelas dari tingkat_pendidikan_id Dapodik (10/11/12).
      * Jika tabel level_kelas ada dan id level cocok, gunakan; jika tidak, fallback ke id 10-12.
+     *
+     * @param  array<int, int>  $cache
      */
     protected function resolveLevelId(string $tingkat, array &$cache = []): int
     {
@@ -1435,6 +1462,8 @@ class DapodikSyncService
     /**
      * Cari (atau buat) id_jurusan dari data rombel Dapodik (jurusan_id/jurusan_id_str).
      * Mengembalikan ['id' => int, 'created' => bool].
+     *
+     * @return array{id: int, created: bool}
      */
     protected function resolveJurusanId(string $dapoJurusanId, string $namaJurusan): array
     {
@@ -1542,6 +1571,8 @@ class DapodikSyncService
      * Ambil id_tp & id_smt yang sedang aktif (kolom active, bukan status).
      * 0 berarti tidak ada yang aktif: pemanggil wajib menolak, bukan menulis
      * ke tahun/semester pertama diam-diam.
+     *
+     * @return array{0: int, 1: int}
      */
     protected function getActiveTpSmt(): array
     {
@@ -1690,6 +1721,8 @@ class DapodikSyncService
 
     /**
      * Parsing & standaridasi data Agama dari Dapodik (sesuai referensi resmi Kemendikbud Dapodik)
+     *
+     * @param  array<string, mixed>  $item
      */
     private function parseAgama(array $item): string
     {
@@ -1771,6 +1804,7 @@ class DapodikSyncService
 
     // ── SYNC PEMBELAJARAN ───────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int} */
     public function syncPembelajaranFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getPembelajaran();
@@ -1789,6 +1823,10 @@ class DapodikSyncService
         return $this->processPembelajaranItems($items, 'api', $userId);
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int}
+     */
     public function processPembelajaranItems(array $items, string $source = 'api', ?int $userId = null): array
     {
         $processed = count($items);
@@ -1875,6 +1913,7 @@ class DapodikSyncService
 
     // ── SYNC RUANG / SARPRAS ────────────────────────────────────────────────
 
+    /** @return array{status: bool, message: string, processed: int, added: int, updated: int} */
     public function syncRuangFromApi(DapodikClient $client, ?int $userId = null): array
     {
         $response = $client->getRuang();
@@ -1897,6 +1936,10 @@ class DapodikSyncService
         return $this->processRuangItems($items, 'api', $userId);
     }
 
+    /**
+     * @param  array<array-key, mixed>  $items
+     * @return array{status: bool, message: string, processed: int, added: int, updated: int}
+     */
     public function processRuangItems(array $items, string $source = 'api', ?int $userId = null): array
     {
         $processed = count($items);
@@ -1975,7 +2018,9 @@ class DapodikSyncService
      * dan identitas resmi lain). Nama yang muncul dua kali ditandai null agar
      * tidak pernah ditautkan otomatis.
      *
-     * @return array<string, array|null>
+     * @param  list<string>  $kolomIdentitas
+     * @param  list<string>  $kolomLain
+     * @return array<string, array<string, mixed>|null>
      */
     protected function indeksNamaUnlinked(string $tabel, string $kolomPk, string $kolomNama, array $kolomIdentitas, array $kolomLain = []): array
     {
@@ -2020,7 +2065,9 @@ class DapodikSyncService
      * baru), atau false bila nama dipakai lebih dari satu baris — pemanggil
      * WAJIB melewati item itu, bukan menimpa orang lain.
      *
-     * @param  array<string, array|null>  $indeks
+     * @param  array<string, array<string, mixed>|null>  $indeks
+     * @param  array<int, string>  $pesanGagal
+     * @return array<string, mixed>|false|null
      */
     protected function cariLewatNama(array $indeks, string $nama, string $label, int &$gagal, array &$pesanGagal)
     {

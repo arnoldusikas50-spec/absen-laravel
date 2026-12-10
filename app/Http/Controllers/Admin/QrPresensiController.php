@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class QrPresensiController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -33,7 +33,7 @@ class QrPresensiController extends BaseController
     /**
      * QR Code Event List
      */
-    public function qrList()
+    public function qrList(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -88,7 +88,7 @@ class QrPresensiController extends BaseController
     /**
      * Hapus event QR. Ditolak bila sudah ada riwayat scan (lindungi audit).
      */
-    public function qrDelete()
+    public function qrDelete(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -122,7 +122,7 @@ class QrPresensiController extends BaseController
     /**
      * Generate QR Code Event
      */
-    public function qrGenerate()
+    public function qrGenerate(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -200,7 +200,7 @@ class QrPresensiController extends BaseController
     /**
      * Toggle QR Event Active Status
      */
-    public function qrToggle()
+    public function qrToggle(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -232,7 +232,7 @@ class QrPresensiController extends BaseController
      * Token QR kini untuk ditampilkan di layar (polling oleh halaman admin).
      * Secret tidak pernah dikembalikan.
      */
-    public function qrCurrentToken($id)
+    public function qrCurrentToken(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -264,7 +264,7 @@ class QrPresensiController extends BaseController
     /**
      * QR Event Recap (who scanned)
      */
-    public function qrRekap($qrId)
+    public function qrRekap(int $qrId): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -314,7 +314,7 @@ class QrPresensiController extends BaseController
         ]);
     }
 
-    private function patchAbsensiQrTable()
+    private function patchAbsensiQrTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);
@@ -382,7 +382,7 @@ class QrPresensiController extends BaseController
         }
     }
 
-    private function patchAbsensiQrLogTable()
+    private function patchAbsensiQrLogTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

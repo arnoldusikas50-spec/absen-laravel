@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  */
 trait AttendancePenaltyHelpers
 {
-    private function calculateProgressiveRewardPoints(int $minutes, $setting): int
+    private function calculateProgressiveRewardPoints(int $minutes, mixed $setting): int
     {
         // Sumber tunggal di AttendancePenaltyService.
         if (is_array($setting)) {
@@ -24,7 +24,8 @@ trait AttendancePenaltyHelpers
         return (new AttendancePenaltyService)->calculateReward($minutes, $setting);
     }
 
-    private function calculateProgressivePenalty(int $minutes, $setting, string $type = 'Telat'): array
+    /** @return array{points: int, denda: float, keterangan: string} */
+    private function calculateProgressivePenalty(int $minutes, mixed $setting, string $type = 'Telat'): array
     {
         // Sumber tunggal di AttendancePenaltyService (dulu duplikat di 2 controller).
         if (is_array($setting)) {
@@ -44,7 +45,7 @@ trait AttendancePenaltyHelpers
      * approveKoreksi, absen manual) supaya status excuse tidak dihitung
      * dua kali atau menembus penahanan saat pending.
      */
-    private function izinPulangMenahanPenalti($row): bool
+    private function izinPulangMenahanPenalti(mixed $row): bool
     {
         if (! is_object($row)) {
             return false;
@@ -66,6 +67,8 @@ trait AttendancePenaltyHelpers
      * sama dengan applyLokasiUtama). $adaKolom false pada instalasi yang belum
      * punya kolomnya: tidak ada yang dibaca, tidak ada yang ditulis, hitung
      * ulang berjalan seperti sebelumnya.
+     *
+     * @param  array<string, mixed>  $update
      */
     private function terapkanPenaltiLupaPulang(
         int $points,
@@ -91,6 +94,7 @@ trait AttendancePenaltyHelpers
         return $points;
     }
 
+    /** @param array<string, float> $cache */
     private function totalDibayarBulan(int $userId, int $bulan, int $tahun, array &$cache): float
     {
         $key = $userId.'|'.$bulan.'|'.$tahun;

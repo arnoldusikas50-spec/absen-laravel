@@ -67,6 +67,7 @@ class SiswaDendaService
      * hari tanpa satu baris pun berarti absensi belum dijalankan, bukan
      * seluruh kelas membolos, jadi tidak boleh ditagih.
      */
+    /** @var array<string, array<int, array<string, bool>>> */
     private array $petaTercatat = [];
 
     /**
@@ -161,6 +162,8 @@ class SiswaDendaService
     /**
      * Terima peta hari tercatat dari pemanggil (view rekap sudah
      * memilikinya) supaya tidak ada query tambahan.
+     *
+     * @param  array<int, array<string, bool>>  $peta
      */
     public function pakaiPetaTercatat(array $peta, int $bulan, int $tahun): void
     {
@@ -185,7 +188,7 @@ class SiswaDendaService
     private function bangunPetaTercatat(string $bulanKey): array
     {
         $awal = $bulanKey.'-01';
-        $akhir = date('Y-m-t', strtotime($awal));
+        $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
         $peta = [];
 
         try {
@@ -240,12 +243,12 @@ class SiswaDendaService
      * menghapus seluruh tagihan historis siswa diam-diam.
      *
      * @param  object|null  $rec  baris presensi hari itu; null = tidak ada baris
-     * @param  array  $hari  konteksHari() untuk tanggal yang sama
+     * @param  array{tgl: string, is_libur: bool, is_libur_mingguan: bool, is_bdr: bool, batas_masuk: string, id_kelas?: int}  $hari  konteksHari() untuk tanggal yang sama
      * @return 'alpha'|'bolos'|null
      */
     public function pelanggaranSel(?object $rec, array $hari): ?string
     {
-        $tgl = (string) ($hari['tgl'] ?? '');
+        $tgl = $hari['tgl'];
         if ($tgl === '') {
             return null;
         }
@@ -253,10 +256,10 @@ class SiswaDendaService
         $sel = Rekap::dayCell(
             $rec,
             $tgl,
-            (bool) ($hari['is_libur_mingguan'] ?? false),
-            (bool) ($hari['is_libur'] ?? false),
-            (bool) ($hari['is_bdr'] ?? false),
-            (string) ($hari['batas_masuk'] ?? '07:00:00'),
+            $hari['is_libur_mingguan'],
+            $hari['is_libur'],
+            $hari['is_bdr'],
+            $hari['batas_masuk'],
             null,
             // Flag hanya berarti saat barisnya tidak ada; baris yang ada sudah
             // membuktikan presensi hari itu jalan, jadi tidak perlu lookup.
@@ -421,6 +424,8 @@ class SiswaDendaService
     /**
      * Baris sudah memuat angka yang benar? Perbandingan Rupiah dilakukan pada
      * 2 desimal karena kolomnya DECIMAL(10,2).
+     *
+     * @param  array{denda: float, jenis: string, keterangan: string|null}  $nilai
      */
     private function sudahSama(object $row, array $nilai): bool
     {
@@ -531,7 +536,7 @@ class SiswaDendaService
     {
         $awal = sprintf('%04d-%02d-01', $tahun, $bulan);
 
-        return $this->recalcRentang($awal, date('Y-m-t', strtotime($awal)));
+        return $this->recalcRentang($awal, date('Y-m-t', (strtotime($awal) ?: time())));
     }
 
     /**
@@ -553,7 +558,7 @@ class SiswaDendaService
         $tahun = $tahun !== null && $tahun >= 2000 && $tahun <= 2100 ? $tahun : (int) date('Y');
 
         $awal = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $hasil = $this->recalcRentang($awal, date('Y-m-t', strtotime($awal)));
+        $hasil = $this->recalcRentang($awal, date('Y-m-t', (strtotime($awal) ?: time())));
 
         $ringkas = [];
         try {
@@ -590,12 +595,12 @@ class SiswaDendaService
      * Susun konteks bulanan sendiri — seluruh siswa aktif pada tahun/semester
      * berjalan, sama seperti rekap "Semua Kelas" — untuk pemanggil di luar
      *
-     * @return array{bulan:int, tahun:int, students:array, mapBySiswa:array, bdrByKelas:array}
+     * @return array{bulan:int, tahun:int, students:array<int, \stdClass>, mapBySiswa:array<int, array<string, \stdClass>>, bdrByKelas:array<int, array<string, string>>, tercatatByKelas:array<int, array<string, bool>>}
      */
     public function konteksBulan(int $bulan, int $tahun): array
     {
         $awal = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $akhir = date('Y-m-t', strtotime($awal));
+        $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
 
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
@@ -660,7 +665,7 @@ class SiswaDendaService
      * bisa dilihat per hari). Alpha tanpa baris memakai tarif yang berlaku
      * sekarang, sebab tidak ada baris tempat menyimpannya.
      *
-     * @param  array{bulan?:int, tahun?:int, students?:iterable, mapBySiswa?:array, bdrByKelas?:array, tercatatByKelas?:array}  $ctx
+     * @param  array{bulan?:int, tahun?:int, students?:iterable<object|array<string, mixed>>, mapBySiswa?:array<int, array<string, object|array<string, mixed>>>, bdrByKelas?:array<int, array<string, string>>, tercatatByKelas?:array<int, array<string, bool>>}  $ctx
      * @return array<int, array{brutto:float, netto:float, perBulan:array<string,float>, cap:?float, alpha:int, bolos:int, tanpa_baris:int}>
      */
     public function ringkasBulan(array $ctx): array
@@ -680,7 +685,7 @@ class SiswaDendaService
             $this->pakaiPetaTercatat((array) $ctx['tercatatByKelas'], $bulan, $tahun);
         }
 
-        $daysInMonth = (int) date('t', mktime(0, 0, 0, $bulan, 1, $tahun));
+        $daysInMonth = (int) date('t', (mktime(0, 0, 0, $bulan, 1, $tahun) ?: time()));
 
         // Kalender bulan ini dihitung sekali, bukan per siswa: 275 siswa ×
         // 31 hari akan mengulang tanggal yang sama ribuan kali.
@@ -755,7 +760,7 @@ class SiswaDendaService
      * pembacaan (bukan saat penulisan baris), jadi menggantinya tidak mengubah
      * riwayat yang sudah tersimpan di presensi_siswa.denda.
      *
-     * @param  iterable<object|array>  $baris  hari ber-denda milik SATU siswa
+     * @param  iterable<object|array<string, mixed>>  $baris  hari ber-denda milik SATU siswa
      * @return array{brutto:float, netto:float, perBulan:array<string,float>, cap:?float, alpha:int, bolos:int, tanpa_baris:int}
      */
     public function terapkanCap(iterable $baris, ?float $cap = null): array
@@ -838,6 +843,7 @@ class SiswaDendaService
         return $ok = $ada;
     }
 
+    /** @return array{status: false, message: string, denda: float, diubah: false} */
     private function hasil(string $msg, float $denda): array
     {
         return ['status' => false, 'message' => $msg, 'denda' => $denda, 'diubah' => false];

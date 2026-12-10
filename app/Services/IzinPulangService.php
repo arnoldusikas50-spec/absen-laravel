@@ -147,7 +147,7 @@ class IzinPulangService
         try {
             (new NotificationService)->notifyUser(
                 (int) $row->user_id,
-                'Izin pulang awal tanggal '.date('d/m/Y', strtotime((string) $row->tgl))
+                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime((string) $row->tgl) ?: time()))
                     .' disetujui. Denda pulang awal dibebaskan.'
             );
         } catch (\Throwable $ex) {
@@ -189,7 +189,7 @@ class IzinPulangService
         if ($pulangCepat <= 0) {
             $jamPulangTs = AttendancePolicy::pickTime($row->jam_pulang ?? null);
             if ($jamPulangTs !== null && $setting) {
-                $dayOfWeek = (int) date('N', strtotime($tanggal));
+                $dayOfWeek = (int) date('N', (strtotime($tanggal) ?: time()));
                 $jadwal = Schema::hasTable('absensi_jadwal_kerja')
                     ? $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first()
                     : null;
@@ -262,8 +262,8 @@ class IzinPulangService
             try {
                 $penaltySvc->syncSuratTeguranOnAttendanceChange(
                     $userId,
-                    (int) date('n', strtotime($tanggal)),
-                    (int) date('Y', strtotime($tanggal)),
+                    (int) date('n', (strtotime($tanggal) ?: time())),
+                    (int) date('Y', (strtotime($tanggal) ?: time())),
                     $setting
                 );
             } catch (\Throwable $ex) {
@@ -307,7 +307,7 @@ class IzinPulangService
         try {
             (new NotificationService)->notifyUser(
                 $userId,
-                'Izin pulang awal tanggal '.date('d/m/Y', strtotime($tanggal))
+                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime($tanggal) ?: time()))
                     .' ditolak. Denda pulang awal Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.')
                     .' dikenakan'.($alasan !== '' ? ' ('.$alasan.')' : '').'.'
             );
@@ -325,7 +325,7 @@ class IzinPulangService
     /**
      * Validasi baris absensi sebelum diputuskan.
      *
-     * @return array{row: ?object, error: ?array{status: bool, message: string, code: int}}
+     * @return array{row: ?\stdClass, error: ?array{status: bool, message: string, code: int}}
      */
     private function validatePendingRow(int $id, int $actorUserId, bool $allowSelf): array
     {

@@ -27,8 +27,10 @@ trait GeoPresensiHelpers
     /**
      * Deteksi pola mock location.
      * Return: ['is_mock' => 0|1, 'strong' => bool]
-     * - strong=true (accuracy 0/1/5, koordinat dev, pola .0000) → tolak langsung.
-     * - accuracy >100m → lemah, hanya ditandai untuk verifikasi admin.
+     *
+     * @return array{is_mock: int, strong: bool}
+     *                                           - strong=true (accuracy 0/1/5, koordinat dev, pola .0000) → tolak langsung.
+     *                                           - accuracy >100m → lemah, hanya ditandai untuk verifikasi admin.
      */
     private function detectMockLocation(float $lat, float $lng, float $accuracy): array
     {

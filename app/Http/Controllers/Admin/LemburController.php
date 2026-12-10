@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
 
 class LemburController extends BaseController
 {
-    protected $lemburModel;
+    protected LemburModel $lemburModel;
 
     protected $db;
 
@@ -30,7 +30,7 @@ class LemburController extends BaseController
      * Cukup sekali probe per request: setiap pemanggilan adalah satu DESCRIBE,
      * dan halaman riwayat memanggil ini di index, approve, dan reject.
      */
-    private static $catatanDipastikan = false;
+    private static bool $catatanDipastikan = false;
 
     /**
      * Pastikan kolom catatan_admin tersedia (tambahan non-destruktif).
@@ -83,7 +83,7 @@ class LemburController extends BaseController
      * mendukung FOR UPDATE (SQLite), pemanggil tetap terlindungi oleh
      * UPDATE ... WHERE status = 'PENDING' plus pemeriksaan affectedRows.
      */
-    private function ambilUntukDikunci(int $id): ?object
+    private function ambilUntukDikunci(int $id): ?\stdClass
     {
         $sql = 'SELECT * FROM '.'presensi_lembur'
              .' WHERE id = ? AND status = ? FOR UPDATE';
@@ -92,7 +92,7 @@ class LemburController extends BaseController
             $hasil = $this->db->select($sql, [$id, 'PENDING']);
             $row = ($hasil[0] ?? null);
 
-            return is_object($row) ? $row : null;
+            return $row instanceof \stdClass ? $row : null;
         } catch (\Throwable $e) {
             Log::warning('[Lembur] FOR UPDATE tidak tersedia, kembali ke baca biasa: '.$e->getMessage());
 
@@ -104,7 +104,7 @@ class LemburController extends BaseController
         }
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -164,7 +164,7 @@ class LemburController extends BaseController
         ]);
     }
 
-    public function approve($id)
+    public function approve(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -215,9 +215,15 @@ class LemburController extends BaseController
                         ->first();
 
                     if ($absensi) {
+                        // points bisa NULL: samakan dulu ke 0, lalu increment
+                        // atomik dengan binding (DB::raw tidak bisa binding).
+                        $this->db->table('absensi_harian')
+                            ->where('id', $absensi->id)
+                            ->whereNull('points')
+                            ->update(['points' => DB::raw('COALESCE(points, 0)')]);
                         $tertulis = $this->db->table('absensi_harian')
                             ->where('id', $absensi->id)
-                            ->update(['points' => DB::raw('COALESCE(points, 0) + '.(int) $poinLembur)]);
+                            ->increment('points', $poinLembur);
                         if ($tertulis < 1) {
                             // Poin harian gagal: lebih baik seluruh persetujuan
                             // dibatalkan daripada status APPROVED tanpa poin.
@@ -286,7 +292,7 @@ class LemburController extends BaseController
         }
     }
 
-    public function reject($id)
+    public function reject(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

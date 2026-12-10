@@ -45,7 +45,7 @@ class PresensiBdrController extends BaseController
     // HALAMAN UTAMA
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -76,7 +76,7 @@ class PresensiBdrController extends BaseController
     // CRUD (AJAX, pola sama dengan Admin\Kalender)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function save()
+    public function save(): mixed
     {
         if (! $this->bolehKelola()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -175,7 +175,7 @@ class PresensiBdrController extends BaseController
      * BDR. Tanpa langkah ini, jadwal yang dibuat setelah cron berjalan tidak
      * memperbaiki rekap kemarin.
      */
-    public function terapkan($id = null)
+    public function terapkan(?int $id = null): mixed
     {
         if (! $this->bolehKelola()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -213,7 +213,7 @@ class PresensiBdrController extends BaseController
         return $this->respond(true, $msg, ['ditandai' => $ditandai]);
     }
 
-    public function delete($id = null)
+    public function delete(?int $id = null): mixed
     {
         if (! $this->bolehKelola()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

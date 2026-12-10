@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Guru\Concerns;
  */
 trait AttendanceSettingsHelper
 {
-    private function getDefaultSettings()
+    private function getDefaultSettings(): object
     {
         return (object) [
             'nama_sekolah' => 'Absensi App',

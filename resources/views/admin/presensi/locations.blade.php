@@ -1,7 +1,7 @@
 @extends('layouts.main')
 
 @section('styles')
-<link rel="stylesheet" href="{{ asset('assets/plugins/leaflet/leaflet.css') }}">
+@vite('resources/css/leaflet.css')
 <style>
     /* Custom Leaflet SVG Pins */
     .custom-leaflet-pin { display: flex; align-items: center; justify-content: center; position: relative; }

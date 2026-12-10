@@ -28,7 +28,7 @@ class ProfilsekolahController extends BaseController
     /**
      * Main profile page
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -80,7 +80,7 @@ class ProfilsekolahController extends BaseController
     /**
      * Upload file/logo
      */
-    public function uploadFile($logo = 'logo')
+    public function uploadFile(string $logo = 'logo'): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -143,7 +143,7 @@ class ProfilsekolahController extends BaseController
     /**
      * Delete file
      */
-    public function deleteFile()
+    public function deleteFile(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -182,7 +182,7 @@ class ProfilsekolahController extends BaseController
     /**
      * Save school settings
      */
-    public function saveSetting()
+    public function saveSetting(): mixed
     {
         // sama seperti index(): school_uuid bukan pembatas yang sah karena
         // semua role login mendapatkannya dari users.company.
@@ -367,6 +367,10 @@ class ProfilsekolahController extends BaseController
 
     /**
      * Identitas sekolah & api_key dipakai lintas modul; simpan jejaknya.
+     */
+    /**
+     * @param  array<string, mixed>  $sebelum
+     * @param  array<string, mixed>  $sesudah
      */
     private function catatAuditProfil(array $sebelum, array $sesudah): void
     {

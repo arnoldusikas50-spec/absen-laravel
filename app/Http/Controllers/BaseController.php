@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuthModel;
+use App\Models\User;
 use App\Services\KepsekService;
 use App\Support\RequestValidation;
 use App\Support\ResponseBuilder;
 use App\Support\SerializedData;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
 
 /**
  * Controller dasar dengan helper bersama untuk seluruh controller aplikasi.
@@ -50,6 +53,7 @@ class BaseController extends Controller
     /** @var \Illuminate\Contracts\Validation\Validator|null */
     protected $validator;
 
+    /** @var array<string, string> */
     protected array $validationErrors = [];
 
     public function __construct()
@@ -89,6 +93,7 @@ class BaseController extends Controller
         return optional(auth()->user())->role_name;
     }
 
+    /** @param string|list<string> $group */
     protected function inGroup(string|array $group): bool
     {
         $role = strtolower((string) (optional(auth()->user())->role_name ?? ''));
@@ -145,7 +150,7 @@ class BaseController extends Controller
         return (int) (optional($user)->role ?? 0) === 3;
     }
 
-    protected function requireLogin()
+    protected function requireLogin(): mixed
     {
         if ($this->isLoggedIn()) {
             return null;
@@ -160,7 +165,8 @@ class BaseController extends Controller
         return redirect()->to('auth')->with('message', 'Silakan login terlebih dahulu.');
     }
 
-    protected function requireRole(string|array $roles)
+    /** @param string|list<string> $roles */
+    protected function requireRole(string|array $roles): mixed
     {
         if ($deny = $this->requireLogin()) {
             return $deny;
@@ -200,7 +206,7 @@ class BaseController extends Controller
         return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
     }
 
-    protected function respond(bool $status, string $message = '', $data = null, $errors = null, int $httpCode = 200)
+    protected function respond(bool $status, string $message = '', mixed $data = null, mixed $errors = null, int $httpCode = 200): JsonResponse
     {
         return response()->json([
             'status' => $status,
@@ -215,7 +221,7 @@ class BaseController extends Controller
         return asset('').'assets/';
     }
 
-    protected function getUser(): ?object
+    protected function getUser(): ?User
     {
         $user = auth()->user();
         if ($user === null) {
@@ -242,7 +248,11 @@ class BaseController extends Controller
         abort($statusCode, $message);
     }
 
-    protected function renderView(string $view, array $data = [])
+    /**
+     * @param  view-string  $view
+     * @param  array<string, mixed>  $data
+     */
+    protected function renderView(string $view, array $data = []): View
     {
         $data['appUrl'] = url('/');
         $data['user'] = $data['user'] ?? $this->getUser();
@@ -250,12 +260,12 @@ class BaseController extends Controller
         return view($view, $data);
     }
 
-    protected function maybe_unserialize($data)
+    protected function maybe_unserialize(mixed $data): mixed
     {
         return SerializedData::decode($data);
     }
 
-    protected function getTpSmt(): object
+    protected function getTpSmt(): \stdClass
     {
         try {
             $tp = DB::table('master_tp')->where('active', 1)->first();
@@ -274,7 +284,7 @@ class BaseController extends Controller
     // ------------------------------------------------------------------
     // ------------------------------------------------------------------
 
-    protected function getSettingRow(): ?object
+    protected function getSettingRow(): ?\stdClass
     {
         try {
             if (! Schema::hasTable('setting')) {
@@ -303,6 +313,7 @@ class BaseController extends Controller
     /**
      * tabel `setting`, atau insert bila belum ada.
      */
+    /** @param array<string, mixed> $data */
     protected function updateSettingRow(array $data): bool
     {
         if (empty($data)) {
@@ -361,6 +372,7 @@ class BaseController extends Controller
     /**
      * ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true, 'default' => x].
      */
+    /** @param array<string, array<string, mixed>> $fields */
     protected function addTableColumns(string $table, array $fields): void
     {
         try {
@@ -382,6 +394,7 @@ class BaseController extends Controller
         }
     }
 
+    /** @param array<string, mixed> $def */
     protected function addColumnDefinition(Blueprint $table, string $name, array $def): void
     {
         $type = strtoupper((string) ($def['type'] ?? 'VARCHAR'));
@@ -472,6 +485,10 @@ class BaseController extends Controller
     /**
      * $this->validation()->getError('field') / getErrors().
      */
+    /**
+     * @param  array<string, mixed>  $rules
+     * @param  array<string, string>  $messages
+     */
     protected function validate(array $rules, array $messages = []): bool
     {
         $laravelRules = [];
@@ -524,7 +541,7 @@ class BaseController extends Controller
         return true;
     }
 
-    protected function authUser(?int $id = null): ?object
+    protected function authUser(?int $id = null): ?User
     {
         try {
             return $this->authModel()->user($id);
@@ -538,7 +555,7 @@ class BaseController extends Controller
         return $this->authModel ?? new AuthModel;
     }
 
-    protected function authIsExist(string $username): ?object
+    protected function authIsExist(string $username): ?AuthModel
     {
         try {
             return $this->authModel()->isExist($username);
@@ -550,6 +567,7 @@ class BaseController extends Controller
     /**
      * Hanya membuat; bila username sudah dipakai, kembalikan 0 tanpa menulis.
      */
+    /** @param array<string, mixed> $data */
     protected function authRegister(array $data, string $group): int
     {
         try {
@@ -568,6 +586,7 @@ class BaseController extends Controller
         }
     }
 
+    /** @return array{status: bool, message: string, changed?: bool, old?: string} */
     protected function authRenameUser(int $userId, string $newUsername): array
     {
         try {
@@ -577,6 +596,7 @@ class BaseController extends Controller
         }
     }
 
+    /** @return array<int, \stdClass> */
     protected function authGroups(): array
     {
         try {
@@ -606,7 +626,8 @@ class BaseController extends Controller
         }
     }
 
-    protected function updateMasterData(string $table, array $data, string $pk, $id)
+    /** @param array<string, mixed> $data */
+    protected function updateMasterData(string $table, array $data, string $pk, int|string $id): bool
     {
         try {
             // Query Builder update() returns affected row count (int);
@@ -658,7 +679,9 @@ class BaseController extends Controller
             return null;
         }
 
-        preg_match('#^uploads/users/(\d+)/documents/([A-Za-z0-9._-]+)$#', $logical, $m);
+        if (preg_match('#^uploads/users/(\d+)/documents/([A-Za-z0-9._-]+)$#', $logical, $m) !== 1) {
+            return null;
+        }
         $ownerId = (int) $m[1];
         $filename = $m[2];
 
@@ -683,7 +706,7 @@ class BaseController extends Controller
         return null;
     }
 
-    public function __get($key)
+    public function __get(string $key): mixed
     {
         if ($key === 'request') {
             return $this->requestOverride ?? request();
@@ -694,7 +717,7 @@ class BaseController extends Controller
         return null;
     }
 
-    public function __set($key, $value): void
+    public function __set(string $key, mixed $value): void
     {
         if ($key === 'request' && $value instanceof Request) {
             $this->requestOverride = $value;

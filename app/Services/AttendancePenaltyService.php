@@ -230,7 +230,7 @@ class AttendancePenaltyService
     ): array {
 
         $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endDate = date('Y-m-t', strtotime($startDate));
+        $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
         $today = date('Y-m-d');
 
         // Jangan hitung hari yang belum datang
@@ -271,14 +271,14 @@ class AttendancePenaltyService
                     ->where('tgl_selesai', '>=', $startDate)
                     ->get()->all();
                 foreach ($approvedLeaves as $iz) {
-                    $curIz = strtotime((string) $iz->tgl_mulai);
+                    $curIz = (strtotime((string) $iz->tgl_mulai) ?: time());
                     $endIz = strtotime((string) $iz->tgl_selesai);
                     while ($curIz <= $endIz) {
                         $d = date('Y-m-d', $curIz);
                         if ($d >= $startDate && $d <= $endDate) {
                             $leaveDates[$d] = true;
                         }
-                        $curIz = strtotime('+1 day', $curIz);
+                        $curIz = (strtotime('+1 day', $curIz) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -288,7 +288,7 @@ class AttendancePenaltyService
         $totalEfektif = 0;
         $totalHadir = 0;
 
-        $current = strtotime($startDate);
+        $current = (strtotime($startDate) ?: time());
         $end = strtotime($endDate);
 
         while ($current <= $end) {
@@ -301,7 +301,7 @@ class AttendancePenaltyService
                 || isset($leaveDates[$dateStr]);
 
             if ($skip) {
-                $current = strtotime('+1 day', $current);
+                $current = (strtotime('+1 day', $current) ?: time());
 
                 continue;
             }
@@ -311,7 +311,7 @@ class AttendancePenaltyService
                 $totalHadir++;
             }
 
-            $current = strtotime('+1 day', $current);
+            $current = (strtotime('+1 day', $current) ?: time());
         }
 
         $persen = $totalEfektif > 0 ? round(($totalHadir / $totalEfektif) * 100, 2) : 100.0;
@@ -353,7 +353,7 @@ class AttendancePenaltyService
         }
 
         $monthStart = substr($dateYmd, 0, 7).'-01';
-        $monthEnd = date('Y-m-t', strtotime($monthStart));
+        $monthEnd = date('Y-m-t', (strtotime($monthStart) ?: time()));
 
         if ($lock) {
             // Kunci baris induk dulu. FOR UPDATE pada SUM() tidak mengunci apa pun
@@ -409,7 +409,7 @@ class AttendancePenaltyService
      * @param  list<array<string, mixed>>  $items  Estimasi alpha [['tgl' => Y-m-d, 'denda' => float, ...]]
      * @param  object|null  $setting  Setting absensi (null = ambil dari DB)
      * @param  array<string, float>|null  $recordedMonthTotals  Total denda tercatat per 'YYYY-MM'
-     *                                           (null = ambil dari DB; array kosong = tidak ada denda tercatat)
+     *                                                          (null = ambil dari DB; array kosong = tidak ada denda tercatat)
      * @return array{items: list<array<string, mixed>>, total: float, count: int}
      */
     public function capMissingAlphaEstimates(int $userId, array $items, ?object $setting = null, ?array $recordedMonthTotals = null): array
@@ -455,7 +455,7 @@ class AttendancePenaltyService
                     ->select('tgl', 'denda')
                     ->where('user_id', $userId)
                     ->where('tgl', '>=', $firstMonth.'-01')
-                    ->where('tgl', '<=', date('Y-m-t', strtotime($lastMonth.'-01')))
+                    ->where('tgl', '<=', date('Y-m-t', (strtotime($lastMonth.'-01') ?: time())))
                     ->get()->all();
                 foreach ($rows as $r) {
                     $month = substr((string) ($r->tgl ?? ''), 0, 7);
@@ -943,11 +943,11 @@ class AttendancePenaltyService
         // Libur (mingguan ternormalisasi + jadwal sekolah + kalender nasional)
         // dibaca dari AttendancePolicy supaya seragam dengan modul lain.
         $streak = 1;
-        $checkTime = strtotime($targetDate);
+        $checkTime = strtotime($targetDate) ?: time();
 
         // Telusuri hari-hari kerja sebelumnya ke belakang (maksimal 60 hari kerja)
         for ($i = 1; $i <= 60; $i++) {
-            $checkTime = strtotime('-1 day', $checkTime);
+            $checkTime = (strtotime('-1 day', $checkTime) ?: time());
             $dateStr = date('Y-m-d', $checkTime);
 
             // Skip hari libur (tidak memutuskan streak)
@@ -1085,7 +1085,7 @@ class AttendancePenaltyService
         }
 
         // Sekali summary untuk semua user (pindai mundur agar streak kontinu).
-        $scanStart = date('Y-m-d', strtotime($startDate.' -62 days'));
+        $scanStart = date('Y-m-d', (strtotime($startDate.' -62 days') ?: time()));
         try {
             $summary = $this->calculateAllUsersPeriodAlphaSummary($scanStart, $endDate, $setting);
         } catch (\Throwable $e) {
@@ -1159,17 +1159,17 @@ class AttendancePenaltyService
                 ->where('tgl_selesai', '>=', $startDate)
                 ->get()->all();
             foreach ($leaveRows as $l) {
-                $cur = strtotime(max($startDate, (string) $l->tgl_mulai));
+                $cur = (strtotime(max($startDate, (string) $l->tgl_mulai)) ?: time());
                 $end = strtotime(min($endDate, (string) $l->tgl_selesai));
                 while ($cur <= $end) {
                     $leaveMap[$l->user_id][date('Y-m-d', $cur)] = true;
-                    $cur = strtotime('+1 day', $cur);
+                    $cur = (strtotime('+1 day', $cur) ?: time());
                 }
             }
         }
 
         $result = [];
-        $startTs = strtotime($startDate);
+        $startTs = strtotime($startDate) ?: time();
         $todayTs = strtotime(date('Y-m-d'));
 
         // Berhenti SEBELUM hari ini, bukan sampai hari ini.
@@ -1182,7 +1182,7 @@ class AttendancePenaltyService
         // hari yang belum selesai; pada 19 guru itu Rp 95.000 angka palsu
         // yang bisa langsung ditagihkan. Rekap sudah benar (pakai
         // tanggal < hari ini), jadi di sini perlu disamakan.
-        $endTs = min(strtotime($endDate), $todayTs) - 86400;
+        $endTs = min(strtotime($endDate) ?: time(), $todayTs) - 86400;
 
         $baseFlat = (float) ($setting->denda_alpha_per_hari ?? 5000);
         $ketFlat = 'Alpa (Rp '.number_format($baseFlat, 0, ',', '.').')';
@@ -1198,7 +1198,7 @@ class AttendancePenaltyService
             while ($curTs <= $endTs) {
                 $dateStr = date('Y-m-d', $curTs);
 
-                $curTs = strtotime('+1 day', $curTs);
+                $curTs = (strtotime('+1 day', $curTs) ?: time());
 
                 // Skip libur (mingguan ternormalisasi + kalender + jadwal sekolah).
                 if (AttendancePolicy::isLibur($dateStr)) {
@@ -1294,7 +1294,7 @@ class AttendancePenaltyService
         }
 
         $startOfMonth = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $endOfMonth = date('Y-m-t', strtotime($startOfMonth));
+        $endOfMonth = date('Y-m-t', (strtotime($startOfMonth) ?: time()));
         $today = date('Y-m-d');
         $isCurrentMonth = ($today >= $startOfMonth && $today <= $endOfMonth);
         $endDate = $isCurrentMonth ? $today : $endOfMonth;
@@ -1326,14 +1326,14 @@ class AttendancePenaltyService
                     ->where('tgl_selesai', '>=', $startOfMonth)
                     ->get()->all();
                 foreach ($izs as $iz) {
-                    $c = strtotime((string) $iz->tgl_mulai);
+                    $c = (strtotime((string) $iz->tgl_mulai) ?: time());
                     $e = strtotime((string) $iz->tgl_selesai);
                     while ($c <= $e) {
                         $d = date('Y-m-d', $c);
                         if ($d >= $startOfMonth && $d <= $endDate) {
                             $approvedLeaves[$d] = true;
                         }
-                        $c = strtotime('+1 day', $c);
+                        $c = (strtotime('+1 day', $c) ?: time());
                     }
                 }
             } catch (\Throwable $e) {
@@ -1353,7 +1353,7 @@ class AttendancePenaltyService
 
         // Hitung alpha
         $alphaDates = [];
-        $cur = strtotime($startOfMonth);
+        $cur = (strtotime($startOfMonth) ?: time());
         $end = strtotime($endDate);
         $nowTime = date('H:i:s');
         $jamPulangSetting = $setting->jam_pulang ?? '15:00:00';
@@ -1364,14 +1364,14 @@ class AttendancePenaltyService
 
             // Skip libur (mingguan ternormalisasi + nasional + jadwal sekolah)
             if (AttendancePolicy::isLibur($dateStr)) {
-                $cur = strtotime('+1 day', $cur);
+                $cur = (strtotime('+1 day', $cur) ?: time());
 
                 continue;
             }
 
             // Skip jika ada izin sah approved
             if (isset($approvedLeaves[$dateStr])) {
-                $cur = strtotime('+1 day', $cur);
+                $cur = (strtotime('+1 day', $cur) ?: time());
 
                 continue;
             }
@@ -1381,7 +1381,7 @@ class AttendancePenaltyService
                 $jamPulangHariIni = isset($jadwalKerja[$dayISO]->jam_pulang) ? $jadwalKerja[$dayISO]->jam_pulang : $jamPulangSetting;
                 // Jika masih dalam jam kerja (belum lewat jam pulang), JANGAN dihitung alpha
                 if ($nowTime < $jamPulangHariIni) {
-                    $cur = strtotime('+1 day', $cur);
+                    $cur = (strtotime('+1 day', $cur) ?: time());
 
                     continue;
                 }
@@ -1416,7 +1416,7 @@ class AttendancePenaltyService
                 $alphaDates[] = $dateStr;
             }
 
-            $cur = strtotime('+1 day', $cur);
+            $cur = (strtotime('+1 day', $cur) ?: time());
         }
 
         sort($alphaDates);

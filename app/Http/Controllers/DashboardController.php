@@ -10,6 +10,7 @@ use App\Models\LogModel;
 use App\Models\MasterModel;
 use App\Models\PostModel;
 use App\Services\HariSekolahService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -39,7 +40,7 @@ class DashboardController extends BaseController
     /**
      * Main dashboard index
      */
-    public function index()
+    public function index(): mixed
     {
         // Check if logged in
         if (! $this->isLoggedIn()) {
@@ -106,7 +107,8 @@ class DashboardController extends BaseController
     /**
      * Admin dashboard view
      */
-    private function adminDashboard(array $data, ?object $setting, ?object $tp, ?object $smt)
+    /** @param array<string, mixed> $data */
+    private function adminDashboard(array $data, ?object $setting, ?\stdClass $tp, ?\stdClass $smt): mixed
     {
         $data['title'] = 'Dashboard';
         $data['judul'] = 'Dashboard';
@@ -293,6 +295,8 @@ class DashboardController extends BaseController
 
     /**
      * Ringkasan kehadiran hari ini (hadir/telat/alpha/pending/total guru).
+     *
+     * @return array<string, float|int>
      */
     private function getPresensiHariIni(?string $tanggal = null): array
     {
@@ -493,7 +497,8 @@ class DashboardController extends BaseController
     /**
      * Get admin info boxes
      */
-    private function getAdminBox(?object $setting, int $tp, int $smt, ?string $tanggal = null)
+    /** @return array<array-key, mixed> */
+    private function getAdminBox(?object $setting, int $tp, int $smt, ?string $tanggal = null): array
     {
         $db = DB::connection();
         $today = $tanggal ?: date('Y-m-d');
@@ -541,7 +546,7 @@ class DashboardController extends BaseController
             $berikut = $hariService->hariSekolahBerikutnya($today);
             if ($berikut !== null) {
                 $piketHari = $hariService->namaHari($berikut);
-                $piketHint = 'Jadwal '.$piketHari.', '.(int) date('j', strtotime($berikut)).' '.date('M', strtotime($berikut));
+                $piketHint = 'Jadwal '.$piketHari.', '.(int) date('j', (strtotime($berikut) ?: time())).' '.date('M', ((strtotime($berikut) ?: time()) ?: time()));
             }
         }
         try {
@@ -630,7 +635,8 @@ class DashboardController extends BaseController
     /**
      * Get ujian info boxes
      */
-    private function getUjianBox(int $tp, int $smt)
+    /** @return array<array-key, mixed> */
+    private function getUjianBox(int $tp, int $smt): array
     {
         return [];
     }
@@ -646,7 +652,7 @@ class DashboardController extends BaseController
     /**
      * Get student exam status (real-time)
      */
-    public function get_status_siswa()
+    public function get_status_siswa(): mixed
     {
         return $this->response->json([
             'ruangs' => [],
@@ -664,7 +670,7 @@ class DashboardController extends BaseController
     /**
      * Get realtime statistics
      */
-    public function get_realtime_stats()
+    public function get_realtime_stats(): mixed
     {
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
@@ -685,7 +691,7 @@ class DashboardController extends BaseController
     /**
      * Get activity logs
      */
-    public function getlog()
+    public function getlog(): mixed
     {
         try {
             $logModel = new LogModel;
@@ -734,7 +740,7 @@ class DashboardController extends BaseController
     /**
      * Check token and jadwal
      */
-    public function checkTokenJadwal()
+    public function checkTokenJadwal(): mixed
     {
         return $this->response->json([
             'ada_ujian' => 0,
@@ -745,7 +751,7 @@ class DashboardController extends BaseController
     /**
      * Load token
      */
-    public function loadtoken()
+    public function loadtoken(): mixed
     {
         return $this->response->json((object) ['token' => '', 'auto' => '0', 'now' => date('H:i:s')]);
     }
@@ -753,7 +759,7 @@ class DashboardController extends BaseController
     /**
      * Get posts/pengumuman
      */
-    public function getpost()
+    public function getpost(): mixed
     {
         try {
             $postModel = new PostModel;
@@ -851,7 +857,7 @@ class DashboardController extends BaseController
     /**
      * Ganti tahun ajaran
      */
-    public function gantiTahun()
+    public function gantiTahun(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -863,7 +869,7 @@ class DashboardController extends BaseController
     /**
      * Ganti semester
      */
-    public function gantiSemester()
+    public function gantiSemester(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -879,7 +885,7 @@ class DashboardController extends BaseController
      * dan seluruh halaman yang membaca getTahunActive()/getSemesterActive()
      * ikut kosong.
      */
-    private function gantiPeriodeAktif(string $pk, string $kolomLabel, string $tabel, string $nama, int $maksLabel)
+    private function gantiPeriodeAktif(string $pk, string $kolomLabel, string $tabel, string $nama, int $maksLabel): mixed
     {
         $aktif = (int) ($this->request->input('active') ?? 0);
         $ids = $this->request->input($pk) ?? [];
@@ -941,7 +947,7 @@ class DashboardController extends BaseController
      * pernah dimigrasi), tapi endpoint-nya ter-route dan duluh melaporkan
      * status:true "berhasil" tanpa menulis apa pun. Sekarang jawab jujur.
      */
-    private function fiturBelumTersedia(string $apa)
+    private function fiturBelumTersedia(string $apa): JsonResponse
     {
         return $this->response->json([
             'status' => false,
@@ -953,7 +959,7 @@ class DashboardController extends BaseController
     /**
      * Save balasan (reply to comment)
      */
-    public function savebalasan()
+    public function savebalasan(): mixed
     {
         if ($deny = $this->requireLogin()) {
             return $deny;
@@ -965,7 +971,7 @@ class DashboardController extends BaseController
     /**
      * Save komentar (comment)
      */
-    public function savekomentar()
+    public function savekomentar(): mixed
     {
         if ($deny = $this->requireLogin()) {
             return $deny;
@@ -977,7 +983,7 @@ class DashboardController extends BaseController
     /**
      * Hapus post
      */
-    public function hapuspost()
+    public function hapuspost(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -989,7 +995,7 @@ class DashboardController extends BaseController
     /**
      * Hapus komentar
      */
-    public function hapuskomentar()
+    public function hapuskomentar(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -1001,7 +1007,7 @@ class DashboardController extends BaseController
     /**
      * Hapus balasan
      */
-    public function hapusbalasan()
+    public function hapusbalasan(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -1027,7 +1033,7 @@ class DashboardController extends BaseController
     /**
      * Hapus satu baris log aktivitas (dipakai kartu Aktivitas Sistem di dashboard)
      */
-    public function deletelog($id)
+    public function deletelog(int $id): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -1057,7 +1063,7 @@ class DashboardController extends BaseController
     /**
      * Hapus seluruh log aktivitas
      */
-    public function hapuslog()
+    public function hapuslog(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

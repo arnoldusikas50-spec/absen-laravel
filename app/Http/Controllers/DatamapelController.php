@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DashboardModel;
 use App\Models\DropdownModel;
 use App\Models\MasterModel;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -43,7 +44,7 @@ class DatamapelController extends BaseController
         $this->dropdownModel = new DropdownModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -75,7 +76,7 @@ class DatamapelController extends BaseController
         return view('master.mapel.data', $data);
     }
 
-    public function getdatakelompok()
+    public function getdatakelompok(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -96,7 +97,7 @@ class DatamapelController extends BaseController
         ]);
     }
 
-    public function getdatasubkelompok()
+    public function getdatasubkelompok(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -116,7 +117,7 @@ class DatamapelController extends BaseController
         ]);
     }
 
-    public function read()
+    public function read(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -171,6 +172,8 @@ class DatamapelController extends BaseController
 
     /**
      * Kode kelompok yang sah (dipakai master_mapel.kelompok, varchar(5)).
+     *
+     * @return array<string, bool>
      */
     private function kodeKelompok(): array
     {
@@ -191,7 +194,11 @@ class DatamapelController extends BaseController
      * Sekali query per tabel (GROUP BY), bukan per id — menghapus 200 mapel
      * tidak boleh berubah menjadi 2.000 query.
      */
-    private function petaReferensi($db, array $idMapel): array
+    /**
+     * @param  array<array-key, mixed>  $idMapel
+     * @return array<array-key, int>
+     */
+    private function petaReferensi(Connection $db, array $idMapel): array
     {
         $jumlah = array_fill_keys($idMapel, 0);
         if ($idMapel === []) {
@@ -215,7 +222,7 @@ class DatamapelController extends BaseController
 
                 continue;
             }
-            $rows = array_map(fn ($r) => (array) $r, $hasil);
+            $rows = array_map(fn ($r) => (array) $r, $hasil->all());
             foreach ($rows as $r) {
                 $id = (int) $r['id_mapel_ref'];
                 if (isset($jumlah[$id])) {
@@ -231,7 +238,8 @@ class DatamapelController extends BaseController
      * Buang id mapel yang baru dihapus dari daftar mapel peminatan jurusan,
      * supaya UI jurusan tidak lagi menampilkan "Mapel #12" yang sudah tidak ada.
      */
-    private function bersihkanPeminatan($db, array $idTerhapus): void
+    /** @param array<array-key, mixed> $idTerhapus */
+    private function bersihkanPeminatan(Connection $db, array $idTerhapus): void
     {
         if (! Schema::hasTable('master_jurusan')) {
             return;
@@ -263,6 +271,8 @@ class DatamapelController extends BaseController
 
     /**
      * Validasi payload master_mapel. Return [data, pesanError].
+     *
+     * @return array{0: array<string, mixed>|null, 1: string|null}
      */
     private function validasiMapelPayload(?int $idIgnore = null): array
     {
@@ -334,7 +344,7 @@ class DatamapelController extends BaseController
         ], null];
     }
 
-    public function addkelompokmapel()
+    public function addkelompokmapel(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -410,7 +420,7 @@ class DatamapelController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Kelompok "'.$nama.'" berhasil ditambahkan.']);
     }
 
-    public function create()
+    public function create(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -435,7 +445,7 @@ class DatamapelController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Mata pelajaran "'.$data['nama_mapel'].'" berhasil ditambahkan.']);
     }
 
-    public function save()
+    public function save(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -444,7 +454,7 @@ class DatamapelController extends BaseController
         return $this->create();
     }
 
-    public function update()
+    public function update(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -481,7 +491,7 @@ class DatamapelController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Mata pelajaran "'.$data['nama_mapel'].'" berhasil diperbarui.']);
     }
 
-    public function hapuskelompok()
+    public function hapuskelompok(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -519,7 +529,7 @@ class DatamapelController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Kelompok "'.$row['nama_kel_mapel'].'" berhasil dihapus.']);
     }
 
-    public function delete()
+    public function delete(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -618,7 +628,7 @@ class DatamapelController extends BaseController
         ]);
     }
 
-    public function aktifkan($id)
+    public function aktifkan(int $id): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;

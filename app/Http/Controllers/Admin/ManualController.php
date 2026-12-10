@@ -15,6 +15,7 @@ use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\GuruTerawalService;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -31,9 +32,9 @@ class ManualController extends BaseController
     use PatchAbsensiHarianTable;
     use RecalculatePresensiHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -46,7 +47,7 @@ class ManualController extends BaseController
      * Hitung ulang status presensi harian (ONTIME / LATE, keterlambatan, denda, poin)
      * berdasarkan konfigurasi jam masuk, toleransi (grace_period), dan jadwal kerja aktif.
      */
-    public function recalculateDayAttendance(?string $targetDate = null)
+    public function recalculateDayAttendance(?string $targetDate = null): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -84,7 +85,7 @@ class ManualController extends BaseController
     /**
      * Logika inti rekalkulasi presensi untuk tanggal tertentu
      */
-    public function manualAbsen()
+    public function manualAbsen(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -150,7 +151,7 @@ class ManualController extends BaseController
     /**
      * Batch Manual Absen — process all rows at once
      */
-    public function batchManualAbsen()
+    public function batchManualAbsen(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -363,7 +364,7 @@ class ManualController extends BaseController
                     $this->applyCapToUpdate($setting, (int) $userId, $tanggal, $data, null);
                     $db->table('absensi_harian')->insert($data);
                     $newId = DB::getPdo()->lastInsertId();
-                    (new PoinHistoryModel)->syncAttendancePoint($newId);
+                    (new PoinHistoryModel)->syncAttendancePoint((int) $newId);
                 }
                 $saved++;
                 $touchedUserIds[$userId] = true;
@@ -450,8 +451,10 @@ class ManualController extends BaseController
     /**
      * Tegakkan cap denda bulanan pada $update/$data sebelum tulis (batch manual).
      * No-op bila tidak ada denda atau tidak ada cap; baris sendiri dikecualikan.
+     *
+     * @param  array<string, mixed>  $row
      */
-    private function applyCapToUpdate($setting, int $userId, string $tanggal, array &$row, ?int $excludeId = null): void
+    private function applyCapToUpdate(object $setting, int $userId, string $tanggal, array &$row, ?int $excludeId = null): void
     {
         if (! isset($row['denda']) || (float) $row['denda'] <= 0) {
             return;
@@ -468,7 +471,8 @@ class ManualController extends BaseController
         }
     }
 
-    private function buildCheckinData($db, $setting, $userId, $tanggal, $jamMasuk, $keterangan, $status = 'HADIR')
+    /** @return array<string, mixed> */
+    private function buildCheckinData(Connection $db, object $setting, int $userId, string $tanggal, string $jamMasuk, ?string $keterangan, string $status = 'HADIR'): array
     {
         $statusMasuk = 'ONTIME';
         $telatMenit = 0;
@@ -484,7 +488,7 @@ class ManualController extends BaseController
             $keteranganDenda = null;
             $jamMasuk = ''; // no time needed
         } else {
-            $dayOfWeek = date('N', strtotime($tanggal));
+            $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
             $jadwal = null;
             if (Schema::hasTable('absensi_jadwal_kerja')) {
                 $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -552,9 +556,10 @@ class ManualController extends BaseController
      * jelas bukan kehadiran di kantor sehingga tidak boleh dikaitkan ke lokasi
      * sekolah. Jarak diisi 0 karena titik acuan adalah lokasi itu sendiri.
      *
+     * @param  array<string, mixed>  $data
      * @param  string  $sisi  'masuk' atau 'pulang'
      */
-    private function applyLokasiUtama($db, array &$data, string $sisi = 'masuk'): void
+    private function applyLokasiUtama(Connection $db, array &$data, string $sisi = 'masuk'): void
     {
         try {
             $sisi = ($sisi === 'pulang') ? 'pulang' : 'masuk';
@@ -586,7 +591,7 @@ class ManualController extends BaseController
         }
     }
 
-    private function getStatusPoints($status, $setting)
+    private function getStatusPoints(string $status, object $setting): int
     {
         // Satu sumber kebenaran via service (dulu: -abs() di sini vs mentah di
         // approvePermit → tanda poin izin/sakit/cuti inkonsisten).
@@ -596,7 +601,7 @@ class ManualController extends BaseController
     /**
      * Process Manual Check-In
      */
-    public function processManualCheckin()
+    public function processManualCheckin(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -655,7 +660,7 @@ class ManualController extends BaseController
         // Status list: HADIR, IJIN, SAKIT, CUTI, DINAS
 
         // Check if date is valid work day
-        $dayOfWeek = date('N', strtotime($tanggal));
+        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -802,8 +807,8 @@ class ManualController extends BaseController
                     $cacheDibayar = [];
                     $dibayar = $this->totalDibayarBulan(
                         (int) $userId,
-                        (int) date('n', strtotime($tanggal)),
-                        (int) date('Y', strtotime($tanggal)),
+                        (int) date('n', (strtotime($tanggal) ?: time())),
+                        (int) date('Y', (strtotime($tanggal) ?: time())),
                         $cacheDibayar
                     );
                     if ($dibayar > 0 && (float) ($existing->denda ?? 0) > 0) {
@@ -830,7 +835,7 @@ class ManualController extends BaseController
                 $db->table('absensi_harian')->insert($data);
                 $insertedId = DB::getPdo()->lastInsertId();
                 // Sync poin setelah insert
-                (new PoinHistoryModel)->syncAttendancePoint($insertedId);
+                (new PoinHistoryModel)->syncAttendancePoint((int) $insertedId);
                 $action = 'CREATE';
                 $msg = 'Absen masuk berhasil dicatat'.($statusMasuk === 'LATE' ? " (Terlambat {$telatMenit} menit)" : '');
             }
@@ -853,7 +858,7 @@ class ManualController extends BaseController
                 $insertedId,
                 $action,
                 $userId,
-                auth()->id(),
+                $this->getUserId(),
                 $existing ? json_encode($existing) : null,
                 $data,
                 'Absen Manual Masuk oleh Admin'
@@ -890,7 +895,7 @@ class ManualController extends BaseController
      * manual untuk hari-hari alpha. Mengembalikan teks tambahan untuk
      * ditambahkan ke pesan respons, atau string kosong bila tidak ada yg gugur.
      */
-    private function syncTeguranAfterManualAbsen(int $userId, string $tanggal, $setting, string $reason): string
+    private function syncTeguranAfterManualAbsen(int $userId, string $tanggal, object $setting, string $reason): string
     {
         if ($userId <= 0 || $tanggal === '') {
             return '';
@@ -921,7 +926,7 @@ class ManualController extends BaseController
         return '';
     }
 
-    public function processManualCheckout()
+    public function processManualCheckout(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -988,7 +993,7 @@ class ManualController extends BaseController
         }
 
         // Check if date is valid work day
-        $dayOfWeek = date('N', strtotime($tanggal));
+        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
         $jadwal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();
@@ -1129,8 +1134,8 @@ class ManualController extends BaseController
             $cachePulang = [];
             $dibayarPulang = $this->totalDibayarBulan(
                 (int) $existing->user_id,
-                (int) date('n', strtotime($tanggal)),
-                (int) date('Y', strtotime($tanggal)),
+                (int) date('n', (strtotime($tanggal) ?: time())),
+                (int) date('Y', (strtotime($tanggal) ?: time())),
                 $cachePulang
             );
             if ($dibayarPulang > 0 && (float) $totalDenda < (float) ($existing->denda ?? 0)) {
@@ -1161,7 +1166,7 @@ class ManualController extends BaseController
                 $existing->id,
                 'UPDATE',
                 $userId,
-                auth()->id(),
+                $this->getUserId(),
                 $existing,
                 $updateData,
                 'Absen Manual Pulang oleh Admin'
@@ -1179,7 +1184,7 @@ class ManualController extends BaseController
     /**
      * Get attendance status for a teacher on specific date
      */
-    public function getAttendanceStatus()
+    public function getAttendanceStatus(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1206,7 +1211,7 @@ class ManualController extends BaseController
         $sched = null;
         try {
             $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-            $dayOfWeek = date('N', strtotime($tanggal));
+            $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
             $jadwalGlobal = Schema::hasTable('absensi_jadwal_kerja')
                 ? $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first()
                 : null;
@@ -1225,7 +1230,7 @@ class ManualController extends BaseController
     /**
      * Delete / Reset attendance record for a specific teacher on a date
      */
-    public function deleteAttendance()
+    public function deleteAttendance(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1274,7 +1279,7 @@ class ManualController extends BaseController
                 $row->id,
                 'DELETE',
                 $row->user_id,
-                auth()->id(),
+                $this->getUserId(),
                 $row,
                 null,
                 'Absensi Dihapus/Reset oleh Admin'
@@ -1292,7 +1297,7 @@ class ManualController extends BaseController
     /**
      * Get attendance status for ALL teachers on a given date (for batch refresh)
      */
-    public function batchAttendanceStatus()
+    public function batchAttendanceStatus(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1312,7 +1317,7 @@ class ManualController extends BaseController
         // Jadwal efektif per user (shift → global) agar halaman manual menampilkan
         // batas jam yang benar untuk tiap guru.
         $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
-        $dayOfWeek = date('N', strtotime($tanggal));
+        $dayOfWeek = date('N', (strtotime($tanggal) ?: time()));
         $jadwalGlobal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {
             $jadwalGlobal = $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first();

@@ -35,7 +35,7 @@ class PoinHistoryModel extends Model
         'created_at' => 'datetime',
     ];
 
-    private function ensureTable()
+    private function ensureTable(): void
     {
         if (Schema::hasTable('poin_history')) {
             return;
@@ -52,7 +52,7 @@ class PoinHistoryModel extends Model
         });
     }
 
-    private function safeQuery(callable $fn, $default = null)
+    private function safeQuery(callable $fn, mixed $default = null): mixed
     {
         try {
             $this->ensureTable();
@@ -65,7 +65,7 @@ class PoinHistoryModel extends Model
         }
     }
 
-    public function getSaldo($userId)
+    public function getSaldo(int $userId): int
     {
         return $this->safeQuery(function () use ($userId) {
             $result = DB::table('poin_history')
@@ -85,7 +85,7 @@ class PoinHistoryModel extends Model
      * YEAR(created_at). Tanpa batas, isinya akumulasi sepanjang masa dan
      * berbeda dari angka tahun berjalan di layar Reward admin.
      */
-    public function updateTotalPoin($userId, ?int $tahun = null)
+    public function updateTotalPoin(int $userId, ?int $tahun = null): int
     {
         return $this->safeQuery(function () use ($userId, $tahun) {
             $tahun = $tahun ?? (int) date('Y');
@@ -114,7 +114,7 @@ class PoinHistoryModel extends Model
      * Centralized function to sync a day's attendance points from absensi_harian to poin_history.
      * It trusts the 'points' column in absensi_harian.
      */
-    public function syncAttendancePoint($attendanceId)
+    public function syncAttendancePoint(int $attendanceId): bool
     {
         return $this->safeQuery(function () use ($attendanceId) {
             $attendance = DB::table('absensi_harian')->where('id', $attendanceId)->first();
@@ -174,7 +174,8 @@ class PoinHistoryModel extends Model
         }, false);
     }
 
-    public function getRiwayat($userId, $limit = 20)
+    /** @return array<int, \stdClass> */
+    public function getRiwayat(int $userId, int $limit = 20): array
     {
         return $this->safeQuery(function () use ($userId, $limit) {
             return DB::table('poin_history')
@@ -185,11 +186,12 @@ class PoinHistoryModel extends Model
         }, []);
     }
 
-    public function getRiwayatBulanan($userId, $bulan, $tahun)
+    /** @return array<int, \stdClass> */
+    public function getRiwayatBulanan(int $userId, int|string $bulan, int|string $tahun): array
     {
         return $this->safeQuery(function () use ($userId, $bulan, $tahun) {
             $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-            $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+            $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
             return DB::table('poin_history')
                 ->where('user_id', $userId)
@@ -232,7 +234,8 @@ class PoinHistoryModel extends Model
         return $tgl.' '.$jam;
     }
 
-    public function getLeaderboard($bulan, $tahun, $limit = 20)
+    /** @return array<int, \stdClass> */
+    public function getLeaderboard(int|string $bulan, int|string $tahun, int $limit = 20): array
     {
         return $this->safeQuery(function () use ($bulan, $tahun, $limit) {
             $monthStr = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
@@ -266,8 +269,8 @@ class PoinHistoryModel extends Model
                 ->selectRaw(AttendancePolicy::sqlTermHadir('a').' as total_hadir')
                 ->selectRaw("SUM(CASE WHEN a.status_masuk = 'ONTIME' THEN 1 ELSE 0 END) as ontime")
                 ->selectRaw("SUM(CASE WHEN a.status_masuk = 'LATE' THEN 1 ELSE 0 END) as late")
-                ->selectRaw("ROUND($scoreExpr, 1) as score")
-                ->selectRaw("ROUND($scoreExpr, 1) as total_poin")
+                ->selectRaw("ROUND($scoreExpr, 1) as score", [AttendancePolicy::hariIniWita()])
+                ->selectRaw("ROUND($scoreExpr, 1) as total_poin", [AttendancePolicy::hariIniWita()])
                 ->join('users as u', 'u.id', '=', 'a.user_id')
                 ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
                 ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
@@ -289,14 +292,14 @@ class PoinHistoryModel extends Model
         }, []);
     }
 
-    public function seedFromAttendance($userId, $bulan, $tahun)
+    public function seedFromAttendance(int $userId, int|string $bulan, int|string $tahun): int
     {
         $setting = DB::table('absensi_setting')->first();
 
         // Pad bulan agar perbandingan string tanggal valid
         // ("2026-1-01" membuat '2026-01-05' < batas awal secara leksikal).
         $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         $rows = DB::table('absensi_harian')
             ->where('user_id', $userId)
@@ -442,7 +445,7 @@ class PoinHistoryModel extends Model
         return $inserted;
     }
 
-    private function estimateCheckoutPoints($minutes, $setting, $isPenalty)
+    private function estimateCheckoutPoints(int $minutes, ?object $setting, bool $isPenalty): int
     {
         if ($minutes <= 0) {
             return 0;
@@ -496,7 +499,8 @@ class PoinHistoryModel extends Model
         }
     }
 
-    public function calculateMonthlyScore($userId, $bulan, $tahun)
+    /** @return array{score: float|int, bonus: float|int, detail: array<string, mixed>} */
+    public function calculateMonthlyScore(int $userId, int|string $bulan, int|string $tahun): array
     {
         $score = 0;
         $detail = [];
@@ -506,7 +510,7 @@ class PoinHistoryModel extends Model
         }
 
         $tglAwal = sprintf('%04d-%02d-01', (int) $tahun, (int) $bulan);
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
         $monthPrefix = substr($tglAwal, 0, 7);
 
         $kolomSkor = [
@@ -522,7 +526,7 @@ class PoinHistoryModel extends Model
 
         try {
             $row = DB::table('absensi_harian as a')
-                ->selectRaw("$scoreExpr as score")
+                ->selectRaw("$scoreExpr as score", [AttendancePolicy::hariIniWita()])
                 ->where('a.user_id', $userId)
                 ->where('a.tgl', 'like', $monthPrefix.'%')
                 ->groupBy('a.user_id')
@@ -560,7 +564,8 @@ class PoinHistoryModel extends Model
         return ['score' => $score, 'bonus' => $bonus, 'detail' => $detail];
     }
 
-    public function syncMonthlyScoreBonus($userId, $bulan, $tahun)
+    /** @return array{bonus: float|int, action: string, score?: float|int} */
+    public function syncMonthlyScoreBonus(int $userId, int|string $bulan, int|string $tahun): array
     {
         $this->ensureTable();
 

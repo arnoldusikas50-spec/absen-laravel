@@ -33,7 +33,7 @@ class NotificationService
         'wa_session_name',
     ];
 
-    protected $setting;
+    protected AttendanceSettingModel|\stdClass $setting;
 
     /** Pesan error terakhir yang ramah (untuk ditampilkan ke admin). */
     public string $lastError = '';
@@ -558,10 +558,7 @@ class NotificationService
     public function __construct()
     {
         $model = new AttendanceSettingModel;
-        $this->setting = $model->first();
-        if (! $this->setting) {
-            $this->setting = (object) [];
-        }
+        $this->setting = $model->first() ?? (object) [];
         // Baris utama (id terkecil) tetap dipakai untuk semua nilai pengaturan.
         // Hanya kredensial notifikasi yang dicari ulang bila kosong, karena
         // absensi_setting sempat terisi ganda: first() bisa mengambil baris
@@ -743,10 +740,11 @@ class NotificationService
      *
      * @return array{ok:bool, kanal:string, alasan:string}|array{whatsapp?:array{nomor:string,aktif:bool,alasan?:string},telegram?:array{nomor:string,aktif:bool,alasan?:string}}
      */
+    /** @return array<string, array{nomor: string, aktif: bool, alasan?: string}> */
     public function personalChannels(int $userId): array
     {
         if ($userId <= 0) {
-            return ['ok' => false, 'kanal' => '', 'alasan' => 'user_id tidak valid'];
+            return [];
         }
 
         $try = [];
@@ -830,9 +828,6 @@ class NotificationService
             $alasan = [];
 
             foreach ($this->personalChannels($userId) as $kanal => $info) {
-                if (! is_array($info)) {
-                    continue;
-                }
                 if (! $info['aktif']) {
                     $alasan[] = ($info['alasan'] ?? ($kanal.' tidak terkonfigurasi'));
 
@@ -1261,7 +1256,7 @@ class NotificationService
         }
         // Ambil bagian jam saja bila formatnya datetime.
         if (preg_match('/(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)/', $v, $m) === 1) {
-            return date('d/m/Y', strtotime($m[1])).' '.substr($m[2], 0, 5);
+            return date('d/m/Y', (strtotime($m[1]) ?: time())).' '.substr($m[2], 0, 5);
         }
 
         return $v;
@@ -1580,6 +1575,9 @@ class NotificationService
      * Bentuk: nama (kelas) — Tingkat II, lalu baris kedua angka alpha dan
      * keterlambatan. Nama tetap muncul walau baris murid sudah tidak ada di
      * master_siswa (fallback "Siswa #id") supaya pesan tidak pernah kosong.
+     *
+     * @param  array<string, mixed>  $d
+     * @param  array<int, array{nama: string, kelas: string}>  $info
      */
     private function barisPanggilan(array $d, array $info): string
     {
@@ -1607,6 +1605,7 @@ class NotificationService
      * Kegagalan baca tidak boleh membatalkan notifikasi yang sudah layak
      * dikirim: pesan tetap berjalan dengan fallback "Siswa #id".
      *
+     * @param  array<array-key, array<string, mixed>>  $daftar
      * @return array<int, array{nama:string, kelas:string}>
      */
     private function infoSiswaPanggilan(array $daftar): array
@@ -1762,6 +1761,7 @@ class NotificationService
     /**
      * Daftar guru dengan kehadiran di bawah standar.
      *
+     * @param  list<string>  $guruList
      * @return bool true bila broadcast benar-benar diterima
      */
     public function notifyKehadiranRendah(array $guruList, float $minPersen, string $periode): bool
@@ -1937,9 +1937,9 @@ class NotificationService
     /**
      * Ucapan pagi pukul 06:00. Kalimatnya menyesuaikan status hari tersebut.
      *
-     * @param  array  $info  ['status' => 'aktif'|'akhir_pekan'|'libur',
-     *                       'keterangan' => mis. nama hari libur,
-     *                       'tanggal_panjang' => "Rabu, 30 September 2026"]
+     * @param  array<string, mixed>  $info  ['status' => 'aktif'|'akhir_pekan'|'libur',
+     *                                      'keterangan' => mis. nama hari libur,
+     *                                      'tanggal_panjang' => "Rabu, 30 September 2026"]
      * @return bool true bila Telegram menerimanya
      */
     public function notifyUcapanPagi(array $info): bool
@@ -1974,6 +1974,7 @@ class NotificationService
     /**
      * Ucapan pulang pukul 15:00.
      *
+     * @param  array<string, mixed>  $info
      * @return bool true bila Telegram menerimanya
      */
     public function notifyUcapanSore(array $info = []): bool
@@ -1992,7 +1993,7 @@ class NotificationService
      * Pengingat Apel Kesadaran KORPRI setiap tanggal 17.
      * Dikirim ke grup pada tanggal 16 pukul 19:00 WITA.
      *
-     * @param  array  $info  ['tanggal_17' => '17 November 2026', 'jam' => '07.15 WITA']
+     * @param  array<string, mixed>  $info  ['tanggal_17' => '17 November 2026', 'jam' => '07.15 WITA']
      * @return bool true bila pesan berhasil diterima minimal salah satu kanal grup yang aktif
      */
     public function notifyApelKesadaran(array $info): bool
@@ -2011,7 +2012,7 @@ class NotificationService
      * Ucapan Selamat Ulang Tahun untuk guru yang berulang tahun hari ini.
      * Dikirim ke grup sekolah (TG Grup & WA Grup) dan/atau personal ke guru ybs.
      *
-     * @param  array<int,object|array>  $guruList
+     * @param  array<int, object|array<string, mixed>>  $guruList
      * @return array{grup:bool, personal:int, total:int}
      */
     public function notifyUlangTahun(array $guruList, string $tanggalFormat = ''): array
@@ -2078,6 +2079,7 @@ class NotificationService
     /**
      * Rekap kehadiran harian. Dikirim cron jam 18:00.
      *
+     * @param  array<string, mixed>  $data
      * @return bool true bila Telegram menerimanya
      */
     public function notifyRekapHarian(array $data): bool
@@ -2117,8 +2119,8 @@ class NotificationService
      * Rekap denda teks BULANAN sudah dihapus (diganti PDF tgl 1 via
      * monthlyPdf): method ini satu-satunya pengirim rekap denda teks.
      *
-     * @param  array  $data  Ringkasan global: total_denda, total_dibayar, sisa
-     * @param  array  $details  Detail per guru
+     * @param  array<string, mixed>  $data  Ringkasan global: total_denda, total_dibayar, sisa
+     * @param  array<array-key, mixed>  $details  Detail per guru
      * @param  string  $periode  Label periode, mis. "22/09/2026 – 28/09/2026"
      * @return bool true bila Telegram menerimanya
      */
@@ -2154,7 +2156,7 @@ class NotificationService
      * guru_hadir_tepat, guru_hadir_telat, guru_absen ({nama, alasan,
      * alpha}), pengirim (petugas yang menekan tombol).
      *
-     * @param  array{tanggal?: string, petugas?: string[], siswa?: array<int, array>, siswa_total?: array, siswa_bolos?: array<int, array>, bolos_resmi?: bool, guru_hadir_total?: int, guru_hadir_tepat?: int, guru_hadir_telat?: int, guru_absen?: array<int, array>, pengirim?: string}  $data
+     * @param  array{tanggal?: string, petugas?: string[], siswa?: array<int, array<string, mixed>>, siswa_total?: array<string, mixed>, siswa_bolos?: array<int, array<string, mixed>>, bolos_resmi?: bool, guru_hadir_total?: int, guru_hadir_tepat?: int, guru_hadir_telat?: int, guru_absen?: array<int, array<string, mixed>>, pengirim?: string}  $data
      * @return bool true bila salah satu kanal grup berhasil
      */
     public function notifyRekapPiket(array $data): bool
@@ -2165,6 +2167,8 @@ class NotificationService
     /**
      * Susun teks rekap piket (tanpa mengirim). Dipakai notifyRekapPiket()
      * dan bisa dipanggil untuk pratinjau/pengujian.
+     *
+     * @param  array{tanggal?: string, petugas?: string[], siswa?: array<int, array<string, mixed>>, siswa_total?: array<string, mixed>, siswa_bolos?: array<int, array<string, mixed>>, bolos_resmi?: bool, guru_hadir_total?: int, guru_hadir_tepat?: int, guru_hadir_telat?: int, guru_absen?: array<int, array<string, mixed>>, pengirim?: string}  $data
      */
     public function renderRekapPiket(array $data): string
     {

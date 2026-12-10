@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class LiburController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $dashboardModel;
+    protected DashboardModel $dashboardModel;
 
     public function __construct()
     {
@@ -32,7 +32,7 @@ class LiburController extends BaseController
     /**
      * Holiday Management (Hari Libur)
      */
-    public function holidays()
+    public function holidays(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -63,7 +63,7 @@ class LiburController extends BaseController
         ]);
     }
 
-    public function saveHoliday()
+    public function saveHoliday(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -74,7 +74,7 @@ class LiburController extends BaseController
         return $this->respond($result['status'], $result['message']);
     }
 
-    public function deleteHoliday()
+    public function deleteHoliday(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -85,7 +85,7 @@ class LiburController extends BaseController
         return $this->respond($result['status'], $result['message']);
     }
 
-    public function syncHolidays()
+    public function syncHolidays(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -97,7 +97,7 @@ class LiburController extends BaseController
         return $this->respond($result['status'] && $result['skipped'] === 0, $result['message']);
     }
 
-    private function patchAbsensiLiburTable()
+    private function patchAbsensiLiburTable(): void
     {
         $db = DB::connection();
         $forge = (new SchemaForge);

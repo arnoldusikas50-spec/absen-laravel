@@ -131,7 +131,7 @@ class DatasiswaController extends BaseController
     /**
      * Index page
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -166,7 +166,7 @@ class DatasiswaController extends BaseController
         return view('master.siswa.data', $data);
     }
 
-    public function list()
+    public function list(): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Login required']);
@@ -244,7 +244,7 @@ class DatasiswaController extends BaseController
     /**
      * Add/Import Siswa page
      */
-    public function add($id_kelas = null)
+    public function add(?int $id_kelas = null): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -272,7 +272,7 @@ class DatasiswaController extends BaseController
     /**
      * Create single siswa
      */
-    public function create()
+    public function create(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['insert' => false, 'text' => 'Akses ditolak']);
@@ -319,7 +319,7 @@ class DatasiswaController extends BaseController
         }
 
         $nama_siswa = trim((string) $this->request->input('nama_siswa'));
-        $namaArr = preg_split('/\s+/', $nama_siswa, -1, PREG_SPLIT_NO_EMPTY);
+        $namaArr = preg_split('/\s+/', $nama_siswa, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $first_name = $namaArr[0] ?? $nama_siswa;
         $last_name = count($namaArr) > 1 ? implode(' ', array_slice($namaArr, 1)) : '';
 
@@ -394,7 +394,7 @@ class DatasiswaController extends BaseController
     /**
      * Edit Siswa page
      */
-    public function edit($id)
+    public function edit(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -528,7 +528,7 @@ class DatasiswaController extends BaseController
         'fingerprint_uid' => 64,
     ];
 
-    public function updateData()
+    public function updateData(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['insert' => false, 'text' => 'Akses ditolak']);
@@ -696,7 +696,7 @@ class DatasiswaController extends BaseController
     /**
      * Bulk Delete/Actions
      */
-    public function delete()
+    public function delete(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Authorized Access');
@@ -812,7 +812,7 @@ class DatasiswaController extends BaseController
     /**
      * Import logic (Ported/Simplified)
      */
-    public function do_import()
+    public function do_import(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1060,7 +1060,7 @@ class DatasiswaController extends BaseController
                 }
 
                 if ($src) {
-                    $parts = preg_split('/\s+/', $src['nama'], -1, PREG_SPLIT_NO_EMPTY);
+                    $parts = preg_split('/\s+/', $src['nama'], -1, PREG_SPLIT_NO_EMPTY) ?: [];
                     $usersBatch[] = [
                         'username' => $src['username'],
                         'password' => Hash::make($src['password']),
@@ -1121,7 +1121,7 @@ class DatasiswaController extends BaseController
     /**
      * Bulk update page
      */
-    public function update()
+    public function update(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -1155,7 +1155,7 @@ class DatasiswaController extends BaseController
     /**
      * Photo Upload
      */
-    public function uploadFile($id_siswa)
+    public function uploadFile(int $id_siswa): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1193,7 +1193,7 @@ class DatasiswaController extends BaseController
         return $this->respond(false, 'Gagal upload foto');
     }
 
-    public function downloadData($id_kelas)
+    public function downloadData(int $id_kelas): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1224,7 +1224,7 @@ class DatasiswaController extends BaseController
         return $this->response->json(['status' => true, 'siswa' => $siswas]);
     }
 
-    public function updateAll()
+    public function updateAll(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1330,7 +1330,7 @@ class DatasiswaController extends BaseController
         ]);
     }
 
-    public function update_foto()
+    public function update_foto(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1435,7 +1435,7 @@ class DatasiswaController extends BaseController
     /**
      * Hapus foto profil siswa (kembalikan ke default gender).
      */
-    public function delete_foto($id_siswa)
+    public function delete_foto(int $id_siswa): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1459,7 +1459,7 @@ class DatasiswaController extends BaseController
         return $this->response->json(['status' => true, 'message' => 'Foto dihapus, kembali ke default']);
     }
 
-    public function editLogin()
+    public function editLogin(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1490,7 +1490,7 @@ class DatasiswaController extends BaseController
         ]);
     }
 
-    public function data()
+    public function data(): mixed
     {
         return $this->response->json(['data' => []]);
     }
@@ -1498,7 +1498,7 @@ class DatasiswaController extends BaseController
     /**
      * Tautkan nomor kartu RFID ke siswa secara instan (Web NFC / USB RFID).
      */
-    public function assignRfid()
+    public function assignRfid(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1577,7 +1577,7 @@ class DatasiswaController extends BaseController
     /**
      * Ambil daftar siswa berdasarkan kelas (untuk modal Scan NFC Cepat).
      */
-    public function getSiswaByKelas($idKelas = null)
+    public function getSiswaByKelas(?int $idKelas = null): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);

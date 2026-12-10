@@ -39,7 +39,7 @@ class AttendanceLocationModel extends Model
      * Lokasi utama yang ditandai (kantor pusat).
      * Null bila belum ada yang ditandai atau tabelnya belum punya kolom.
      */
-    public function getUtama(): ?object
+    public function getUtama(): ?static
     {
         try {
             if (! Schema::hasTable($this->getTable())) {
@@ -61,9 +61,9 @@ class AttendanceLocationModel extends Model
      * Hanya satu lokasi boleh berflag is_utama=1. Bila $id null/0, semua
      * flag dilepas (dipakai saat operator membatalkan penandaan).
      *
-     * @return ?object lokasi utama setelah perubahan
+     * @return ?static lokasi utama setelah perubahan
      */
-    public function setUtama($id): ?object
+    public function setUtama(?int $id): ?static
     {
         try {
             if (! Schema::hasColumn($this->getTable(), 'is_utama')) {

@@ -36,7 +36,7 @@ class AbsensiController extends BaseController
     /**
      * Main attendance page - shows teacher's own attendance records
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -138,7 +138,7 @@ class AbsensiController extends BaseController
         $alphaMissingDenda = 0.0;
         try {
             $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
-            $endDate = date('Y-m-t', strtotime($startDate));
+            $endDate = date('Y-m-t', (strtotime($startDate) ?: time()));
             $miss = (new AttendancePenaltyService)
                 ->missingAlphaFines((int) $user->id, $startDate, $endDate, $absenSet, false);
             $alphaMissingCount = (int) $miss['count'];
@@ -174,7 +174,7 @@ class AbsensiController extends BaseController
     /**
      * Detail view for specific date
      */
-    public function detail($tanggal)
+    public function detail(string $tanggal): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -207,7 +207,7 @@ class AbsensiController extends BaseController
         $data = [
             'user' => $user,
             'judul' => 'Detail Absensi',
-            'subjudul' => 'Tanggal: '.date('d F Y', strtotime($tanggal)),
+            'subjudul' => 'Tanggal: '.date('d F Y', (strtotime($tanggal) ?: time())),
             'setting' => $this->getSettingRow(),
             'guru' => $guru,
             'absensi' => $absensi,
@@ -219,7 +219,7 @@ class AbsensiController extends BaseController
     /**
      * Export attendance to Excel/PDF
      */
-    public function export()
+    public function export(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -260,6 +260,9 @@ class AbsensiController extends BaseController
         header('Content-Disposition: attachment; filename="'.$filename.'"');
 
         $output = fopen('php://output', 'w');
+        if ($output === false) {
+            throw new \RuntimeException('Gagal membuka stream output CSV');
+        }
 
         // Header
         fputcsv($output, ['Tanggal', 'Jam Masuk', 'Status Masuk', 'Jam Pulang', 'Status Pulang', 'Telat (menit)']);
@@ -282,6 +285,8 @@ class AbsensiController extends BaseController
 
     /**
      * Helper: Get month options for dropdown
+     *
+     * @return array<int|string, string>
      */
     private function getBulanOptions(): array
     {

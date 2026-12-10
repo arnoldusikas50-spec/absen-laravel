@@ -38,7 +38,7 @@ class AuditLogModel extends Model
     /**
      * Helper to log an action
      */
-    public function log($tableName, $recordId, $action, $targetUserId = null, $actorId = null, $oldValues = null, $newValues = null, $reason = null)
+    public function log(string $tableName, int|string|null $recordId, string $action, ?int $targetUserId = null, ?int $actorId = null, mixed $oldValues = null, mixed $newValues = null, ?string $reason = null): int
     {
         $request = request();
         // request() di console tidak punya user agent bermakna; tanpa

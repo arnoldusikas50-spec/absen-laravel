@@ -108,7 +108,7 @@ class SiswaPoinService
      * Kategori disiplin yang cocok untuk sebuah kondisi absensi.
      * Mengembalikan null bila tak ada kategori aktif → poin tidak berubah.
      */
-    private function kategori(string $cariNama): ?object
+    private function kategori(string $cariNama): ?\stdClass
     {
         try {
             if (! Schema::hasTable('disiplin_kategori')) {

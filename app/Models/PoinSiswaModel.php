@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\SiswaPoinService;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -127,7 +128,7 @@ class PoinSiswaModel extends Model
      * dua pencatatan paralel sama-sama melihat skor 5 dan keduanya lolos
      * sehingga skor final jadi negatif.
      */
-    private function kunciSiswa(object $db, int $idSiswa): void
+    private function kunciSiswa(Connection $db, int $idSiswa): void
     {
         try {
             $db->select(
@@ -193,6 +194,8 @@ class PoinSiswaModel extends Model
 
     /**
      * Riwayat terbaru siswa (join nama kategori).
+     *
+     * @return array<int, \stdClass>
      */
     public function getRiwayat(int $idSiswa, int $limit = 50): array
     {
@@ -222,6 +225,8 @@ class PoinSiswaModel extends Model
      * sehingga nama_kelas yang tampil acak dari periode mana pun, dan
      * kolom non-agregat di SELECT gugur di ONLY_FULL_GROUP_BY — model
      * menelan error itu dan halaman hanya menampilkan daftar kosong.
+     *
+     * @return array<int, \stdClass>
      */
     public function getLeaderboard(?int $idKelas = null, int $limit = 200): array
     {
@@ -238,8 +243,10 @@ class PoinSiswaModel extends Model
             }
 
             $ketentuanKelas = 'ks.id_siswa = s.id_siswa AND ks.id_kelas IS NOT NULL';
+            $bindKelas = [];
             if ($tp && $smt) {
-                $ketentuanKelas .= ' AND ks.id_tp = '.$tp.' AND ks.id_smt = '.$smt;
+                $ketentuanKelas .= ' AND ks.id_tp = ? AND ks.id_smt = ?';
+                $bindKelas = [$tp, $smt];
             }
 
             $b = DB::table('master_siswa as s')
@@ -249,7 +256,7 @@ class PoinSiswaModel extends Model
                         WHERE '.$ketentuanKelas.'
                         ORDER BY ks.id_kelas_siswa DESC LIMIT 1) as nama_kelas,
                     COALESCE((SELECT SUM(h.poin) FROM poin_siswa_history h WHERE h.id_siswa = s.id_siswa), 0) as akumulasi,
-                    (SELECT COUNT(*) FROM poin_siswa_history h WHERE h.id_siswa = s.id_siswa) as total_kasus');
+                    (SELECT COUNT(*) FROM poin_siswa_history h WHERE h.id_siswa = s.id_siswa) as total_kasus', $bindKelas);
 
             // Hanya siswa AKTIF (buku_induk.status = '1'); siswa tanpa buku induk dianggap aktif.
             try {
@@ -264,9 +271,15 @@ class PoinSiswaModel extends Model
                 // tanda '=' lalu meng-escape backtick potongan kirinya, sehingga
                 // subquery berkorelasi jadi sintaks salah dan get() mengembalikan
                 // false — filter rombel diam-diam selalu kosong.
-                $b->whereRaw('(SELECT ks2.id_kelas FROM kelas_siswa ks2 WHERE ks2.id_siswa = s.id_siswa AND ks2.id_kelas IS NOT NULL'
-                    .($tp && $smt ? ' AND ks2.id_tp = '.$tp.' AND ks2.id_smt = '.$smt : '')
-                    .' ORDER BY ks2.id_kelas_siswa DESC LIMIT 1) = '.(int) $idKelas);
+                $sqlWhere = '(SELECT ks2.id_kelas FROM kelas_siswa ks2 WHERE ks2.id_siswa = s.id_siswa AND ks2.id_kelas IS NOT NULL';
+                $bindWhere = [];
+                if ($tp && $smt) {
+                    $sqlWhere .= ' AND ks2.id_tp = ? AND ks2.id_smt = ?';
+                    $bindWhere = [$tp, $smt];
+                }
+                $sqlWhere .= ' ORDER BY ks2.id_kelas_siswa DESC LIMIT 1) = ?';
+                $bindWhere[] = (int) $idKelas;
+                $b->whereRaw($sqlWhere, $bindWhere);
             }
 
             $hasil = $b->orderBy('akumulasi', 'desc')->orderBy('s.nama', 'asc')
@@ -287,6 +300,8 @@ class PoinSiswaModel extends Model
 
     /**
      * Agregasi bulanan setahun untuk grafik detail.
+     *
+     * @return array<int, int>
      */
     public function getMonthly(int $idSiswa, int $tahun): array
     {
@@ -309,6 +324,8 @@ class PoinSiswaModel extends Model
 
     /**
      * Ringkasan per tipe setahun: [tipe => {poin, count}]
+     *
+     * @return array<array-key, array{poin: int, count: int}>
      */
     public function getTypeSummary(int $idSiswa, int $tahun): array
     {
@@ -331,6 +348,7 @@ class PoinSiswaModel extends Model
 
     // ── Master kategori ──────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getKategori(bool $activeOnly = true): array
     {
         try {
@@ -345,6 +363,10 @@ class PoinSiswaModel extends Model
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{status: bool, message: string}
+     */
     public function saveKategori(array $data, ?int $id = null): array
     {
         $nama = trim((string) ($data['nama'] ?? ''));
@@ -392,6 +414,7 @@ class PoinSiswaModel extends Model
         }
     }
 
+    /** @return array{status: bool, message: string} */
     public function deleteKategori(int $id): array
     {
         try {
@@ -416,6 +439,8 @@ class PoinSiswaModel extends Model
 
     /**
      * Catat poin manual — HANYA dari master kategori aktif (master saja).
+     *
+     * @return array{status: bool, message: string, skor?: int|null}
      */
     public function recordManual(int $idSiswa, int $kategoriId, string $keterangan, ?int $createdBy = null): array
     {
@@ -524,6 +549,8 @@ class PoinSiswaModel extends Model
      * pengurangan yang tak lagi berlaku.
      *
      * Return: ['status'=>bool, 'skipped'=>bool, 'message'=>string]
+     *
+     * @return array{status: bool, skipped: bool, message: string}
      */
     public function syncPresensi(object $row): array
     {

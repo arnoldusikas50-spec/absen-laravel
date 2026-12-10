@@ -21,11 +21,11 @@ class SesiGuruController extends BaseController
 {
     use AttendanceSettingsHelper;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -39,7 +39,7 @@ class SesiGuruController extends BaseController
     /**
      * Show attendance page (mobile)
      */
-    public function loginPage()
+    public function loginPage(): mixed
     {
         if (auth()->check()) {
             if ($this->isAdmin()) {
@@ -57,7 +57,7 @@ class SesiGuruController extends BaseController
         return view('members.guru.absen_login', ['setting' => $setting]);
     }
 
-    public function loginAuth()
+    public function loginAuth(): mixed
     {
         $username = trim((string) $this->request->input('username'));
         $password = (string) ($this->request->input('password') ?? '');
@@ -112,7 +112,7 @@ class SesiGuruController extends BaseController
         return $this->respond(true, 'Login berhasil', ['redirect' => $redirectUrl]);
     }
 
-    public function logoutApp()
+    public function logoutApp(): mixed
     {
         $this->saveAuditLog(2, 'Logout');
         auth()->logout();
@@ -134,7 +134,7 @@ class SesiGuruController extends BaseController
      * saat submit ditolak 403 lalu mengulang submit dengan token baru.
      * GET tidak melewati filter CSRF sehingga aman dipanggil kapan pun.
      */
-    public function csrfRefresh()
+    public function csrfRefresh(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->response->statusCode(403)

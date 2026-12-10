@@ -34,7 +34,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cetak Kartu Siswa & Presensi QR - {{ $nama_kelas }} - {{ $setting->sekolah ?? 'Sekolah' }}</title>
-    <link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}">
     {!! \App\Libraries\Theme::styleTag() !!}
     <style>
         * {
@@ -1527,7 +1526,7 @@
     {{-- Utilitas layar untuk action bar. Isi file ini seluruhnya berada di dalam
          `@media screen` (varian `layar:`) dan tanpa preflight, jadi tidak bisa
          memengaruhi aturan maupun hasil cetak. --}}
-    @vite('resources/css/cetak-aksi.css')
+    @vite(['resources/css/cetak-aksi.css', 'resources/css/icons.css'])
 </head>
 <body>
 
@@ -1696,7 +1695,7 @@
     </div>
 
     <!-- QR Code Script -->
-    <script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
+    @vite('resources/js/pages/qrcode.js')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // Render QR Codes

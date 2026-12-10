@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Guru\Concerns;
 use App\Libraries\SuratNomor;
 use App\Libraries\SuratTeguranLevel;
 use App\Services\AttendancePenaltyService;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -17,7 +18,7 @@ trait TeguranHelpers
      * Hitung alpha untuk periode (bulan/tahun) seorang guru — menggunakan
      * AttendancePenaltyService::calculateTeacherMonthlyAlpha sebagai standar tunggal.
      */
-    private function alphaForLetterPeriod(int $userId, int $bulan, int $tahun, $setting, $db): int
+    private function alphaForLetterPeriod(int $userId, int $bulan, int $tahun, ?object $setting): int
     {
         try {
             $penaltyService = new AttendancePenaltyService;
@@ -41,9 +42,9 @@ trait TeguranHelpers
      * guru menerima notifikasi berjenjang: 3 hari -> konfirmasi, 7 hari ->
      * notifikasi lagi, 10 hari -> notifikasi lagi, untuk bulan yang sama.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
-    private function pendingTeguranGate(int $idGuru, int $bulan, int $tahun, $db): array
+    private function pendingTeguranGate(int $idGuru, int $bulan, int $tahun, Connection $db): array
     {
         if ($idGuru <= 0 || $bulan < 1 || $bulan > 12 || $tahun < 2000) {
             return [];
@@ -80,6 +81,9 @@ trait TeguranHelpers
 
     /**
      * Bentuk payload JSON daftar surat teguran untuk UI.
+     *
+     * @param  array<array-key, \stdClass>  $rows
+     * @return list<array<string, mixed>>
      */
     private function teguranListPayload(array $rows): array
     {

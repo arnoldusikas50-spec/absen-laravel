@@ -27,11 +27,11 @@ class ProfilController extends BaseController
 {
     use ResolveIdGuruHelper;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -45,7 +45,7 @@ class ProfilController extends BaseController
     /**
      * Update Profile Data
      */
-    public function updateProfile()
+    public function updateProfile(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -157,7 +157,7 @@ class ProfilController extends BaseController
     /**
      * Upload Profile Photo
      */
-    public function uploadFoto()
+    public function uploadFoto(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -247,7 +247,7 @@ class ProfilController extends BaseController
     /**
      * Update Login Credentials from Profile
      */
-    public function updateLogin()
+    public function updateLogin(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -310,7 +310,7 @@ class ProfilController extends BaseController
     /**
      * Profile page
      */
-    public function profile()
+    public function profile(): mixed
     {
         try {
             if (! $this->inGroup('guru')) {

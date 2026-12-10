@@ -72,8 +72,8 @@ class SuratPanggilanService
      * query database berulang-ulang per siswa (O(n) query untuk n siswa).
      *
      * @return array{
-     *   tglAwal:string, tglAkhir:string, hariEfektif:int, hariLibur:array<string,bool>,
-     *   jamBatasMasuk:string
+     *   bulan:int, tahun:int, tglAwal:string, tglAkhir:string, daysInMonth:int,
+     *   hariEfektif:int, hariLibur:array<string,bool>, jamBatasMasuk:string
      * }
      */
     public static function buildContext(int $bulan, int $tahun): array
@@ -81,7 +81,7 @@ class SuratPanggilanService
         $bulan = ($bulan >= 1 && $bulan <= 12) ? $bulan : (int) date('n');
         $tahun = $tahun > 0 ? $tahun : (int) date('Y');
 
-        $daysInMonth = (int) date('t', mktime(0, 0, 0, $bulan, 1, $tahun));
+        $daysInMonth = (int) date('t', (mktime(0, 0, 0, $bulan, 1, $tahun) ?: time()));
         $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
         $tglAkhir = sprintf('%04d-%02d-%02d', $tahun, $bulan, $daysInMonth);
 
@@ -141,6 +141,7 @@ class SuratPanggilanService
      *   - Hari ini DILEWATI, karena hari ini belum selesai dan siswa yang
      *     belum absen bisa saja sedang di jalan.
      *
+     * @param  array{tglAwal: string, tglAkhir: string, daysInMonth: int, tahun: int, bulan: int, hariLibur: array<string, bool>}  $ctx
      * @return array<int, array{id_siswa:int, alpha:int, terlambat:int, tanpa_keterangan:int, tanggal_alpha:array<int,string>}>
      */
     public static function rekapAlphaBulan(array $ctx, ?int $idKelas = null): array
@@ -361,6 +362,8 @@ class SuratPanggilanService
     /**
      * Batas akhir jam masuk satu tanggal (label 'H:i:s'), dengan fallback ke
      * konteks bulan bila jadwal hari itu tidak dikenal.
+     *
+     * @param  array{jamBatasMasuk?: string}  $ctx
      */
     private static function batasMasuk(string $tgl, array $ctx): string
     {
@@ -387,7 +390,7 @@ class SuratPanggilanService
      *
      * @return array<int, int>
      */
-    private static function petaKelasSiswa($db = null): array
+    private static function petaKelasSiswa(): array
     {
         static $peta = null;
         if ($peta !== null) {
@@ -428,6 +431,9 @@ class SuratPanggilanService
      * Dipakai saat membuat surat manual — hasilnya harus sama persis
      * dengan yang dipakai cron otomatis, supaya angka di surat manual dan
      * surat otomatis tidak berbeda hanya karena cara punching-nya berbeda.
+     *
+     * @param  array{tglAwal: string, tglAkhir: string, daysInMonth: int, tahun: int, bulan: int, hariLibur: array<string, bool>}  $ctx
+     * @return array{id_siswa:int, alpha:int, terlambat:int, tanpa_keterangan:int, tanggal_alpha:array<int,string>}
      */
     public static function alphaSiswa(int $idSiswa, array $ctx): array
     {
@@ -468,6 +474,7 @@ class SuratPanggilanService
      * Dipanggil dari cron pada tanggal 7/14/21/akhir bulan — sama seperti
      * surat teguran guru.
      *
+     * @param  array{bulan: int, tahun: int, tglAwal: string, tglAkhir: string, daysInMonth: int, hariEfektif: int, hariLibur: array<string, bool>, jamBatasMasuk: string}  $ctx
      * @return array{diterbitkan:int, dicek:int, gagal:int, dibatalkan:int, detail:array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int}>}
      */
     public static function generate(int $bulan, int $tahun, array $ctx): array
@@ -528,7 +535,7 @@ class SuratPanggilanService
      * @param  array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int}>  $detail
      * @return array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int,id_user_wali:int}>
      */
-    public static function buildDaftarPanggilanDenganWaliKelas($db = null, int $bulan = 0, int $tahun = 0, array $detail = []): array
+    public static function buildDaftarPanggilanDenganWaliKelas(int $bulan = 0, int $tahun = 0, array $detail = []): array
     {
         if (empty($detail)) {
             return [];
@@ -620,6 +627,7 @@ class SuratPanggilanService
      * bulan lebih dulu membereskan yang usang. Manual via
      * PresensiAdmin::batalkanSuratPanggilan tetap tersedia.
      *
+     * @param  array{bulan: int, tahun: int, tglAwal: string, tglAkhir: string, daysInMonth: int, hariEfektif: int, hariLibur: array<string, bool>, jamBatasMasuk: string}  $ctx
      * @return int jumlah surat yang dibatalkan otomatis
      */
     public static function sinkronkan(int $bulan, int $tahun, array $ctx): int
@@ -957,6 +965,7 @@ class SuratPanggilanService
      * tingkat tetap utuh. Data penerima juga TIDAK disentuh — itu foto
      * penerima saat surat terbit.
      *
+     * @param  array{bulan: int, tahun: int, tglAwal: string, tglAkhir: string, daysInMonth: int, hariEfektif: int, hariLibur: array<string, bool>, jamBatasMasuk: string}  $ctx
      * @return array{dicek:int, diperbarui:int, dibatalkan:int}
      */
     public static function hitungUlang(int $bulan, int $tahun, array $ctx): array

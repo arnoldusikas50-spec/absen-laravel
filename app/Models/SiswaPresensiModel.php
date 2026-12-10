@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -53,7 +54,7 @@ class SiswaPresensiModel extends Model
      * daftar absen, monitoring, rekap, dan poin. Baris tanpa buku_induk
      * (data lama) dianggap AKTIF agar tidak hilang diam-diam.
      */
-    private function filterSiswaAktif($builder, string $aliasMs = 'ms'): void
+    private function filterSiswaAktif(Builder $builder, string $aliasMs = 'ms'): void
     {
         try {
             if (! Schema::hasTable('buku_induk')) {
@@ -78,6 +79,7 @@ class SiswaPresensiModel extends Model
     // Daftar siswa berdasarkan kelas, TP, SMT
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getSiswaByKelas(int $idKelas, int $idTp, int $idSmt): array
     {
         $b = DB::table('kelas_siswa as ks')
@@ -96,6 +98,7 @@ class SiswaPresensiModel extends Model
     // Mata pelajaran yang diajarkan di kelas ini
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getMapelByKelas(int $idKelas, int $idTp, int $idSmt): array
     {
         // Ambil dari jadwal mapel kelas jika ada
@@ -125,6 +128,7 @@ class SiswaPresensiModel extends Model
     // Presensi yang sudah ada untuk kelas + mapel + tanggal
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getPresensiSiswa(
         int $idKelas,
         ?int $idMapel,
@@ -152,11 +156,12 @@ class SiswaPresensiModel extends Model
     // Rekap bulanan per kelas
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getRekapBulanan(int $idKelas, string $bulan, string $tahun): array
     {
         $bulan = str_pad($bulan, 2, '0', STR_PAD_LEFT);
         $tglAwal = "{$tahun}-{$bulan}-01";
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         $b = DB::table('presensi_siswa as ps')
             ->selectRaw("
@@ -184,6 +189,7 @@ class SiswaPresensiModel extends Model
     // Monitoring harian: siswa + status presensi hari tertentu
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getMonitoringHarian(int $idKelas, string $tgl, ?int $idTp, ?int $idSmt): array
     {
         $select = '
@@ -231,7 +237,7 @@ class SiswaPresensiModel extends Model
     // Statistik ringkas harian per kelas
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function getStatHarian(int $idKelas, string $tgl): object
+    public function getStatHarian(int $idKelas, string $tgl): \stdClass
     {
         $b = DB::table('presensi_siswa as ps')
             ->selectRaw("
@@ -259,6 +265,7 @@ class SiswaPresensiModel extends Model
     // Riwayat entri absen oleh guru
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return array<int, \stdClass> */
     public function getRiwayatGuru(int $idGuru, int $limit = 20): array
     {
         return DB::table('presensi_siswa as ps')

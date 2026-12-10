@@ -34,7 +34,7 @@ class UserManagementController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');

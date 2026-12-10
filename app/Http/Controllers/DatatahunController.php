@@ -25,7 +25,7 @@ class DatatahunController extends BaseController
         $this->logging = new LogModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth');
@@ -62,7 +62,7 @@ class DatatahunController extends BaseController
         return view('master.tahun.data', $data);
     }
 
-    public function data()
+    public function data(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->balas(false, 'Unauthorized');
@@ -71,12 +71,12 @@ class DatatahunController extends BaseController
         return $this->response->json($this->dashboard->getDataTahun());
     }
 
-    public function gantiTahun()
+    public function gantiTahun(): mixed
     {
         return $this->gantiPeriode('tahun', 'master_tp', 'id_tp', 'tp', 'Tahun Pelajaran', 20);
     }
 
-    public function gantiSemester()
+    public function gantiSemester(): mixed
     {
         return $this->gantiPeriode('semester', 'master_smt', 'id_smt', 'Semester', 'Semester', 10);
     }
@@ -88,7 +88,7 @@ class DatatahunController extends BaseController
      * Tabel target divalidasi ada sebelum diproses agar tidak error saat
      * tabel belum tersedia (mis. setelah migrasi awal belum dijalankan).
      */
-    private function gantiPeriode(string $fieldJson, string $tabel, string $pk, string $kolomLabel, string $namaManusiawi, int $maksLabel)
+    private function gantiPeriode(string $fieldJson, string $tabel, string $pk, string $kolomLabel, string $namaManusiawi, int $maksLabel): mixed
     {
         if (! $this->isAdmin()) {
             return $this->balas(false, 'Unauthorized');
@@ -171,12 +171,12 @@ class DatatahunController extends BaseController
      * Bentuk respon JSON yang dibaca view master/tahun/data.blade.php
      * (menggunakan kunci 'msg', bukan 'message').
      */
-    private function balas(bool $status, string $pesan)
+    private function balas(bool $status, string $pesan): mixed
     {
         return $this->response->json(['status' => $status, 'msg' => $pesan]);
     }
 
-    public function add()
+    public function add(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->balas(false, 'Unauthorized');
@@ -239,7 +239,7 @@ class DatatahunController extends BaseController
         return $this->balas(true, $nama.' berhasil diubah');
     }
 
-    public function saveHariEfektif()
+    public function saveHariEfektif(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->balas(false, 'Unauthorized');
@@ -272,12 +272,12 @@ class DatatahunController extends BaseController
         return $this->balas(true, 'Jumlah hari efektif berhasil disimpan untuk TP '.$tp->tahun.' Semester '.$smt->smt);
     }
 
-    public function hapusTahun()
+    public function hapusTahun(): mixed
     {
         return $this->hapusPeriode('master_tp', 'id_tp', 'id_tahun', 'Tahun Pelajaran');
     }
 
-    public function hapusSemester()
+    public function hapusSemester(): mixed
     {
         return $this->hapusPeriode('master_smt', 'id_smt', 'id_smt', 'Semester');
     }
@@ -286,7 +286,7 @@ class DatatahunController extends BaseController
      * Hapus baris periode (TP atau Semester) jika tidak sedang aktif dan tidak
      * dipakai oleh tabel lain. Tahun/semester yang dipakai cukup dinonaktifkan.
      */
-    private function hapusPeriode(string $tabel, string $pk, string $idKey, string $nama)
+    private function hapusPeriode(string $tabel, string $pk, string $idKey, string $nama): mixed
     {
         if (! $this->isAdmin()) {
             return $this->balas(false, 'Unauthorized');

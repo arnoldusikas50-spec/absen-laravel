@@ -13,11 +13,11 @@ use Illuminate\Support\Facades\Schema;
 
 class UsersiswaController extends BaseController
 {
-    protected $users;
+    protected UsersModel $users;
 
-    protected $auth;
+    protected AuthModel $auth;
 
-    protected $master;
+    protected MasterModel $master;
 
     public function __construct()
     {
@@ -27,7 +27,7 @@ class UsersiswaController extends BaseController
         $this->master = new MasterModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -58,6 +58,7 @@ class UsersiswaController extends BaseController
      * (Endpoint ini admin-only, jadi normalnya no-op; dipertahankan sebagai
      * pengaman bila query mulai memilih kolom password lagi.)
      */
+    /** @param array<array-key, object|array<string, mixed>> $rows */
     private function redactPasswords(array $rows): void
     {
         if ($this->isAdmin()) {
@@ -74,7 +75,7 @@ class UsersiswaController extends BaseController
     }
 
     // JSON Data endpoint for Datatables
-    public function data()
+    public function data(): mixed
     {
         if ($deny = $this->requireRole(['admin'])) {
             return $deny;
@@ -90,7 +91,7 @@ class UsersiswaController extends BaseController
     }
 
     // Manual pagination endpoint
-    public function list()
+    public function list(): mixed
     {
         if ($deny = $this->requireRole(['admin'])) {
             return $deny;
@@ -128,7 +129,7 @@ class UsersiswaController extends BaseController
         return $this->response->json($data);
     }
 
-    public function activate()
+    public function activate(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -188,7 +189,7 @@ class UsersiswaController extends BaseController
         ]);
     }
 
-    public function reset_login()
+    public function reset_login(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -210,7 +211,7 @@ class UsersiswaController extends BaseController
      * layar siapa pun yang berdiri di belakang admin, dan NISN adalah password
      * default yang bisa ditebak dari data siswa yang mudah diperoleh.
      */
-    public function reset_password()
+    public function reset_password(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -264,7 +265,7 @@ class UsersiswaController extends BaseController
         ]);
     }
 
-    public function aktifkansemua()
+    public function aktifkansemua(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false]);

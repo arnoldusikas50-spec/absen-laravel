@@ -57,7 +57,7 @@ class KalenderController extends BaseController
     // HALAMAN UTAMA
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -65,7 +65,7 @@ class KalenderController extends BaseController
 
         [$bulan, $tahun] = $this->bulanTahunDariRequest();
         $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
-        $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+        $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
 
         $events = $this->kalenderModel->getEventsByRange($tglAwal, $tglAkhir);
         $holidays = $this->daftarHariLibur();
@@ -94,7 +94,7 @@ class KalenderController extends BaseController
             }
         }
 
-        $totalHari = (int) date('t', strtotime($tglAwal));
+        $totalHari = (int) date('t', (strtotime($tglAwal) ?: time()));
         $hariSekolah = $this->hitungHariSekolah($tahun, $bulan, $weeklyOffIso, $jadwalLibur, $tanggalLibur);
 
         $peringatan = null;
@@ -134,6 +134,7 @@ class KalenderController extends BaseController
     // KALENDER AKADEMIK — CRUD
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** @return list<string> */
     private function sanitizeEventInput(): array
     {
         $judul = mb_substr(trim((string) ($this->request->input('judul') ?? '')), 0, 255);
@@ -152,7 +153,7 @@ class KalenderController extends BaseController
         return [$judul, $tipe, $warna, $deskripsi];
     }
 
-    public function create()
+    public function create(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -181,7 +182,7 @@ class KalenderController extends BaseController
         return $this->respond(true, 'Event berhasil ditambahkan', ['id' => (int) $id]);
     }
 
-    public function update($id)
+    public function update(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -214,7 +215,7 @@ class KalenderController extends BaseController
         return $this->respond(true, 'Event berhasil diperbarui', ['id' => (int) $id]);
     }
 
-    public function delete($id)
+    public function delete(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -230,7 +231,7 @@ class KalenderController extends BaseController
         return $this->respond(true, 'Event berhasil dihapus');
     }
 
-    public function getEvent($id)
+    public function getEvent(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -248,7 +249,7 @@ class KalenderController extends BaseController
      * Feed FullCalendar. Harus mengembalikan array event mentah (bukan
      * envelope {status,message,data}) agar dapat dibaca FullCalendar.
      */
-    public function getEvents()
+    public function getEvents(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -260,14 +261,14 @@ class KalenderController extends BaseController
         if ($this->validDate($start) && $this->validDate($end)) {
             $tglAwal = $start;
             // end FullCalendar bersifat eksklusif
-            $tglAkhir = date('Y-m-d', strtotime($end.' -1 day'));
+            $tglAkhir = date('Y-m-d', (strtotime($end.' -1 day') ?: time()));
             if ($tglAkhir < $tglAwal) {
                 $tglAkhir = $tglAwal;
             }
         } else {
             [$bulan, $tahun] = $this->bulanTahunDariRequest();
             $tglAwal = sprintf('%04d-%02d-01', $tahun, $bulan);
-            $tglAkhir = date('Y-m-t', strtotime($tglAwal));
+            $tglAkhir = date('Y-m-t', (strtotime($tglAwal) ?: time()));
         }
 
         $events = $this->kalenderModel->getEventsByRange($tglAwal, $tglAkhir);
@@ -293,7 +294,8 @@ class KalenderController extends BaseController
             ->json($result);
     }
 
-    private function payloadEvent(object $e): array
+    /** @return array<string, mixed> */
+    private function payloadEvent(\stdClass $e): array
     {
         $warna = (string) ($e->warna ?: (self::TIPE_WARNA[$e->tipe] ?? '#3b82f6'));
 
@@ -318,13 +320,14 @@ class KalenderController extends BaseController
 
         if (! empty($e->tgl_selesai)) {
             // FullCalendar all-day: end eksklusif
-            $payload['end'] = date('Y-m-d', strtotime($e->tgl_selesai.' +1 day'));
+            $payload['end'] = date('Y-m-d', (strtotime($e->tgl_selesai.' +1 day') ?: time()));
         }
 
         return $payload;
     }
 
-    private function payloadHariLibur(object $h): array
+    /** @return array<string, mixed> */
+    private function payloadHariLibur(\stdClass $h): array
     {
         return [
             'id' => 'libur_'.$h->tanggal,
@@ -349,7 +352,7 @@ class KalenderController extends BaseController
     // HARI LIBUR (absensi_hari_libur)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function saveHoliday()
+    public function saveHoliday(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -360,7 +363,7 @@ class KalenderController extends BaseController
         return $this->respond($result['status'], $result['message']);
     }
 
-    public function deleteHoliday()
+    public function deleteHoliday(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -371,7 +374,7 @@ class KalenderController extends BaseController
         return $this->respond($result['status'], $result['message']);
     }
 
-    public function syncHolidays()
+    public function syncHolidays(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -449,7 +452,7 @@ class KalenderController extends BaseController
     }
 
     /**
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     private function daftarHariLibur(): array
     {
@@ -497,12 +500,12 @@ class KalenderController extends BaseController
      */
     private function hitungHariSekolah(int $tahun, int $bulan, array $weeklyOffIso, array $jadwalLiburIso, array $tanggalLibur): int
     {
-        $totalHari = (int) date('t', strtotime(sprintf('%04d-%02d-01', $tahun, $bulan)));
+        $totalHari = (int) date('t', (strtotime(sprintf('%04d-%02d-01', $tahun, $bulan)) ?: time()));
         $jumlah = 0;
 
         for ($d = 1; $d <= $totalHari; $d++) {
             $tgl = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
-            $iso = (int) date('N', strtotime($tgl));
+            $iso = (int) date('N', (strtotime($tgl) ?: time()));
 
             if (in_array($iso, $weeklyOffIso, true)) {
                 continue;

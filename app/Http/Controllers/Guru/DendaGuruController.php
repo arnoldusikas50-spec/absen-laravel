@@ -28,11 +28,11 @@ class DendaGuruController extends BaseController
     use AttendanceSettingsHelper;
     use PatchAbsensiGuruTables;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -48,7 +48,7 @@ class DendaGuruController extends BaseController
      * Render-nya memakai RekapPdfService yang sama dengan kiriman cron
      * agar format dokumen konsisten.
      */
-    public function rekapGuruPdf()
+    public function rekapGuruPdf(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -79,7 +79,7 @@ class DendaGuruController extends BaseController
             ->body($rekap['pdf']);
     }
 
-    public function ranking()
+    public function ranking(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -113,7 +113,7 @@ class DendaGuruController extends BaseController
                 ->selectRaw($hasDatangAwal ? 'COALESCE(SUM(a.datang_awal_menit), 0) as total_datang_awal' : '0 as total_datang_awal')
                 ->selectRaw($hasPulangAkhir ? 'COALESCE(SUM(a.pulang_akhir_menit), 0) as total_pulang_akhir' : '0 as total_pulang_akhir')
                 ->selectRaw("SUM(COALESCE(CASE WHEN a.status_masuk LIKE 'DINAS%' OR a.status_pulang LIKE 'DINAS%' THEN 0 ELSE a.denda END, 0)) as total_denda")
-                ->selectRaw("$scoreExpr as score")
+                ->selectRaw("$scoreExpr as score", [AttendancePolicy::hariIniWita()])
                 ->join('users as u', 'u.id', '=', 'a.user_id')
                 ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
                 ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
@@ -144,7 +144,7 @@ class DendaGuruController extends BaseController
                 if ($alphaFine > 0) {
                     $penaltySvcMonth = new AttendancePenaltyService;
                     $mStart = $monthPrefix.'-01';
-                    $mEnd = date('Y-m-t', strtotime($mStart));
+                    $mEnd = date('Y-m-t', (strtotime($mStart) ?: time()));
                     foreach ($ranking as $r) {
                         $uid = (int) ($r->user_id ?? 0);
                         $missMonth = $penaltySvcMonth->missingAlphaFines($uid, $mStart, $mEnd, $setting, false);
@@ -220,7 +220,7 @@ class DendaGuruController extends BaseController
                 $userAlphaDendaMapYear = [];
                 if ($alphaFine > 0) {
                     $penaltyRanking = new AttendancePenaltyService;
-                    $scanStartRank = date('Y-m-d', strtotime($yearStart.' -62 days'));
+                    $scanStartRank = date('Y-m-d', (strtotime($yearStart.' -62 days') ?: time()));
                     try {
                         $allSummaryRank = $penaltyRanking->calculateAllUsersPeriodAlphaSummary($scanStartRank, $yearEnd, $setting);
                     } catch (\Throwable $e) {
@@ -298,7 +298,7 @@ class DendaGuruController extends BaseController
         return $this->respond(true, 'Ranking data', $ranking);
     }
 
-    public function dendaDetail()
+    public function dendaDetail(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -392,7 +392,7 @@ class DendaGuruController extends BaseController
         if ($alphaFine > 0) {
             // Estimasi kanonik tanggal bolong (recorded-aware, streak kontinu, tanpa hari ini).
             $startM = $month.'-01';
-            $endM = date('Y-m-t', strtotime($startM));
+            $endM = date('Y-m-t', (strtotime($startM) ?: time()));
             $penaltySvcDenda = new AttendancePenaltyService;
             $miss = $penaltySvcDenda->missingAlphaFines($targetUserId, $startM, $endM, $setting, false);
             $alphaCount = (int) $miss['count'];
@@ -434,7 +434,7 @@ class DendaGuruController extends BaseController
         ]);
     }
 
-    public function rekapDenda()
+    public function rekapDenda(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -631,7 +631,7 @@ class DendaGuruController extends BaseController
         ]);
     }
 
-    public function dendaYtd()
+    public function dendaYtd(): mixed
     {
         if (! $this->inGroup(['guru', 'admin']) && ! $this->isAdmin()) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

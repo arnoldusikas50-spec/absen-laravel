@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>QR Presensi — {!! $qr ? e($qr->nama_acara) : 'Tidak Valid' !!}</title>
-    <link href="{{ asset('assets/app/css/lucide-icons.css') }}?v={{ @filemtime(public_path() . '/' . 'assets/app/css/lucide-icons.css') }}" rel="stylesheet">
     @vite(['resources/css/app.css'])
     <style type="text/css">
         body {

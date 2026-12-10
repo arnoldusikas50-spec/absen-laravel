@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\BaseController;
 use App\Models\OsisModel;
 use App\Services\KartuSiswaFormatter;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -25,7 +26,7 @@ class OsisController extends BaseController
     public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $user = $this->getUser();
@@ -71,7 +72,7 @@ class OsisController extends BaseController
     public function createAnggota(): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $setting = $this->getSettingRow();
@@ -172,7 +173,7 @@ class OsisController extends BaseController
     public function editAnggota(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $anggota = OsisModel::getAnggotaById($id);
@@ -288,7 +289,7 @@ class OsisController extends BaseController
     public function jabatan(): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $setting = $this->getSettingRow();
@@ -372,7 +373,7 @@ class OsisController extends BaseController
     public function periode(): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $setting = $this->getSettingRow();
@@ -476,7 +477,7 @@ class OsisController extends BaseController
     public function cetak(): mixed
     {
         if (! $this->isLoggedIn()) {
-            return $this->renderView('auth/login-1');
+            return redirect()->to('auth')->with('error', 'Silakan login terlebih dahulu');
         }
 
         $setting = $this->getSettingRow();
@@ -550,7 +551,7 @@ class OsisController extends BaseController
      *
      * @return array{ok: bool, path: ?string, message: string}
      */
-    private function uploadFotoProfil($file, int $idSiswa): array
+    private function uploadFotoProfil(?UploadedFile $file, int $idSiswa): array
     {
         if (! $file || ! $file->isValid()) {
             return ['ok' => false, 'path' => null, 'message' => 'File foto tidak valid.'];
@@ -576,7 +577,9 @@ class OsisController extends BaseController
             return ['ok' => false, 'path' => null, 'message' => 'Folder upload foto tidak dapat dibuat.'];
         }
 
-        if (! $file->move($dir, $namaFile)) {
+        try {
+            $file->move($dir, $namaFile);
+        } catch (\Throwable $e) {
             return ['ok' => false, 'path' => null, 'message' => 'File foto profil gagal disimpan ke server.'];
         }
 
@@ -603,7 +606,7 @@ class OsisController extends BaseController
     /**
      * Ambil daftar siswa untuk dropdown pilihan anggota.
      *
-     * @return list<object>
+     * @return array<int, \stdClass>
      */
     private function getSiswaForDropdown(): array
     {

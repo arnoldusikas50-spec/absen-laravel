@@ -44,24 +44,23 @@ final class WajibJurnalPulangService
      * Gerbang lengkap: sesi penahan + pesan untuk aplikasi guru + pesan pendek
      * untuk layar scanner.
      *
-     * @return array{sesi:list<object>,message:string,message_singkat:string,data:array}|null
-     *                                                                                        null berarti absen pulang boleh dilanjutkan
+     * @return array{sesi:array<int,object>,message:string,message_singkat:string,data:array{sesi_belum_dijurnal:list<array{id_jadwal:int,id_kelas:int,id_mapel:int,jam_ke:string,dari:string,sampai:string,nama_kelas:string,nama_mapel:string,id_jurnal:int,validasi_status:string}>,sesi_menunggu_validasi?:list<array{id_jadwal:int,id_kelas:int,id_mapel:int,jam_ke:string,dari:string,sampai:string,nama_kelas:string,nama_mapel:string,id_jurnal:int,validasi_status:string}>,butuh_validasi?:bool,petugas_validasi?:list<array{nama:string}>}}|null
+     *                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      null berarti absen pulang boleh dilanjutkan
      */
     public static function gate(
         int $idGuru,
         string $tanggal,
-        $setting = null,
-        $db = null,
+        ?object $setting = null,
         ?string $waktu = null,
         string $namaGuru = ''
     ): ?array {
         $setting ??= AttendancePolicy::setting();
-        $sesi = self::sesiYangMenahan($idGuru, $tanggal, $setting, $db, $waktu);
+        $sesi = self::sesiYangMenahan($idGuru, $tanggal, $setting, $waktu);
         if (empty($sesi)) {
             return null;
         }
 
-        $petugas = self::butuhValidasi($setting) ? self::petugasValidasi($tanggal, $db) : [];
+        $petugas = self::butuhValidasi($setting) ? self::petugasValidasi($tanggal) : [];
         $lengkap = self::pesanLengkap($sesi, $petugas);
 
         return [
@@ -78,7 +77,7 @@ final class WajibJurnalPulangService
      * tidak peduli — kalau PHP-nya sensitif kasus, satu jalur bisa mengecualikan
      * guru dinas sementara jalur lain memblokirnya.
      */
-    public static function isStatusDinas($status): bool
+    public static function isStatusDinas(mixed $status): bool
     {
         return strpos(strtoupper(trim((string) ($status ?? ''))), 'DINAS') === 0;
     }
@@ -87,7 +86,7 @@ final class WajibJurnalPulangService
      * Sakelar mode ketat aktif. Sekali pun aktif, syaratnya tetap mengikuti
      * gerbang wajib jurnal — tanpa syarat itu tidak ada yang divalidasi.
      */
-    public static function butuhValidasi($setting): bool
+    public static function butuhValidasi(?object $setting): bool
     {
         return (bool) $setting
             && (int) ($setting->wajib_jurnal_sebelum_pulang ?? 0) === 1
@@ -103,13 +102,12 @@ final class WajibJurnalPulangService
      *
      * Pada mode ketat, sesi berstatus 'menunggu_validasi' ikut returned.
      *
-     * @return array<int,object>
+     * @return array<int, \stdClass>
      */
     public static function sesiYangMenahan(
         int $idGuru,
         string $tanggal,
-        $setting = null,
-        $db = null,
+        ?object $setting = null,
         ?string $waktu = null,
         ?int $hari = null
     ): array {
@@ -157,7 +155,7 @@ final class WajibJurnalPulangService
      *
      * @return list<array{nama:string,nip:string,id_guru:int,id_user:int}>
      */
-    public static function petugasValidasi(string $tanggal, $db = null): array
+    public static function petugasValidasi(string $tanggal): array
     {
         try {
             $tpRow = DB::table('master_tp')->where('active', 1)->first();
@@ -200,10 +198,10 @@ final class WajibJurnalPulangService
      *
      * @return list<int>
      */
-    public static function akunPetugasValidasi(string $tanggal, $db = null): array
+    public static function akunPetugasValidasi(string $tanggal): array
     {
         $ids = [];
-        foreach (self::petugasValidasi($tanggal, $db) as $p) {
+        foreach (self::petugasValidasi($tanggal) as $p) {
             $idUser = (int) $p['id_user'];
             if ($idUser > 0) {
                 $ids[$idUser] = true;
@@ -221,9 +219,9 @@ final class WajibJurnalPulangService
      * sudah ada tapi belum disetujui masuk ke 'sesi_menunggu_validasi' agar
      * tautan "Isi" tidak ditawarkan untuk sesi yang sudah terisi.
      *
-     * @param  array<int,object>  $sesiKurang
+     * @param  array<int, \stdClass>  $sesiKurang
      * @param  list<array{nama:string}>  $petugas
-     * @return array{message:string,data:array}
+     * @return array{message:string,data:array{sesi_belum_dijurnal:list<array{id_jadwal:int,id_kelas:int,id_mapel:int,jam_ke:string,dari:string,sampai:string,nama_kelas:string,nama_mapel:string,id_jurnal:int,validasi_status:string}>,sesi_menunggu_validasi?:list<array{id_jadwal:int,id_kelas:int,id_mapel:int,jam_ke:string,dari:string,sampai:string,nama_kelas:string,nama_mapel:string,id_jurnal:int,validasi_status:string}>,butuh_validasi?:bool,petugas_validasi?:list<array{nama:string}>}}
      */
     public static function pesanLengkap(array $sesiKurang, array $petugas = []): array
     {
@@ -286,7 +284,7 @@ final class WajibJurnalPulangService
      * untuk jurnal yang justru harus diperbaiki lebih dulu hanya membuatnya
      * berdiri di gerbang tanpa tahu apa yang harus dilakukan.
      *
-     * @param  array<int,object>  $sesiKurang
+     * @param  array<int, \stdClass>  $sesiKurang
      */
     public static function pesanKiosk(array $sesiKurang, string $namaGuru = ''): string
     {
@@ -331,6 +329,7 @@ final class WajibJurnalPulangService
     }
 
     /** "{Nama} · {Kelas} · {Mapel} (07:00–07:45)" untuk beberapa sesi. */
+    /** @param array<int, object> $sesi */
     private static function daftarLabel(array $sesi): string
     {
         $labels = [];
@@ -348,6 +347,9 @@ final class WajibJurnalPulangService
     }
 
     /** "A", "A dan B", "A, B dan C". */
+    /**
+     * @param  list<string>  $bagian
+     */
     private static function hubunganKalimat(array $bagian): string
     {
         if (count($bagian) === 1) {
@@ -360,6 +362,7 @@ final class WajibJurnalPulangService
     }
 
     /** Arahkan guru ke penanggung jawab validasi. */
+    /** @param list<array{nama: string}> $petugas */
     private static function frasePetugas(array $petugas, bool $adaDitolak = false): string
     {
         $nama = self::namaPetugas($petugas);
@@ -391,10 +394,13 @@ final class WajibJurnalPulangService
         return $sisa > 0 ? $text.' dan '.$sisa.' guru piket lainnya' : $text;
     }
 
-    /** @param array<int,object> $sesi */
+    /**
+     * @param  array<int, \stdClass>  $sesi
+     * @return list<array{id_jadwal: int, id_kelas: int, id_mapel: int, jam_ke: string, dari: string, sampai: string, nama_kelas: string, nama_mapel: string, id_jurnal: int, validasi_status: string}>
+     */
     private static function payloadSesi(array $sesi): array
     {
-        return array_map(static function ($s) {
+        return array_values(array_map(static function ($s) {
             return [
                 'id_jadwal' => (int) ($s->id_jadwal ?? 0),
                 'id_kelas' => (int) ($s->id_kelas ?? 0),
@@ -407,7 +413,7 @@ final class WajibJurnalPulangService
                 'id_jurnal' => (int) ($s->id_jurnal ?? 0),
                 'validasi_status' => (string) ($s->validasi_status ?? ''),
             ];
-        }, $sesi);
+        }, $sesi));
     }
 
     /** "Jam 3 · VII-A · Matematika (09:00–10:00)" */

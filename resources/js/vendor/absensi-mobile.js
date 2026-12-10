@@ -1315,3 +1315,5 @@ window.updateSisaKuota = function () { AbsensiApp.updateSisaKuota(); };
 window.submitKoreksi = function () { AbsensiApp.submitKoreksi(); };
 window.loadHistory = function () { AbsensiApp.loadHistory(); };
 window.loadKoreksiData = function () { AbsensiApp.loadKoreksiData(); };
+
+;window.AbsensiApp = AbsensiApp;

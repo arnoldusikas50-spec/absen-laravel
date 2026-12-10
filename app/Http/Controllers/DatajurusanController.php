@@ -21,7 +21,7 @@ class DatajurusanController extends BaseController
         $this->dashboardModel = new DashboardModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -54,6 +54,8 @@ class DatajurusanController extends BaseController
 
     /**
      * Urai CSV mapel_peminatan ("10,11,12,") menjadi array id integer.
+     *
+     * @return list<int>
      */
     private function parseMapelPeminatan(?string $csv): array
     {
@@ -73,6 +75,8 @@ class DatajurusanController extends BaseController
 
     /**
      * Peta id_mapel => nama_mapel untuk label tampilan.
+     *
+     * @return array<array-key, string>
      */
     private function mapelNameMap(): array
     {
@@ -84,7 +88,7 @@ class DatajurusanController extends BaseController
         return $map;
     }
 
-    public function data()
+    public function data(): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);
@@ -133,6 +137,8 @@ class DatajurusanController extends BaseController
 
     /**
      * Validasi + normalisasi payload jurusan. Return [data|pesan error].
+     *
+     * @return array{0: array<string, mixed>|null, 1: string|null}
      */
     private function validateJurusanPayload(?int $ignoreId = null): array
     {
@@ -197,7 +203,7 @@ class DatajurusanController extends BaseController
         ], null];
     }
 
-    public function save()
+    public function save(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -226,7 +232,7 @@ class DatajurusanController extends BaseController
         ]);
     }
 
-    public function update()
+    public function update(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -262,7 +268,7 @@ class DatajurusanController extends BaseController
         ]);
     }
 
-    public function delete()
+    public function delete(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -311,7 +317,7 @@ class DatajurusanController extends BaseController
         ]);
     }
 
-    public function get_data($id = null)
+    public function get_data(?int $id = null): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->json(['status' => false, 'message' => 'Unauthorized']);

@@ -10,6 +10,7 @@ use App\Models\RewardModel;
 use App\Models\RewardRedemptionModel;
 use App\Models\RewardTierModel;
 use App\Services\AvatarService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -23,7 +24,7 @@ class RewardController extends BaseController
         $this->db = DB::connection();
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -171,7 +172,7 @@ class RewardController extends BaseController
     }
 
     // Rewards CRUD
-    public function saveReward()
+    public function saveReward(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -251,7 +252,7 @@ class RewardController extends BaseController
         return $this->respond(true, 'Reward baru berhasil ditambahkan'.($stok <= 0 ? ' (nonaktif karena stok 0)' : ''));
     }
 
-    public function deleteReward($id)
+    public function deleteReward(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -282,7 +283,7 @@ class RewardController extends BaseController
     }
 
     // Tiers CRUD
-    public function saveTier()
+    public function saveTier(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -363,7 +364,7 @@ class RewardController extends BaseController
         return $this->respond(true, 'Tier baru berhasil ditambahkan');
     }
 
-    public function deleteTier($id)
+    public function deleteTier(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -390,7 +391,7 @@ class RewardController extends BaseController
     }
 
     // Redemptions Approval
-    public function approveRedemption($id)
+    public function approveRedemption(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -452,7 +453,7 @@ class RewardController extends BaseController
         }
     }
 
-    public function rejectRedemption($id)
+    public function rejectRedemption(int $id): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -550,7 +551,7 @@ class RewardController extends BaseController
     }
 
     // Manual Point Adjustment (Bonus / Penalty)
-    public function adjustPoin()
+    public function adjustPoin(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -640,14 +641,14 @@ class RewardController extends BaseController
      * Teks exception (SQL, path vendor, kredensial koneksi) pernah langsung
      * dikirim ke response JSON di endpoint ini — client tidak boleh melihatnya.
      */
-    private function gagalKlaim(string $konteks, \Throwable $e)
+    private function gagalKlaim(string $konteks, \Throwable $e): JsonResponse
     {
         Log::error('[Admin\Reward] '.$konteks.': '.$e->getMessage());
 
         return $this->respond(false, 'Terjadi kesalahan pada sistem saat memproses klaim. Data belum berubah — coba lagi, dan bila tetap gagal lapor ke pengembang.');
     }
 
-    private function adalahPemilikKlaim($klaim): bool
+    private function adalahPemilikKlaim(mixed $klaim): bool
     {
         $aktor = (int) ($this->getUserId() ?? 0);
 
@@ -658,7 +659,7 @@ class RewardController extends BaseController
      * Jejak audit keputusan reward/poin. Kegagalan menulis log tidak boleh
      * membatalkan aksi admin yang sudah benar, jadi dibungkus try/catch.
      */
-    private function catatAudit(string $aksi, int $klaimId, int $targetUserId, $lama, $baru, ?string $alasan = null): void
+    private function catatAudit(string $aksi, int $klaimId, int $targetUserId, mixed $lama, mixed $baru, ?string $alasan = null): void
     {
         try {
             (new AuditLogModel)->log(
@@ -677,7 +678,7 @@ class RewardController extends BaseController
     }
 
     // Get Point Transaction History for a Teacher
-    public function getTeacherHistory($userId)
+    public function getTeacherHistory(int $userId): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -706,7 +707,7 @@ class RewardController extends BaseController
     }
 
     // Rincian kinerja tahunan per guru (pengganti halaman /admin/poinguru/detail)
-    public function getTeacherAnnual($userId)
+    public function getTeacherAnnual(int $userId): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -778,7 +779,7 @@ class RewardController extends BaseController
     }
 
     // Seed Point History from Existing Attendance
-    public function seedPoin()
+    public function seedPoin(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
@@ -802,7 +803,7 @@ class RewardController extends BaseController
         return $this->respond(true, "{$count} mutasi poin berhasil disinkronkan dari data presensi.");
     }
 
-    public function seedPoinAll()
+    public function seedPoinAll(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);

@@ -21,7 +21,7 @@ trait RekapPeriodeHelpers
      *
      * @return array{int,int}
      */
-    private function periodeRekap($bulan, $tahun): array
+    private function periodeRekap(mixed $bulan, mixed $tahun): array
     {
         $b = (int) $bulan;
         $y = (int) $tahun;
@@ -68,9 +68,9 @@ trait RekapPeriodeHelpers
      * tanpa hari ini, streak kontinu (pindai mundur 62 hari).
      * count = semua hari alpha pada bulan itu (tercatat + bolong, tanpa hari ini).
      *
-     * @return array<int, array{count:int, missing_count:int, total_denda:float, items:array}>
+     * @return array<int, array{count:int, missing_count:int, total_denda:float, items:list<array<string, mixed>>}>
      */
-    private function filteredAlphaMonthMap(string $startDate, string $endDate, $setting): array
+    private function filteredAlphaMonthMap(string $startDate, string $endDate, ?object $setting): array
     {
         return (new RekapPdfService)->filteredAlphaMonthMap($startDate, $endDate, $setting);
     }

@@ -53,7 +53,7 @@ class HariLiburService
                 ->where('id', '!=', $id)
                 ->count();
             if ($conflict > 0) {
-                return ['status' => false, 'message' => 'Tanggal '.date('d/m/Y', strtotime($tanggal)).' sudah terdaftar sebagai hari libur lain'];
+                return ['status' => false, 'message' => 'Tanggal '.date('d/m/Y', (strtotime($tanggal) ?: time())).' sudah terdaftar sebagai hari libur lain'];
             }
 
             $db->table('absensi_hari_libur')->where('id', $id)->update([
@@ -88,7 +88,7 @@ class HariLiburService
 
             $inserted = 0;
             $updated = 0;
-            $current = strtotime($tglMulai);
+            $current = (strtotime($tglMulai) ?: time());
             $endTs = strtotime($tglSelesai);
 
             DB::beginTransaction();
@@ -104,7 +104,7 @@ class HariLiburService
                         $db->table('absensi_hari_libur')->insert(['tanggal' => $curDate, 'keterangan' => $keterangan]);
                         $inserted++;
                     }
-                    $current = strtotime('+1 day', $current);
+                    $current = (strtotime('+1 day', $current) ?: time());
                 }
                 DB::commit();
             } catch (\Throwable $e) {
@@ -114,7 +114,7 @@ class HariLiburService
                 return ['status' => false, 'message' => 'Gagal menyimpan rentang libur. Silakan coba lagi.'];
             }
 
-            $msg = 'Rentang '.date('d/m/Y', strtotime($tglMulai)).' – '.date('d/m/Y', strtotime($tglSelesai))." diproses: {$inserted} hari baru";
+            $msg = 'Rentang '.date('d/m/Y', (strtotime($tglMulai) ?: time())).' – '.date('d/m/Y', (strtotime($tglSelesai) ?: time()))." diproses: {$inserted} hari baru";
             if ($updated > 0) {
                 $msg .= ", {$updated} keterangan diperbarui";
             }
@@ -132,12 +132,12 @@ class HariLiburService
         if ($row) {
             $db->table('absensi_hari_libur')->where('id', $row->id)->update(['keterangan' => $keterangan]);
 
-            return ['status' => true, 'message' => 'Hari libur '.date('d/m/Y', strtotime($tanggal)).' berhasil diperbarui'];
+            return ['status' => true, 'message' => 'Hari libur '.date('d/m/Y', (strtotime($tanggal) ?: time())).' berhasil diperbarui'];
         }
 
         $db->table('absensi_hari_libur')->insert(['tanggal' => $tanggal, 'keterangan' => $keterangan]);
 
-        return ['status' => true, 'message' => 'Hari libur '.date('d/m/Y', strtotime($tanggal)).' berhasil disimpan'];
+        return ['status' => true, 'message' => 'Hari libur '.date('d/m/Y', (strtotime($tanggal) ?: time())).' berhasil disimpan'];
     }
 
     /**

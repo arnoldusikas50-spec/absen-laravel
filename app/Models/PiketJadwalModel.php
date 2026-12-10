@@ -24,7 +24,7 @@ class PiketJadwalModel extends Model
 
     public $timestamps = false;
 
-    public function initialize()
+    public function initialize(): void
     {
         if (! Schema::hasTable('piket_jadwal')) {
             Schema::create('piket_jadwal', function (Blueprint $table) {
@@ -43,7 +43,8 @@ class PiketJadwalModel extends Model
         }
     }
 
-    public function getJadwalByTpSmt($id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getJadwalByTpSmt(int $id_tp, int $id_smt): array
     {
         return DB::table('piket_jadwal as pj')
             ->select('pj.*', 'g.nama_guru', 'g.nip')
@@ -54,7 +55,8 @@ class PiketJadwalModel extends Model
             ->get()->all();
     }
 
-    public function getPiketHariIni($hari, $id_tp, $id_smt)
+    /** @return array<int, \stdClass> */
+    public function getPiketHariIni(string $hari, int $id_tp, int $id_smt): array
     {
         return DB::table('piket_jadwal as pj')
             ->select('pj.*', 'g.nama_guru', 'g.nip', 'g.id_user')
@@ -68,8 +70,10 @@ class PiketJadwalModel extends Model
     /**
      * Jadwal piket per guru (hari-hari tugas guru yang login).
      * Dipakai frontend presensi /guru/piket untuk "Jadwal Saya".
+     *
+     * @return array<int, \stdClass>
      */
-    public function getJadwalByGuru($id_guru, $id_tp, $id_smt)
+    public function getJadwalByGuru(int $id_guru, int $id_tp, int $id_smt): array
     {
         return DB::table('piket_jadwal as pj')
             ->select('pj.hari', 'pj.keterangan')
@@ -83,8 +87,10 @@ class PiketJadwalModel extends Model
     /**
      * Jadwal piket seminggu dikelompokkan per hari: ['Senin' => [...], ...].
      * Dipakai frontend presensi /guru/piket untuk "Jadwal Mingguan".
+     *
+     * @return array<string, array<int, \stdClass>>
      */
-    public function getJadwalMingguan($id_tp, $id_smt)
+    public function getJadwalMingguan(int $id_tp, int $id_smt): array
     {
         $rows = $this->getJadwalByTpSmt($id_tp, $id_smt);
         $order = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ $judul ?? 'Cetak Kartu OSIS' }}</title>
-<link rel="stylesheet" href="{{ asset('assets/app/css/lucide-icons.css') }}">
+@vite('resources/css/icons.css')
 <style>
     @include('admin.presensi.osis.partials._css_portrait_screen')
 
@@ -342,7 +342,7 @@
 </div>
 
 <!-- QR Code Script -->
-<script src="{{ asset('assets/app/js/qrcode.min.js') }}"></script>
+@vite('resources/js/pages/qrcode.js')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // QR Codes

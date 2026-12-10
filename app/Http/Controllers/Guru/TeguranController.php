@@ -35,11 +35,11 @@ class TeguranController extends BaseController
     use ResolveIdGuruHelper;
     use TeguranHelpers;
 
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -53,7 +53,7 @@ class TeguranController extends BaseController
     /**
      * Download Surat Teguran PDF
      */
-    public function downloadTeguran($level)
+    public function downloadTeguran(int $level): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -75,7 +75,8 @@ class TeguranController extends BaseController
         // Global Setting (for logo, school name, kepsek)
         $globalSetting = $this->getSettingRow();
         // Merge settings
-        $setting = clone $attSetting;
+        // stdClass dari atribut model: pemakai hanya membaca properti.
+        $setting = (object) ($attSetting instanceof AttendanceSettingModel ? $attSetting->getAttributes() : (array) $attSetting);
         if ($globalSetting) {
             foreach (get_object_vars($globalSetting) as $key => $val) {
                 if (! isset($setting->$key)) {
@@ -299,7 +300,7 @@ class TeguranController extends BaseController
      * dan memakai nomor surat yang sudah tersimpan (tidak menerbitkan baru).
      * GET /presensi/surat/(:num)
      */
-    public function downloadTeguranSurat($id)
+    public function downloadTeguranSurat(int $id): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -338,7 +339,8 @@ class TeguranController extends BaseController
             $attSetting = $this->getDefaultSettings();
         }
         $globalSetting = $this->getSettingRow();
-        $setting = clone $attSetting;
+        // stdClass dari atribut model: pemakai hanya membaca properti.
+        $setting = (object) ($attSetting instanceof AttendanceSettingModel ? $attSetting->getAttributes() : (array) $attSetting);
         if ($globalSetting) {
             foreach (get_object_vars($globalSetting) as $key => $val) {
                 if (! isset($setting->$key)) {
@@ -359,7 +361,7 @@ class TeguranController extends BaseController
         // Alpha sesuai snapshot surat agar dokumen arsip berkekuatan tetap (immutable)
         $jumlahAlpha = (int) ($letter->jumlah_alpha ?? 0);
         if ($jumlahAlpha <= 0) {
-            $calcAlpha = $this->alphaForLetterPeriod($userId, $bulan, $tahun, $setting, $db);
+            $calcAlpha = $this->alphaForLetterPeriod($userId, $bulan, $tahun, $setting);
             $jumlahAlpha = max($level, $calcAlpha);
         }
 
@@ -455,7 +457,7 @@ class TeguranController extends BaseController
      * Daftar surat teguran milik guru yang BELUM dikonfirmasi baca.
      * GET /presensi/surat-saya — dipakai gate modal wajib sebelum absen.
      */
-    public function myTeguran()
+    public function myTeguran(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -478,7 +480,7 @@ class TeguranController extends BaseController
      * Konfirmasi baca surat teguran dengan mengetik frasa wajib.
      * POST /presensi/surat-ack { ids: [], konfirmasi: "ya, saya akan meningkatkan disiplin" }
      */
-    public function ackTeguran()
+    public function ackTeguran(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

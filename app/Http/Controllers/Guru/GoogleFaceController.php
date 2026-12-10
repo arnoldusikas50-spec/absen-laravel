@@ -22,11 +22,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class GoogleFaceController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -65,7 +65,7 @@ class GoogleFaceController extends BaseController
         return trim((string) $env);
     }
 
-    public function google()
+    public function google(): mixed
     {
         // 1. Check if configured
         $clientId = $this->getGoogleClientId();
@@ -99,7 +99,7 @@ class GoogleFaceController extends BaseController
         return redirect()->to($url);
     }
 
-    public function googleCallback()
+    public function googleCallback(): mixed
     {
         $code = $this->request->query('code');
         $state = $this->request->query('state');
@@ -235,7 +235,7 @@ class GoogleFaceController extends BaseController
     /**
      * Register Face Descriptor for Face Recognition
      */
-    public function registerFace()
+    public function registerFace(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
@@ -347,7 +347,7 @@ class GoogleFaceController extends BaseController
         }
     }
 
-    public function getFaceRegistrationStatus()
+    public function getFaceRegistrationStatus(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);

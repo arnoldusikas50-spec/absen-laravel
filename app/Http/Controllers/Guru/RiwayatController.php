@@ -20,11 +20,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class RiwayatController extends BaseController
 {
-    protected $attendanceModel;
+    protected AttendanceModel $attendanceModel;
 
-    protected $settingModel;
+    protected AttendanceSettingModel $settingModel;
 
-    protected $leaveModel;
+    protected LeaveModel $leaveModel;
 
     public function __construct()
     {
@@ -35,7 +35,7 @@ class RiwayatController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    public function logPage()
+    public function logPage(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
@@ -44,18 +44,18 @@ class RiwayatController extends BaseController
         return view('members.guru.absen_log');
     }
 
-    public function logPdf()
+    public function logPdf(): mixed
     {
         if (! $this->inGroup('guru')) {
             return redirect()->to('auth');
         }
 
-        $userId = auth()->id();
+        $userId = $this->getUserId() ?? 0;
         $user = $this->authModel->user($userId);
 
         $month = $this->request->query('month') ?? date('Y-m');
         $start = $month.'-01';
-        $end = date('Y-m-t', strtotime($start));
+        $end = date('Y-m-t', (strtotime($start) ?: time()));
 
         $data = $this->attendanceModel
             ->where('user_id', $userId)
@@ -81,13 +81,13 @@ class RiwayatController extends BaseController
     /**
      * JSON history (weekly & monthly) + warnings + calendar data
      */
-    public function history()
+    public function history(): mixed
     {
         if (! $this->inGroup('guru')) {
             return $this->respond(false, 'Unauthorized', null, null, 401);
         }
 
-        $userId = auth()->id();
+        $userId = $this->getUserId() ?? 0;
         if (! $userId) {
             return $this->respond(false, 'Sesi tidak valid', null, null, 401);
         }
@@ -99,7 +99,7 @@ class RiwayatController extends BaseController
         $monthParam = $this->request->query('month');
         if ($monthParam && preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
             $monthStart = $monthParam.'-01';
-            $monthEnd = date('Y-m-t', strtotime($monthStart));
+            $monthEnd = date('Y-m-t', (strtotime($monthStart) ?: time()));
         } else {
             $monthStart = date('Y-m-01');
             $monthEnd = date('Y-m-t');
@@ -183,7 +183,7 @@ class RiwayatController extends BaseController
                     ->where('user_id', $userId)
                     ->where('status', 'approved')
                     ->where(function ($q) use ($monthStart, $monthEnd) {
-                        $q->whereRaw("tgl_mulai <= '$monthEnd'")->whereRaw("tgl_selesai >= '$monthStart'");
+                        $q->whereRaw('tgl_mulai <= ?', [$monthEnd])->whereRaw('tgl_selesai >= ?', [$monthStart]);
                     })
                     ->get();
             }
@@ -217,8 +217,8 @@ class RiwayatController extends BaseController
         // Map Leave Days
         $leaveMap = [];
         foreach ($izinBulan as $iz) {
-            $start = strtotime($iz->tgl_mulai);
-            $end = strtotime($iz->tgl_selesai);
+            $start = strtotime($iz->tgl_mulai) ?: 0;
+            $end = strtotime($iz->tgl_selesai) ?: 0;
 
             $currL = $start;
             while ($currL <= $end) {
@@ -226,14 +226,14 @@ class RiwayatController extends BaseController
                 if ($d >= $monthStart && $d <= $monthEnd) {
                     $leaveMap[$d] = true;
                 }
-                $currL = strtotime('+1 day', $currL);
+                $currL = (strtotime('+1 day', $currL) ?: time());
             }
         }
         $stats['izin_hari'] = count($leaveMap);
 
         // Percentage Calculation
         $effectiveWorkDays = 0;
-        $currentTime = strtotime($monthStart);
+        $currentTime = (strtotime($monthStart) ?: time());
         $nowTime = strtotime($today);
 
         while ($currentTime <= $nowTime) {
@@ -246,7 +246,7 @@ class RiwayatController extends BaseController
                     $effectiveWorkDays++;
                 }
             }
-            $currentTime = strtotime('+1 day', $currentTime);
+            $currentTime = (strtotime('+1 day', $currentTime) ?: time());
         }
 
         if ($effectiveWorkDays > 0) {
@@ -281,7 +281,7 @@ class RiwayatController extends BaseController
                     ->selectRaw($hasTelatMenit ? "COALESCE(SUM(CASE WHEN a.status_masuk LIKE 'DINAS%' THEN 0 ELSE a.telat_menit END), 0) as total_telat_menit" : '0 as total_telat_menit')
                     ->selectRaw($hasDatangAwal ? 'COALESCE(SUM(a.datang_awal_menit), 0) as total_datang_awal' : '0 as total_datang_awal')
                     ->selectRaw($hasPulangAkhir ? 'COALESCE(SUM(a.pulang_akhir_menit), 0) as total_pulang_akhir' : '0 as total_pulang_akhir')
-                    ->selectRaw("$scoreExpr as score")
+                    ->selectRaw("$scoreExpr as score", [AttendancePolicy::hariIniWita()])
                     ->join('users_groups as ug', 'ug.user_id', '=', 'a.user_id')
                     ->where('ug.group_id', 2)
                     ->where('a.user_id', $userId)
@@ -298,7 +298,7 @@ class RiwayatController extends BaseController
                     $total = (int) ($totalRow->total ?? 0);
 
                     $rankSql = "SELECT COUNT(*) + 1 as rank FROM (SELECT a.user_id, $scoreExpr as score $baseFrom GROUP BY a.user_id) t WHERE t.score > ?";
-                    $rankRow = $db->select($rankSql, [$monthLike, (float) $userAgg->score])[0] ?? null;
+                    $rankRow = $db->select($rankSql, [AttendancePolicy::hariIniWita(), $monthLike, (float) $userAgg->score])[0] ?? null;
                     $rank = (int) ($rankRow->rank ?? 0);
 
                     $disciplineRank = [
@@ -319,7 +319,7 @@ class RiwayatController extends BaseController
 
         // Build Calendar
         $calendarData = [];
-        $currentDate = strtotime($monthStart);
+        $currentDate = (strtotime($monthStart) ?: time());
         $endDate = strtotime($monthEnd);
 
         while ($currentDate <= $endDate) {
@@ -362,7 +362,7 @@ class RiwayatController extends BaseController
             }
 
             $calendarData[] = $dayData;
-            $currentDate = strtotime('+1 day', $currentDate);
+            $currentDate = (strtotime('+1 day', $currentDate) ?: time());
         }
 
         // Serialisasi Carbon ke string lokal agar JS tidak perlu konversi timezone UTC

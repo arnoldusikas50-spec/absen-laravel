@@ -47,7 +47,7 @@ class DataguruController extends BaseController
     /**
      * Index page
      */
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -107,7 +107,7 @@ class DataguruController extends BaseController
     /**
      * Data for DataTable
      */
-    public function data()
+    public function data(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -129,7 +129,7 @@ class DataguruController extends BaseController
     /**
      * Edit Guru Profile
      */
-    public function edit($id)
+    public function edit(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -231,7 +231,7 @@ class DataguruController extends BaseController
     /**
      * Create Guru
      */
-    public function create()
+    public function create(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -400,7 +400,7 @@ class DataguruController extends BaseController
         'PNS', 'CPNS', 'PPPK', 'Guru Honor Sekolah', 'Tenaga Honor Sekolah',
     ];
 
-    public function save()
+    public function save(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -553,6 +553,9 @@ class DataguruController extends BaseController
             if ($filesSerti = $this->request->allFiles()) {
                 if (isset($filesSerti['serti'])) {
                     $sertiFiles = $filesSerti['serti'];
+                    if (! is_array($sertiFiles)) {
+                        $sertiFiles = [$sertiFiles];
+                    }
                     $sertiPaths = $dokumen['sertifikat'] ?? [];
                     if (! is_array($sertiPaths)) {
                         $sertiPaths = [];
@@ -695,7 +698,7 @@ class DataguruController extends BaseController
      * Hapus guru biasa. Ditolak bila masih memiliki data terkait agar admin
      * memakai halaman detail (hapus permanen dengan konfirmasi).
      */
-    public function delete()
+    public function delete(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->statusCode(403)
@@ -750,7 +753,7 @@ class DataguruController extends BaseController
      * Hapus permanen dari halaman detail (beserta seluruh relasinya).
      * Wajib konfirmasi nama guru di sisi UI; server tetap memvalidasi.
      */
-    public function forcedelete()
+    public function forcedelete(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->statusCode(403)
@@ -828,7 +831,7 @@ class DataguruController extends BaseController
     /**
      * Teacher detail page (profil, riwayat penugasan, statistik, hapus).
      */
-    public function detail($id_guru)
+    public function detail(int $id_guru): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -873,7 +876,13 @@ class DataguruController extends BaseController
                 return [];
             }
 
-            return array_map(static fn ($item) => is_array($item) ? (object) $item : $item, $value);
+            return array_values(array_map(static function ($item): \stdClass {
+                if (is_array($item)) {
+                    return (object) $item;
+                }
+
+                return $item instanceof \stdClass ? $item : (object) [];
+            }, $value));
         };
 
         $mapelNames = [];
@@ -965,7 +974,7 @@ class DataguruController extends BaseController
     /**
      * Import setup
      */
-    public function add()
+    public function add(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -994,7 +1003,7 @@ class DataguruController extends BaseController
      * Process Excel Import (kolom: 1=No, 2=Nama, 3=NIP, 4=Kode Guru, 5=Username, 6=Password)
      * Validasi per baris + cek duplikat (dalam file & database) + insert grup guru + transaksi.
      */
-    public function do_import()
+    public function do_import(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1119,7 +1128,7 @@ class DataguruController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($valid as $v) {
-                $namaArr = preg_split('/\s+/', $v['nama_guru'], -1, PREG_SPLIT_NO_EMPTY);
+                $namaArr = preg_split('/\s+/', $v['nama_guru'], -1, PREG_SPLIT_NO_EMPTY) ?: [];
                 $db->table('users')->insert([
                     'username' => $v['username'],
                     'password' => Hash::make($v['password']),
@@ -1167,7 +1176,7 @@ class DataguruController extends BaseController
      * Unduh format import guru (CSV kompatibel Excel, dibuka & disimpan
      * sebagai .xlsx bila perlu). Kolom: No | Nama | NIP | Kode Guru | Username | Password
      */
-    public function downloadFormat()
+    public function downloadFormat(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
@@ -1180,6 +1189,9 @@ class DataguruController extends BaseController
         ];
 
         $out = fopen('php://temp', 'r+');
+        if ($out === false) {
+            throw new \RuntimeException('Gagal membuat stream CSV sementara');
+        }
         // BOM agar Excel Windows membaca UTF-8 dengan benar
         fwrite($out, "\xEF\xBB\xBF");
         foreach ($rows as $r) {
@@ -1198,7 +1210,7 @@ class DataguruController extends BaseController
     /**
      * Job assignment page
      */
-    public function editJabatan($id)
+    public function editJabatan(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -1266,7 +1278,7 @@ class DataguruController extends BaseController
     /**
      * Save job assignment
      */
-    public function saveJabatan()
+    public function saveJabatan(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1616,7 +1628,7 @@ class DataguruController extends BaseController
     /**
      * Save signature image
      */
-    public function save_signature()
+    public function save_signature(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1624,6 +1636,9 @@ class DataguruController extends BaseController
 
         $id_guru = $this->request->input('id_guru');
         $image = $this->request->input('image');
+        if (! is_string($image)) {
+            $image = '';
+        }
 
         if (empty($image) || empty($id_guru)) {
             return $this->response->json(['status' => false, 'message' => 'Data tidak lengkap']);
@@ -1688,7 +1703,7 @@ class DataguruController extends BaseController
     /**
      * Delete signature
      */
-    public function delete_ttd()
+    public function delete_ttd(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1712,7 +1727,7 @@ class DataguruController extends BaseController
     /**
      * Upload photo
      */
-    public function uploadFile($id_guru)
+    public function uploadFile(int $id_guru): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1774,7 +1789,7 @@ class DataguruController extends BaseController
     /**
      * Delete Profile Photo
      */
-    public function delete_foto($id_guru)
+    public function delete_foto(int $id_guru): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1837,7 +1852,7 @@ class DataguruController extends BaseController
     /**
      * Delete photo
      */
-    public function deleteFile($id_guru)
+    public function deleteFile(int $id_guru): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1860,7 +1875,7 @@ class DataguruController extends BaseController
     /**
      * Delete document
      */
-    public function delete_dokumen($id_guru)
+    public function delete_dokumen(int $id_guru): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1918,7 +1933,7 @@ class DataguruController extends BaseController
     /**
      * Edit login credentials
      */
-    public function editLogin()
+    public function editLogin(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -1983,7 +1998,7 @@ class DataguruController extends BaseController
     /**
      * Update Data Guru page
      */
-    public function update()
+    public function update(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -2009,7 +2024,7 @@ class DataguruController extends BaseController
     /**
      * Download data for update
      */
-    public function downloadData()
+    public function downloadData(): mixed
     {
         if ($deny = $this->requireRole('admin')) {
             return $deny;
@@ -2031,7 +2046,7 @@ class DataguruController extends BaseController
     /**
      * Update all teachers from Excel
      */
-    public function update_all()
+    public function update_all(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false]);
@@ -2251,7 +2266,7 @@ class DataguruController extends BaseController
     /**
      * Update photos from Word
      */
-    public function update_foto()
+    public function update_foto(): mixed
     {
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false]);
@@ -2366,7 +2381,7 @@ class DataguruController extends BaseController
     /**
      * Tautkan kartu RFID/NFC ke Guru via AJAX (Scan Cepat NFC).
      */
-    public function assignRfid()
+    public function assignRfid(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);

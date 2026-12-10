@@ -313,12 +313,12 @@ class NfcAttendanceService
     /**
      * Validasi waktu absensi.
      *
-     * @return array{valid: bool, message?: string}
+     * @return array{valid: true}|array{valid: false, message: string}
      */
     private function validateTime(string $jenisScan, object $setting, string $tanggal, string $jam): array
     {
         $now = $jam;
-        $dayOfWeek = (int) date('N', strtotime($tanggal));
+        $dayOfWeek = (int) date('N', (strtotime($tanggal) ?: time()));
 
         // Ambil jadwal kerja
         $jadwal = null;
@@ -360,7 +360,7 @@ class NfcAttendanceService
      */
     private function isHoliday(string $tanggal): ?string
     {
-        $dayOfWeek = (int) date('N', strtotime($tanggal));
+        $dayOfWeek = (int) date('N', (strtotime($tanggal) ?: time()));
 
         // Cek jadwal kerja
         if (Schema::hasTable('absensi_jadwal_kerja')) {
@@ -760,7 +760,7 @@ class NfcAttendanceService
      * Validasi geofence: tolak scan jika di luar radius semua lokasi sekolah.
      * Mengembalikan ['ok' => bool, 'message' => string].
      *
-     * @return array{ok: bool, message?: string}
+     * @return array{ok: true}|array{ok: false, message: string}
      */
     private function validateGeofence(float $lat, float $lng, ?int $accuracy, object $setting): array
     {
@@ -816,7 +816,7 @@ class NfcAttendanceService
     /**
      * Cari lokasi terdekat.
      */
-    private function findNearestLocation(float $lat, float $lng, object $setting): ?object
+    private function findNearestLocation(float $lat, float $lng, object $setting): ?\stdClass
     {
         $db = DB::connection();
 

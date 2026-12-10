@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  */
 trait PatchAbsensiHarianTable
 {
-    private function patchAbsensiHarianTable()
+    private function patchAbsensiHarianTable(): void
     {
         $db = DB::connection();
         if (! Schema::hasTable('absensi_harian')) {

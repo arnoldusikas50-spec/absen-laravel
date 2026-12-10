@@ -55,6 +55,8 @@ class LeaveModel extends Model
     /**
      * Terjemahkan filter status ke sekumpulan nilai yang perlu dicocokkan,
      * termasuk padanan angka legacy-nya.
+     *
+     * @return list<string>
      */
     public static function statusSet(string $status): array
     {
@@ -70,6 +72,8 @@ class LeaveModel extends Model
 
     /**
      * Semua pengajuan pending (status = 'pending') beserta info guru.
+     *
+     * @return array<int, \stdClass>
      */
     public function getPending(): array
     {
@@ -87,6 +91,8 @@ class LeaveModel extends Model
     /**
      * Semua pengajuan dengan join lengkap (termasuk verifikator).
      * Filter opsional: bulan, tahun, status, jenis.
+     *
+     * @return array<int, \stdClass>
      */
     public function getAll(
         string|int $bulan = '',
@@ -104,11 +110,11 @@ class LeaveModel extends Model
 
         if ($bulan && is_numeric($bulan)) {
             $bulan = (int) $bulan;
-            $builder->whereRaw("(MONTH(i.tgl_mulai) = {$bulan} OR MONTH(i.tgl_selesai) = {$bulan})");
+            $builder->whereRaw('(MONTH(i.tgl_mulai) = ? OR MONTH(i.tgl_selesai) = ?)', [$bulan, $bulan]);
         }
         if ($tahun && is_numeric($tahun)) {
             $tahun = (int) $tahun;
-            $builder->whereRaw("(YEAR(i.tgl_mulai) = {$tahun} OR YEAR(i.tgl_selesai) = {$tahun})");
+            $builder->whereRaw('(YEAR(i.tgl_mulai) = ? OR YEAR(i.tgl_selesai) = ?)', [$tahun, $tahun]);
         }
         if ($status && $status !== 'all') {
             $filter = strtolower(trim($status));
@@ -133,7 +139,7 @@ class LeaveModel extends Model
     /**
      * Satu record dengan join guru + verifikator.
      */
-    public function getWithGuru(int $id): ?object
+    public function getWithGuru(int $id): ?\stdClass
     {
         return DB::table('absensi_izin as i')
             ->selectRaw('i.*, g.nama_guru, g.nip, u.foto,

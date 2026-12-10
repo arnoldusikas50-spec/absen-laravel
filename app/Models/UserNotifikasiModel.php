@@ -49,7 +49,7 @@ class UserNotifikasiModel extends Model
     /** Alasan bindChatDirect()/bindChat() menolak, untuk ditampilkan ke user. */
     public string $lastBindError = '';
 
-    public function getByUserId(int $userId): ?object
+    public function getByUserId(int $userId): ?self
     {
         if ($userId <= 0) {
             return null;
@@ -61,7 +61,7 @@ class UserNotifikasiModel extends Model
         }
     }
 
-    public function getByChatId(string $chatId): ?object
+    public function getByChatId(string $chatId): ?self
     {
         if ($chatId === '') {
             return null;
@@ -73,7 +73,7 @@ class UserNotifikasiModel extends Model
         }
     }
 
-    public function getByLinkToken(string $token): ?object
+    public function getByLinkToken(string $token): ?self
     {
         if ($token === '') {
             return null;
@@ -238,6 +238,7 @@ class UserNotifikasiModel extends Model
         }
     }
 
+    /** @return array<string, bool> */
     public function getPrefs(int $userId): array
     {
         $row = $this->getByUserId($userId);
@@ -258,6 +259,8 @@ class UserNotifikasiModel extends Model
 
     /**
      * Simpan preferensi (hanya kunci yang dikenal).
+     *
+     * @param  array<string, mixed>  $prefs
      */
     public function setPrefs(int $userId, array $prefs): bool
     {
@@ -287,7 +290,7 @@ class UserNotifikasiModel extends Model
     /**
      * Daftar akun tertaut untuk halaman admin (nama + chat + prefs).
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     public function getAllLinked(): array
     {
@@ -440,7 +443,7 @@ class UserNotifikasiModel extends Model
     /**
      * Daftar akun yang punya nomor WhatsApp, untuk halaman admin.
      *
-     * @return array<int, object>
+     * @return array<int, \stdClass>
      */
     // TODO: kolom wa_number dan wa_verified belum ada di migrasi user_notifikasi (2026_11_09_000051)
     public function getAllWaLinked(): array

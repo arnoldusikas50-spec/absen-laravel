@@ -7,6 +7,7 @@ use App\Models\AttendanceSettingModel;
 use App\Models\DashboardModel;
 use App\Services\NotificationService;
 use App\Services\OpenWAService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -66,7 +67,7 @@ class WhatsappWebhookController extends BaseController
      * Info setup (secret + URL webhook) untuk admin pemegang API key.
      * GET /api/whatsapp/setup?key=XXX  (atau header X-API-KEY)
      */
-    public function setup()
+    public function setup(): mixed
     {
         $key = $this->extractKey();
 
@@ -117,7 +118,7 @@ class WhatsappWebhookController extends BaseController
     /**
      * POST /api/whatsapp/webhook?secret=XXX  (dipanggil server OpenWA)
      */
-    public function webhook()
+    public function webhook(): mixed
     {
         try {
             $setting = (new AttendanceSettingModel)->first();
@@ -262,7 +263,7 @@ class WhatsappWebhookController extends BaseController
 
     /**
      * Nilai payload jarak jauh bisa berbentuk apa pun. Diambil sebagai teks
-     * pendek tanpa karakter kontrol: nama sesi ikut masuk ke log_message, dan
+     * pendek tanpa karakter kontrol: nama sesi ikut masuk ke log aplikasi, dan
      * baruan di dalamnya bisa dipakai memalsukan baris log.
      */
     private function teks(mixed $nilai): string
@@ -286,7 +287,7 @@ class WhatsappWebhookController extends BaseController
         return $key;
     }
 
-    private function json(bool $status, string $message, $data, int $code = 200)
+    private function json(bool $status, string $message, mixed $data, int $code = 200): JsonResponse
     {
         $body = ['status' => $status, 'message' => $message];
         if ($data !== null) {

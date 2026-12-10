@@ -39,8 +39,10 @@ class AttendanceCorrectionModel extends Model
      * Get pending corrections with user and attendance info.
      * LEFT JOIN agar baris tetap terlihat walau user/guru/absensi terkait
      * sudah dihapus (kasus tsb otomatis ditolak saat diproses).
+     *
+     * @return array<int, \stdClass>
      */
-    public function getPendingWithDetails()
+    public function getPendingWithDetails(): array
     {
         return DB::table('absensi_koreksi')
             ->selectRaw("absensi_koreksi.*,
@@ -57,8 +59,10 @@ class AttendanceCorrectionModel extends Model
 
     /**
      * Riwayat koreksi yang sudah diproses (approved/rejected) + auto-rejected sistem.
+     *
+     * @return array<int, \stdClass>
      */
-    public function getHistoryWithDetails($limit = 100)
+    public function getHistoryWithDetails(int $limit = 100): array
     {
         return DB::table('absensi_koreksi')
             ->selectRaw("absensi_koreksi.*,

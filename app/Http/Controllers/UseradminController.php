@@ -12,13 +12,13 @@ use Illuminate\Support\Facades\Log;
 
 class UseradminController extends BaseController
 {
-    protected $users;
+    protected UsersModel $users;
 
-    protected $dashboard;
+    protected DashboardModel $dashboard;
 
-    protected $auth;
+    protected AuthModel $auth;
 
-    protected $master;
+    protected MasterModel $master;
 
     public function __construct()
     {
@@ -29,7 +29,7 @@ class UseradminController extends BaseController
         $this->master = new MasterModel;
     }
 
-    public function index()
+    public function index(): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -56,7 +56,7 @@ class UseradminController extends BaseController
         return view('users.admin.data', $data);
     }
 
-    public function data()
+    public function data(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -65,7 +65,7 @@ class UseradminController extends BaseController
         return $this->response->json($this->users->getAllAdmin());
     }
 
-    public function create()
+    public function create(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -120,7 +120,7 @@ class UseradminController extends BaseController
         }
     }
 
-    public function edit($id)
+    public function edit(int $id): mixed
     {
         if (! $this->isLoggedIn()) {
             return redirect()->to('auth');
@@ -156,7 +156,7 @@ class UseradminController extends BaseController
         return view('users.admin.edit', $data);
     }
 
-    public function edit_info()
+    public function edit_info(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -183,7 +183,7 @@ class UseradminController extends BaseController
         }
     }
 
-    public function edit_status()
+    public function edit_status(): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -205,7 +205,7 @@ class UseradminController extends BaseController
         return $this->response->json(['status' => (bool) $update]);
     }
 
-    public function delete($id)
+    public function delete(int $id): mixed
     {
         if (! $this->isLoggedIn() || ! $this->isAdmin()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
@@ -233,7 +233,7 @@ class UseradminController extends BaseController
         return $this->response->json(['status' => (bool) $status, 'msg' => $status ? 'Admin dihapus' : 'Gagal menghapus']);
     }
 
-    public function uploadFile($id_user)
+    public function uploadFile(int $id_user): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -324,7 +324,7 @@ class UseradminController extends BaseController
         ]);
     }
 
-    public function deleteFile()
+    public function deleteFile(): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
@@ -400,7 +400,7 @@ class UseradminController extends BaseController
         return strpos($rel, 'uploads/profiles/') === 0 ? $rel : null;
     }
 
-    public function change_password()
+    public function change_password(): mixed
     {
         if (! $this->isLoggedIn()) {
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);

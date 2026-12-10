@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  */
 trait PatchAbsensiSettingTable
 {
-    private function patchAbsensiSettingTable()
+    private function patchAbsensiSettingTable(): void
     {
         $db = DB::connection();
         // Skip if table doesn't exist yet
