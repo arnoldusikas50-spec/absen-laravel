@@ -41,10 +41,7 @@ class RejectIzinPulangRequest extends FormRequest
         ];
     }
 
-    /**
-     * @param  array<string, string>  $messages
-     * @return array<string, string>
-     */
+    /** @return array<string, string> */
     public function messages(): array
     {
         return [

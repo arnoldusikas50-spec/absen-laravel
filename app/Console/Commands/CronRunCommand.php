@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Http\Controllers\CronJobController;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Menjalankan job /cron/* yang belum punya padanan Artisan command,
@@ -65,8 +66,8 @@ class CronRunCommand extends Command
             return self::FAILURE;
         }
 
-        $status = method_exists($response, 'getStatusCode') ? (int) $response->getStatusCode() : 200;
-        $body = method_exists($response, 'getContent') ? (string) $response->getContent() : '';
+        $status = $response instanceof Response ? $response->getStatusCode() : 200;
+        $body = $response instanceof Response ? ($response->getContent() ?: '') : '';
         $this->line($body !== '' ? $body : 'OK');
 
         return $status >= 400 ? self::FAILURE : self::SUCCESS;

@@ -61,7 +61,7 @@ class RoleMiddleware
      * (fail-closed), supaya `role:` yang lupa diberi argumen tidak
      * diam-diam berubah menjadi "admin only".
      *
-     * @param  array<int, string>  $roles
+     * @param  array<array-key, string>  $roles
      * @return array<int, string>
      */
     protected function normalizeRoles(array $roles): array

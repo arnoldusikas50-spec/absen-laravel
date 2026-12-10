@@ -73,7 +73,8 @@ class RevalidateAuthenticatedUser
 
     private function revalidateActive(Request $request): ?Response
     {
-        $lastCheck = (int) session()->get('role_checked_at', 0);
+        $lastCheckRaw = session()->get('role_checked_at', 0);
+        $lastCheck = is_numeric($lastCheckRaw) ? (int) $lastCheckRaw : 0;
         if (time() - $lastCheck < self::REVALIDATION_INTERVAL) {
             return null;
         }

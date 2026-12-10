@@ -32,7 +32,8 @@ class AppServiceProvider extends ServiceProvider
         // Login: per IP + username, supaya satu IP NAT sekolah dengan banyak
         // pengguna sah tidak terkunci hanya oleh percobaan satu akun.
         RateLimiter::for('login', function (Request $request): Limit {
-            $username = Str::lower((string) $request->input('username', ''));
+            $usernameRaw = $request->input('username', '');
+            $username = Str::lower(is_scalar($usernameRaw) ? (string) $usernameRaw : '');
 
             return Limit::perMinute(30)->by($request->ip().'|'.$username);
         });

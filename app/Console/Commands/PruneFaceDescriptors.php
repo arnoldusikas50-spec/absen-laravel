@@ -26,8 +26,11 @@ class PruneFaceDescriptors extends Command
 
     public function handle(): int
     {
-        $days = (int) ($this->option('days') ?: env('FACE_DESCRIPTOR_RETENTION_DAYS', 90));
-        $inactiveDays = (int) ($this->option('inactive-days') ?: $days);
+        $daysOpt = $this->option('days');
+        $daysCfg = config('app.face_descriptor_retention_days', 90);
+        $days = is_numeric($daysOpt) ? (int) $daysOpt : (is_numeric($daysCfg) ? (int) $daysCfg : 90);
+        $inactiveOpt = $this->option('inactive-days');
+        $inactiveDays = is_numeric($inactiveOpt) ? (int) $inactiveOpt : $days;
         if ($days < 1 || $inactiveDays < 1) {
             $this->error('Retensi minimal 1 hari.');
 

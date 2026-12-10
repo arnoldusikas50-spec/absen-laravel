@@ -123,4 +123,6 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'face_descriptor_retention_days' => (int) env('FACE_DESCRIPTOR_RETENTION_DAYS', 90),
+
 ];

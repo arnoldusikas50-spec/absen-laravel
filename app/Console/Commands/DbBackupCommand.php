@@ -29,8 +29,9 @@ class DbBackupCommand extends Command
             $keep = 7;
         }
 
-        $connection = config('database.default');
-        $db = config("database.connections.{$connection}");
+        $connection = self::strVal(config('database.default'));
+        $dbCfg = config("database.connections.{$connection}");
+        $db = is_array($dbCfg) ? $dbCfg : null;
         if (! $db || ($db['driver'] ?? '') !== 'mysql') {
             $this->error('db:backup hanya mendukung MySQL/MariaDB.');
 
@@ -58,11 +59,11 @@ class DbBackupCommand extends Command
         $tmpSql = $dir.'/.db_'.$stamp.'.sql';
         $final = $dir.'/db_'.$stamp.'.sql.gz';
 
-        $host = $db['host'] ?? 'localhost';
-        $port = (int) ($db['port'] ?? 3306);
-        $name = $db['database'] ?? '';
-        $user = $db['username'] ?? '';
-        $pass = (string) ($db['password'] ?? '');
+        $host = self::strVal($db['host'] ?? null) ?: 'localhost';
+        $port = self::intVal($db['port'] ?? 3306);
+        $name = self::strVal($db['database'] ?? null);
+        $user = self::strVal($db['username'] ?? null);
+        $pass = self::strVal($db['password'] ?? null);
         if ($name === '' || $user === '') {
             $this->error('Konfigurasi database belum lengkap.');
 
@@ -118,8 +119,15 @@ class DbBackupCommand extends Command
         try {
             $gz = gzopen($final, 'wb9');
             $fh = fopen($tmpSql, 'rb');
+            if ($gz === false || $fh === false) {
+                throw new \RuntimeException('Gagal membuka berkas backup untuk kompresi');
+            }
             while (! feof($fh)) {
-                gzwrite($gz, fread($fh, 1048576));
+                $chunk = fread($fh, 1048576);
+                if ($chunk === false) {
+                    break;
+                }
+                gzwrite($gz, $chunk);
             }
         } catch (\Throwable $e) {
             $this->error('Kompresi gagal: '.$e->getMessage());
@@ -148,6 +156,16 @@ class DbBackupCommand extends Command
         Log::info("[db:backup] OK {$final} ({$size} MB)");
 
         return self::SUCCESS;
+    }
+
+    private static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    private static function intVal(mixed $v): int
+    {
+        return is_numeric($v) ? (int) $v : 0;
     }
 
     private function findMysqldump(): string

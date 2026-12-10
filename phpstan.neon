@@ -3,11 +3,16 @@ includes:
 
 parameters:
     level: 9
-    # Scope: seluruh controller + models + services + jobs + libraries + support.
+    # Scope: seluruh app/ (controllers, middleware, requests, models, services,
+    # jobs, libraries, support, console commands, providers).
     paths:
         - app/Services
         - app/Jobs
         - app/Models
         - app/Http/Controllers
+        - app/Http/Middleware
+        - app/Http/Requests
         - app/Libraries
         - app/Support
+        - app/Console
+        - app/Providers

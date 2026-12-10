@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\Admin\PresensiAdmin;
 use App\Http\Controllers\Admin\PresensiAdminController;
 use App\Models\AttendanceSettingModel;
 use App\Services\AttendancePenaltyService;
@@ -77,9 +76,10 @@ class CheckDendaCommand extends Command
         $this->line('--- Guru missingAlphaFines (rentang penuh Jan-today) ---');
         $this->line('Missing count: '.$missYtd['count']);
         $this->line('Missing total denda: '.$missYtd['total']);
-        $totalYtdGuru = (float) ($harian->total ?? 0) + (float) ($missYtd['total'] ?? 0);
+        $totalYtdGuru = (float) ($harian->total ?? 0) + (float) $missYtd['total'];
         $this->line('Guru Total Denda YTD: '.$totalYtdGuru);
 
+        $userSep = [];
         $adminClass = $this->resolveAdminControllerClass();
         if ($adminClass === null) {
             $this->warn('Bagian Admin (getYTDDendaStats / filteredAlphaMonthMap) dilewati: controller PresensiAdmin tidak tersedia.');
@@ -90,8 +90,12 @@ class CheckDendaCommand extends Command
             $method = $ref->getMethod('getYTDDendaStats');
             $method->setAccessible(true);
             $ytdStats = $method->invoke($admin, (int) date('Y'));
+            $ytdStats = is_array($ytdStats) ? $ytdStats : [];
 
-            $userYtdAdmin = $ytdStats[$user->id] ?? null;
+            $userYtdAdmin = [];
+            foreach ((is_array($ytdStats[$user->id] ?? null) ? $ytdStats[$user->id] : []) as $k => $v) {
+                $userYtdAdmin[self::strVal($k)] = self::strVal($v);
+            }
             $this->line('');
             $this->line('--- Admin getYTDDendaStats result ---');
             if ($userYtdAdmin) {
@@ -110,7 +114,11 @@ class CheckDendaCommand extends Command
             $alphaDetailMap = $ref->getMethod('filteredAlphaMonthMap');
             $alphaDetailMap->setAccessible(true);
             $mMap = $alphaDetailMap->invoke($admin, date('Y-m-01'), date('Y-m-t'), $setting);
-            $userSep = $mMap[$user->id] ?? null;
+            $mMap = is_array($mMap) ? $mMap : [];
+            $userSep = [];
+            foreach ((is_array($mMap[$user->id] ?? null) ? $mMap[$user->id] : []) as $k => $v) {
+                $userSep[self::strVal($k)] = self::strVal($v);
+            }
             if ($userSep) {
                 $this->line('Sep count: '.$userSep['count']);
                 $this->line('Sep missing count: '.$userSep['missing_count']);
@@ -125,17 +133,26 @@ class CheckDendaCommand extends Command
             ->whereYear('tgl', (int) date('Y'))
             ->selectRaw('SUM(COALESCE(denda, 0)) as total')
             ->first();
-        $this->line('Denda Harian Bln Ini: '.($harianBln->total ?? 0));
-        $this->line('Denda Kotor Bln Ini Admin = Denda Harian ('.($harianBln->total ?? 0).') + Denda Alpha ('.($userSep['total_denda'] ?? 0).') = '.((float) ($harianBln->total ?? 0) + (float) ($userSep['total_denda'] ?? 0)));
+        $this->line('Denda Harian Bln Ini: '.(self::strVal($harianBln->total ?? null) ?: '0'));
+        $this->line('Denda Kotor Bln Ini Admin = Denda Harian ('.(self::strVal($harianBln->total ?? null) ?: '0').') + Denda Alpha ('.($userSep['total_denda'] ?? '0').') = '.(self::floatVal($harianBln->total ?? 0) + self::floatVal($userSep['total_denda'] ?? 0)));
 
         return self::SUCCESS;
+    }
+
+    private static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    private static function floatVal(mixed $v): float
+    {
+        return is_numeric($v) ? (float) $v : 0.0;
     }
 
     private function resolveAdminControllerClass(): ?string
     {
         foreach ([
             PresensiAdminController::class,
-            PresensiAdmin::class,
         ] as $candidate) {
             if (class_exists($candidate)) {
                 return $candidate;

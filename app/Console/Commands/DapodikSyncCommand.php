@@ -25,7 +25,7 @@ class DapodikSyncCommand extends Command
 
     public function handle(): int
     {
-        $entitas = $this->argument('entitas') ?? 'all';
+        $entitas = $this->argument('entitas');
         $force = (bool) $this->option('force');
 
         $autoSync = 0;
@@ -63,7 +63,8 @@ class DapodikSyncCommand extends Command
                 $rb = $client->getRombonganBelajar();
                 $items = [];
                 if ($rb['status'] && ! empty($rb['data'])) {
-                    $rows = $rb['data']['rows'] ?? $rb['data'];
+                    $rbData = $rb['data'];
+                    $rows = is_array($rbData) ? ($rbData['rows'] ?? $rbData) : [];
                     if (is_array($rows)) {
                         $items = $rows;
                     }

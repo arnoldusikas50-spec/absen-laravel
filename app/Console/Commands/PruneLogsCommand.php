@@ -126,7 +126,8 @@ class PruneLogsCommand extends Command
         }
 
         if (! is_numeric($nilai) || (int) $nilai < 1) {
-            $this->warn("--{$nama}=\"{$nilai}\" bukan angka ≥ 1, pakai bawaan {$bawaan}.");
+            $nilaiTeks = is_scalar($nilai) ? (string) $nilai : '(bukan teks)';
+            $this->warn("--{$nama}=\"".$nilaiTeks."\" bukan angka ≥ 1, pakai bawaan {$bawaan}.");
 
             return $bawaan;
         }
