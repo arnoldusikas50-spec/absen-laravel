@@ -1698,32 +1698,21 @@
     @vite('resources/js/pages/qrcode.js')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Render QR Codes
-            const qrBoxes = document.querySelectorAll('.qr-print-box');
-            qrBoxes.forEach(function(box) {
-                const code = box.getAttribute('data-code');
-                const size = parseInt(box.getAttribute('data-size') || '64', 10) || 64;
-                if (code) {
-                    try {
-                        new QRCode(box, {
-                            text: String(code),
-                            width: size * 2,
-                            height: size * 2,
-                            colorDark: "#09265e",
-                            colorLight: "#ffffff",
-                            correctLevel: QRCode.CorrectLevel.H
-                        });
-                    } catch (e) {
-                        box.textContent = code;
-                        box.style.fontSize = '7pt';
-                        box.style.fontWeight = '700';
+            // Render QR bertahap (helper qrcode.js). Semua kartu digambar,
+            // tetapi beberapa per frame supaya halaman tampil lebih dulu.
+            // Sisa QR digambar otomatis saat window.print() (event beforeprint).
+            (function renderQr(percobaan) {
+                if (!window.KartuQr) {
+                    if (percobaan < 100) {
+                        setTimeout(function() { renderQr(percobaan + 1); }, 50);
                     }
-                } else {
-                    box.textContent = '-';
-                    box.style.fontSize = '7pt';
-                    box.style.color = '#94a3b8';
+                    return;
                 }
-            });
+                window.KartuQr.render(document, {
+                    selector: '.qr-print-box',
+                    teksKosong: '-'
+                });
+            })(0);
 
             // Render Vector Barcodes (Code 39 standard - high sharp resolution for print)
             const barcodeSvgs = document.querySelectorAll('.barcode-svg');

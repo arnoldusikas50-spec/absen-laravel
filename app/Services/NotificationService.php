@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AttendanceSettingModel;
 use App\Models\NotifChannelConfigModel;
+use App\Models\SettingsModel;
 use App\Models\UserNotifikasiModel;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -1127,31 +1128,39 @@ class NotificationService
      */
     public function notifyLateCheckin(string $namaGuru, string $jam, int $menitTelat, ?int $userId = null): void
     {
-        $msg = "⚠️ <b>KETERLAMBATAN</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Jam: '.$this->plain($jam)."\n"
-             ."Telat: {$menitTelat} menit\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msg = "⚠️ <b>KETERLAMBATAN PRESENSI</b>\n\n"
+             ."Presensi masuk atas nama <b>{$this->plain($namaGuru)}</b> tercatat pada pukul <b>{$this->plain($jam)}</b>, "
+             ."dengan keterlambatan <b>{$menitTelat} menit</b>.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $this->notifyGrup('keterlambatan', $msg);
 
         // Personal tidak boleh fallback ke grup: pesan keterlambatan bisa
         // terjadi belasan kali sehari, membanjiri grup.
         if ($userId) {
-            $this->notifyPersonal('keterlambatan', $userId, $msg, 'kehadiran', false);
+            $msgPribadi = "⚠️ <b>KETERLAMBATAN PRESENSI</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Kami sampaikan bahwa presensi masuk Bapak/Ibu telah tercatat pada pukul <b>{$this->plain($jam)}</b>, "
+                 ."dengan keterlambatan <b>{$menitTelat} menit</b>.\n\n"
+                 ."Semoga ke depan kehadiran dapat lebih tepat waktu. Terima kasih atas perhatiannya.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('keterlambatan', $userId, $msgPribadi, 'kehadiran', false);
         }
     }
 
     public function notifyAlpha(string $namaGuru, int $hariAlpha, string $bulanTahun, ?int $userId = null): void
     {
-        $msg = "🔴 <b>ALPA / TIDAK HADIR</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             ."Hari: {$hariAlpha} hari\n"
-             .'Periode: '.$this->plain($bulanTahun)."\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msg = "🔴 <b>TIDAK HADIR TANPA KETERANGAN (ALPA)</b>\n\n"
+             ."Berikut kami sampaikan bahwa guru atas nama <b>{$this->plain($namaGuru)}</b> tercatat tidak hadir selama <b>{$hariAlpha} hari</b> pada periode <b>{$this->plain($bulanTahun)}</b> tanpa keterangan.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('alpha', $msg);
         if ($userId) {
-            $this->notifyPersonal('alpha', $userId, $msg, 'alpha', false);
+            $msgPribadi = "🔴 <b>TIDAK HADIR TANPA KETERANGAN (ALPA)</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Kami sampaikan bahwa Bapak/Ibu tercatat tidak hadir selama <b>{$hariAlpha} hari</b> pada periode <b>{$this->plain($bulanTahun)}</b> tanpa keterangan.\n\n"
+                 ."Mohon segera menghubungi Tata Usaha apabila terdapat keterangan yang perlu disampaikan. Terima kasih.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('alpha', $userId, $msgPribadi, 'alpha', false);
         }
     }
 
@@ -1162,33 +1171,40 @@ class NotificationService
      */
     public function notifyPermitSubmitted(string $namaGuru, string $jenis, string $tglMulai, string $tglSelesai, int $hari, ?string $keterangan = null, ?int $userId = null): void
     {
-        $jenisLabel = match (strtolower($jenis)) {
-            'sakit' => 'Sakit',
-            'cuti' => 'Cuti',
-            'dinas' => 'Dinas',
-            default => 'Izin',
-        };
-
-        $msg = "📨 <b>PENGAJUAN BARU — {$jenisLabel}</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             ."Jenis: {$jenisLabel}\n"
-             ."Tanggal: {$tglMulai} s/d {$tglSelesai} ({$hari} hari)\n";
+        $jenisLabel = $this->permitJenisLabel($jenis);
 
         $ket = trim((string) $keterangan);
-        if ($ket !== '') {
-            if (mb_strlen($ket) > 1000) {
-                $ket = mb_substr($ket, 0, 999).'…';
-            }
-            $msg .= 'Alasan: '.$this->plain($ket)."\n";
+        if (mb_strlen($ket) > 1000) {
+            $ket = mb_substr($ket, 0, 999).'…';
         }
 
-        $msg .= "─────────────────\n"
-             .'Menunggu persetujuan di aplikasi.';
+        // Versi grup: pemberitahuan antrean untuk pimpinan/admin yang memeriksa.
+        // Versi pribadi: konfirmasi penerimaan untuk guru yang mengajukan.
+        $msg = "📨 <b>PENGAJUAN {$this->permitJudul($jenis)} BARU</b>\n\n"
+             ."Yth. Bapak/Ibu Pimpinan dan Administrator,\n\n"
+             ."Terdapat pengajuan <b>{$jenisLabel}</b> baru atas nama <b>{$this->plain($namaGuru)}</b> untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> ({$hari} hari).\n";
+
+        if ($ket !== '') {
+            $msg .= '\nKeterangan: '.$this->plain($ket)."\n";
+        }
+
+        $msg .= "\nPengajuan ini menunggu persetujuan di aplikasi. Mohon berkenan menindaklanjuti.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $this->notifyGrup('izin', $msg);
 
         if ($userId) {
-            $this->notifyPersonal('izin', $userId, $msg, 'izin', false);
+            $msgPribadi = "📨 <b>PENGAJUAN {$this->permitJudul($jenis)} DITERIMA</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan <b>{$jenisLabel}</b> Bapak/Ibu telah kami terima untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> ({$hari} hari).\n";
+
+            if ($ket !== '') {
+                $msgPribadi .= '\nKeterangan: '.$this->plain($ket)."\n";
+            }
+
+            $msgPribadi .= "\nPengajuan ini sedang menunggu persetujuan pimpinan. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
         }
     }
 
@@ -1210,12 +1226,13 @@ class NotificationService
         array $idUserPiket,
         bool $validasiUlang = false
     ): int {
-        $msg = ($validasiUlang ? "🔁 <b>JURNAL PERLU DIVALIDASI ULANG</b>\n" : "📕 <b>JURNAL MENUNGGU VALIDASI</b>\n")
-             .'Guru: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             .'Menunggu validasi: '.$jumlahSesi." sesi\n"
-             ."─────────────────\n"
-             .'Validasi di aplikasi: menu Piket → Laporan Harian.';
+        $judul = $validasiUlang ? '🔁 <b>JURNAL PERLU DIVALIDASI ULANG</b>' : '📕 <b>JURNAL MENUNGGU VALIDASI</b>';
+        $msg = $judul."\n\n"
+             .'Yth. Bapak/Ibu Guru Piket,\n\n'
+             ."Jurnal mengajar atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> menunggu validasi.\n\n"
+             ."Jumlah sesi yang menunggu: <b>{$jumlahSesi} sesi</b>.\n\n"
+             ."Mohon berkenan melakukan validasi melalui aplikasi pada menu <b>Piket → Laporan Harian</b>.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $kirim = 0;
         foreach ($idUserPiket as $idUser) {
@@ -1236,28 +1253,38 @@ class NotificationService
      */
     public function notifyKoreksiSubmitted(string $namaGuru, string $tanggal, string $fieldLabel, string $oldValue, string $newValue, ?string $reason = null, ?int $userId = null): void
     {
-        $msg = "🛠 <b>PENGAJUAN KOREKSI BARU</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             ."Tanggal: {$tanggal}\n"
-             ."Field: {$fieldLabel}\n"
-             .'Sebelum: <code>'.$this->clip($this->plain($oldValue))."</code>\n"
-             .'Sesudah: <code>'.$this->clip($this->plain($newValue))."</code>\n";
-
         $ket = trim((string) $reason);
-        if ($ket !== '') {
-            if (mb_strlen($ket) > 1000) {
-                $ket = mb_substr($ket, 0, 999).'…';
-            }
-            $msg .= 'Alasan: '.$this->plain($ket)."\n";
+        if (mb_strlen($ket) > 1000) {
+            $ket = mb_substr($ket, 0, 999).'…';
         }
 
-        $msg .= "─────────────────\n"
-             .'Menunggu persetujuan di aplikasi.';
+        $detail = "<b>{$this->plain($fieldLabel)}</b>\n"
+            .'   • Nilai semula:  <code>'.$this->clip($this->plain($oldValue))."</code>\n"
+            .'   • Nilai yang diajukan: <code>'.$this->clip($this->plain($newValue))."</code>\n";
+
+        if ($ket !== '') {
+            $detail .= 'Alasan: '.$this->plain($ket)."\n";
+        }
+
+        // Versi grup: antrean untuk administrator yang memeriksa.
+        // Versi pribadi: konfirmasi penerimaan untuk guru yang mengajukan.
+        $msg = "🛠 <b>PENGAJUAN KOREKSI PRESENSI BARU</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Terdapat pengajuan koreksi presensi atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> yang memerlukan pemeriksaan.\n\n"
+             .$detail
+             ."\nPengajuan ini menunggu persetujuan di aplikasi. Mohon berkenan menindaklanjuti.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $this->notifyGrup('koreksi', $msg);
 
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $msgPribadi = "🛠 <b>PENGAJUAN KOREKSI PRESENSI DITERIMA</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan koreksi presensi pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah kami terima. Berikut rinciannya:\n\n"
+                 .$detail
+                 ."\nPengajuan ini sedang menunggu persetujuan administrator. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         }
     }
 
@@ -1331,28 +1358,40 @@ class NotificationService
 
     public function notifyPermitApproved(string $namaGuru, string $jenis, string $tglMulai, string $tglSelesai, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = '✅ <b>'.$this->permitJudul($jenis)." DISETUJUI</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Jenis: '.$this->permitJenisLabel($jenis)."\n"
-             .'Tanggal: '.$this->tglLabel($tglMulai).' s/d '.$this->tglLabel($tglSelesai)."\n"
+        $ringkasanGrup = "Pengajuan <b>{$this->permitJenisLabel($jenis)}</b> atas nama <b>{$this->plain($namaGuru)}</b> untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> telah disetujui.";
+        $msg = '✅ <b>'.$this->permitJudul($jenis)." DISETUJUI</b>\n\n"
+             ."Yth. Bapak/Ibu Pimpinan dan Administrator,\n\n"
+             .$ringkasanGrup."\n\n"
              .$this->catatanBlock($catatan)
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('izin', $msg);
         if ($userId) {
-            $this->notifyPersonal('izin', $userId, $msg, 'izin', false);
+            $msgPribadi = '✅ <b>'.$this->permitJudul($jenis)." DISETUJUI</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan <b>{$this->permitJenisLabel($jenis)}</b> Bapak/Ibu untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> telah disetujui.\n\n"
+                 .$this->catatanBlock($catatan)
+                 .'Dikirim pada '.date('d/m/Y H:i')
+                 .$this->motivasiPermitDisetujui($jenis);
+            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
         }
     }
 
     public function notifyPermitRejected(string $namaGuru, string $jenis, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = '❌ <b>'.$this->permitJudul($jenis)." DITOLAK</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Jenis: '.$this->permitJenisLabel($jenis)."\n"
+        $msg = '❌ <b>'.$this->permitJudul($jenis)." DITOLAK</b>\n\n"
+             ."Yth. Bapak/Ibu Pimpinan dan Administrator,\n\n"
+             ."Pengajuan <b>{$this->permitJenisLabel($jenis)}</b> atas nama <b>{$this->plain($namaGuru)}</b> dengan menyesal belum dapat disetujui.\n\n"
              .$this->catatanBlock($catatan, 'Alasan: ')
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('izin', $msg);
         if ($userId) {
-            $this->notifyPersonal('izin', $userId, $msg, 'izin', false);
+            $msgPribadi = '❌ <b>'.$this->permitJudul($jenis)." DITOLAK</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan <b>{$this->permitJenisLabel($jenis)}</b> Bapak/Ibu dengan menyesal belum dapat disetujui.\n\n"
+                 .$this->catatanBlock($catatan, 'Alasan: ')
+                 ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
         }
     }
 
@@ -1361,17 +1400,25 @@ class NotificationService
      */
     public function notifyKoreksiApproved(string $namaGuru, string $tanggal, string $fieldLabel, string $oldValue, string $newValue, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "✅ <b>KOREKSI DISETUJUI</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             .'Field: '.$this->plain($fieldLabel)."\n"
-             .'Sebelum: <code>'.$this->clip($this->plain($oldValue))."</code>\n"
-             .'Sesudah: <code>'.$this->clip($this->plain($newValue))."</code>\n"
+        $detail = "<b>{$this->plain($fieldLabel)}</b>\n"
+            .'   • Nilai semula:  <code>'.$this->clip($this->plain($oldValue))."</code>\n"
+            .'   • Nilai yang disetujui: <code>'.$this->clip($this->plain($newValue))."</code>\n\n";
+
+        $msg = "✅ <b>KOREKSI PRESENSI DISETUJUI</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Pengajuan koreksi presensi atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah disetujui dan data presensi telah diperbarui.\n\n"
+             .$detail
              .$this->catatanBlock($catatan)
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('koreksi', $msg);
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $msgPribadi = "✅ <b>KOREKSI PRESENSI DISETUJUI</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan koreksi presensi pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah disetujui dan data presensi Bapak/Ibu telah diperbarui.\n\n"
+                 .$detail
+                 .$this->catatanBlock($catatan)
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         }
     }
 
@@ -1380,15 +1427,24 @@ class NotificationService
      */
     public function notifyKoreksiRejected(string $namaGuru, string $tanggal, string $fieldLabel, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "❌ <b>KOREKSI DITOLAK</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             .'Field: '.$this->plain($fieldLabel)."\n"
+        $detail = "<b>{$this->plain($fieldLabel)}</b>\n";
+
+        $msg = "❌ <b>KOREKSI PRESENSI DITOLAK</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Pengajuan koreksi presensi atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah ditolak.\n\n"
+             .$detail
              .$this->catatanBlock($catatan, 'Alasan: ')
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('koreksi', $msg);
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $msgPribadi = "❌ <b>KOREKSI PRESENSI DITOLAK</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan koreksi presensi pada tanggal <b>{$this->tglLabel($tanggal)}</b> dengan menyesal belum dapat disetujui.\n\n"
+                 .$detail
+                 .$this->catatanBlock($catatan, 'Alasan: ')
+                 ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         }
     }
 
@@ -1397,15 +1453,19 @@ class NotificationService
      */
     public function notifyVerifikasiDiterima(string $namaGuru, string $tanggal, string $statusBaru, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "✅ <b>VERIFIKASI KEHADIRAN DITERIMA</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             .'Status: '.$this->plain($statusBaru)."\n"
+        $msg = "✅ <b>VERIFIKASI KEHADIRAN DITERIMA</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Verifikasi kehadiran atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah diterima dengan status <b>{$this->plain($statusBaru)}</b>.\n\n"
              .$this->catatanBlock($catatan)
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('koreksi', $msg);
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $msgPribadi = "✅ <b>VERIFIKASI KEHADIRAN DITERIMA</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Verifikasi kehadiran pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah diterima dengan status <b>{$this->plain($statusBaru)}</b>.\n\n"
+                 .$this->catatanBlock($catatan)
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         }
     }
 
@@ -1414,15 +1474,20 @@ class NotificationService
      */
     public function notifyVerifikasiDitolak(string $namaGuru, string $tanggal, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "❌ <b>VERIFIKASI KEHADIRAN DITOLAK</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             ."Status: ALPHA\n"
+        $msg = "❌ <b>VERIFIKASI KEHADIRAN DITOLAK</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Verifikasi kehadiran atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah ditolak dan status kehadiran guru tersebut menjadi <b>tidak hadir tanpa keterangan (Alpa)</b>.\n\n"
              .$this->catatanBlock($catatan, 'Alasan: ')
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('koreksi', $msg);
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $msgPribadi = "❌ <b>VERIFIKASI KEHADIRAN DITOLAK</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Verifikasi kehadiran pada tanggal <b>{$this->tglLabel($tanggal)}</b> dengan menyesal belum dapat diterima dan status kehadiran Bapak/Ibu menjadi <b>tidak hadir tanpa keterangan (Alpa)</b>.\n\n"
+                 .$this->catatanBlock($catatan, 'Alasan: ')
+                 ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         }
     }
 
@@ -1434,16 +1499,19 @@ class NotificationService
      */
     public function notifyVerifikasiKedaluwarsa(string $namaGuru, string $tanggal, int $hariTinjau, ?int $userId = null): void
     {
-        $msg = "⏳ <b>VERIFIKASI KEHADIRAN LEWAT BATAS</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
-             ."Status: ALPHA (otomatis)\n"
-             .'Alasan: tidak ditindak dalam '.$hariTinjau." hari\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msgPribadi = "⏳ <b>VERIFIKASI KEHADIRAN MELEWATI BATAS WAKTU</b>\n\n"
+             .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+             ."Verifikasi kehadiran pada tanggal <b>{$this->tglLabel($tanggal)}</b> belum ditindaklanjuti selama <b>{$hariTinjau} hari</b>, sehingga status kehadiran Bapak/Ibu otomatis menjadi <b>tidak hadir tanpa keterangan (Alpa)</b>.\n\n"
+             ."Apabila terdapat keberatan, mohon segera menghubungi administrator. Terima kasih.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msg, 'koreksi', false);
+            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
         } else {
-            $this->notifyGrup('koreksi', $msg);
+            $msgGrup = "⏳ <b>VERIFIKASI KEHADIRAN MELEWATI BATAS WAKTU</b>\n\n"
+                 ."Yth. Bapak/Ibu Administrator,\n\n"
+                 ."Verifikasi kehadiran atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> belum ditindaklanjuti selama <b>{$hariTinjau} hari</b>, sehingga status kehadiran guru tersebut otomatis menjadi <b>tidak hadir tanpa keterangan (Alpa)</b>.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyGrup('koreksi', $msgGrup);
         }
     }
 
@@ -1476,6 +1544,19 @@ class NotificationService
     }
 
     /**
+     * Pesan motivasi penutup untuk pengajuan yang disetujui.
+     * Khusus Sakit: doa kesembuhan untuk guru yang sedang tidak sehat.
+     * Jenis lain tidak ditambah apa pun agar pesan izin/cuti/dinas tetap ringkas.
+     */
+    private function motivasiPermitDisetujui(string $jenis): string
+    {
+        return match (strtolower(trim($jenis))) {
+            'sakit' => "\n\nSemoga lekas sembuh dan segera pulih kembali. Kami mendoakan kesembuhan Bapak/Ibu serta menantikan kehadiran Bapak/Ibu kembali. 🙏",
+            default => '',
+        };
+    }
+
+    /**
      * Blok catatan admin / alasan keputusan.
      * Tidak memotong kalimat agar alasan penolakan dan catatan lengkap terbaca guru dan admin.
      * Diberi batas aman 1000 karakter agar tidak melebihi kuota pesan Telegram/WA.
@@ -1496,14 +1577,19 @@ class NotificationService
 
     public function notifyDinasApproved(string $namaGuru, string $tanggal, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "✅ <b>DINAS DISETUJUI</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
+        $msg = "✅ <b>TUGAS DINAS DISETUJUI</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Pengajuan tugas dinas atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah disetujui.\n\n"
              .$this->catatanBlock($catatan)
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('dinas', $msg);
         if ($userId) {
-            $this->notifyPersonal('dinas', $userId, $msg, 'izin', false);
+            $msgPribadi = "✅ <b>TUGAS DINAS DISETUJUI</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan tugas dinas Bapak/Ibu pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah disetujui.\n\n"
+                 .$this->catatanBlock($catatan)
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
         }
     }
 
@@ -1512,14 +1598,18 @@ class NotificationService
         $level = match ($tingkat) {
             10 => 'III', 7 => 'II', default => 'I'
         };
-        $msg = "📋 <b>SURAT TEGURAN</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             ."Tingkat: {$level} ({$tingkat} hari alpha)\n"
-             .'Periode: '.$this->plain($bulan)."/{$tahun}\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msg = "📋 <b>SURAT TEGURAN — TINGKAT {$level}</b>\n\n"
+             ."Yth. Bapak/Ibu Pimpinan, Kepala Tata Usaha, dan Administrator,\n\n"
+             ."Berikut kami sampaikan bahwa surat teguran tingkat <b>{$level}</b> telah diterbitkan kepada guru atas nama <b>{$this->plain($namaGuru)}</b> karena tercatat tidak hadir tanpa keterangan selama <b>{$tingkat} hari</b> pada periode <b>{$this->plain($bulan)}/{$this->plain($tahun)}</b>.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('teguran', $msg);
         if ($userId) {
-            $this->notifyPersonal('teguran', $userId, $msg, 'teguran', false);
+            $msgPribadi = "📋 <b>SURAT TEGURAN — TINGKAT {$level}</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Kami sampaikan bahwa surat teguran tingkat <b>{$level}</b> telah diterbitkan kepada Bapak/Ibu karena tercatat tidak hadir tanpa keterangan selama <b>{$tingkat} hari</b> pada periode <b>{$this->plain($bulan)}/{$this->plain($tahun)}</b>.\n\n"
+                 ."Surat teguran ini merupakan pengingat agar kehadiran ke depan dapat lebih ditingkatkan. Terima kasih atas perhatiannya.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('teguran', $userId, $msgPribadi, 'teguran', false);
         }
     }
 
@@ -1543,14 +1633,15 @@ class NotificationService
 
         // ── Grup sekolah ──────────────────────────────────
         $count = count($daftar);
-        $msg = "📋 <b>SURAT PANGGILAN ORANG TUA</b>\n"
-             .'Periode: '.$periode."\n"
-             ."Jumlah: {$count} siswa\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msg = "📋 <b>SURAT PANGGILAN ORANG TUA/WALI SISWA</b>\n\n"
+             ."Berikut kami sampaikan daftar siswa yang mendapat surat panggilan orang tua/wali untuk periode <b>{$periode}</b>. Jumlah siswa: <b>{$count}</b>.\n";
 
         foreach ($daftar as $d) {
-            $msg .= "\n\n".$this->barisPanggilan($d, $info);
+            $msg .= "\n".$this->barisPanggilan($d, $info);
         }
+
+        $msg .= "\n\nMohon Bapak/Ibu Wali Kelas segera menghubungi orang tua/wali siswa terkait. Terima kasih.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $this->notifyGrup('panggilan', $msg);
 
@@ -1566,16 +1657,16 @@ class NotificationService
         }
 
         foreach ($perWali as $idUser => $items) {
-            $msg = "📋 <b>SURAT PANGGILAN ORANG TUA — Wali Kelas</b>\n"
-                 .'Periode: '.$periode."\n\n"
-                 ."Berikut siswa di kelas Anda yang mendapat surat panggilan:\n";
+            $msg = "📋 <b>SURAT PANGGILAN ORANG TUA/WALI SISWA — Wali Kelas</b>\n\n"
+                 .'Yth. Bapak/Ibu Wali Kelas,\n\n'
+                 ."Berikut siswa di kelas Bapak/Ibu yang mendapat surat panggilan orang tua/wali untuk periode <b>{$periode}</b>:\n";
 
             foreach ($items as $it) {
                 $msg .= "\n".$this->barisPanggilan($it, $info);
             }
 
-            $msg .= "\n\nSilakan hubungi orang tua/wali siswa terkait.\n"
-                 .'Waktu: '.date('d/m/Y H:i');
+            $msg .= "\n\nMohon Bapak/Ibu segera menghubungi orang tua/wali siswa terkait. Atas perhatiannya kami ucapkan terima kasih.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
 
             if ($this->notifyPersonal('panggilan', $idUser, $msg, 'panggilan', false)) {
                 $kirim++;
@@ -1609,10 +1700,9 @@ class NotificationService
             $label .= ' ('.$this->plain($this->clip($kelas, 20)).')';
         }
 
-        return $label
-            .' — '.$this->tingkatPanggilan(is_numeric($d['level'] ?? null) ? (int) $d['level'] : 0)
-            ."\n".'Alpha '.(is_numeric($d['alpha'] ?? null) ? (int) $d['alpha'] : 0)
-            .' hari, terlambat '.(is_numeric($d['terlambat'] ?? null) ? (int) $d['terlambat'] : 0).' kali';
+        return '• '.$label
+            .' — '.$this->tingkatPanggilan(is_numeric($d['level'] ?? null) ? (int) $d['level'] : 0)."\n"
+            .'   Tidak hadir tanpa keterangan: '.(is_numeric($d['alpha'] ?? null) ? (int) $d['alpha'] : 0).' hari; keterlambatan: '.(is_numeric($d['terlambat'] ?? null) ? (int) $d['terlambat'] : 0).' kali';
     }
 
     /**
@@ -1660,6 +1750,34 @@ class NotificationService
             Log::error('[Notification] gagal membaca nama siswa surat panggilan: '.$e->getMessage());
         }
 
+        // Cadangan: bila query utama gagal atau barisnya tidak kembali,
+        // baca nama langsung dari master_siswa tanpa join kelas. Nama
+        // siswa adalah inti pesan ini — lebih baik tampil tanpa kelas
+        // daripada jatuh ke "Siswa #139" dan wali kelas harus membuka
+        // aplikasi dulu untuk tahu murid mana yang dipanggil.
+        $hilang = [];
+        foreach (array_unique($ids) as $id) {
+            if (trim((string) ($info[$id]['nama'] ?? '')) === '') {
+                $hilang[] = $id;
+            }
+        }
+        if ($hilang !== []) {
+            try {
+                $rows = DB::table('master_siswa')
+                    ->select('id_siswa', 'nama')
+                    ->whereIn('id_siswa', $hilang)
+                    ->get()->all();
+                foreach ($rows as $r) {
+                    $info[(int) $r->id_siswa] ??= ['nama' => '', 'kelas' => ''];
+                    if (trim((string) ($r->nama ?? '')) !== '') {
+                        $info[(int) $r->id_siswa]['nama'] = (string) $r->nama;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::error('[Notification] gagal membaca nama siswa (cadangan) surat panggilan: '.$e->getMessage());
+            }
+        }
+
         return $info;
     }
 
@@ -1700,49 +1818,55 @@ class NotificationService
         // dimatikan di Pengaturan Presensi, jadi tidak ada yang dikutip.
         $poin = max(0, (int) ($this->setting->point_lupa_pulang ?? 5));
 
-        $msg = "⚠️ <b>LUPA ABSEN PULANG</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n";
+        $msg = "⚠️ <b>PENGINGAT ABSENSI PULANG</b>\n\n"
+             .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+             ."Kami sampaikan bahwa absensi pulang pada tanggal <b>{$this->tglLabel($tanggal)}</b> belum tercatat.\n\n";
 
         if ($poin > 0) {
-            $msg .= "Poin: -{$poin} bila jam pulang tetap kosong\n";
+            $msg .= "Apabila jam pulang tetap kosong, pengurangan poin sebesar <b>{$poin} poin</b> akan diterapkan.\n\n";
         }
 
-        $msg .= "─────────────────\n";
-        if ($poin > 0) {
-            $msg .= "Segera absen pulang di aplikasi.\n";
-        } else {
-            $msg .= "Segera absen pulang di aplikasi.\n";
-        }
-
-        $msg .= 'Waktu: '.date('d/m/Y H:i');
+        $msg .= "Mohon segera melakukan absensi pulang melalui aplikasi. Terima kasih.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('lupa_checkout', $msg);
     }
 
     public function notifyDenda(string $namaGuru, float $jumlah, string $keterangan, ?int $userId = null): void
     {
-        $msg = "💰 <b>DENDA BARU</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Jumlah: Rp '.number_format($jumlah, 0, ',', '.')."\n"
-             .'Keterangan: '.$this->plain($keterangan)."\n"
-             .'Waktu: '.date('d/m/Y H:i');
+        $msg = "💰 <b>PEMBEBANAN DENDA PRESENSI</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             .'Pembebanan denda presensi sebesar <b>Rp '.number_format($jumlah, 0, ',', '.')."</b> telah diterbitkan kepada guru atas nama <b>{$this->plain($namaGuru)}</b>.\n\n"
+             .'<b>Keterangan:</b> '.$this->plain($keterangan)."\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('denda', $msg);
         if ($userId) {
-            $this->notifyPersonal('denda', $userId, $msg, 'denda', false);
+            $msgPribadi = "💰 <b>PEMBEBANAN DENDA PRESENSI</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 .'Sehubungan dengan presensi Bapak/Ibu, telah diterbitkan pembebanan denda sebesar <b>Rp '.number_format($jumlah, 0, ',', '.')."</b>.\n\n"
+                 .'<b>Keterangan:</b> '.$this->plain($keterangan)."\n\n"
+                 ."Mohon Bapak/Ibu menindaklanjuti sesuai ketentuan yang berlaku. Terima kasih.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('denda', $userId, $msgPribadi, 'denda', false);
         }
     }
 
     public function notifyDinasRejected(string $namaGuru, string $tanggal, ?int $userId = null, ?string $catatan = null): void
     {
-        $msg = "❌ <b>DINAS DITOLAK</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n"
+        $msg = "❌ <b>TUGAS DINAS DITOLAK</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Pengajuan tugas dinas atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah ditolak.\n\n"
              .$this->catatanBlock($catatan, 'Alasan: ')
-             .'Waktu: '.date('d/m/Y H:i');
+             .'Dikirim pada '.date('d/m/Y H:i');
         $this->notifyGrup('dinas', $msg);
         if ($userId) {
-            $this->notifyPersonal('dinas', $userId, $msg, 'izin', false);
+            $msgPribadi = "❌ <b>TUGAS DINAS DITOLAK</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan tugas dinas pada tanggal <b>{$this->tglLabel($tanggal)}</b> dengan menyesal belum dapat disetujui.\n\n"
+                 .$this->catatanBlock($catatan, 'Alasan: ')
+                 ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
         }
     }
 
@@ -1753,24 +1877,37 @@ class NotificationService
      */
     public function notifyDinasSubmitted(string $namaGuru, string $tanggal, ?string $keterangan = null, ?int $userId = null): void
     {
-        $msg = "🚗 <b>PENGAJUAN DINAS BARU</b>\n"
-             .'Nama: '.$this->plain($namaGuru)."\n"
-             .'Tanggal: '.$this->tglLabel($tanggal)."\n";
-
         $ket = trim((string) $keterangan);
-        if ($ket !== '') {
-            if (mb_strlen($ket) > 1000) {
-                $ket = mb_substr($ket, 0, 999).'…';
-            }
-            $msg .= 'Keterangan: '.$this->plain($ket)."\n";
+        if (mb_strlen($ket) > 1000) {
+            $ket = mb_substr($ket, 0, 999).'…';
         }
 
-        $msg .= "─────────────────\n"
-             .'Menunggu verifikasi admin.';
+        // Versi grup: antrean untuk administrator yang memverifikasi.
+        // Versi pribadi: konfirmasi penerimaan untuk guru yang mengajukan.
+        $msg = "🚗 <b>PENGAJUAN TUGAS DINAS BARU</b>\n\n"
+             ."Yth. Bapak/Ibu Administrator,\n\n"
+             ."Terdapat pengajuan tugas dinas atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> yang memerlukan verifikasi.\n";
+
+        if ($ket !== '') {
+            $msg .= '\nKeterangan: '.$this->plain($ket)."\n";
+        }
+
+        $msg .= "\nPengajuan ini menunggu verifikasi di aplikasi. Mohon berkenan menindaklanjuti.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         $this->notifyGrup('dinas', $msg);
         if ($userId) {
-            $this->notifyPersonal('dinas', $userId, $msg, 'izin', false);
+            $msgPribadi = "🚗 <b>PENGAJUAN TUGAS DINAS DITERIMA</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.$this->plain($namaGuru)."</b>,\n\n"
+                 ."Pengajuan tugas dinas Bapak/Ibu pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah kami terima.\n";
+
+            if ($ket !== '') {
+                $msgPribadi .= '\nKeterangan: '.$this->plain($ket)."\n";
+            }
+
+            $msgPribadi .= "\nPengajuan ini sedang menunggu verifikasi administrator. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
+            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
         }
     }
 
@@ -1786,12 +1923,11 @@ class NotificationService
             return true;
         }
         $lines = array_map(fn ($g) => '• '.$this->plain((string) $g), $guruList);
-        $msg = "📉 <b>KEHADIRAN DI BAWAH STANDAR ({$minPersen}%)</b>\n"
-             .'Periode: '.$this->plain($periode)."\n"
-             ."─────────────────\n"
-             .implode("\n", $lines)."\n"
-             ."─────────────────\n"
-             .'Segera tindak lanjuti sesuai SOP sekolah.';
+        $msg = "📉 <b>PEMANTAUAN KEHADIRAN GURU</b>\n\n"
+             ."Berikut kami sampaikan guru dengan tingkat kehadiran di bawah standar minimal <b>{$minPersen}%</b> pada periode <b>{$this->plain($periode)}</b>:\n\n"
+             .implode("\n", $lines)."\n\n"
+             ."Mohon Bapak/Ibu pimpinan berkenan menindaklanjuti sesuai ketentuan sekolah. Terima kasih.\n\n"
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('kehadiran_rendah', $msg);
     }
@@ -1820,20 +1956,16 @@ class NotificationService
         $tgl = $this->plain($this->tglLabel(substr((string) ($peminat->jam_masuk ?? ''), 0, 10)));
 
         // --- Pesan personal (lebih hangat, langsung ke yang absen)
-        $dmTeks = "⭐ <b>TERIMA KASIH SUDAH DATANG PALING AWAL!</b>\n\n"
-            .$sapaan.' '.$nama.",\n"
-            ."Anda tercatat datang paling awal hari ini pukul <b>{$jam}</b>. "
-            .'Kehadiran Anda yang pertama menjadi semangat bagi semuanya. '
-            ."Semoga hari ini productive dan menyenangkan!\n\n"
-            .'Terima kasih sudah bersekolah hari ini. 🙏';
+        $dmTeks = "⭐ <b>GURU PERTAMA HADIR HARI INI</b>\n\n"
+            .'Yth. '.$sapaan.' <b>'.$nama."</b>,\n\n"
+            ."Terima kasih kami sampaikan karena Bapak/Ibu tercatat sebagai guru yang pertama hadir pada hari ini, pukul <b>{$jam}</b>.\n\n"
+            ."Ketepatan waktu Bapak/Ibu menjadi teladan dan semangat bagi seluruh warga sekolah. Semoga hari ini berjalan dengan lancar dan menyenangkan.\n\n"
+            .'Atas dedikasi Bapak/Ibu, kami ucapkan terima kasih. 🙏';
 
         // --- Pesan grup (menyebut nama, tanpa memakai sapaan pribadi)
-        $grupTeks = "⭐ <b>GURU TERCEPAT HARI INI</b>\n"
-            .$this->plain($tgl)."\n\n"
-            ."Selamat pagi, <b>{$nama}</b>!\n"
-            ."Anda datang paling awal pukul <b>{$jam}</b>. ⏰\n\n"
-            .'Terima kasih sudah menjadi yang pertama hadir hari ini. '
-            .'Semangat mengajar, semoga hari Anda menyenangkan! 👏';
+        $grupTeks = "⭐ <b>GURU PERTAMA HADIR HARI INI</b>\n\n"
+            .'Pada hari ini, <b>'.$this->plain($tgl)."</b>, guru yang tercatat pertama hadir adalah <b>{$nama}</b> pada pukul <b>{$jam}</b>.\n\n"
+            .'Terima kasih atas ketepatan waktu dan keteladanan yang telah diberikan. Semoga menjadi inspirasi bagi kita semua. 👏';
 
         // Grup: Telegram dulu, lalu WhatsApp ke wa_target_number.
         $grupTelegram = $this->isChannelEnabled('guru_terawal', 'tg_grup')
@@ -1965,23 +2097,20 @@ class NotificationService
         $tanggal = trim(is_scalar($info['tanggal_panjang'] ?? null) ? (string) $info['tanggal_panjang'] : $this->tglLabel(null));
         $jamMasuk = trim(is_scalar($info['jam_masuk'] ?? null) ? (string) $info['jam_masuk'] : '');
 
-        $kepala = "🌅 <b>SELAMAT PAGI</b>\n".$this->plain($tanggal);
+        $kepala = "🌅 <b>SELAMAT PAGI</b>\n\n"
+            .$this->plain($tanggal)."\n\n"
+            .'Yth. Bapak/Ibu Guru,\n\n';
 
         if ($status === HariSekolahService::AKHIR_PEKAN) {
-            $isi = 'Hari Minggu. Selamat beristirahat! Semoga akhir pekan Anda menyenangkan, '
-                 ."sehat, dan penuh semangat. 🛋️\n\n"
-                 .'🤲 Selamat beristirahat!';
+            $isi = 'Selamat beristirahat. Semoga akhir pekan Bapak/Ibu menyenangkan, sehat, dan penuh berkah bersama keluarga. 🤲';
         } elseif ($status === HariSekolahService::LIBUR) {
-            $isi = 'Hari ini adalah <b>hari libur</b>'
+            $isi = 'Hari ini merupakan <b>hari libur</b>'
                  .($keterangan !== '' ? ' — '.$this->plain($keterangan) : '')
-                 .'. Selamat beristirahat! Semoga libur Anda menyenangkan, sehat, '
-                 ."dan penuh kegembiraan. 🌿\n\n"
-                 .'🤲 Selamat berlibur!';
+                 .'. Selamat beristirahat. Semoga waktu libur Bapak/Ibu menyenangkan, sehat, dan penuh kegembiraan. 🌿';
         } else {
-            $isi = 'Hari ini adalah <b>hari kerja sekolah</b>. Semoga aktivitas belajar mengajar '
-                 .'berjalan lancar, sehat, dan penuh semangat. 💪'
-                 .($jamMasuk !== '' ? "\n\nJam masuk hari ini pukul ".$this->plain($jamMasuk).'.' : '')
-                 ."\n\n🤲 Semoga hari Anda menyenangkan!";
+            $isi = 'Hari ini merupakan <b>hari kerja sekolah</b>. Semoga kegiatan belajar mengajar berjalan dengan lancar, sehat, dan penuh semangat.'
+                 .($jamMasuk !== '' ? "\n\nJam masuk sekolah hari ini pukul ".$this->plain($jamMasuk).'.' : '')
+                 ."\n\nSemoga hari Bapak/Ibu menyenangkan. 🤲";
         }
 
         return $this->notifyGrup('ucapan_pagi', $kepala."\n\n".$isi);
@@ -1997,10 +2126,10 @@ class NotificationService
     {
         $tanggal = trim(is_scalar($info['tanggal_panjang'] ?? null) ? (string) $info['tanggal_panjang'] : $this->tglLabel(null));
 
-        $msg = "🌇 <b>SELAMAT JALAN</b>\n"
+        $msg = "🌇 <b>SELAMAT JALAN</b>\n\n"
              .$this->plain($tanggal)."\n\n"
-             .'Kegiatan hari ini telah selesai. Hati-hati di perjalanan pulang, '
-             .'dan semoga Anda bertemu keluarga dalam keadaan sehat dan bahagia. 🤲';
+             .'Yth. Bapak/Ibu Guru,\n\n'
+             .'Kegiatan sekolah hari ini telah selesai. Kami ucapkan terima kasih atas dedikasi Bapak/Ibu. Hati-hati di perjalanan pulang, dan semoga Bapak/Ibu tiba di rumah dengan selamat serta bertemu keluarga dalam keadaan sehat dan bahagia. 🤲';
 
         return $this->notifyGrup('ucapan_sore', $msg);
     }
@@ -2017,9 +2146,10 @@ class NotificationService
         $tgl17 = trim(is_scalar($info['tanggal_17'] ?? null) ? (string) $info['tanggal_17'] : '17');
         $jam = trim(is_scalar($info['jam'] ?? null) ? (string) $info['jam'] : '07.15 WITA');
 
-        $msg = "🇮🇩 <b>INFO : Bpk/Ibu Guru</b>,\n"
-             .'Apel Kesadaran KORPRI besok pagi, tanggal '.$this->plain($tgl17).' dilaksanakan '.$this->plain($jam).".\n\n"
-             .'Mohon kehadiran tepat waktu dengan mengenakan seragam KORPRI lengkap. Terima kasih. 🙏';
+        $msg = "🇮🇩 <b>PENGINGAT APEL KESADARAN KORPRI</b>\n\n"
+             .'Yth. Bapak/Ibu Guru,\n\n'
+             .'Kami sampaikan bahwa Apel Kesadaran KORPRI akan dilaksanakan besok pagi, tanggal '.$this->plain($tgl17).', pukul '.$this->plain($jam).".\n\n"
+             .'Mohon kehadiran Bapak/Ibu tepat waktu dengan mengenakan seragam KORPRI lengkap. Atas perhatiannya kami ucapkan terima kasih. 🙏';
 
         return $this->notifyGrup('apel_kesadaran', $msg);
     }
@@ -2037,10 +2167,7 @@ class NotificationService
             return ['grup' => false, 'personal' => 0, 'total' => 0];
         }
 
-        $namaSekolah = trim((string) ($this->setting->nama_sekolah ?? $this->setting->sekolah ?? 'Sekolah'));
-        if ($namaSekolah === '') {
-            $namaSekolah = 'Sekolah';
-        }
+        $namaSekolah = $this->namaSekolahLengkap();
 
         if ($tanggalFormat === '') {
             $tanggalFormat = $this->tglLabel(date('Y-m-d'));
@@ -2055,11 +2182,11 @@ class NotificationService
             $daftarGuruTeks[] = '• <b>'.$this->plain($nama).'</b>'.$usiaTeks;
         }
 
-        $msgGrup = "🎂 <b>SELAMAT ULANG TAHUN!</b> 🎉\n"
+        $msgGrup = "🎂 <b>SELAMAT ULANG TAHUN</b> 🎉\n\n"
             .$this->plain($tanggalFormat)."\n\n"
-            .'Keluarga besar <b>'.$this->plain($namaSekolah)."</b> mengucapkan selamat ulang tahun kepada:\n\n"
+            .'Keluarga besar <b>'.$this->plain($namaSekolah)."</b> dengan penuh syukur mengucapkan selamat ulang tahun kepada:\n\n"
             .implode("\n", $daftarGuruTeks)."\n\n"
-            .'Semoga senantiasa diberikan kesehatan, panjang umur, kebahagiaan, keberkahan, serta kelancaran dan kemudahan dalam menjalankan tugas mulia mendidik tunas bangsa. 🤲✨';
+            .'Semoga senantiasa dianugerahi kesehatan, umur yang berkah, kebahagiaan bersama keluarga, serta kelancaran dalam menjalankan tugas mulia mendidik generasi bangsa. 🤲✨';
 
         $grupSent = $this->notifyGrup('ulang_tahun', $msgGrup);
 
@@ -2075,10 +2202,10 @@ class NotificationService
                 continue;
             }
 
-            $msgPersonal = "🎂 <b>SELAMAT ULANG TAHUN!</b> 🎉\n\n"
-                .'Yth. <b>'.$this->plain($nama)."</b>,\n\n"
-                .'Keluarga besar <b>'.$this->plain($namaSekolah).'</b> mengucapkan selamat ulang tahun'.$keUsiaTeks.' pada hari ini ('.$this->plain($tanggalFormat).").\n\n"
-                .'Semoga di usia yang baru ini senantiasa dilimpahkan kesehatan, umur yang berkah, kebahagiaan bersama keluarga tercinta, serta kemudahan dalam setiap langkah dan pengabdian. 🤲✨';
+            $msgPersonal = "🎂 <b>SELAMAT ULANG TAHUN</b> 🎉\n\n"
+                .'Yth. Bapak/Ibu <b>'.$this->plain($nama)."</b>,\n\n"
+                .'Keluarga besar <b>'.$this->plain($namaSekolah).'</b> dengan penuh syukur mengucapkan selamat ulang tahun'.$keUsiaTeks.' pada hari ini ('.$this->plain($tanggalFormat).").\n\n"
+                .'Semoga di usia yang baru ini Bapak/Ibu senantiasa dilimpahi kesehatan, umur yang berkah, kebahagiaan bersama keluarga tercinta, serta kemudahan dalam setiap langkah dan pengabdian. 🤲✨';
 
             if ($this->notifyPersonal('ulang_tahun', $userId, $msgPersonal, '', false)) {
                 $personalSentCount++;
@@ -2090,6 +2217,33 @@ class NotificationService
             'personal' => $personalSentCount,
             'total' => count($guruList),
         ];
+    }
+
+    /**
+     * Nama sekolah lengkap untuk ucapan ulang tahun.
+     *
+     * Sumber utama adalah tabel `setting` (kolom `sekolah`), tempat nama
+     * sekolah lengkap seperti "SMA NEGERI 2 AMFOANG TIMUR" disimpan dan
+     * dipakai halaman Pengaturan. Kolom itu tidak ada di `absensi_setting`,
+     * jadi membaca dari sana selalu kosong dan pesan jatuh ke teks generik
+     * "Sekolah" — misalnya terbaca "Keluarga besar Sekolah mengucapkan …".
+     * Bila baris `setting` tidak ada atau kolomnya kosong, nilai dari
+     * `absensi_setting` (nama_sekolah/sekolah) dipakai sebagai cadangan.
+     */
+    private function namaSekolahLengkap(): string
+    {
+        try {
+            $nama = trim((string) (SettingsModel::current()?->sekolah ?? ''));
+            if ($nama !== '') {
+                return $nama;
+            }
+        } catch (\Throwable $e) {
+            Log::error('[Notification] Gagal membaca nama sekolah dari tabel setting: '.$e->getMessage());
+        }
+
+        $nama = trim((string) ($this->setting->nama_sekolah ?? $this->setting->sekolah ?? ''));
+
+        return $nama !== '' ? $nama : 'Sekolah';
     }
 
     /**
@@ -2112,19 +2266,19 @@ class NotificationService
         $wfh = is_numeric($data['wfh'] ?? null) ? (int) $data['wfh'] : 0;
         $pending = is_numeric($data['pending'] ?? null) ? (int) $data['pending'] : 0;
 
-        $msg = "📊 <b>REKAP PRESENSI HARIAN</b>\n"
-             .'Tanggal: '.date('d/m/Y')."\n"
-             ."─────────────────\n"
-             ."Total Guru: {$total}\n"
-             ."✅ Hadir Tepat: {$hadir}\n"
-             ."⏰ Terlambat:  {$telat}\n"
-             ."📋 Izin:        {$izin}\n"
-             ."🏥 Sakit:       {$sakit}\n"
-             ."🚗 Dinas:       {$dinas}\n"
-             .($wfh > 0 ? "🏠 WFH:         {$wfh}\n" : '')
-             .($pending > 0 ? "⏳ Menunggu verifikasi: {$pending}\n" : '')
-             ."❌ Alpha:       {$alpha}\n"
-             .'─────────────────';
+        $msg = "📊 <b>REKAP PRESENSI HARIAN</b>\n\n"
+             .'Berikut kami sampaikan rekap presensi guru pada tanggal <b>'.date('d/m/Y')."</b>:\n\n"
+             ."• Total guru: <b>{$total}</b>\n"
+             ."• Hadir tepat waktu: <b>{$hadir}</b>\n"
+             ."• Terlambat: <b>{$telat}</b>\n"
+             ."• Izin: <b>{$izin}</b>\n"
+             ."• Sakit: <b>{$sakit}</b>\n"
+             ."• Tugas dinas: <b>{$dinas}</b>\n"
+             .($wfh > 0 ? "• Bekerja dari rumah (WFH): <b>{$wfh}</b>\n" : '')
+             .($pending > 0 ? "• Menunggu verifikasi: <b>{$pending}</b>\n" : '')
+             ."• Tidak hadir tanpa keterangan: <b>{$alpha}</b>\n\n"
+             .'Demikian rekap presensi kami sampaikan. Terima kasih.\n\n'
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('rekap_harian', $msg);
     }
@@ -2148,15 +2302,15 @@ class NotificationService
         $totalPoin = number_format((is_numeric($data['total_poin'] ?? null) ? (float) $data['total_poin'] : 0.0), 0, ',', '.');
         $sisa = number_format((is_numeric($data['sisa'] ?? null) ? (float) $data['sisa'] : 0.0), 0, ',', '.');
 
-        $msg = "💰 <b>REKAP DENDA MINGGUAN</b>\n"
-             .'Periode: '.$this->plain($periode)."\n"
-             ."─────────────────\n"
-             ."Timbul minggu ini: Rp {$totalDenda}\n"
-             ."Dibayar minggu ini: Rp {$totalDibayar}\n"
-             ."  💵 Cash: Rp {$totalCash}\n"
-             ."  💳 Poin: Rp {$totalPoin}\n"
-             ."Sisa akumulasi: Rp {$sisa}\n"
-             .'─────────────────';
+        $msg = "💰 <b>REKAP DENDA PRESENSI MINGGUAN</b>\n\n"
+             .'Berikut kami sampaikan rekap denda presensi untuk periode <b>'.$this->plain($periode)."</b>:\n\n"
+             ."• Denda yang timbul minggu ini: <b>Rp {$totalDenda}</b>\n"
+             ."• Pembayaran minggu ini: <b>Rp {$totalDibayar}</b>\n"
+             ."   - Tunai: <b>Rp {$totalCash}</b>\n"
+             ."   - Pemotongan poin: <b>Rp {$totalPoin}</b>\n"
+             ."• Sisa denda akumulasi: <b>Rp {$sisa}</b>\n\n"
+             .'Demikian rekap denda presensi kami sampaikan untuk menjadi perhatian Bapak/Ibu. Terima kasih.\n\n'
+             .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('rekap_denda_mingguan', $msg);
     }
@@ -2188,33 +2342,33 @@ class NotificationService
      */
     public function renderRekapPiket(array $data): string
     {
-        $msg = "📋 <b>REKAP PIKET HARIAN</b>\n"
-             .'🗓 '.$this->plain((string) ($data['tanggal'] ?? date('d/m/Y')))."\n";
+        $msg = "📋 <b>REKAP PIKET HARIAN</b>\n\n"
+             .'Berikut kami sampaikan rekap pelaksanaan piket pada tanggal <b>'.$this->plain((string) ($data['tanggal'] ?? date('d/m/Y')))."</b>.\n";
 
         $petugas = array_values(array_filter(array_map('trim', (array) ($data['petugas'] ?? []))));
         if (! empty($petugas)) {
-            $msg .= '👮 Petugas: '.$this->plain(implode(', ', array_slice($petugas, 0, 5)))."\n";
+            $msg .= 'Petugas piket: '.$this->plain(implode(', ', array_slice($petugas, 0, 5)))."\n";
         }
-        $msg .= "─────────────────\n"
-             ."<b>🧑‍🎓 SISWA PER KELAS</b>\n";
+        $msg .= "\n<b>PRESENSI SISWA PER KELAS</b>\n\n";
 
         $siswa = (array) ($data['siswa'] ?? []);
         if (empty($siswa)) {
-            $msg .= "Belum ada data.\n";
+            $msg .= "Belum terdapat data presensi siswa.\n";
         } else {
             foreach (array_slice($siswa, 0, 20) as $k) {
                 $blmPlg = (is_numeric($k['tanpa_pulang'] ?? null) ? (int) $k['tanpa_pulang'] : 0);
                 $blm = (is_numeric($k['belum'] ?? null) ? (int) $k['belum'] : 0);
                 $msg .= '• <b>'.$this->plain((is_scalar($k['nama_kelas'] ?? null) ? (string) $k['nama_kelas'] : '-')).'</b>'
-                     .' ('.(is_numeric($k['total'] ?? null) ? (int) $k['total'] : 0).")\n"
-                     .'  ✅'.(is_numeric($k['H'] ?? null) ? (int) $k['H'] : 0).' ⏰'.(is_numeric($k['T'] ?? null) ? (int) $k['T'] : 0)
-                     .' 😷'.(is_numeric($k['S'] ?? null) ? (int) $k['S'] : 0)
-                     .' 📝'.(is_numeric($k['I'] ?? null) ? (int) $k['I'] : 0)
-                     .' ❌'.(is_numeric($k['A'] ?? null) ? (int) $k['A'] : 0)."\n"
-                     .'  🏫 masuk '.(is_numeric($k['masuk'] ?? null) ? (int) $k['masuk'] : 0)
-                     .' • pulang '.(is_numeric($k['pulang'] ?? null) ? (int) $k['pulang'] : 0)
-                     .($blmPlg > 0 ? " • blm plg {$blmPlg}" : '')
-                     .($blm > 0 ? " • blm masuk {$blm}" : '')."\n";
+                     .' ('.(is_numeric($k['total'] ?? null) ? (int) $k['total'] : 0)." siswa)\n"
+                     .'   Hadir: '.(is_numeric($k['H'] ?? null) ? (int) $k['H'] : 0)
+                     .' • Terlambat: '.(is_numeric($k['T'] ?? null) ? (int) $k['T'] : 0)
+                     .' • Sakit: '.(is_numeric($k['S'] ?? null) ? (int) $k['S'] : 0)
+                     .' • Izin: '.(is_numeric($k['I'] ?? null) ? (int) $k['I'] : 0)
+                     .' • Alpa: '.(is_numeric($k['A'] ?? null) ? (int) $k['A'] : 0)."\n"
+                     .'   Masuk: '.(is_numeric($k['masuk'] ?? null) ? (int) $k['masuk'] : 0)
+                     .' • Pulang: '.(is_numeric($k['pulang'] ?? null) ? (int) $k['pulang'] : 0)
+                     .($blmPlg > 0 ? " • Belum pulang: {$blmPlg}" : '')
+                     .($blm > 0 ? " • Belum presensi masuk: {$blm}" : '')."\n";
             }
             if (count($siswa) > 20) {
                 $msg .= '… dan '.(count($siswa) - 20)." kelas lainnya\n";
@@ -2223,29 +2377,28 @@ class NotificationService
             if (! empty($t2)) {
                 $sBlmPlg = (is_numeric($t2['tanpa_pulang'] ?? null) ? (int) $t2['tanpa_pulang'] : 0);
                 $sBlm = (is_numeric($t2['belum'] ?? null) ? (int) $t2['belum'] : 0);
-                $msg .= '<b>Subtotal:</b> ✅'.(is_numeric($t2['H'] ?? null) ? (int) $t2['H'] : 0)
-                     .' ⏰'.(is_numeric($t2['T'] ?? null) ? (int) $t2['T'] : 0)
-                     .' 😷'.(is_numeric($t2['S'] ?? null) ? (int) $t2['S'] : 0)
-                     .' 📝'.(is_numeric($t2['I'] ?? null) ? (int) $t2['I'] : 0)
-                     .' ❌'.(is_numeric($t2['A'] ?? null) ? (int) $t2['A'] : 0)."\n"
-                     .'masuk '.(is_numeric($t2['masuk'] ?? null) ? (int) $t2['masuk'] : 0).'/'.(is_numeric($t2['total'] ?? null) ? (int) $t2['total'] : 0)
-                     .' • pulang '.(is_numeric($t2['pulang'] ?? null) ? (int) $t2['pulang'] : 0)
-                     .($sBlmPlg > 0 ? " • blm plg {$sBlmPlg}" : '')
-                     .($sBlm > 0 ? " • blm masuk {$sBlm}" : '')."\n";
+                $msg .= '<b>Jumlah seluruh siswa:</b> Hadir '.(is_numeric($t2['H'] ?? null) ? (int) $t2['H'] : 0)
+                     .' • Terlambat '.(is_numeric($t2['T'] ?? null) ? (int) $t2['T'] : 0)
+                     .' • Sakit '.(is_numeric($t2['S'] ?? null) ? (int) $t2['S'] : 0)
+                     .' • Izin '.(is_numeric($t2['I'] ?? null) ? (int) $t2['I'] : 0)
+                     .' • Alpa '.(is_numeric($t2['A'] ?? null) ? (int) $t2['A'] : 0)."\n"
+                     .'Masuk '.(is_numeric($t2['masuk'] ?? null) ? (int) $t2['masuk'] : 0).'/'.(is_numeric($t2['total'] ?? null) ? (int) $t2['total'] : 0)
+                     .' • Pulang '.(is_numeric($t2['pulang'] ?? null) ? (int) $t2['pulang'] : 0)
+                     .($sBlmPlg > 0 ? " • Belum pulang {$sBlmPlg}" : '')
+                     .($sBlm > 0 ? " • Belum presensi masuk {$sBlm}" : '')."\n";
             }
         }
 
         $bolos = array_values((array) ($data['siswa_bolos'] ?? []));
         if (! empty($bolos) && ! empty($data['bolos_resmi'])) {
-            $msg .= "─────────────────\n"
-                 .'🏃 <b>BOLOS — MASUK TANPA PULANG ('.count($bolos).")</b>\n";
+            $msg .= "\n<b>SISWA MASUK TANPA ABSENSI PULANG (".count($bolos).")</b>\n\n";
             foreach (array_slice($bolos, 0, 20) as $s) {
-                $msg .= '• ❌ '.$this->plain((is_scalar($s['nama'] ?? null) ? (string) $s['nama'] : 'Siswa'));
+                $msg .= '• <b>'.$this->plain((is_scalar($s['nama'] ?? null) ? (string) $s['nama'] : 'Siswa')).'</b>';
                 if (trim((is_scalar($s['kelas'] ?? null) ? (string) $s['kelas'] : '')) !== '') {
                     $msg .= ' ('.$this->plain(is_scalar($s['kelas'] ?? null) ? (string) $s['kelas'] : '').')';
                 }
                 if (trim((is_scalar($s['jam'] ?? null) ? (string) $s['jam'] : '')) !== '') {
-                    $msg .= ' — masuk '.$this->plain(substr(is_scalar($s['jam'] ?? null) ? (string) $s['jam'] : '', 0, 5));
+                    $msg .= ' — presensi masuk pukul '.$this->plain(substr(is_scalar($s['jam'] ?? null) ? (string) $s['jam'] : '', 0, 5));
                 }
                 $msg .= "\n";
             }
@@ -2257,10 +2410,9 @@ class NotificationService
         $hadirTotal = (is_numeric($data['guru_hadir_total'] ?? null) ? (int) $data['guru_hadir_total'] : 0);
         $hadirTepat = (is_numeric($data['guru_hadir_tepat'] ?? null) ? (int) $data['guru_hadir_tepat'] : 0);
         $hadirTelat = (is_numeric($data['guru_hadir_telat'] ?? null) ? (int) $data['guru_hadir_telat'] : 0);
-        $msg .= "─────────────────\n"
-             .'<b>👨‍🏫 GURU HADIR ('.$hadirTotal.")</b>\n"
-             .'✅ Tepat waktu: '.$hadirTepat."\n"
-             .'⏰ Terlambat: '.$hadirTelat."\n";
+        $msg .= "\n<b>KEHADIRAN GURU ({$hadirTotal})</b>\n"
+             .'   • Tepat waktu: '.$hadirTepat."\n"
+             .'   • Terlambat: '.$hadirTelat."\n";
 
         $absen = array_values((array) ($data['guru_absen'] ?? []));
         $absenAlpha = [];
@@ -2272,15 +2424,14 @@ class NotificationService
                 $absenIzin[] = $g;
             }
         }
-        $msg .= "─────────────────\n"
-             .'<b>🚫 GURU TIDAK HADIR ('.count($absen).")</b>\n";
+        $msg .= "\n<b>GURU TIDAK HADIR (".count($absen).")</b>\n";
         if (empty($absen)) {
-            $msg .= "Nihil — semua guru hadir. ✅\n";
+            $msg .= "Seluruh guru hadir.\n";
         } else {
             if (! empty($absenAlpha)) {
-                $msg .= '⚠️ <b>ALPHA — PERLU TINDAK LANJUT ('.count($absenAlpha).")</b>\n";
+                $msg .= '<b>Tidak hadir tanpa keterangan — mohon tindak lanjut ('.count($absenAlpha).")</b>\n";
                 foreach (array_slice($absenAlpha, 0, 30) as $g) {
-                    $msg .= '• ❌ <b>'.$this->plain((is_scalar($g['nama'] ?? null) ? (string) $g['nama'] : 'Guru'))."</b>\n";
+                    $msg .= '• <b>'.$this->plain((is_scalar($g['nama'] ?? null) ? (string) $g['nama'] : 'Guru'))."</b>\n";
                 }
                 if (count($absenAlpha) > 30) {
                     $msg .= '… dan '.(count($absenAlpha) - 30)." guru lainnya\n";
@@ -2295,7 +2446,7 @@ class NotificationService
             }
         }
 
-        $msg .= '─────────────────';
+        $msg .= "\nDemikian rekap piket hari ini kami sampaikan. Atas perhatiannya kami ucapkan terima kasih.";
         if (! empty($data['pengirim'])) {
             $msg .= "\n<i>Dikirim oleh ".$this->plain((string) $data['pengirim']).' via Laporan Piket</i>';
         }

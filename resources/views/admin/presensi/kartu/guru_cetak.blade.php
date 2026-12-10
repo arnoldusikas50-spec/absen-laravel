@@ -1008,29 +1008,21 @@
     @vite('resources/js/pages/qrcode.js')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            var boxes = document.querySelectorAll('.qr-box');
-            boxes.forEach(function(box) {
-                var code = box.getAttribute('data-code');
-                var size = parseInt(box.getAttribute('data-size') || '64', 10);
-                if (code) {
-                    try {
-                        new QRCode(box, {
-                            text: code,
-                            width: size,
-                            height: size,
-                            colorDark: "#09265e",
-                            colorLight: "#ffffff",
-                            correctLevel: QRCode.CorrectLevel.H
-                        });
-                    } catch (e) {
-                        // Jangan sisipkan nilai mentah ke innerHTML — kode kartu
-                        // berasal dari data guru dan bisa memuat karakter HTML.
-                        box.textContent = code;
-                        box.style.fontSize = '7px';
-                        box.style.fontWeight = 'bold';
+            // Render QR bertahap (helper qrcode.js). Semua kartu digambar,
+            // tetapi beberapa per frame supaya halaman tampil lebih dulu.
+            // Sisa QR digambar otomatis saat window.print() (event beforeprint).
+            (function renderQr(percobaan) {
+                if (!window.KartuQr) {
+                    if (percobaan < 100) {
+                        setTimeout(function() { renderQr(percobaan + 1); }, 50);
                     }
+                    return;
                 }
-            });
+                window.KartuQr.render(document, {
+                    selector: '.qr-box',
+                    teksKosong: '-'
+                });
+            })(0);
         });
     </script>
 </body>

@@ -174,37 +174,41 @@ class WhatsappWebhookController extends BaseController
         }
 
         if ($event === 'session.restriction' || ! empty($restriction)) {
-            $msg = "🚫 <b>WHATSAPP DIBATASI</b>\n"
-                .'Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
-                .'Jenis: '.htmlspecialchars(
+            $msg = "🚫 <b>PEMBATASAN LAYANAN WHATSAPP</b>\n\n"
+                .'Yth. Administrator,\n\n'
+                .'Kami sampaikan bahwa sesi WhatsApp berikut mengalami pembatasan layanan:\n\n'
+                .'• Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
+                .'• Jenis pembatasan: '.htmlspecialchars(
                     static::strVal($restriction['kind'] ?? 'tidak diketahui'),
                     ENT_QUOTES,
                     'UTF-8'
                 )."\n";
             if (! empty($restriction['expiresAt'])) {
-                $msg .= 'Berlaku sampai: '.$this->waktuLabel($this->teks($restriction['expiresAt']))."\n";
+                $msg .= '• Berlaku sampai: '.$this->waktuLabel($this->teks($restriction['expiresAt']))."\n";
             }
-            $msg .= "─────────────────\n"
-                .'Notifikasi WhatsApp mungkin tidak terkirim. Cek dashboard OpenWA.';
+            $msg .= "\nNotifikasi WhatsApp untuk sementara mungkin tidak terkirim. Mohon memeriksa dashboard OpenWA untuk penanganan lebih lanjut.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
             $this->kirimKeAdmin($msg, $name, 'restriction:'.static::strVal($restriction['kind'] ?? ''));
         } elseif ($status !== '' && $status !== 'ready' && $status !== 'disconnected') {
             // Kirim saat status benar-benar bermasalah. 'ready' dan
             // 'disconnected' terlalu sering untuk jadi notifikasi —
             // reconnect adalah hal biasa, bukan kejadian.
             $lastError = $this->teks($data['lastError'] ?? null);
-            $msg = "⚠️ <b>WHATSAPP GATEWAY BERMASALAH</b>\n"
-                .'Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
-                .'Status: '.htmlspecialchars($status, ENT_QUOTES, 'UTF-8')."\n";
+            $msg = "⚠️ <b>GANGGUAN LAYANAN WHATSAPP</b>\n\n"
+                .'Yth. Administrator,\n\n'
+                .'Kami sampaikan bahwa sesi WhatsApp berikut mengalami gangguan:\n\n'
+                .'• Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
+                .'• Status: '.htmlspecialchars($status, ENT_QUOTES, 'UTF-8')."\n";
             if ($lastError !== '') {
-                $msg .= 'Error: '.mb_strimwidth(
+                $msg .= '• Keterangan teknis: '.mb_strimwidth(
                     htmlspecialchars($lastError, ENT_QUOTES, 'UTF-8'),
                     0,
                     300,
                     '…'
                 )."\n";
             }
-            $msg .= "─────────────────\n"
-                .'Notifikasi WhatsApp tidak terkirim sampai sesi kembali ready.';
+            $msg .= "\nNotifikasi WhatsApp untuk sementara tidak terkirim sampai sesi kembali siap digunakan. Mohon segera memeriksa dashboard OpenWA.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
             $this->kirimKeAdmin($msg, $name, 'status:'.$status);
         }
 

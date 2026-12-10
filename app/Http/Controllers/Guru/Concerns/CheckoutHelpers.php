@@ -326,14 +326,12 @@ trait CheckoutHelpers
     private function getRandomMotivation(): string
     {
         $quotes = [
-            'Waktu adalah aset berharga. Mari hargai dengan ketepatan waktu.',
-            'Ketepatan waktu mencerminkan profesionalisme dan dedikasi Anda.',
-            'Menjadi teladan bagi siswa dimulai dari hal kecil seperti tepat waktu.',
-            'Jangan menyerah, esok adalah kesempatan untuk lebih disiplin!',
-            'Keterlambatan bukan kegagalan, tapi pengingat untuk memperbaiki diri.',
-            'Satu menit sangat berharga. Mari manfaatkan setiap detik untuk pendidikan.',
-            'Disiplin adalah jembatan antara tujuan dan pencapaian. Semangat!',
-            'Guru yang disiplin akan melahirkan murid yang berkarakter kuat.',
+            'Ketepatan waktu mencerminkan profesionalisme dan dedikasi Bapak/Ibu dalam menjalankan tugas.',
+            'Kehadiran yang disiplin menjadi teladan yang baik bagi peserta didik.',
+            'Setiap menit yang digunakan dengan baik merupakan bagian dari pengabdian kita bersama.',
+            'Disiplin adalah jembatan menuju keberhasilan dalam menjalankan tugas pendidikan.',
+            'Semoga hari Bapak/Ibu berjalan lancar, sehat, dan penuh semangat.',
+            'Terima kasih atas dedikasi Bapak/Ibu dalam mendidik generasi bangsa.',
         ];
 
         return $quotes[array_rand($quotes)];

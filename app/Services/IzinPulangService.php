@@ -145,10 +145,17 @@ class IzinPulangService
         }
 
         try {
+            // $bolehGrup wajib false. Pesan ini memakai sapaan pribadi untuk guru
+            // yang bersangkutan. Pesan tidak boleh jatuh ke grup sekolah apabila
+            // kanal pribadi guru tidak tertaut atau gagal terkirim.
             (new NotificationService)->notifyUser(
                 (int) $row->user_id,
-                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime((string) $row->tgl) ?: time()))
-                    .' disetujui. Denda pulang awal dibebaskan.'
+                "✅ <b>IZIN PULANG AWAL DISETUJUI</b>\n\n"
+                    .'Yth. Bapak/Ibu,\n\n'
+                    .'Izin pulang awal pada tanggal <b>'.date('d/m/Y', (strtotime((string) $row->tgl) ?: time()))."</b> telah disetujui. Denda atas kepulangan awal tersebut dibebaskan.\n\n"
+                    .'Dikirim pada '.date('d/m/Y H:i'),
+                '',
+                false
             );
         } catch (\Throwable $ex) {
             Log::error('Notifikasi approve izin pulang awal gagal: '.$ex->getMessage());
@@ -305,11 +312,19 @@ class IzinPulangService
         }
 
         try {
+            // $bolehGrup wajib false. Penolakan dan jumlah denda bersifat pribadi.
+            // Pesan tidak boleh jatuh ke grup sekolah apabila kanal pribadi guru
+            // tidak tertaut atau gagal terkirim.
             (new NotificationService)->notifyUser(
                 $userId,
-                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime($tanggal) ?: time()))
-                    .' ditolak. Denda pulang awal Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.')
-                    .' dikenakan'.($alasan !== '' ? ' ('.$alasan.')' : '').'.'
+                "❌ <b>IZIN PULANG AWAL DITOLAK</b>\n\n"
+                    .'Yth. Bapak/Ibu,\n\n'
+                    .'Izin pulang awal pada tanggal <b>'.date('d/m/Y', (strtotime($tanggal) ?: time())).'</b> dengan menyesal belum dapat disetujui. Denda atas kepulangan awal sebesar <b>Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.').'</b> dikenakan.'
+                    .($alasan !== '' ? "\n\nAlasan: ".htmlspecialchars($alasan, ENT_QUOTES, 'UTF-8') : '')
+                    ."\n\nMohon maaf atas ketidaknyamanan ini. Terima kasih atas perhatiannya.\n\n"
+                    .'Dikirim pada '.date('d/m/Y H:i'),
+                '',
+                false
             );
         } catch (\Throwable $ex) {
             Log::error('Notifikasi reject izin pulang awal gagal: '.$ex->getMessage());

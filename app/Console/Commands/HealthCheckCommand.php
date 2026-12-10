@@ -42,10 +42,12 @@ class HealthCheckCommand extends Command
             return self::SUCCESS;
         }
 
-        $msg = '🚨 <b>HEALTH CHECK GAGAL</b>'."\n"
-            .'Komponen: '.implode(', ', $failed)."\n"
-            .'Waktu: '.date('d/m/Y H:i:s')."\n"
-            .'Segera periksa server absensi.';
+        $msg = "🚨 <b>PEMERIKSAAN KESEHATAN SISTEM</b>\n\n"
+            .'Yth. Administrator,\n\n'
+            .'Kami sampaikan bahwa pemeriksaan kesehatan sistem menemukan gangguan pada komponen berikut:\n\n'
+            .'• Komponen: '.implode(', ', $failed)."\n\n"
+            .'Mohon segera melakukan pemeriksaan pada server absensi. Atas perhatiannya kami ucapkan terima kasih.\n\n'
+            .'Dikirim pada '.date('d/m/Y H:i:s');
 
         try {
             // Fallback WA bila TG mati: coba keduanya via method publik.

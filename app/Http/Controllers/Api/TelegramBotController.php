@@ -211,27 +211,27 @@ class TelegramBotController extends BaseController
         if ($arg === '') {
             $user = $this->linkedUser($chatId);
             if ($user) {
-                return "Halo <b>{$this->displayName($user)}</b>, akun Anda sudah tertaut. Ketik /bantuan untuk daftar perintah.";
+                return "Yth. Bapak/Ibu <b>{$this->displayName($user)}</b>,\n\nAkun Telegram Bapak/Ibu telah tertaut dengan baik. Silakan ketik <b>/bantuan</b> untuk melihat daftar perintah yang tersedia.";
             }
 
-            return "Untuk menautkan akun, buka aplikasi presensi → menu <b>Notifikasi</b> → <b>Tautkan Telegram</b>, lalu ketik ulang /start diikuti kode yang tampil.\nContoh: <code>/start abc123</code>";
+            return "Yth. Bapak/Ibu Guru,\n\nUntuk menautkan akun, silakan buka aplikasi presensi → menu <b>Notifikasi</b> → <b>Tautkan Telegram</b>, lalu ketik ulang perintah /start diikuti kode yang tampil.\n\nContoh: <code>/start abc123</code>";
         }
         $userId = $model->bindChat($arg, $chatId);
         if (! $userId) {
-            return 'Kode tautan tidak valid atau kedaluwarsa. Buat kode baru dari aplikasi (menu Notifikasi → Tautkan Telegram).';
+            return 'Kode tautan tidak valid atau telah kedaluwarsa. Mohon buat kode baru melalui aplikasi (menu Notifikasi → Tautkan Telegram).';
         }
         $user = $this->linkedUser($chatId);
 
-        return "✅ Akun <b>{$this->displayName($user)}</b> berhasil ditautkan. Ketik /bantuan untuk daftar perintah.";
+        return "✅ <b>AKUN BERHASIL DITAUTKAN</b>\n\nYth. Bapak/Ibu <b>{$this->displayName($user)}</b>,\n\nAkun Telegram Bapak/Ibu telah berhasil ditautkan. Silakan ketik <b>/bantuan</b> untuk melihat daftar perintah yang tersedia.";
     }
 
     private function cmdLepas(string $chatId): string
     {
         if (! (new UserNotifikasiModel)->unbindByChatId($chatId)) {
-            return 'Gagal melepas tautan. Coba lagi nanti atau hubungi admin.';
+            return 'Tautan akun belum berhasil dilepas. Mohon coba lagi beberapa saat kemudian atau hubungi administrator.';
         }
 
-        return 'Tautan akun dilepas. Anda tidak akan menerima notifikasi personal lagi.';
+        return 'Tautan akun Bapak/Ibu telah dilepas. Bapak/Ibu tidak akan lagi menerima notifikasi personal melalui Telegram.';
     }
 
     /**
@@ -253,11 +253,11 @@ class TelegramBotController extends BaseController
         $user = $this->linkedUser($chatId);
         $sapaan = $user ? $this->displayName($user) : 'Bapak/Ibu Guru';
 
-        return "Halo <b>{$sapaan}</b>! Perintah yang tersedia:\n"
-            ."/rekap — rekap presensi hari ini\n"
-            ."/denda — sisa denda Anda tahun ini\n"
-            ."/lepas — lepas tautan akun\n"
-            .'/bantuan — pesan ini';
+        return "Yth. Bapak/Ibu <b>{$sapaan}</b>,\n\nBerikut daftar perintah yang tersedia:\n\n"
+            ."• <b>/rekap</b> — Rekap presensi hari ini\n"
+            ."• <b>/denda</b> — Sisa denda Bapak/Ibu tahun ini\n"
+            ."• <b>/lepas</b> — Melepas tautan akun\n"
+            .'• <b>/bantuan</b> — Menampilkan panduan ini';
     }
 
     private function cmdRekap(string $chatId): string
@@ -267,7 +267,7 @@ class TelegramBotController extends BaseController
         // Sama seperti /denda, hanya akun tertaut yang boleh meminta rekap.
         $user = $this->linkedUser($chatId);
         if (! $user) {
-            return 'Akun Anda belum tertaut. Tautkan dulu via aplikasi (menu Notifikasi → Tautkan Telegram).';
+            return 'Akun Bapak/Ibu belum tertaut. Mohon tautkan terlebih dahulu melalui aplikasi (menu Notifikasi → Tautkan Telegram).';
         }
 
         try {
@@ -284,12 +284,14 @@ class TelegramBotController extends BaseController
                 ->where('tgl', $today)
                 ->first();
 
-            return '📊 <b>REKAP '.date('d/m/Y')."</b>\n"
-                .'✅ Hadir: '.static::intVal($row->hadir ?? 0)."\n"
-                .'⏰ Telat: '.static::intVal($row->telat ?? 0)."\n"
-                .'❌ Alpha: '.static::intVal($row->alpha ?? 0);
+            return "📊 <b>REKAP PRESENSI HARI INI</b>\n\n"
+                .'Berikut rekap presensi tanggal <b>'.date('d/m/Y')."</b>:\n\n"
+                .'• Hadir: <b>'.static::intVal($row->hadir ?? 0)."</b>\n"
+                .'• Terlambat: <b>'.static::intVal($row->telat ?? 0)."</b>\n"
+                .'• Tidak hadir tanpa keterangan: <b>'.static::intVal($row->alpha ?? 0)."</b>\n\n"
+                .'Demikian rekap presensi kami sampaikan. Terima kasih.';
         } catch (\Throwable $e) {
-            return 'Gagal mengambil rekap. Coba lagi nanti.';
+            return 'Rekap presensi belum berhasil diambil. Mohon coba lagi beberapa saat kemudian.';
         }
     }
 
@@ -297,7 +299,7 @@ class TelegramBotController extends BaseController
     {
         $user = $this->linkedUser($chatId);
         if (! $user) {
-            return 'Akun Anda belum tertaut. Tautkan dulu via aplikasi (menu Notifikasi → Tautkan Telegram).';
+            return 'Akun Bapak/Ibu belum tertaut. Mohon tautkan terlebih dahulu melalui aplikasi (menu Notifikasi → Tautkan Telegram).';
         }
         $userId = static::intVal($user->id);
         try {
@@ -332,12 +334,15 @@ class TelegramBotController extends BaseController
             $sisa = max(0.0, $total - $bayar);
             $fmt = static fn ($v) => 'Rp '.number_format($v, 0, ',', '.');
 
-            return "💰 <b>DENDA {$this->displayName($user)} ({$year})</b>\n"
-                ."Total: {$fmt($total)}\n"
-                ."Dibayar: {$fmt($bayar)}\n"
-                ."Sisa: <b>{$fmt($sisa)}</b>";
+            return "💰 <b>INFORMASI DENDA PRESENSI</b>\n\n"
+                ."Yth. Bapak/Ibu <b>{$this->displayName($user)}</b>,\n\n"
+                ."Berikut rincian denda presensi Bapak/Ibu untuk tahun <b>{$year}</b>:\n\n"
+                ."• Total denda: <b>{$fmt($total)}</b>\n"
+                ."• Telah dibayar: <b>{$fmt($bayar)}</b>\n"
+                ."• Sisa denda: <b>{$fmt($sisa)}</b>\n\n"
+                .'Apabila terdapat pertanyaan, mohon menghubungi administrator. Terima kasih.';
         } catch (\Throwable $e) {
-            return 'Gagal mengambil data denda. Coba lagi nanti.';
+            return 'Data denda belum berhasil diambil. Mohon coba lagi beberapa saat kemudian.';
         }
     }
 }

@@ -76,6 +76,7 @@ class OsisController extends BaseController
         }
 
         $setting = $this->getSettingRow();
+        $tpSmt = $this->getTpSmt();
         $periodeAktif = OsisModel::getPeriodeAktif();
         $jabatanList = OsisModel::getJabatanList();
         $periodeList = OsisModel::getPeriodeList();
@@ -87,6 +88,8 @@ class OsisController extends BaseController
             'judul' => 'Tambah Anggota OSIS',
             'user' => $this->getUser(),
             'setting' => $setting,
+            'tp_active' => $tpSmt->tp ?? null,
+            'smt_active' => $tpSmt->smt ?? null,
             'siswa_list' => $siswaList,
             'jabatan_list' => $jabatanList,
             'periode_list' => $periodeList,
@@ -182,6 +185,7 @@ class OsisController extends BaseController
         }
 
         $setting = $this->getSettingRow();
+        $tpSmt = $this->getTpSmt();
         $jabatanList = OsisModel::getJabatanList();
         $periodeList = OsisModel::getPeriodeList();
 
@@ -189,6 +193,8 @@ class OsisController extends BaseController
             'judul' => 'Edit Anggota OSIS',
             'user' => $this->getUser(),
             'setting' => $setting,
+            'tp_active' => $tpSmt->tp ?? null,
+            'smt_active' => $tpSmt->smt ?? null,
             'anggota' => $anggota,
             'siswa_list' => [],
             'jabatan_list' => $jabatanList,
@@ -293,12 +299,15 @@ class OsisController extends BaseController
         }
 
         $setting = $this->getSettingRow();
+        $tpSmt = $this->getTpSmt();
         $jabatanList = OsisModel::getJabatanList();
 
         $data = [
             'judul' => 'Struktur Jabatan OSIS',
             'user' => $this->getUser(),
             'setting' => $setting,
+            'tp_active' => $tpSmt->tp ?? null,
+            'smt_active' => $tpSmt->smt ?? null,
             'jabatan_list' => $jabatanList,
             'logo_url' => $this->resolveLogoUrl($setting),
         ];
@@ -377,12 +386,15 @@ class OsisController extends BaseController
         }
 
         $setting = $this->getSettingRow();
+        $tpSmt = $this->getTpSmt();
         $periodeList = OsisModel::getPeriodeList();
 
         $data = [
             'judul' => 'Masa Bakti OSIS',
             'user' => $this->getUser(),
             'setting' => $setting,
+            'tp_active' => $tpSmt->tp ?? null,
+            'smt_active' => $tpSmt->smt ?? null,
             'periode_list' => $periodeList,
             'logo_url' => $this->resolveLogoUrl($setting),
         ];

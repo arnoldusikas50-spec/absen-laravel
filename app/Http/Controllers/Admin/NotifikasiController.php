@@ -47,10 +47,10 @@ class NotifikasiController extends BaseController
         $channel = static::strVal($this->request->input('channel'));
         $notifService = new NotificationService;
 
-        $message = "✅ <b>Test Notifikasi</b>\n"
-                 ."Sistem presensi berjalan dengan baik.\n"
-                 .'Waktu: '.date('d/m/Y H:i:s')."\n"
-                 .'Pesan ini adalah uji coba.';
+        $message = "✅ <b>UJI COBA NOTIFIKASI</b>\n\n"
+                 ."Yth. Bapak/Ibu,\n\n"
+                 ."Pesan ini merupakan uji coba pengiriman notifikasi sistem presensi.\n\n"
+                 .'Dikirim pada '.date('d/m/Y H:i:s');
 
         $success = false;
         $detail = '';
@@ -455,7 +455,7 @@ class NotifikasiController extends BaseController
         try {
             $ok = (new NotificationService)->notifyUser(
                 $userId,
-                '✅ <b>TES NOTIFIKASI</b>\nAkun Telegram Anda tertaut dengan benar.\nWaktu: '.date('d/m/Y H:i'),
+                "✅ <b>UJI COBA NOTIFIKASI</b>\n\nYth. Bapak/Ibu,\n\nAkun Telegram Bapak/Ibu telah tertaut dengan baik dan siap menerima notifikasi.\n\nDikirim pada ".date('d/m/Y H:i'),
                 '',
                 false
             );

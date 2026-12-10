@@ -1074,37 +1074,21 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => this.$refs.search?.focus());
         },
 
-        /** Render QR untuk setiap kartu yang tampil (dan yang tersembunyi). */
-        renderQrCodes() {
-            if (typeof QRCode === 'undefined') return;
-
-            document.querySelectorAll('.qr-box').forEach((el) => {
-                const code = el.dataset.code;
-                const size = parseInt(el.dataset.size || '78', 10) || 78;
-
-                if (!code) {
-                    const kosong = document.createElement('span');
-                    kosong.className = 'text-[10px] text-slate-400';
-                    kosong.textContent = 'QR kosong';
-                    el.replaceChildren(kosong);
-                    return;
+        /**
+         * Render QR bertahap lewat helper qrcode.js: kartu tampil dulu,
+         * QR hanya digambar saat kartunya masuk layar.
+         */
+        renderQrCodes(percobaan = 0) {
+            if (!window.KartuQr) {
+                if (percobaan < 100) {
+                    setTimeout(() => this.renderQrCodes(percobaan + 1), 50);
                 }
+                return;
+            }
 
-                try {
-                    new QRCode(el, {
-                        text: String(code),
-                        width: size,
-                        height: size,
-                        colorDark: '#09265e',
-                        colorLight: '#ffffff',
-                        correctLevel: QRCode.CorrectLevel.H,
-                    });
-                } catch (e) {
-                    const fallback = document.createElement('span');
-                    fallback.className = 'font-mono text-xs font-bold';
-                    fallback.textContent = String(code);
-                    el.replaceChildren(fallback);
-                }
+            window.KartuQr.render(document, {
+                selector: '.qr-box',
+                lazy: true,
             });
         },
     }));

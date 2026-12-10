@@ -40,10 +40,15 @@ class DbBackupCommand extends Command
 
         $dump = $this->findMysqldump();
         if ($dump === '') {
-            $msg = 'mysqldump tidak ditemukan di server. Install mysql-client agar backup otomatis berjalan.';
+            $msg = 'Program mysqldump tidak ditemukan di server. Mohon memasang paket mysql-client agar pencadangan otomatis dapat berjalan.';
             $this->error($msg);
             Log::error('[db:backup] '.$msg);
-            $this->sendAlert('❌ <b>BACKUP DB GAGAL</b>'."\n".$msg);
+            $pesan = "❌ <b>PENCADANGAN BASIS DATA GAGAL</b>\n\n"
+                ."Yth. Administrator,\n\n"
+                ."Program pencadangan basis data tidak dapat diselesaikan karena program pendukungnya tidak ditemukan di server.\n\n"
+                ."Mohon memasang paket mysql-client, lalu menjalankan kembali pencadangan.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
+            $this->sendAlert($pesan);
 
             return self::FAILURE;
         }
@@ -101,14 +106,19 @@ class DbBackupCommand extends Command
 
         if (empty($ok)) {
             @unlink($tmpSql);
-            // Pesan mysqldump (stderr digabung ke stdout) bisa memuat host/nama
-            // DB; kirim secukupnya ke log, jangan utuh-utuh ke channel notifikasi.
+            // $out adalah stderr dari mysqldump yang digabung ke stdout. Teks itu
+            // bisa memuat host, nama basis data, dan detail teknis lain. Teks itu
+            // hanya ditulis ke log server. Pesan yang dikirim ke Telegram/WhatsApp
+            // selalu formal dan generik, tanpa detail mentah.
             $detail = trim(preg_replace('/\s+/', ' ', implode(' ', $out)) ?? '');
-            $detail = mb_substr($detail, 0, 200);
-            $msg = 'mysqldump gagal'.($detail !== '' ? ': '.$detail : '. Periksa kredensial DB.');
-            $this->error($msg);
-            Log::error('[db:backup] '.$msg.' (exit='.$code.')');
-            $this->sendAlert('❌ <b>BACKUP DB GAGAL</b>'."\n".$msg."\nWaktu: ".date('d/m/Y H:i'));
+            Log::error('[db:backup] mysqldump gagal (exit='.$code.'): '.$detail);
+            $this->error('Program pencadangan basis data tidak dapat diselesaikan. Detail lengkap tercatat di log server.');
+            $pesan = "❌ <b>PENCADANGAN BASIS DATA GAGAL</b>\n\n"
+                ."Yth. Administrator,\n\n"
+                ."Program pencadangan basis data tidak dapat diselesaikan.\n\n"
+                ."Mohon segera melakukan pemeriksaan pada konfigurasi basis data.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
+            $this->sendAlert($pesan);
 
             return self::FAILURE;
         }

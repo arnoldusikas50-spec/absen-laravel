@@ -261,13 +261,11 @@ class NotifikasiGuruController extends BaseController
                 $nama = 'Guru';
             }
 
-            $msg = "✅ <b>PESAN TES BERHASIL</b>\n"
-                 .'Halo <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n"
-                 .'Tautan Telegram Anda aktif. Notifikasi denda, surat teguran, dan '
-                 ."peringatan alpha akan dikirim ke chat ini.\n"
-                 ."─────────────────\n"
-                 .'Chat ID: <code>'.htmlspecialchars($chatId, ENT_QUOTES, 'UTF-8')."</code>\n"
-                 .'Waktu: '.date('d/m/Y H:i');
+            $msg = "✅ <b>UJI COBA NOTIFIKASI TELEGRAM</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
+                 .'Tautan Telegram Bapak/Ibu telah aktif. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui chat ini.\n\n'
+                 .'• ID percakapan: <code>'.htmlspecialchars($chatId, ENT_QUOTES, 'UTF-8')."</code>\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
 
             $ok = $svc->sendTelegramTo($chatId, $msg);
 
@@ -412,13 +410,11 @@ class NotifikasiGuruController extends BaseController
             // justru gunanya, supaya guru memastikan nomornya benar sebelum
             // dinonaktifkan. Pesan tes tidak memuat data absensi pribadi.
             $nama = trim((string) (auth()->user()->nama ?? '')) ?: 'Guru';
-            $msg = "<b>PESAN TES</b>\n"
-                 .'Halo <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n"
-                 .'Jika pesan ini sampai, nomor WhatsApp Anda sudah benar dan notifikasi '
-                 ."denda, surat teguran, serta peringatan alpha akan dikirim ke sini.\n"
-                 ."-----------------\n"
-                 .'Nomor: <code>'.htmlspecialchars($number, ENT_QUOTES, 'UTF-8')."</code>\n"
-                 .'Waktu: '.date('d/m/Y H:i');
+            $msg = "✅ <b>UJI COBA NOTIFIKASI WHATSAPP</b>\n\n"
+                 .'Yth. Bapak/Ibu <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
+                 .'Nomor WhatsApp Bapak/Ibu telah benar dan siap menerima notifikasi. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui nomor ini.\n\n'
+                 .'• Nomor WhatsApp: <code>'.htmlspecialchars($number, ENT_QUOTES, 'UTF-8')."</code>\n"
+                 .'Dikirim pada '.date('d/m/Y H:i');
 
             $openwa = new OpenWAService;
             $ok = $openwa->sendText($number, $msg);

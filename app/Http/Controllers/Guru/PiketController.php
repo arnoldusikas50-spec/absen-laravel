@@ -2538,14 +2538,17 @@ class PiketController extends BaseController
             try {
                 $idUserGuru = $this->idUserGuru($idGuruPemilik);
                 if ($idUserGuru > 0) {
-                    $pengesah = $this->isKepsek() ? 'Kepala Sekolah' : 'Guru Piket';
-                    $pesan = 'Jurnal Anda pada '.date('d/m/Y', (strtotime(static::strVal($tanggal)) ?: time()))
-                        .', jam ke-'.$jurnal->jam_ke.' ('.$labelKelasMapel.'): '
-                        .($aksi === 'setujui' ? 'valid / disetujui' : 'perlu perbaikan')
-                        .' menurut '.$pengesah.'.';
+                    $pengesah = $this->pengesahValidasi();
+                    $pesan = "<b>VALIDASI JURNAL MENGAJAR</b>\n\n"
+                        .'Yth. Bapak/Ibu Guru,\n\n'
+                        .'Jurnal mengajar Bapak/Ibu pada tanggal <b>'.date('d/m/Y', (strtotime(static::strVal($tanggal)) ?: time())).'</b>, jam ke-<b>'.$jurnal->jam_ke.'</b> ('.$labelKelasMapel.') telah '
+                        .($aksi === 'setujui' ? '<b>divalidasi dan dinyatakan valid</b>' : '<b>dikembalikan untuk diperbaiki</b>')
+                        .' oleh '.$pengesah.'.';
                     if ($catatanSimpan !== null) {
-                        $pesan .= ' Catatan: '.$catatanSimpan;
+                        $pesan .= "\n\nCatatan: ".$catatanSimpan;
                     }
+                    $pesan .= "\n\n".($aksi === 'setujui' ? 'Terima kasih atas pelaksanaan pembelajaran yang telah tercatat dengan baik.' : 'Mohon Bapak/Ibu memeriksa kembali jurnal tersebut melalui aplikasi.')
+                        ."\n\nDikirim pada ".date('d/m/Y H:i');
                     (new NotificationService)->notifyUser($idUserGuru, $pesan, '', false);
                 }
             } catch (\Throwable $e) {
@@ -2577,6 +2580,21 @@ class PiketController extends BaseController
             JurnalGuruModel::VALIDASI_REJECTED => 'Jurnal perlu perbaikan',
             default => 'Validasi dibatalkan',
         };
+    }
+
+    /**
+     * Nama orang yang mengesahkan validasi, untuk pesan notifikasi jurnal.
+     * Urutan: nama guru dari data guru (`master_guru`) bila akun ini guru,
+     * lalu nama akun (`namaAktor()`), lalu peran saja bila keduanya kosong
+     * — supaya pesan tidak pernah berbunyi "oleh ." .
+     */
+    private function pengesahValidasi(): string
+    {
+        $namaGuru = trim(static::strVal($this->guru->nama_guru ?? ''));
+        $nama = $namaGuru !== '' ? $namaGuru : $this->namaAktor();
+        $peran = $this->isKepsek() ? 'Kepala Sekolah' : 'Guru Piket';
+
+        return $nama !== '' ? $nama.' ('.$peran.')' : $peran;
     }
 
     /** Nama penanda tangan untuk balasan AJAX (users tidak punya kolom `name`). */
