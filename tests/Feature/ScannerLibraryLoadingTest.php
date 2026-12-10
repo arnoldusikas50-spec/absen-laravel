@@ -29,6 +29,33 @@ class ScannerLibraryLoadingTest extends TestCase
         // tidak boleh dimulai dari skrip inline sinkron.
         $this->assertStringContainsString("document.addEventListener('DOMContentLoaded', initCamera);", $blade);
         $this->assertStringContainsString("if (typeof Html5Qrcode === 'undefined')", $blade);
+        // Blade tetap mem-parsing "@vite" di dalam komentar JS sebagai
+        // directive tanpa argumen -> ArgumentCountError (500). Semua
+        // kemunculan di file ini harus panggilan directive sungguhan.
+        preg_match_all('/@vite/', $blade, $semuaVite);
+        preg_match_all('/@vite\s*\(/', $blade, $viteSungguhan);
+        $this->assertCount(count($semuaVite[0]), $viteSungguhan[0]);
+    }
+
+    public function test_desktop_scanner_view_renders(): void
+    {
+        if (! file_exists(public_path('build/manifest.json'))) {
+            $this->markTestSkipped('Jalankan npm run build lebih dulu.');
+        }
+
+        $html = view('admin.presensi.scanner_siswa_desktop', [
+            'title' => 'Test',
+            'scan_url' => url('scanner/scan'),
+            'history_url' => url('scanner/history'),
+            'mode_tab' => [],
+            'setting' => null,
+            'kelasList' => collect(),
+            'stats' => null,
+            'tanggal' => date('Y-m-d'),
+        ])->render();
+
+        $this->assertStringContainsString('qr-scanner', $html);
+        $this->assertStringContainsString("document.addEventListener('DOMContentLoaded', initCamera);", $html);
     }
 
     public function test_mobile_scanner_guards_missing_html5_qrcode(): void

@@ -1739,7 +1739,7 @@
         // ── 11. INISIALISASI ────────────────────────────
         // Script berada di akhir <body>, DOM sudah siap untuk pemanggilan
         // langsung di bawah. Khusus initCamera() harus menunggu:
-        // Html5Qrcode dimuat lewat @vite sebagai module script (deferred)
+        // Html5Qrcode dimuat lewat Vite sebagai module script (deferred)
         // yang baru dieksekusi setelah parsing selesai, jadi pemanggilan
         // seketika di sini melempar "Html5Qrcode is not defined".
         syncAudioUi();

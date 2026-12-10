@@ -27,6 +27,24 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    build: {
+        rolldownOptions: {
+            // Import yang tidak ter-resolve (mis. node_modules belum terpasang
+            // lengkap di server build) diam-diam dibiarkan bundler sebagai
+            // external, menghasilkan chunk berisi `import ... from "alpinejs"`
+            // yang ditolak browser di production. Gagalkan build lebih awal.
+            onLog(level, log, defaultHandler) {
+                if (log.code === 'UNRESOLVED_IMPORT') {
+                    throw new Error(
+                        `Import tidak ter-resolve saat build: ${log.message}. ` +
+                            'Jalankan npm ci (termasuk devDependencies) sebelum npm run build.',
+                    );
+                }
+
+                defaultHandler(level, log);
+            },
+        },
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],
