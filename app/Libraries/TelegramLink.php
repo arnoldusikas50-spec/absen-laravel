@@ -144,7 +144,7 @@ class TelegramLink
                 $row = (new UserNotifikasiModel)->getByUserId($userId);
                 if ($row && ! empty($row->telegram_chat_id)) {
                     $sukses = (new UserNotifikasiModel)
-                        ->unbindByChatId((string) $row->telegram_chat_id) && $sukses;
+                        ->unbindByChatId((string) $row->telegram_chat_id);
                 }
             } catch (\Throwable $e) {
                 Log::error('[TelegramLink] gagal melepas user_notifikasi: '.$e->getMessage());

@@ -2,8 +2,14 @@
 
 namespace App\Support;
 
+use Illuminate\Contracts\Validation\Validator;
+
 class RequestValidation
 {
+    /**
+     * @param  Validator|null  $validator
+     * @param  array<string, string>  $errors
+     */
     public function __construct(
         protected $validator = null,
         protected array $errors = [],
@@ -21,6 +27,7 @@ class RequestValidation
         return '';
     }
 
+    /** @return array<string, string> */
     public function getErrors(): array
     {
         if (! empty($this->errors)) {

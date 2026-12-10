@@ -19,6 +19,8 @@ class Theme
 
     /**
      * Palet dasar Tailwind (50-900). Source: tailwindcss.com/docs/colors.
+     *
+     * @var array<string, array<int, string>>
      */
     protected static array $palettes = [
         'rose' => ['50' => '#fff1f2', '100' => '#ffe4e6', '200' => '#fecdd3', '300' => '#fda4af', '400' => '#fb7185', '500' => '#f43f5e', '600' => '#e11d48', '700' => '#be123c', '800' => '#9f1239', '900' => '#881337'],
@@ -42,6 +44,7 @@ class Theme
      * Setiap preset memasangkan dua hue bertetangga (jarak <= 60 derajat) agar
      * gradien primary -> accent tetap mulus dan tidak keruh di tengah.
      */
+    /** @var array<string, array{label: string, desc: string, primary: string, accent: string}> */
     protected static array $presets = [
         'default' => ['label' => 'Standar (Rose + Fuchsia)', 'desc' => 'Merah muda ke magenta; hangat, modern, dan profesional.', 'primary' => 'rose', 'accent' => 'fuchsia'],
         'ocean' => ['label' => 'Samudra (Sky + Indigo)', 'desc' => 'Biru terang ke indigo; segar dan menenangkan.', 'primary' => 'sky', 'accent' => 'indigo'],
@@ -52,10 +55,13 @@ class Theme
         'custom' => ['label' => 'Kustom (warna manual)', 'desc' => 'Pilih warna dasar sendiri; palet dan gradien dibuat otomatis.', 'primary' => 'rose', 'accent' => 'fuchsia'],
     ];
 
+    /** @var array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null */
     protected static ?array $cache = null;
 
     /**
      * Daftar key preset yang tersedia.
+     *
+     * @return list<string>
      */
     public static function presetKeys(): array
     {
@@ -64,6 +70,8 @@ class Theme
 
     /**
      * Daftar preset untuk dropdown: [key => label].
+     *
+     * @return array<string, string>
      */
     public static function presetOptions(): array
     {
@@ -109,6 +117,8 @@ class Theme
 
     /**
      * Palet aktif saat ini (preset + custom dari setting).
+     *
+     * @return array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}
      */
     public static function current(): array
     {
@@ -143,8 +153,10 @@ class Theme
 
     /**
      * Resolve preset + custom hex menjadi struktur palet lengkap.
+     *
+     * @return array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}
      */
-    public static function resolve(string $preset, $custom = null): array
+    public static function resolve(string $preset, mixed $custom = null): array
     {
         if (! isset(self::$presets[$preset])) {
             $preset = self::DEFAULT_PRESET;
@@ -159,7 +171,7 @@ class Theme
             if ($customHex === null && is_string($custom) && $custom !== '') {
                 $decoded = json_decode($custom, true);
                 if (is_array($decoded)) {
-                    $customHex = self::normalizeHex($decoded['primary'] ?? null);
+                    $customHex = self::normalizeHex(is_scalar($decoded['primary'] ?? null) ? (string) $decoded['primary'] : null);
                 }
             }
 
@@ -194,6 +206,10 @@ class Theme
     /**
      * Warna semantik untuk UI. Diambil dari shade palet primary/accent agar
      * konsisten dengan tema yang dipilih (bukan hardcoded).
+     */
+    /**
+     * @param  array{primary: array<int, string>, accent: array<int, string>}  $theme
+     * @return array<string, string>
      */
     protected static function semanticColors(array $theme): array
     {
@@ -245,6 +261,7 @@ class Theme
      * (--surface-*, --border-*, --text-*, --primary-*, --accent-*) agar layout
      * dapat mengikuti tema yang dipilih tanpa hardcoded warna.
      */
+    /** @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme */
     public static function cssVars(?array $theme = null): string
     {
         $theme = $theme ?? self::current();
@@ -285,6 +302,7 @@ class Theme
      * halaman (var(--brand-600)). Tanpa variabel ini warna brand di layout
      * menjadi tidak valid/tidak tampil.
      */
+    /** @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme */
     public static function brandVars(?array $theme = null): string
     {
         $theme = $theme ?? self::current();
@@ -321,6 +339,7 @@ class Theme
     /**
      * Tag <style> lengkap dengan variabel tema.
      */
+    /** @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme */
     public static function styleTag(?array $theme = null): string
     {
         $theme = $theme ?? self::current();
@@ -331,6 +350,7 @@ class Theme
     /**
      * Tag <style> khusus halaman login (background gradient).
      */
+    /** @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme */
     public static function loginStyleTag(?array $theme = null): string
     {
         $theme = $theme ?? self::current();
@@ -354,6 +374,7 @@ class Theme
     /**
      * Meta theme-color untuk PWA / mobile browser.
      */
+    /** @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme */
     public static function metaColor(string $area = 'primary', ?array $theme = null): string
     {
         $theme = $theme ?? self::current();
@@ -363,6 +384,10 @@ class Theme
 
     /**
      * Konfigurasi tema untuk JavaScript (client-side).
+     */
+    /**
+     * @param  array{preset: string, label: string, custom: string|null, primary: array<int, string>, accent: array<int, string>}|null  $theme
+     * @return array<string, mixed>
      */
     public static function clientConfig(?array $theme = null): array
     {
@@ -385,13 +410,14 @@ class Theme
      * dengan CSS yang dirender server.
      *
      * @return array<string, array{
-     *     brand: array<string, string>,
-     *     primary: array<string, string>,
-     *     accent: array<string, string>,
-     *     indigo: array<string, string>,
-     *     purple: array<string, string>,
+     *     brand: array<int, string>,
+     *     primary: array<int, string>,
+     *     accent: array<int, string>,
+     *     indigo: array<int, string>,
+     *     purple: array<int, string>,
      *     secondary: string,
-     *     tertiary: string
+     *     tertiary: string,
+     *     semantic: array<string, string>
      * }>
      */
     protected static function clientPresets(): array
@@ -430,6 +456,7 @@ class Theme
     /**
      * Palet client-side dari satu warna hex (untuk preview custom).
      */
+    /** @return array<int, string>|null */
     public static function clientPaletteFromHex(?string $hex): ?array
     {
         return self::paletteFromHex($hex);
@@ -438,6 +465,7 @@ class Theme
     /**
      * Bangun palet 50-900 dari satu warna hex (HSL lightening/darkening).
      */
+    /** @return array<int, string>|null */
     public static function paletteFromHex(?string $hex): ?array
     {
         $hex = self::normalizeHex($hex);
@@ -516,6 +544,7 @@ class Theme
         return '#'.strtolower($hex);
     }
 
+    /** @return array{0: int, 1: int, 2: int} */
     public static function hexToRgb(string $hex): array
     {
         $hex = ltrim($hex, '#');
@@ -525,12 +554,13 @@ class Theme
         }
 
         return [
-            hexdec(substr($hex, 0, 2)),
-            hexdec(substr($hex, 2, 2)),
-            hexdec(substr($hex, 4, 2)),
+            (int) hexdec(substr($hex, 0, 2)),
+            (int) hexdec(substr($hex, 2, 2)),
+            (int) hexdec(substr($hex, 4, 2)),
         ];
     }
 
+    /** @return array{0: float, 1: float, 2: float} */
     public static function rgbToHsl(int $r, int $g, int $b): array
     {
         $r /= 255;

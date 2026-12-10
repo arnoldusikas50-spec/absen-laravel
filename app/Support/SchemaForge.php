@@ -12,14 +12,18 @@ use Illuminate\Support\Facades\Schema;
  */
 class SchemaForge
 {
+    /** @var array<string, mixed> */
     protected array $fields = [];
 
-    protected $primaryKey = null;
+    protected mixed $primaryKey = null;
 
+    /** @var array<int, mixed> */
     protected array $keys = [];
 
+    /** @var array<int, mixed> */
     protected array $uniqueKeys = [];
 
+    /** @param  array<string, mixed>  $fields */
     public function addField(array $fields): static
     {
         $this->fields = array_merge($this->fields, $fields);
@@ -27,14 +31,14 @@ class SchemaForge
         return $this;
     }
 
-    public function addPrimaryKey($key): static
+    public function addPrimaryKey(mixed $key): static
     {
         $this->primaryKey = $key;
 
         return $this;
     }
 
-    public function addKey($key, bool $primary = false): static
+    public function addKey(mixed $key, bool $primary = false): static
     {
         if ($primary) {
             $this->primaryKey = $key;
@@ -45,7 +49,7 @@ class SchemaForge
         return $this;
     }
 
-    public function addUniqueKey($key, ?string $name = null): static
+    public function addUniqueKey(mixed $key, ?string $name = null): static
     {
         $this->uniqueKeys[] = [$key, $name];
 
@@ -77,15 +81,18 @@ class SchemaForge
                 if ($primaryKey !== null) {
                     if (is_array($primaryKey)) {
                         $t->primary($primaryKey);
-                    } else {
-                        $t->primary($primaryKey);
+                    } elseif (is_scalar($primaryKey)) {
+                        $t->primary((string) $primaryKey);
                     }
                 }
                 foreach ($keys as $key) {
                     $t->index(is_array($key) ? $key : [$key]);
                 }
-                foreach ($uniqueKeys as [$key, $name]) {
-                    $t->unique(is_array($key) ? $key : [$key], $name);
+                foreach ($uniqueKeys as $uk) {
+                    if (! is_array($uk)) {
+                        continue;
+                    }
+                    $t->unique(is_array($uk[0] ?? null) ? $uk[0] : [$uk[0] ?? null], is_scalar($uk[1] ?? null) ? (string) $uk[1] : null);
                 }
             });
             $this->reset();
@@ -99,6 +106,7 @@ class SchemaForge
         }
     }
 
+    /** @param  array<string, mixed>  $fields */
     public function addColumn(string $table, array $fields): bool
     {
         try {
@@ -125,6 +133,7 @@ class SchemaForge
         }
     }
 
+    /** @param  array<string, mixed>  $fields */
     public function modifyColumn(string $table, array $fields): bool
     {
         try {
@@ -163,7 +172,7 @@ class SchemaForge
         }
     }
 
-    public function dropColumn(string $table, $column): bool
+    public function dropColumn(string $table, mixed $column): bool
     {
         try {
             Schema::table($table, function (Blueprint $t) use ($column) {

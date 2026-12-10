@@ -14,9 +14,9 @@ class Rekap
     /**
      * Ambil bagian jam dari kolom TIME/DATETIME ('' bila kosong/tidak valid).
      */
-    public static function time($value): string
+    public static function time(mixed $value): string
     {
-        $value = trim((string) $value);
+        $value = trim(is_scalar($value) ? (string) $value : '');
         if ($value === '' || str_starts_with($value, '0000-00-00')) {
             return '';
         }
@@ -35,6 +35,7 @@ class Rekap
      * berjalan) jatuh ke penanda sekolah: bila ada satu baris pun hari itu,
      * berarti ada yang mencatat.
      */
+    /** @param  array<array-key, array<string, bool>>  $peta */
     public static function hariTercatat(array $peta, string $tgl, ?int $idKelas): bool
     {
         if ($idKelas !== null && $idKelas > 0) {
@@ -171,6 +172,7 @@ class Rekap
      * hadir fisik (present/late dengan jam masuk terisi), tidak ada jam keluar,
      * dan hari tersebut sudah tertutup (tanggal lewat, atau hari ini sudah ditandai pulang_tidak_tercatat).
      */
+    /** @param  array<string, mixed>  $cell */
     public static function isBolos(?object $rec, array $cell, string $dateStr, ?string $today = null): bool
     {
         $state = $cell['state'] ?? '';

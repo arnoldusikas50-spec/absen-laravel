@@ -152,13 +152,9 @@ class CronJobController extends BaseController
 
         $prefix = $adaGagal ? 'GAGAL: ' : 'OK: ';
 
-        $response = $this->response->body($prefix.date('Y-m-d H:i:s')."\n".implode("\n", array_filter($log)));
-
-        if ($adaGagal) {
-            // 500 bukan 200: pemantau cron berbasis HTTP (curl --fail)
-            // hinges-nya di sini.
-            $response->statusCode(500);
-        }
+        // 500 bukan 200 bila ada gagal: pemantau cron berbasis HTTP (curl --fail)
+        // hinges-nya di sini.
+        $response = $this->response->statusCode($adaGagal ? 500 : 200)->body($prefix.date('Y-m-d H:i:s')."\n".implode("\n", array_filter($log)));
 
         return $response;
     }

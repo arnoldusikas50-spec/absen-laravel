@@ -10,13 +10,17 @@ namespace App\Support;
  */
 class SerializedData
 {
-    public static function decode($data)
+    public static function decode(mixed $data): mixed
     {
         if (empty($data)) {
             return [];
         }
 
         if (is_array($data) || is_object($data)) {
+            return $data;
+        }
+
+        if (! is_string($data)) {
             return $data;
         }
 

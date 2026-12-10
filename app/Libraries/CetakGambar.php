@@ -30,6 +30,6 @@ class CetakGambar
         $extension = strtolower(pathinfo($absolute, PATHINFO_EXTENSION));
         $mime = $extension === 'jpg' ? 'jpeg' : $extension;
 
-        return 'data:image/'.$mime.';base64,'.base64_encode(file_get_contents($absolute));
+        return 'data:image/'.$mime.';base64,'.base64_encode(file_get_contents($absolute) ?: '');
     }
 }

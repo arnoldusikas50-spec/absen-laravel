@@ -215,14 +215,14 @@ class DapodikSyncService
     {
         $response = $client->getSekolah();
         if (! $response['status'] || empty($response['data'])) {
-            $msg = $response['message'] ?? 'Tidak ada data sekolah dari API Dapodik.';
+            $msg = $response['message'];
             $this->writeLog('sekolah', 'api', 'gagal', 0, 0, 0, $msg, $userId);
 
             return ['status' => false, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
 
         $data = $response['data'];
-        if (isset($data['rows']) && is_array($data['rows'])) {
+        if (is_array($data) && isset($data['rows']) && is_array($data['rows'])) {
             $data = $data['rows'];
         }
 
@@ -230,7 +230,7 @@ class DapodikSyncService
         // getSekolah yang cuma satu baris. Dulu $data['nama'] dibaca langsung:
         // mapping selalu kosong, tabel setting tidak pernah berubah, tapi sync
         // tetap melaporkan "berhasil".
-        $sekolah = array_is_list($data) ? ($data[0] ?? null) : $data;
+        $sekolah = is_array($data) && array_is_list($data) ? ($data[0] ?? null) : $data;
         if (! is_array($sekolah) || $sekolah === []) {
             $pesan = 'Data sekolah dari Dapodik tidak dikenali bentuknya, jadi tidak ada yang diperbarui.';
             $this->writeLog('sekolah', 'api', 'gagal', 0, 0, 0, $pesan, $userId);
@@ -301,12 +301,12 @@ class DapodikSyncService
     {
         $response = $client->getGtk();
         if (! $response['status'] || empty($response['data'])) {
-            $msg = $response['message'] ?? 'Tidak ada data GTK dari API Dapodik.';
+            $msg = $response['message'];
             $this->writeLog('gtk', 'api', 'gagal', 0, 0, 0, $msg, $userId);
 
             return ['status' => false, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
-        $result = $this->processGtkItems($response['data'], 'api', $userId);
+        $result = $this->processGtkItems(is_array($response['data']) ? $response['data'] : [], 'api', $userId);
         if (! empty($result['status'])) {
             $this->markLastSync();
         }
@@ -578,12 +578,12 @@ class DapodikSyncService
     {
         $response = $client->getPesertaDidik();
         if (! $response['status'] || empty($response['data'])) {
-            $msg = $response['message'] ?? 'Tidak ada data Peserta Didik dari API Dapodik.';
+            $msg = $response['message'];
             $this->writeLog('siswa', 'api', 'gagal', 0, 0, 0, $msg, $userId);
 
             return ['status' => false, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
-        $result = $this->processSiswaItems($response['data'], 'api', $userId);
+        $result = $this->processSiswaItems(is_array($response['data']) ? $response['data'] : [], 'api', $userId);
         if (! empty($result['status'])) {
             $this->markLastSync();
         }
@@ -897,13 +897,13 @@ class DapodikSyncService
     {
         $response = $client->getRombonganBelajar();
         if (! $response['status'] || empty($response['data'])) {
-            $msg = $response['message'] ?? 'Tidak ada data Rombel dari API Dapodik.';
+            $msg = $response['message'];
             $this->writeLog('rombel', 'api', 'gagal', 0, 0, 0, $msg, $userId);
 
             return ['status' => false, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
-        $this->syncJurusanFromRombel($response['data'], $userId);
-        $result = $this->processRombelItems($response['data'], 'api', $userId);
+        $this->syncJurusanFromRombel(is_array($response['data']) ? $response['data'] : [], $userId);
+        $result = $this->processRombelItems(is_array($response['data']) ? $response['data'] : [], 'api', $userId);
         if (! empty($result['status'])) {
             $this->markLastSync();
         }
@@ -1178,7 +1178,8 @@ class DapodikSyncService
         // 1) Coba endpoint getPembelajaran (jika tersedia di server web service)
         $resPem = $client->getPembelajaran();
         if ($resPem['status'] && ! empty($resPem['data'])) {
-            $pemRows = $resPem['data']['rows'] ?? $resPem['data'];
+            $pemData = $resPem['data'];
+            $pemRows = is_array($pemData) ? ($pemData['rows'] ?? $pemData) : [];
             if (is_array($pemRows)) {
                 foreach ($pemRows as $pembelajaran) {
                     $addMapel((array) $pembelajaran);
@@ -1190,7 +1191,8 @@ class DapodikSyncService
         if (empty($mapelItems)) {
             $resRombel = $client->getRombonganBelajar();
             if ($resRombel['status'] && ! empty($resRombel['data'])) {
-                $rombelRows = $resRombel['data']['rows'] ?? $resRombel['data'];
+                $rombelData = $resRombel['data'];
+                $rombelRows = is_array($rombelData) ? ($rombelData['rows'] ?? $rombelData) : [];
                 if (is_array($rombelRows)) {
                     foreach ($rombelRows as $rombel) {
                         if (! is_array($rombel)) {
@@ -1851,7 +1853,7 @@ class DapodikSyncService
             return ['status' => true, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
 
-        $items = $response['data'];
+        $items = is_array($response['data']) ? $response['data'] : [];
         if (isset($items['rows']) && is_array($items['rows'])) {
             $items = $items['rows'];
         }
@@ -1967,7 +1969,7 @@ class DapodikSyncService
             return ['status' => true, 'message' => $msg, 'processed' => 0, 'added' => 0, 'updated' => 0];
         }
 
-        $items = $response['data'];
+        $items = is_array($response['data']) ? $response['data'] : [];
         if (isset($items['rows']) && is_array($items['rows'])) {
             $items = $items['rows'];
         }

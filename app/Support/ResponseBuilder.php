@@ -2,6 +2,12 @@
 
 namespace App\Support;
 
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
 /**
  * statusCode/contentType/header/json/body/download/noCache.
  */
@@ -9,6 +15,7 @@ class ResponseBuilder
 {
     protected int $status = 200;
 
+    /** @var array<string, mixed> */
     protected array $headers = [];
 
     public function statusCode(int $code): static
@@ -25,7 +32,7 @@ class ResponseBuilder
         return $this;
     }
 
-    public function header(string $name, $value): static
+    public function header(string $name, mixed $value): static
     {
         $this->headers[$name] = $value;
 
@@ -39,22 +46,27 @@ class ResponseBuilder
         return $this;
     }
 
-    public function json($data)
+    /** @return JsonResponse */
+    public function json(mixed $data)
     {
         return response()->json($data, $this->status, $this->headers);
     }
 
-    public function body($body)
+    /**
+     * @param  array<string, mixed>|string|View|null  $body
+     * @return Response
+     */
+    public function body(array|string|View|null $body)
     {
         return response($body, $this->status, $this->headers);
     }
 
-    public function download(string $path, $name = null)
+    public function download(string $path, ?string $name = null): BinaryFileResponse
     {
         return response()->download($path, $name);
     }
 
-    public function redirect(string $uri)
+    public function redirect(string $uri): RedirectResponse
     {
         return redirect()->to($uri);
     }

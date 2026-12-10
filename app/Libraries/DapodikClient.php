@@ -19,6 +19,19 @@ use Illuminate\Support\Facades\Schema;
  *     (env DAPODIK_SERVER_URL, DAPODIK_NPSN, DAPODIK_SECRET_TOKEN).
  * Tidak ada endpoint/kredensial yang dikarang; URL & token tetap dari
  * pengaturan sekolah.
+ *
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+ * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
  */
 class DapodikClient
 {
@@ -49,6 +62,19 @@ class DapodikClient
 
     /**
      * Test koneksi HTTP ke server Dapodik Web Service.
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function testConnection(): array
     {
@@ -71,13 +97,25 @@ class DapodikClient
 
         return [
             'status' => false,
-            'message' => $result['message'] ?? 'Gagal menghubungi endpoint Dapodik.',
+            'message' => $result['message'],
             'code' => $result['code'] ?? 500,
         ];
     }
 
     /**
      * Fetch Data Sekolah
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getSekolah(): array
     {
@@ -86,6 +124,17 @@ class DapodikClient
 
     /**
      * Fetch Data GTK (Guru & Tenaga Kependidikan)
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getGtk(): array
     {
@@ -94,6 +143,16 @@ class DapodikClient
 
     /**
      * Fetch Data Peserta Didik (Siswa)
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getPesertaDidik(): array
     {
@@ -102,6 +161,15 @@ class DapodikClient
 
     /**
      * Fetch Data Rombongan Belajar (Kelas)
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getRombonganBelajar(): array
     {
@@ -110,6 +178,14 @@ class DapodikClient
 
     /**
      * Fetch Data Anggota Rombel (Mapping Siswa ke Kelas)
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getAnggotaRombel(): array
     {
@@ -118,6 +194,13 @@ class DapodikClient
 
     /**
      * Fetch Data Pembelajaran (Mata Pelajaran Guru)
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getPembelajaran(): array
     {
@@ -134,6 +217,12 @@ class DapodikClient
 
     /**
      * Fetch Data Nilai Siswa
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getNilai(string $pembelajaranId, string $table = 'rapor'): array
     {
@@ -144,6 +233,11 @@ class DapodikClient
 
     /**
      * Fetch Data Akun Pengguna / User Portal Dapodik
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getPengguna(): array
     {
@@ -152,6 +246,10 @@ class DapodikClient
 
     /**
      * Fetch Data Ruang Kelas / Laboratorium Dapodik
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getRuang(): array
     {
@@ -160,6 +258,9 @@ class DapodikClient
 
     /**
      * Fetch Data Sarana Prasarana Sekolah
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     public function getSarpras(): array
     {
@@ -168,6 +269,8 @@ class DapodikClient
 
     /**
      * Generic HTTP Request ke Dapodik Web Service API
+     *
+     * @return array{status: bool, message: string, data?: mixed, total?: int, code?: int}
      */
     protected function request(string $endpoint): array
     {
@@ -206,7 +309,7 @@ class DapodikClient
             if ($statusCode === 200) {
                 $json = json_decode($body, true);
                 if (json_last_error() === JSON_ERROR_NONE) {
-                    $rows = $json['rows'] ?? $json['data'] ?? $json;
+                    $rows = is_array($json) ? ($json['rows'] ?? $json['data'] ?? $json) : $json;
 
                     return [
                         'status' => true,

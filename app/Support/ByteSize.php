@@ -11,7 +11,7 @@ class ByteSize
      * Ubah jumlah byte menjadi format ukuran yang mudah dibaca
      * (mis. 5624 → "5.49 KB"). Non-numerik mengembalikan null.
      */
-    public static function format($num, int $precision = 1): ?string
+    public static function format(mixed $num, int $precision = 1): ?string
     {
         if ($num === '' || $num === null) {
             return '';

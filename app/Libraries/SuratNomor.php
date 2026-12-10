@@ -126,6 +126,8 @@ class SuratNomor
 
     /**
      * Daftar placeholder yang tersedia.
+     *
+     * @return array<string, string>
      */
     public static function placeholders(): array
     {
@@ -201,11 +203,13 @@ class SuratNomor
 
     /**
      * Render template dengan placeholder.
+     *
+     * @param  array<string, mixed>  $placeholders
      */
     private static function renderTemplate(string $template, array $placeholders): string
     {
         foreach ($placeholders as $key => $value) {
-            $template = str_replace('{'.$key.'}', (string) $value, $template);
+            $template = str_replace('{'.$key.'}', is_scalar($value) ? (string) $value : '', $template);
         }
 
         return $template;

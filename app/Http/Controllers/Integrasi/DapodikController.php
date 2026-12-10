@@ -218,8 +218,8 @@ class DapodikController extends BaseController
         // Isi respons Dapodik TIDAK diteruskan ke browser: endpoint ini
         // memanggil alamat bebas, jadi badan respons bisa berisi data internal.
         return $this->response->json([
-            'status' => (bool) ($result['status'] ?? false),
-            'message' => $result['message'] ?? 'Gagal menghubungi endpoint Dapodik.',
+            'status' => $result['status'],
+            'message' => $result['message'],
             'code' => $result['code'] ?? null,
             'csrfName' => '_token',
             'csrfHash' => csrf_token(),

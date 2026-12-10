@@ -27,7 +27,7 @@ class QrToken
      */
     public static function generateSecret(int $bytes = 20): string
     {
-        return bin2hex(random_bytes($bytes));
+        return bin2hex(random_bytes(max(1, $bytes)));
     }
 
     /**

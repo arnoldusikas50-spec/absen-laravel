@@ -11,7 +11,7 @@ class IndonesianDate
     /**
      * Singkatan hari/bulan Inggris -> Indonesia (Mon->Senin, May->Mei, dst).
      */
-    public static function singkatTanggal($str)
+    public static function singkatTanggal(string $str): string
     {
         $str = str_replace('Jan', 'Jan', $str);
         $str = str_replace('Feb', 'Feb', $str);
@@ -41,7 +41,7 @@ class IndonesianDate
      * Translates day names (Mon, Tue, etc.) and month names (Jan, Feb, etc.)
      * to their Indonesian equivalents.
      */
-    public static function buatTanggal($str)
+    public static function buatTanggal(string $str): string
     {
         // Translate months
         $str = str_replace('January', 'Januari', $str);

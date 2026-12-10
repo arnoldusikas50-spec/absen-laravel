@@ -9,34 +9,40 @@ namespace App\Libraries;
  */
 class RouterosAPI
 {
-    public $debug = false;
+    public bool $debug = false;
 
-    public $connected = false;
+    public bool $connected = false;
 
-    public $port = 8728;
+    public int $port = 8728;
 
-    public $ssl = false;
+    public bool $ssl = false;
 
-    public $timeout = 3;
+    public int $timeout = 3;
 
-    public $attempts = 3;
+    public int $attempts = 3;
 
-    public $delay = 3;
+    public int $delay = 3;
 
-    public $socket;
+    /** @var resource|false|null */
+    public mixed $socket = null;
 
-    public $error_no;
+    public ?int $error_no = null;
 
-    public $error_str;
+    public ?string $error_str = null;
 
-    public function debug($text)
+    private static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    public function debug(string $text): void
     {
         if ($this->debug) {
             echo $text."\n";
         }
     }
 
-    public function connect($ip, $login, $password, $port = 8728)
+    public function connect(string $ip, string $login, string $password, int $port = 8728): bool
     {
         $this->port = $port;
         for ($i = 1; $i <= $this->attempts; $i++) {
@@ -51,7 +57,7 @@ class RouterosAPI
         return false;
     }
 
-    public function attempt_connect($ip, $login, $password)
+    public function attempt_connect(string $ip, string $login, string $password): bool
     {
         $protocol = ($this->ssl) ? 'ssl://' : '';
         $context = stream_context_create(['ssl' => ['ciphers' => 'ADH:ALL', 'verify_peer' => false, 'verify_peer_name' => false]]);
@@ -64,7 +70,7 @@ class RouterosAPI
             $this->write('=password='.$password);
             $response = $this->read(false);
 
-            if (isset($response[0]) && $response[0] == '!done') {
+            if (isset($response[0][0]) && $response[0][0] === '!done') {
                 return true;
             }
         }
@@ -72,7 +78,7 @@ class RouterosAPI
         return false;
     }
 
-    public function disconnect()
+    public function disconnect(): void
     {
         if ($this->socket) {
             fclose($this->socket);
@@ -80,16 +86,20 @@ class RouterosAPI
         $this->connected = false;
     }
 
-    public function parse_response($response)
+    /** @return list<array<string, string>> */
+    public function parse_response(mixed $response): array
     {
         if (is_array($response)) {
             $parsed = [];
             foreach ($response as $x) {
-                if (in_array('!re', $x)) {
+                if (! is_array($x)) {
+                    continue;
+                }
+                if (in_array('!re', $x, true)) {
                     $p = [];
                     foreach ($x as $k => $v) {
                         if ($k !== 0) {
-                            $pair = explode('=', $v, 2);
+                            $pair = explode('=', self::strVal($v), 2);
                             if (isset($pair[1])) {
                                 $p[$pair[0]] = $pair[1];
                             }
@@ -105,7 +115,11 @@ class RouterosAPI
         return [];
     }
 
-    public function comm($comm, $arr = [])
+    /**
+     * @param  array<string|int, mixed>  $arr
+     * @return array<mixed>|false
+     */
+    public function comm(string $comm, array $arr = []): array|false
     {
         if (! $this->connected) {
             return false;
@@ -116,10 +130,10 @@ class RouterosAPI
         foreach ($arr as $k => $v) {
             switch ($k) {
                 case '-':
-                    $this->write('='.$v, ($i + 1 == $count));
+                    $this->write('='.self::strVal($v), ($i + 1 == $count));
                     break;
                 default:
-                    $this->write('='.$k.'='.$v, ($i + 1 == $count));
+                    $this->write('='.self::strVal($k).'='.self::strVal($v), ($i + 1 == $count));
             }
             $i++;
         }
@@ -127,23 +141,19 @@ class RouterosAPI
         return $this->read();
     }
 
-    public function read($parse = true)
+    /** @return list<array<array-key, string>> */
+    public function read(bool $parse = true): array
     {
         $response = [];
         if ($this->socket) {
             while (true) {
-                $status = stream_get_meta_data($this->socket);
-                if (! $status) {
-                    break;
-                }
-
                 $length = $this->decode_length();
                 if ($length === false) {
                     // Check if socket is still alive or needed handling
                     break;
                 }
 
-                $line = stream_get_contents($this->socket, $length);
+                $line = stream_get_contents($this->socket, $length) ?: '';
 
                 if (trim($line) == '!done') {
                     $response[] = explode("\n", '!done');
@@ -152,10 +162,18 @@ class RouterosAPI
                     // Error trap, read next line for message usually
                     // Simple implementation:
                     $response[] = explode("\n", '!trap');
-                } else {
-                    // For attributes, sometimes they come sequentially.
-                    // This simple reader assumes array of lines.
-                    // A standard line read loop is safer for attributes.
+                } elseif (trim($line) == '!re') {
+                    $response[] = [];
+                } elseif (str_starts_with($line, '=')) {
+                    $parts = explode('=', substr($line, 1), 2);
+                    if (isset($parts[1])) {
+                        $last = count($response) - 1;
+                        if ($last < 0) {
+                            $response[] = [];
+                            $last = 0;
+                        }
+                        $response[$last][$parts[0]] = $parts[1];
+                    }
                 }
 
                 // Simpler approach compatible with many versions:
@@ -168,9 +186,9 @@ class RouterosAPI
     }
 
     // Using a more robust read/write implementation embedded below for reliability
-    public $buffer = '';
+    public string $buffer = '';
 
-    public function write($command, $param2 = true)
+    public function write(string $command, bool $param2 = true): void
     {
         if ($command) {
             $data = $command;
@@ -181,7 +199,7 @@ class RouterosAPI
         }
     }
 
-    private function encode_length($length)
+    private function encode_length(int $length): string
     {
         if ($length < 0x80) {
             $length = chr($length);
@@ -191,22 +209,28 @@ class RouterosAPI
             $length = chr(($length >> 16) | 0xC0).chr(($length >> 8) & 0xFF).chr($length & 0xFF);
         } elseif ($length < 0x10000000) {
             $length = chr(($length >> 24) | 0xE0).chr(($length >> 16) & 0xFF).chr(($length >> 8) & 0xFF).chr($length & 0xFF);
-        } elseif ($length >= 0x10000000) {
+        } else {
             $length = chr(0xF0).chr(($length >> 24) & 0xFF).chr(($length >> 16) & 0xFF).chr(($length >> 8) & 0xFF).chr($length & 0xFF);
         }
 
         return $length;
     }
 
-    private function send_packet($data)
+    private function send_packet(string $data): void
     {
+        if (! is_resource($this->socket)) {
+            return;
+        }
         $len = $this->encode_length(strlen($data));
         fwrite($this->socket, $len.$data);
         // $this->debug('>>> ' . $data);
     }
 
-    private function decode_length()
+    private function decode_length(): int|false
     {
+        if (! is_resource($this->socket)) {
+            return false;
+        }
         $byte = @fread($this->socket, 1);
         if ($byte === false || $byte === '') {
             return false;
@@ -215,24 +239,25 @@ class RouterosAPI
         if (($length & 0x80) == 0x00) {
             return $length;
         } elseif (($length & 0xC0) == 0x80) {
-            $length = (($length & 0x3F) << 8) | ord(fread($this->socket, 1));
+            $length = (($length & 0x3F) << 8) | ord(fread($this->socket, 1) ?: "\0");
         } elseif (($length & 0xE0) == 0xC0) {
-            $length = (($length & 0x1F) << 16) | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+            $length = (($length & 0x1F) << 16) | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
         } elseif (($length & 0xF0) == 0xE0) {
-            $length = (($length & 0x0F) << 24) | ord(fread($this->socket, 1)) << 16 | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+            $length = (($length & 0x0F) << 24) | ord(fread($this->socket, 1) ?: "\0") << 16 | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
         } else {
-            $length = ord(fread($this->socket, 1)) << 24 | ord(fread($this->socket, 1)) << 16 | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+            $length = ord(fread($this->socket, 1) ?: "\0") << 24 | ord(fread($this->socket, 1) ?: "\0") << 16 | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
         }
 
         return $length;
     }
 
     // Override Read for robustness
-    public function read_v2($parse = true)
+    /** @return array<array-key, mixed> */
+    public function read_v2(bool $parse = true): array
     {
         $RESPONSE = [];
         $received_done = false;
-        while (true) {
+        while (is_resource($this->socket)) {
             // Read first byte of length
             $byte = @fread($this->socket, 1);
             if ($byte === false || $byte === '') { // Connection closed?
@@ -244,20 +269,20 @@ class RouterosAPI
             if (($length & 0x80) == 0x00) {
                 // $length = $length;
             } elseif (($length & 0xC0) == 0x80) {
-                $length = (($length & 0x3F) << 8) | ord(fread($this->socket, 1));
+                $length = (($length & 0x3F) << 8) | ord(fread($this->socket, 1) ?: "\0");
             } elseif (($length & 0xE0) == 0xC0) {
-                $length = (($length & 0x1F) << 16) | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+                $length = (($length & 0x1F) << 16) | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
             } elseif (($length & 0xF0) == 0xE0) {
-                $length = (($length & 0x0F) << 24) | ord(fread($this->socket, 1)) << 16 | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+                $length = (($length & 0x0F) << 24) | ord(fread($this->socket, 1) ?: "\0") << 16 | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
             } else {
-                $length = ord(fread($this->socket, 1)) << 24 | ord(fread($this->socket, 1)) << 16 | ord(fread($this->socket, 1)) << 8 | ord(fread($this->socket, 1));
+                $length = ord(fread($this->socket, 1) ?: "\0") << 24 | ord(fread($this->socket, 1) ?: "\0") << 16 | ord(fread($this->socket, 1) ?: "\0") << 8 | ord(fread($this->socket, 1) ?: "\0");
             }
 
             $line = '';
             if ($length > 0) {
                 $line = '';
                 while (strlen($line) < $length) {
-                    $chunk = fread($this->socket, $length - strlen($line));
+                    $chunk = fread($this->socket, max(1, $length - strlen($line)));
                     if ($chunk === false) {
                         break 2;
                     }

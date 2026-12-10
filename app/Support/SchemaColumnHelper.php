@@ -9,11 +9,12 @@ use Illuminate\Database\Schema\Blueprint;
  */
 class SchemaColumnHelper
 {
+    /** @param  array<array-key, mixed>  $def */
     public function addColumnDefinition(Blueprint $table, string $name, array $def): void
     {
         $change = ! empty($def['_change']);
         unset($def['_change']);
-        $type = strtoupper((string) ($def['type'] ?? 'VARCHAR'));
+        $type = strtoupper(is_scalar($def['type'] ?? null) ? (string) $def['type'] : 'VARCHAR');
         $constraint = $def['constraint'] ?? null;
         $nullable = ! empty($def['null']);
         $default = $def['default'] ?? null;
@@ -58,7 +59,7 @@ class SchemaColumnHelper
                 break;
             case 'DECIMAL':
                 $bits = is_string($constraint) ? explode(',', $constraint) : [10, 2];
-                $col = $table->decimal($name, (int) ($bits[0] ?? 10), (int) ($bits[1] ?? 2));
+                $col = $table->decimal($name, (int) $bits[0], (int) ($bits[1] ?? 2));
                 break;
             case 'BOOLEAN':
             case 'BOOL':

@@ -3,6 +3,7 @@
 namespace App\Libraries;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -29,6 +30,7 @@ use Throwable;
  */
 class SyncService
 {
+    /** @var array<string, mixed> */
     protected array $dbSettings = [];
 
     protected string $jobTable = 'sync_jobs';
@@ -37,6 +39,30 @@ class SyncService
     {
         // Load settings from database
         $this->loadDbSettings();
+    }
+
+    private static function strVal(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
+    private static function intVal(mixed $v): int
+    {
+        return is_numeric($v) ? (int) $v : 0;
+    }
+
+    /** @return array<string, mixed> */
+    private static function strKeyArray(mixed $v): array
+    {
+        if (! is_array($v)) {
+            return [];
+        }
+        $out = [];
+        foreach ($v as $k => $val) {
+            $out[self::strVal($k)] = $val;
+        }
+
+        return $out;
     }
 
     /**
@@ -59,7 +85,7 @@ class SyncService
     /**
      * Get setting value (database first, then config file)
      */
-    protected function getSetting(string $key, $default = null)
+    protected function getSetting(string $key, mixed $default = null): mixed
     {
         // Check database settings first
         if (isset($this->dbSettings[$key])) {
@@ -82,13 +108,14 @@ class SyncService
 
     protected function getBaseUrl(): string
     {
-        return rtrim((string) $this->getSetting('pusat_url', ''), '/');
+        return rtrim(self::strVal($this->getSetting('pusat_url', '')), '/');
     }
 
+    /** @return array<string, string> */
     protected function getHeaders(): array
     {
         return [
-            'Authorization' => 'Bearer '.$this->getSetting('api_key', ''),
+            'Authorization' => 'Bearer '.self::strVal($this->getSetting('api_key', '')),
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
         ];
@@ -101,7 +128,7 @@ class SyncService
     {
         return Http::withHeaders($this->getHeaders())
             ->withOptions(['verify' => false])
-            ->timeout((int) $this->getSetting('timeout', 60));
+            ->timeout(self::intVal($this->getSetting('timeout', 60)));
     }
 
     // =========================================
@@ -110,6 +137,8 @@ class SyncService
 
     /**
      * Pull semua jadwal dari pusat
+     *
+     * @return array<string, mixed>
      */
     public function pullJadwal(int $tpId, int $smtId): array
     {
@@ -124,15 +153,18 @@ class SyncService
             );
 
             $data = $response->json();
+            if (! is_array($data)) {
+                $data = [];
+            }
             if (! ($data['success'] ?? false)) {
-                throw new \Exception($data['message'] ?? 'Unknown error');
+                throw new \Exception(self::strVal($data['message'] ?? null) ?: 'Unknown error');
             }
 
             $inserted = 0;
             $updated = 0;
 
-            foreach ($data['jadwal'] ?? [] as $jadwal) {
-                $result = $this->upsert('cbt_jadwal', $jadwal, 'id_jadwal');
+            foreach ((is_array($data['jadwal'] ?? null) ? $data['jadwal'] : []) as $jadwal) {
+                $result = $this->upsert('cbt_jadwal', self::strKeyArray($jadwal), 'id_jadwal');
                 if ($result === 'insert') {
                     $inserted++;
                 }
@@ -158,6 +190,8 @@ class SyncService
 
     /**
      * Pull bank soal beserta soal-soalnya
+     *
+     * @return array<string, mixed>
      */
     public function pullBankSoal(int $bankId): array
     {
@@ -172,26 +206,29 @@ class SyncService
             );
 
             $data = $response->json();
+            if (! is_array($data)) {
+                $data = [];
+            }
             if (! ($data['success'] ?? false)) {
-                throw new \Exception($data['message'] ?? 'Unknown error');
+                throw new \Exception(self::strVal($data['message'] ?? null) ?: 'Unknown error');
             }
 
             // Insert bank soal
             if ($data['bank_soal'] ?? null) {
-                $this->upsert('cbt_bank_soal', $data['bank_soal'], 'id_bank');
+                $this->upsert('cbt_bank_soal', self::strKeyArray($data['bank_soal']), 'id_bank');
             }
 
             // Insert soal
             $soalCount = 0;
-            foreach ($data['soal'] ?? [] as $soal) {
-                $this->upsert('cbt_soal', $soal, 'id_soal');
+            foreach ((is_array($data['soal'] ?? null) ? $data['soal'] : []) as $soal) {
+                $this->upsert('cbt_soal', self::strKeyArray($soal), 'id_soal');
                 $soalCount++;
             }
 
             // Download files
             $filesCount = 0;
-            foreach ($data['files'] ?? [] as $file) {
-                if ($this->downloadFile($file)) {
+            foreach ((is_array($data['files'] ?? null) ? $data['files'] : []) as $file) {
+                if ($this->downloadFile(self::strKeyArray($file))) {
                     $filesCount++;
                 }
             }
@@ -211,6 +248,9 @@ class SyncService
 
     /**
      * Pull data siswa
+     *
+     * @param  array<array-key, mixed>  $kelasIds
+     * @return array<string, mixed>
      */
     public function pullSiswa(array $kelasIds, int $tpId, int $smtId): array
     {
@@ -219,8 +259,8 @@ class SyncService
         }
 
         try {
-            $kelasIds = array_values(array_filter(array_map('intval', $kelasIds)));
-            $batchSize = max(1, (int) $this->getSetting('batch_size', 100));
+            $kelasIds = array_values(array_filter(array_map(static fn ($v): int => self::intVal($v), $kelasIds)));
+            $batchSize = max(1, self::intVal($this->getSetting('batch_size', 100)));
             $chunks = array_chunk($kelasIds, $batchSize);
 
             $totalCount = 0;
@@ -231,8 +271,11 @@ class SyncService
                 );
 
                 $data = $response->json();
+                if (! is_array($data)) {
+                    $data = [];
+                }
                 if (! ($data['success'] ?? false)) {
-                    throw new \Exception($data['message'] ?? 'Unknown error');
+                    throw new \Exception(self::strVal($data['message'] ?? null) ?: 'Unknown error');
                 }
 
                 $totalCount += $this->storeSiswaPayload($data);
@@ -254,6 +297,8 @@ class SyncService
 
     /**
      * Pull sesi siswa (alokasi ruang/sesi)
+     *
+     * @return array<string, mixed>
      */
     public function pullSesiSiswa(int $tpId, int $smtId): array
     {
@@ -268,24 +313,27 @@ class SyncService
             );
 
             $data = $response->json();
+            if (! is_array($data)) {
+                $data = [];
+            }
             if (! ($data['success'] ?? false)) {
-                throw new \Exception($data['message'] ?? 'Unknown error');
+                throw new \Exception(self::strVal($data['message'] ?? null) ?: 'Unknown error');
             }
 
             // Sync ruang
-            foreach ($data['ruang'] ?? [] as $r) {
-                $this->upsert('cbt_ruang', $r, 'id_ruang');
+            foreach ((is_array($data['ruang'] ?? null) ? $data['ruang'] : []) as $r) {
+                $this->upsert('cbt_ruang', self::strKeyArray($r), 'id_ruang');
             }
 
             // Sync sesi
-            foreach ($data['sesi'] ?? [] as $s) {
-                $this->upsert('cbt_sesi', $s, 'id_sesi');
+            foreach ((is_array($data['sesi'] ?? null) ? $data['sesi'] : []) as $s) {
+                $this->upsert('cbt_sesi', self::strKeyArray($s), 'id_sesi');
             }
 
             // Sync sesi_siswa
             $count = 0;
-            foreach ($data['sesi_siswa'] ?? [] as $ss) {
-                $this->upsert('cbt_sesi_siswa', $ss, 'id');
+            foreach ((is_array($data['sesi_siswa'] ?? null) ? $data['sesi_siswa'] : []) as $ss) {
+                $this->upsert('cbt_sesi_siswa', self::strKeyArray($ss), 'id');
                 $count++;
             }
 
@@ -305,6 +353,8 @@ class SyncService
 
     /**
      * Push hasil ujian ke pusat
+     *
+     * @return array<string, mixed>
      */
     public function pushHasilUjian(int $jadwalId): array
     {
@@ -347,8 +397,11 @@ class SyncService
             );
 
             $data = $response->json();
+            if (! is_array($data)) {
+                $data = [];
+            }
             if (! ($data['success'] ?? false)) {
-                throw new \Exception($data['message'] ?? 'Unknown error');
+                throw new \Exception(self::strVal($data['message'] ?? null) ?: 'Unknown error');
             }
 
             // Mark as synced
@@ -379,6 +432,8 @@ class SyncService
 
     /**
      * Generic upsert
+     *
+     * @param  array<string, mixed>  $data
      */
     protected function upsert(string $table, array $data, string $primaryKey): string
     {
@@ -401,27 +456,29 @@ class SyncService
 
     /**
      * Download file from pusat
+     *
+     * @param  array<string, mixed>  $fileInfo
      */
     protected function downloadFile(array $fileInfo): bool
     {
         try {
-            $localPath = public_path($fileInfo['path'] ?? '');
+            $localPath = public_path(self::strVal($fileInfo['path'] ?? null));
             $dir = dirname($localPath);
             if (! is_dir($dir)) {
                 mkdir($dir, 0755, true);
             }
 
             $response = $this->requestWithRetry(
-                fn () => Http::withHeaders($this->getHeaders())->get($fileInfo['url']),
+                fn () => Http::withHeaders($this->getHeaders())->get(self::strVal($fileInfo['url'] ?? null)),
                 'download_file'
             );
             file_put_contents($localPath, $response->body());
 
             if ((bool) $this->getSetting('enable_checksum', true) && ! empty($fileInfo['checksum'])) {
-                $calculated = hash_file('sha256', $localPath);
-                if (! hash_equals($fileInfo['checksum'], $calculated)) {
+                $calculated = hash_file('sha256', $localPath) ?: '';
+                if (! hash_equals(self::strVal($fileInfo['checksum']), $calculated)) {
                     @unlink($localPath);
-                    throw new \RuntimeException('Checksum mismatch for file '.($fileInfo['path'] ?? ''));
+                    throw new \RuntimeException('Checksum mismatch for file '.self::strVal($fileInfo['path'] ?? null));
                 }
             }
 
@@ -435,6 +492,8 @@ class SyncService
 
     /**
      * Log sync activity
+     *
+     * @param  array<string, mixed>  $data
      */
     protected function logSync(string $action, array $data): void
     {
@@ -460,13 +519,13 @@ class SyncService
      * pemanggil bila diperlukan — di sini koneksi gagal saja sudah cukup
      * memicu retry karena Http facade melempar ConnectionException.
      */
-    protected function requestWithRetry(callable $callback, string $action)
+    protected function requestWithRetry(callable $callback, string $action): Response
     {
-        $maxAttempts = max(1, (int) $this->getSetting('retry_attempts', 3));
+        $maxAttempts = max(1, self::intVal($this->getSetting('retry_attempts', 3)));
         $attempt = 0;
         $delay = 1;
 
-        do {
+        while (true) {
             try {
                 return $callback();
             } catch (Throwable $e) {
@@ -484,28 +543,50 @@ class SyncService
                 sleep($delay);
                 $delay = min($delay * 2, 30);
             }
-        } while ($attempt < $maxAttempts);
-
-        return $callback();
+        }
     }
 
     /**
      * Store siswa payload into database
+     *
+     * @param  array<string, mixed>  $data
      */
     protected function storeSiswaPayload(array $data): int
     {
         $siswaCount = 0;
-        foreach ($data['siswa'] ?? [] as $siswa) {
+        $siswaList = [];
+        foreach ((is_array($data['siswa'] ?? null) ? $data['siswa'] : []) as $siswa) {
+            if (! is_array($siswa)) {
+                continue;
+            }
+            $siswaRow = [];
+            foreach ($siswa as $sk => $sv) {
+                $siswaRow[self::strVal($sk)] = $sv;
+            }
+            $siswaList[] = $siswaRow;
+        }
+        foreach ($siswaList as $siswa) {
             $this->upsert('master_siswa', $siswa, 'id_siswa');
             $siswaCount++;
         }
 
-        foreach ($data['kelas_siswa'] ?? [] as $ks) {
+        $ksList = [];
+        foreach ((is_array($data['kelas_siswa'] ?? null) ? $data['kelas_siswa'] : []) as $ks) {
+            if (! is_array($ks)) {
+                continue;
+            }
+            $ksRow = [];
+            foreach ($ks as $kk => $kv) {
+                $ksRow[self::strVal($kk)] = $kv;
+            }
+            $ksList[] = $ksRow;
+        }
+        foreach ($ksList as $ks) {
             $existing = DB::table('kelas_siswa')
-                ->where('id_siswa', $ks['id_siswa'])
-                ->where('id_kelas', $ks['id_kelas'])
-                ->where('id_tp', $ks['id_tp'])
-                ->where('id_smt', $ks['id_smt'])
+                ->where('id_siswa', self::intVal($ks['id_siswa'] ?? 0))
+                ->where('id_kelas', self::intVal($ks['id_kelas'] ?? 0))
+                ->where('id_tp', self::intVal($ks['id_tp'] ?? 0))
+                ->where('id_smt', self::intVal($ks['id_smt'] ?? 0))
                 ->first();
             if (! $existing) {
                 DB::table('kelas_siswa')->insert($ks);
@@ -546,11 +627,12 @@ class SyncService
         }
     }
 
+    /** @param  array<string, mixed>  $payload */
     public function enqueueJob(string $type, array $payload, ?int $maxAttempts = null): int
     {
         $this->ensureJobTable();
 
-        $maxAttempts = $maxAttempts ?? (int) $this->getSetting('retry_attempts', 3);
+        $maxAttempts = $maxAttempts ?? self::intVal($this->getSetting('retry_attempts', 3));
         $jobId = DB::table($this->jobTable)->insertGetId([
             'type' => $type,
             'payload' => json_encode($payload),
@@ -567,13 +649,14 @@ class SyncService
         return (int) $jobId;
     }
 
-    public function getJob(int $jobId): ?object
+    public function getJob(int $jobId): ?\stdClass
     {
         $this->ensureJobTable();
 
         return DB::table($this->jobTable)->where('id', $jobId)->first();
     }
 
+    /** @return array<int, \stdClass> */
     public function getRecentJobs(int $limit = 50): array
     {
         $this->ensureJobTable();
@@ -584,7 +667,7 @@ class SyncService
             ->get()->all();
     }
 
-    protected function fetchNextJob(): ?object
+    protected function fetchNextJob(): ?\stdClass
     {
         $this->ensureJobTable();
         $job = DB::table($this->jobTable)
@@ -601,16 +684,17 @@ class SyncService
                 ->where('id', $job->id)
                 ->update([
                     'status' => 'processing',
-                    'attempts' => $job->attempts + 1,
+                    'attempts' => self::intVal($job->attempts ?? 0) + 1,
                     'started_at' => date('Y-m-d H:i:s'),
                 ]);
-            $job->attempts++;
+            $job->attempts = self::intVal($job->attempts ?? 0) + 1;
         }
 
         return $job;
     }
 
-    protected function finalizeJob(object $job, bool $success, array $result): void
+    /** @param  array<string, mixed>  $result */
+    protected function finalizeJob(\stdClass $job, bool $success, array $result): void
     {
         $data = [
             'status' => $success ? 'completed' : 'failed',
@@ -620,7 +704,7 @@ class SyncService
         ];
 
         if (! $success && $job->attempts < ($job->max_attempts ?? 1)) {
-            $delay = min(pow(2, $job->attempts), 60);
+            $delay = min(pow(2, self::intVal($job->attempts ?? 0)), 60);
             $data['status'] = 'pending';
             $data['available_at'] = date('Y-m-d H:i:s', time() + $delay);
             $data['last_error'] = $result['message'] ?? 'Unknown error';
@@ -647,7 +731,7 @@ class SyncService
             }
 
             $result = $this->executeJob($job);
-            $this->finalizeJob($job, $result['success'] ?? false, $result);
+            $this->finalizeJob($job, (bool) ($result['success'] ?? false), $result);
 
             if ($once) {
                 return;
@@ -655,21 +739,23 @@ class SyncService
         } while (true);
     }
 
-    protected function executeJob(object $job): array
+    /** @return array<string, mixed> */
+    protected function executeJob(\stdClass $job): array
     {
-        $payload = json_decode($job->payload ?? '[]', true) ?? [];
+        $payloadRaw = json_decode(self::strVal($job->payload ?? null), true);
+        $payload = is_array($payloadRaw) ? $payloadRaw : [];
 
         switch ($job->type) {
             case 'pull_jadwal':
-                return $this->pullJadwal((int) ($payload['tp_id'] ?? 0), (int) ($payload['smt_id'] ?? 0));
+                return $this->pullJadwal(self::intVal($payload['tp_id'] ?? 0), self::intVal($payload['smt_id'] ?? 0));
             case 'pull_bank_soal':
-                return $this->pullBankSoal((int) ($payload['bank_id'] ?? 0));
+                return $this->pullBankSoal(self::intVal($payload['bank_id'] ?? 0));
             case 'pull_siswa':
-                return $this->pullSiswa($payload['kelas_ids'] ?? [], (int) ($payload['tp_id'] ?? 0), (int) ($payload['smt_id'] ?? 0));
+                return $this->pullSiswa(is_array($payload['kelas_ids'] ?? null) ? $payload['kelas_ids'] : [], self::intVal($payload['tp_id'] ?? 0), self::intVal($payload['smt_id'] ?? 0));
             case 'pull_sesi_siswa':
-                return $this->pullSesiSiswa((int) ($payload['tp_id'] ?? 0), (int) ($payload['smt_id'] ?? 0));
+                return $this->pullSesiSiswa(self::intVal($payload['tp_id'] ?? 0), self::intVal($payload['smt_id'] ?? 0));
             case 'push_hasil':
-                return $this->pushHasilUjian((int) ($payload['jadwal_id'] ?? 0));
+                return $this->pushHasilUjian(self::intVal($payload['jadwal_id'] ?? 0));
             default:
                 return ['success' => false, 'message' => 'Unknown job type: '.$job->type];
         }
@@ -677,6 +763,8 @@ class SyncService
 
     /**
      * Get sync history
+     *
+     * @return array<int, \stdClass>
      */
     public function getSyncHistory(int $limit = 50): array
     {
@@ -692,6 +780,8 @@ class SyncService
 
     /**
      * Test connection to pusat
+     *
+     * @return array<string, mixed>
      */
     public function testConnection(): array
     {
@@ -707,6 +797,9 @@ class SyncService
             );
 
             $data = $response->json();
+            if (! is_array($data)) {
+                $data = [];
+            }
 
             return [
                 'success' => $data['success'] ?? false,
@@ -720,6 +813,8 @@ class SyncService
 
     /**
      * Get pending jadwal to sync
+     *
+     * @return array<int, \stdClass>
      */
     public function getPendingJadwal(int $tpId, int $smtId): array
     {

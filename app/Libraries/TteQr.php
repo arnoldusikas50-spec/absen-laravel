@@ -53,12 +53,7 @@ class TteQr
     public static function dataUri(string $text, int $size = 200): string
     {
         try {
-            if (method_exists(QrCode::class, 'create')) {
-                /** @phpstan-ignore-next-line */
-                $qr = QrCode::create($text)->setSize($size)->setMargin(8);
-            } else {
-                $qr = new QrCode(data: $text, size: $size, margin: 8);
-            }
+            $qr = new QrCode(data: $text, size: $size, margin: 8);
 
             return (new PngWriter)->write($qr)->getDataUri();
         } catch (\Throwable $e) {

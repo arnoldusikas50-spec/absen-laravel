@@ -30,7 +30,7 @@ class Workday
      *
      * @param  string  $dayEn  Nama hari 3 huruf (Mon, Tue, Sun)
      * @param  int  $dayNumISO  1=Senin .. 7=Minggu
-     * @param  array  $jadwalKerja  Map [hari_iso => object|array{is_libur}]
+     * @param  array<array-key, mixed>  $jadwalKerja  Map [hari_iso => object|array{is_libur}]
      * @param  string[]  $hariLibur  Array nama hari dari setting
      */
     public static function isWeeklyHoliday(
@@ -48,7 +48,7 @@ class Workday
         }
         if (isset($jadwalKerja[$dayNumISO])) {
             $row = $jadwalKerja[$dayNumISO];
-            $flag = is_array($row) ? ($row['is_libur'] ?? 0) : ($row->is_libur ?? 0);
+            $flag = is_array($row) ? ($row['is_libur'] ?? 0) : (is_object($row) ? ($row->is_libur ?? 0) : 0);
             if ((int) $flag === 1) {
                 return true;
             }
@@ -61,9 +61,9 @@ class Workday
      * Hari libur lengkap: mingguan (gabungan) + nasional per tanggal.
      *
      * @param  string  $date  Y-m-d
-     * @param  array  $jadwalKerja  Map [hari_iso => object{is_libur}]
+     * @param  array<array-key, mixed>  $jadwalKerja  Map [hari_iso => object{is_libur}]
      * @param  string[]  $hariLibur  Array nama hari dari setting
-     * @param  array  $nationalHols  Array tanggal ['Y-m-d' => true]
+     * @param  array<string, bool>  $nationalHols  Array tanggal ['Y-m-d' => true]
      */
     public static function isHolidayDate(
         string $date,
@@ -71,8 +71,8 @@ class Workday
         array $hariLibur = [],
         array $nationalHols = []
     ): bool {
-        $dayEn = date('D', strtotime($date));
-        $dayNumISO = (int) date('N', strtotime($date));
+        $dayEn = date('D', (strtotime($date) ?: time()));
+        $dayNumISO = (int) date('N', (strtotime($date) ?: time()));
         if (self::isWeeklyHoliday($dayEn, $dayNumISO, $jadwalKerja, $hariLibur)) {
             return true;
         }
@@ -84,6 +84,8 @@ class Workday
      * Daftar nama hari (Mon..Sun) yang berstatus libur, untuk ditampilkan
      * di /settings sebagai ringkasan hasil gabung.
      *
+     * @param  array<array-key, mixed>  $jadwalKerja
+     * @param  string[]  $hariLibur
      * @return string[]
      */
     public static function holidayDayNames(array $jadwalKerja = [], array $hariLibur = []): array
@@ -104,9 +106,9 @@ class Workday
      * Memperhitungkan jadwal mingguan dan hari libur nasional.
      *
      * @param  string  $date  Format Y-m-d
-     * @param  array  $hariLibur  Array nama hari ['Sun','Sat'] (dari setting)
-     * @param  array  $nationalHols  Array tanggal ['Y-m-d' => true]
-     * @param  array  $jadwalKerja  Map [hari_iso => object{is_libur}]
+     * @param  string[]  $hariLibur  Array nama hari ['Sun','Sat'] (dari setting)
+     * @param  array<string, bool>  $nationalHols  Array tanggal ['Y-m-d' => true]
+     * @param  array<array-key, mixed>  $jadwalKerja  Map [hari_iso => object{is_libur}]
      */
     public static function isWorkday(
         string $date,
@@ -122,6 +124,9 @@ class Workday
      *
      * @param  string  $startDate  Y-m-d
      * @param  string  $endDate  Y-m-d
+     * @param  string[]  $hariLibur
+     * @param  array<string, bool>  $nationalHols
+     * @param  array<array-key, mixed>  $jadwalKerja
      */
     public static function countEffectiveDays(
         string $startDate,
@@ -131,15 +136,15 @@ class Workday
         array $jadwalKerja = []
     ): int {
         $count = 0;
-        $current = strtotime($startDate);
-        $end = strtotime($endDate);
+        $current = strtotime($startDate) ?: time();
+        $end = strtotime($endDate) ?: time();
 
         while ($current <= $end) {
             $dateStr = date('Y-m-d', $current);
             if (self::isWorkday($dateStr, $hariLibur, $nationalHols, $jadwalKerja)) {
                 $count++;
             }
-            $current = strtotime('+1 day', $current);
+            $current = strtotime('+1 day', $current) ?: $current + 86400;
         }
 
         return $count;
@@ -170,7 +175,7 @@ class Workday
                 }
                 $tgl = DB::table($tabel)->min('tgl');
                 if ($tgl) {
-                    $y = (int) substr((string) $tgl, 0, 4);
+                    $y = (int) substr(is_scalar($tgl) ? (string) $tgl : '', 0, 4);
                     if ($y > 0 && ($terlama === 0 || $y < $terlama)) {
                         $terlama = $y;
                     }
