@@ -62,6 +62,8 @@ $pendingRows = $pending ?? [];
 
                                 if (preg_match('#^https?://#i', $pRaw)) {
                                     $pUrl = $pRaw;
+                                } elseif (\Illuminate\Support\Facades\Storage::disk('private')->exists('izin/' . basename($pRaw))) {
+                                    $pUrl = route('admin.presensi.izin.bukti.show', basename($pRaw));
                                 } elseif (file_exists(public_path() . '/' . ltrim($pRaw, '/'))) {
                                     $pUrl = url(ltrim($pRaw, '/'));
                                 } else {

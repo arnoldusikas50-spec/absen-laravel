@@ -45,6 +45,23 @@ class PresensiSiswaQrController extends BaseController
     /** Cookie penanda perangkat kiosk yang sudah mendaftar dengan token. */
     private const KIOSK_GATE_COOKIE = 'qr_kiosk_gate';
 
+    /**
+     * Cache daftar perangkat kiosk per INSTANCE controller (per request).
+     * Sengaja bukan static variable: static bertahan lintas-request dalam
+     * satu proses PHP dan terbukti mencemari hasil antar-request di test
+     * runner (dan berbahaya di Octane/RoadRunner kelak).
+     *
+     * @var array<int, \stdClass>|null
+     */
+    private ?array $perangkatCache = null;
+
+    /**
+     * Waktu scan dari antrean offline klien (unix timestamp) yang lolos
+     * validasi ±10 menit saat scanQr dipanggil; null berarti pakai waktu
+     * server. Di-set hanya di scanQr dan dibaca jalur pemrosesannya.
+     */
+    private ?int $waktuScanKlien = null;
+
     public function __construct()
     {
         parent::__construct();
@@ -81,7 +98,16 @@ class PresensiSiswaQrController extends BaseController
     public static function generateHash(int $userId, ?string $date = null): string
     {
         $date = $date ?: date('Y-m-d');
-        $salt = 'Asia/Makassar'.(config('app.key') === null ? 'absen_ikas_secret_salt_2026' : static::strVal(config('app.key')));
+        $key = static::strVal(config('app.key'));
+        if ($key === '') {
+            // Fail-closed: tanpa APP_KEY hash hanya bergantung pada userId
+            // yang sekuensial sehingga bisa diforgi siapa pun. Jangan
+            // pernah fallback ke salt konstanta yang tertulis di repo.
+            Log::critical('[PresensiSiswaQr] APP_KEY kosong — hash presensi siswa tidak dapat dibuat.');
+
+            return '';
+        }
+        $salt = 'Asia/Makassar'.$key;
 
         return substr(hash_hmac('sha256', "presensi-siswa:{$userId}:{$date}", $salt), 0, 32);
     }
@@ -143,8 +169,8 @@ class PresensiSiswaQrController extends BaseController
         if ($expected === null) {
             return 'Pengaturan kiosk tidak dapat dibaca. Coba lagi atau hubungi admin.';
         }
-        if ($expected === '') {
-            return 'Token kiosk belum dikonfigurasi. Admin harus mengisi Token Kiosk QR di Pengaturan → Presensi sebelum scanner publik dapat dipakai.';
+        if ($expected === '' && ! $this->adaPerangkatKioskAktif()) {
+            return 'Token kiosk belum dikonfigurasi. Admin harus mengisi Token Kiosk QR di Pengaturan → Presensi atau membuat token perangkat kiosk sebelum scanner publik dapat dipakai.';
         }
 
         if ($this->kioskGateLolos($expected)) {
@@ -239,9 +265,114 @@ class PresensiSiswaQrController extends BaseController
     /** Nilai turunan token untuk cookie gerbang (deterministik, tanpa penyimpanan). */
     public static function kioskGateVerifier(string $token): string
     {
-        $salt = config('app.key') === null ? 'absen_ikas_secret_salt_2026' : static::strVal(config('app.key'));
+        $key = static::strVal(config('app.key'));
+        if ($key === '') {
+            // Fail-closed, sama seperti generateHash(): tanpa APP_KEY
+            // verifier akan dapat dihitung publik dari token yang bocor.
+            return '';
+        }
 
-        return hash_hmac('sha256', 'kiosk-gate:'.$token, $salt);
+        return hash_hmac('sha256', 'kiosk-gate:'.$token, $key);
+    }
+
+    /**
+     * Daftar perangkat kiosk aktif (token per-perangkat). Hasilnya
+     * di-cache per request; kegagalan baca = daftar kosong (fail-closed
+     * untuk jalur perangkat, token bersama tetap berlaku terpisah).
+     *
+     * @return array<int, \stdClass>
+     */
+    protected function perangkatKioskAktif(): array
+    {
+        if ($this->perangkatCache !== null) {
+            return $this->perangkatCache;
+        }
+
+        try {
+            if (! Schema::hasTable('kiosk_devices')) {
+                return $this->perangkatCache = [];
+            }
+
+            return $this->perangkatCache = DB::table('kiosk_devices')
+                ->select('id', 'nama', 'token_hash', 'aktif')
+                ->where('aktif', 1)
+                ->get()->all();
+        } catch (\Throwable $e) {
+            Log::error('[PresensiSiswaQr] gagal membaca perangkat kiosk: '.$e->getMessage());
+
+            return $this->perangkatCache = [];
+        }
+    }
+
+    protected function adaPerangkatKioskAktif(): bool
+    {
+        return $this->perangkatKioskAktif() !== [];
+    }
+
+    /** Perangkat aktif yang cocok dengan token asli yang dibawa request. */
+    protected function perangkatDariToken(string $raw): ?\stdClass
+    {
+        if (trim($raw) === '') {
+            return null;
+        }
+        $hash = hash('sha256', $raw);
+        foreach ($this->perangkatKioskAktif() as $device) {
+            if (hash_equals((string) $device->token_hash, $hash)) {
+                return $device;
+            }
+        }
+
+        return null;
+    }
+
+    /** Verifier cookie gerbang untuk satu perangkat (diturunkan dari token_hash tersimpan). */
+    public static function verifierPerangkat(string $tokenHash): string
+    {
+        $key = static::strVal(config('app.key'));
+        if ($key === '') {
+            return '';
+        }
+
+        return hash_hmac('sha256', 'kiosk-device:'.$tokenHash, $key);
+    }
+
+    /**
+     * Timestamp client_at dari outbox offline yang masih masuk akal
+     * (selisih ≤10 menit dari waktu server). Di luar itu diabaikan dan
+     * scan dicatat dengan waktu server — klien tidak bisa memundurkan
+     * atau memajukan catatan presensi secara bebas.
+     */
+    private function validatedClientTimestamp(): ?int
+    {
+        $raw = trim(static::strVal($this->request->input('client_at') ?? $this->request->input('client_time') ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+        $ts = strtotime($raw);
+        if ($ts === false || abs(time() - $ts) > 600) {
+            return null;
+        }
+
+        return $ts;
+    }
+
+    private function jamScan(): string
+    {
+        return $this->waktuScanKlien !== null ? date('H:i:s', $this->waktuScanKlien) : date('H:i:s');
+    }
+
+    private function recordedTimeScan(): string
+    {
+        return $this->waktuScanKlien !== null ? date('Y-m-d H:i:s', $this->waktuScanKlien) : date('Y-m-d H:i:s');
+    }
+
+    private function tandaiPerangkatDipakai(int $id): void
+    {
+        try {
+            DB::table('kiosk_devices')->where('id', $id)->update(['last_used_at' => date('Y-m-d H:i:s')]);
+        } catch (\Throwable $e) {
+            Log::error('[PresensiSiswaQr] gagal mencatat pemakaian perangkat kiosk: '.$e->getMessage());
+        }
     }
 
     protected function kioskGateLolos(string $expected): bool
@@ -250,11 +381,29 @@ class PresensiSiswaQrController extends BaseController
         if ($dibawa === '') {
             return false;
         }
-        if (hash_equals($expected, $dibawa)) {
+        if ($expected !== '' && hash_equals($expected, $dibawa)) {
+            return true;
+        }
+        if ($expected !== '' && hash_equals(self::kioskGateVerifier($expected), $dibawa)) {
             return true;
         }
 
-        return hash_equals(self::kioskGateVerifier($expected), $dibawa);
+        // Token per-perangkat: token asli, atau cookie verifier turunannya.
+        $device = $this->perangkatDariToken($dibawa);
+        if ($device !== null) {
+            $this->tandaiPerangkatDipakai((int) $device->id);
+
+            return true;
+        }
+        foreach ($this->perangkatKioskAktif() as $candidate) {
+            if (hash_equals(self::verifierPerangkat((string) $candidate->token_hash), $dibawa)) {
+                $this->tandaiPerangkatDipakai((int) $candidate->id);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -265,10 +414,23 @@ class PresensiSiswaQrController extends BaseController
      */
     protected function pasangKioskGate(Response|JsonResponse|RedirectResponse $response, string $token): void
     {
+        // Token perangkat → verifier per-perangkat (bisa dicabut per alat
+        // tanpa mematikan kiosk lain); token bersama → verifier lama.
+        $device = $this->perangkatDariToken($token);
+        if ($device !== null) {
+            $this->tandaiPerangkatDipakai((int) $device->id);
+        }
+        $cookieValue = $device !== null
+            ? self::verifierPerangkat((string) $device->token_hash)
+            : self::kioskGateVerifier($token);
+
         $response->cookie(
             self::KIOSK_GATE_COOKIE,
-            self::kioskGateVerifier($token),
-            30 * 24 * 60,
+            $cookieValue,
+            // 7 hari, bukan 30: cookie gerbang adalah kredensial bearer
+            // setara token. Perangkat kiosk terdaftar ulang lewat ?k= /
+            // form kunci sebelum kedaluwarsa bila masih dipakai.
+            7 * 24 * 60,
             '/',
             null,
             $this->request->isSecure(),
@@ -359,9 +521,12 @@ class PresensiSiswaQrController extends BaseController
             ];
         }
 
-        // 1. Cek Admin
-        $roleRaw = $this->authUserModel()?->role;
-        if ($this->isAdmin() || $this->inGroup('admin') || (string) ($roleRaw ?? '') === '1') {
+        // 1. Cek Admin. isAdmin() sudah menerapkan aturan yang benar:
+        // nama grup adalah penentu, ID grup 1 hanya fallback bila nama
+        // kosong. Jangan tambahkan cek role-id 1 terpisah di sini — pada
+        // instalasi yang urutan pembuatan grupnya berbeda, guru bisa
+        // kebetulan ber-ID 1 dan langsung menjadi "admin".
+        if ($this->isAdmin() || $this->inGroup('admin')) {
             return [
                 'authorized' => true,
                 'is_admin' => true,
@@ -681,7 +846,9 @@ class PresensiSiswaQrController extends BaseController
             $kepsekNip = trim(static::strVal($setting->nip ?? ''));
             if ($guruRow) {
                 $namaGuru = strtolower(trim(static::strVal($guruRow->nama_guru ?? '')));
-                if ($kepsekNama !== '' && $namaGuru !== '' && ($namaGuru === $kepsekNama || str_contains($namaGuru, $kepsekNama) || str_contains($kepsekNama, $namaGuru))) {
+                // Persis sama saja (samakan dengan KepsekService): nama yang
+                // saling mengandung bukan bukti jabatan kepala sekolah.
+                if ($kepsekNama !== '' && $namaGuru !== '' && $namaGuru === $kepsekNama) {
                     return true;
                 }
                 $guruNip = trim(static::strVal($guruRow->nip ?? ''));
@@ -876,22 +1043,24 @@ class PresensiSiswaQrController extends BaseController
         // kehadiran, dan identitas sekolah, walau scan & history sudah terkunci.
         // Perangkat yang sudah mendaftar terbawa cookie gerbang, jadi kiosk
         // tidak perlu mengetik token ulang tiap reload.
-        $tokenKiosk = $isLoggedIn ? '' : $this->tokenKioskDiset();
+        $tokenKiosk = ($isLoggedIn && ! $this->inGroup('siswa')) ? '' : $this->tokenKioskDiset();
         $gateBaru = false;
-        if (! $isLoggedIn && ($tokenKiosk === null || $tokenKiosk === '')) {
+        $isStaf = $isLoggedIn && ! $this->inGroup('siswa');
+        $adaKredensial = ($tokenKiosk !== null && $tokenKiosk !== '') || (! $isStaf && $this->adaPerangkatKioskAktif());
+        if (! $isStaf && ! $adaKredensial) {
             return $this->response->statusCode($tokenKiosk === null ? 503 : 403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                 'judul' => 'Scanner Publik Belum Diaktifkan',
                 'action' => $this->urlKiosk($idKelas),
                 'pesan' => $tokenKiosk === null
                     ? 'Pengaturan kiosk tidak dapat dibaca. Coba lagi beberapa saat.'
-                    : 'Admin belum mengisi Token Kiosk QR (Pengaturan → Presensi). Scanner publik sengaja dikunci sampai token diisi.',
+                    : 'Admin belum mengisi Token Kiosk QR (Pengaturan → Presensi) maupun token perangkat kiosk. Scanner publik sengaja dikunci sampai kredensial diisi.',
             ]));
         }
-        if ($tokenKiosk !== '') {
+        if ($adaKredensial) {
             $tokenUrl = trim((string) ($this->request->query('k') ?? ''));
-            if ($tokenUrl !== '' && hash_equals($tokenKiosk, $tokenUrl)) {
+            if ($tokenUrl !== '' && (($tokenKiosk !== null && $tokenKiosk !== '' && hash_equals($tokenKiosk, $tokenUrl)) || $this->perangkatDariToken($tokenUrl) !== null)) {
                 $gateBaru = true;
-            } elseif (! $this->kioskGateLolos($tokenKiosk)) {
+            } elseif (! $this->kioskGateLolos($tokenKiosk ?? '')) {
                 return $this->response->statusCode(403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                     'judul' => 'Scanner QR Terkunci',
                     'action' => $this->urlKiosk($idKelas),
@@ -1023,22 +1192,24 @@ class PresensiSiswaQrController extends BaseController
     {
         $isLoggedIn = $this->isLoggedIn();
 
-        $tokenKiosk = $isLoggedIn ? '' : $this->tokenKioskDiset();
+        $tokenKiosk = ($isLoggedIn && ! $this->inGroup('siswa')) ? '' : $this->tokenKioskDiset();
         $gateBaru = false;
-        if (! $isLoggedIn && ($tokenKiosk === null || $tokenKiosk === '')) {
+        $isStaf = $isLoggedIn && ! $this->inGroup('siswa');
+        $adaKredensial = ($tokenKiosk !== null && $tokenKiosk !== '') || (! $isStaf && $this->adaPerangkatKioskAktif());
+        if (! $isStaf && ! $adaKredensial) {
             return $this->response->statusCode($tokenKiosk === null ? 503 : 403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                 'judul' => 'Kiosk RFID / NFC Belum Diaktifkan',
                 'action' => $this->urlKiosk($idKelas),
                 'pesan' => $tokenKiosk === null
                     ? 'Pengaturan kiosk tidak dapat dibaca. Coba lagi beberapa saat.'
-                    : 'Admin belum mengisi Token Kiosk QR (Pengaturan → Presensi). Kiosk publik sengaja dikunci sampai token diisi.',
+                    : 'Admin belum mengisi Token Kiosk QR (Pengaturan → Presensi) maupun token perangkat kiosk. Kiosk publik sengaja dikunci sampai kredensial diisi.',
             ]));
         }
-        if ($tokenKiosk !== '') {
+        if ($adaKredensial) {
             $tokenUrl = trim((string) ($this->request->query('k') ?? ''));
-            if ($tokenUrl !== '' && hash_equals($tokenKiosk, $tokenUrl)) {
+            if ($tokenUrl !== '' && (($tokenKiosk !== null && $tokenKiosk !== '' && hash_equals($tokenKiosk, $tokenUrl)) || $this->perangkatDariToken($tokenUrl) !== null)) {
                 $gateBaru = true;
-            } elseif (! $this->kioskGateLolos($tokenKiosk)) {
+            } elseif (! $this->kioskGateLolos($tokenKiosk ?? '')) {
                 return $this->response->statusCode(403)->body(view('admin.presensi.scanner_kiosk_kunci', [
                     'judul' => 'Kiosk RFID / NFC Terkunci',
                     'action' => $this->urlKiosk($idKelas),
@@ -1159,12 +1330,13 @@ class PresensiSiswaQrController extends BaseController
         if ($tokenKiosk === null) {
             return redirect()->to($target)->with('kiosk_kunci_gagal', 'Pengaturan kiosk tidak dapat dibaca. Coba lagi beberapa saat.');
         }
-        if ($tokenKiosk === '') {
+        if ($tokenKiosk === '' && ! $this->adaPerangkatKioskAktif()) {
             return redirect()->to($target)->with('kiosk_kunci_gagal', 'Token kiosk belum diatur admin. Scanner publik belum dapat diaktifkan.');
         }
 
         $token = trim(static::strVal($this->request->input('k') ?? ''));
-        if ($token === '' || ! hash_equals($tokenKiosk, $token)) {
+        $lolosShared = $tokenKiosk !== '' && hash_equals($tokenKiosk, $token);
+        if ($token === '' || (! $lolosShared && $this->perangkatDariToken($token) === null)) {
             try {
                 Log::warning('[PresensiSiswaQr] percobaan buka kunci kiosk gagal ip={ip}', [
                     'ip' => $this->request->ip(),
@@ -1226,9 +1398,32 @@ class PresensiSiswaQrController extends BaseController
                     'message' => 'Token keamanan (hash) tidak valid atau telah kedaluwarsa. Silakan muat ulang halaman.',
                 ]);
             }
-        } elseif (! $this->isLoggedIn()) {
-            // Jalur publik (/scanner): user yang sudah login tidak perlu token
-            // kiosk; tamu wajib membawa token yang diatur admin.
+        } elseif ($this->isLoggedIn()) {
+            // User yang sudah login TIDAK boleh melewati gerbang hanya
+            // karena punya sesi. Siswa ditolak eksplisit; staf wajib lolos
+            // checkAuthorization() (admin/kepsek/piket/wali) — atau membawa
+            // token kiosk perangkat yang sah (kiosk yang dioperasikan akun
+            // staf). $auth terisi agar pembatasan wali kelas di bawah aktif
+            // juga pada jalur publik.
+            if ($this->inGroup('siswa')) {
+                return $this->response->statusCode(403)->json([
+                    'status' => false, 'type' => 'error',
+                    'message' => 'Akun siswa tidak dapat mencatat presensi melalui scanner.',
+                ]);
+            }
+            $auth = $this->checkAuthorization();
+            if (! $auth['authorized']) {
+                $kioskMsg = $this->checkKioskToken();
+                if ($kioskMsg !== null) {
+                    return $this->response->statusCode(403)->json([
+                        'status' => false, 'type' => 'error',
+                        'message' => $auth['message'] !== '' ? $auth['message'] : $kioskMsg,
+                    ]);
+                }
+                $auth = null; // lolos sebagai perangkat kiosk, bukan staf
+            }
+        } else {
+            // Tamu (/scanner publik): wajib membawa token yang diatur admin.
             $kioskMsg = $this->checkKioskToken();
             if ($kioskMsg !== null) {
                 return $this->response->statusCode(403)->json([
@@ -1243,7 +1438,8 @@ class PresensiSiswaQrController extends BaseController
         $qrValue = mb_substr(trim(static::strVal($rawQr)), 0, 50);
         $mode = strtolower(trim(static::strVal($this->request->input('mode') ?? 'masuk')));
         $idKelas = static::intVal($this->request->input('id_kelas') ?? 0);
-        $tanggal = date('Y-m-d');
+        $this->waktuScanKlien = $this->validatedClientTimestamp();
+        $tanggal = $this->waktuScanKlien !== null ? date('Y-m-d', $this->waktuScanKlien) : date('Y-m-d');
 
         // ── RFID ────────────────────────────────────────────────────────
         // RFID reader (USB keyboard wedge / Wiegand via ponte) mengirim
@@ -1280,7 +1476,7 @@ class PresensiSiswaQrController extends BaseController
 
                 $idGuru = $this->resolveGuruId();
                 $db = DB::connection();
-                $jam = date('H:i:s');
+                $jam = $this->jamScan();
 
                 // Lookup satu baris per siswa per hari.
                 $existing = $db->table('presensi_siswa')
@@ -1376,7 +1572,7 @@ class PresensiSiswaQrController extends BaseController
 
                 $idGuru = $this->resolveGuruId();
                 $db = DB::connection();
-                $jam = date('H:i:s');
+                $jam = $this->jamScan();
 
                 // Lookup satu baris per siswa per hari.
                 $existing = $db->table('presensi_siswa')
@@ -1577,7 +1773,7 @@ class PresensiSiswaQrController extends BaseController
         $idGuru = $this->resolveGuruId();
 
         $db = DB::connection();
-        $jam = date('H:i:s');
+        $jam = $this->jamScan();
 
         try {
             // Lookup satu baris per siswa per hari (abaikan id_kelas dari client
@@ -1972,9 +2168,18 @@ class PresensiSiswaQrController extends BaseController
             } catch (\Throwable $e) {
             }
             // Halaman scanner milik staf yang sedang login memakai endpoint ini
-            // untuk feed 25 detik; mereka tidak perlu token kiosk (sama seperti
-            // scanQr). Siswa/tamu tetap wajib token yang diatur admin.
-            $stafLogin = $this->isLoggedIn() && ($this->isAdmin() || $this->isGuru());
+            // untuk feed 25 detik; mereka bebas token kiosk hanya bila lolos
+            // checkAuthorization() (admin/kepsek/piket/wali), sama seperti
+            // scanQr. $auth terisi agar pembatasan wali kelas di bawah aktif.
+            // Guru lain, siswa, dan tamu wajib membawa token kiosk perangkat.
+            $stafLogin = false;
+            if ($this->isLoggedIn() && ($this->isAdmin() || $this->isGuru())) {
+                $auth = $this->checkAuthorization();
+                $stafLogin = ! empty($auth['authorized']);
+                if (! $stafLogin) {
+                    $auth = null;
+                }
+            }
             if (! $stafLogin) {
                 $kioskMsg = $this->checkKioskToken();
                 if ($kioskMsg !== null) {
@@ -1987,8 +2192,10 @@ class PresensiSiswaQrController extends BaseController
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || $tanggal > date('Y-m-d')) {
             $tanggal = date('Y-m-d');
         }
-        // Riwayat selain hari ini memuat data pribadi siswa — wajib login
-        if ($tanggal !== date('Y-m-d') && ! $this->isLoggedIn()) {
+        // Riwayat selain hari ini memuat data pribadi siswa — hanya staf
+        // yang lolos checkAuthorization() (bukan sekadar sesi login, bukan
+        // perangkat kiosk bertoken).
+        if ($tanggal !== date('Y-m-d') && empty($auth['authorized'])) {
             return $this->response->statusCode(403)->json(['status' => false, 'data' => [], 'message' => 'Akses ditolak']);
         }
         $idKelas = (int) ($this->request->query('id_kelas') ?? 0);
@@ -2845,8 +3052,8 @@ class PresensiSiswaQrController extends BaseController
             ]);
         }
 
-        $jam = date('H:i:s');
-        $recordedTime = date('Y-m-d H:i:s');
+        $jam = $this->jamScan();
+        $recordedTime = $this->recordedTimeScan();
 
         try {
             $existing = $db->table('absensi_harian')

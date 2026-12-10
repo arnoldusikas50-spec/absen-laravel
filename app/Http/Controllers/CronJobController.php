@@ -1190,7 +1190,7 @@ class CronJobController extends BaseController
                 try {
                     $daftar = $this->buildDaftarPanggilanDenganWaliKelas($db, $bulan, $tahun, $hasil['detail']);
                     $terkirim = $this->notification->notifySuratPanggilan($daftar, static::strVal($bulan), static::strVal($tahun));
-                    Log::info('[Cron] Notifikasi surat panggilan: '.$terkirim.' wali kelas terkirim.');
+                    Log::info('[Cron] Notifikasi surat panggilan: '.$terkirim.' wali kelas terkirim, WA orang tua: '.$this->notification->lastPanggilanOrtuTerkirim.' pesan.');
                 } catch (\Throwable $e) {
                     // Surat sudah tercetak di DB; notifikasi gagal tidak boleh
                     // membatalkan cron. Catat saja ke log.

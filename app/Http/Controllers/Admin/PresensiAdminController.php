@@ -410,32 +410,31 @@ class PresensiAdminController extends BaseController
         $db = DB::connection();
         $tahun = $this->request->query('tahun') ?? date('Y');
 
-        // 1. Late Trend per Month (Last 12 months)
+        // 1. Late Trend per Month (Last 12 months) — SATU query agregat
+        // dengan rentang tanggal sargable (dulu 12 query LIKE per bulan).
         $lateTrend = [];
         $hasTelatMenit = Schema::hasColumn('absensi_harian', 'telat_menit');
 
+        $trendStart = date('Y-m-01', strtotime('-11 months'));
+        $trendEnd = date('Y-m-01', strtotime('first day of next month'));
+        $trendMap = [];
+        try {
+            $trendQuery = $db->table('absensi_harian')
+                ->selectRaw('SUBSTR(tgl, 1, 7) as ym, COUNT(id) as total_late'.($hasTelatMenit ? ', SUM(telat_menit) as total_menit' : ', 0 as total_menit'))
+                ->where('status_masuk', 'LATE')
+                ->where('tgl', '>=', $trendStart)
+                ->where('tgl', '<', $trendEnd)
+                ->groupBy('ym');
+            foreach ($trendQuery->get() as $r) {
+                $trendMap[(string) $r->ym] = $r;
+            }
+        } catch (\Throwable $e) {
+            $trendMap = [];
+        }
+
         for ($i = 11; $i >= 0; $i--) {
             $month = date('Y-m', strtotime("-{$i} months"));
-            try {
-                if ($hasTelatMenit) {
-                    $result = $db->table('absensi_harian')
-                        ->selectRaw('SUM(telat_menit) as total_menit, COUNT(id) as total_late')
-                        ->where('status_masuk', 'LATE')
-                        ->where('tgl', 'like', $month.'%')
-                        ->first();
-                } else {
-                    $result = $db->table('absensi_harian')
-                        ->selectRaw('COUNT(id) as total_late')
-                        ->where('status_masuk', 'LATE')
-                        ->where('tgl', 'like', $month.'%')
-                        ->first();
-                    if ($result !== null) {
-                        $result->total_menit = 0;
-                    }
-                }
-            } catch (\Throwable $e) {
-                $result = (object) ['total_late' => 0, 'total_menit' => 0];
-            }
+            $result = $trendMap[$month] ?? null;
 
             $lateTrend[] = [
                 'month' => IndonesianDate::buatTanggal(date('M Y', (strtotime($month.'-01') ?: time()))),
@@ -466,7 +465,8 @@ class PresensiAdminController extends BaseController
                 ->where(function ($q) {
                     $q->where('g.status_aktif', 'Aktif')->orWhereRaw('g.status_aktif IS NULL')->orWhere('g.status_aktif', '');
                 })
-                ->where('a.tgl', 'like', $bulanIni.'%')
+                ->where('a.tgl', '>=', $bulanIni.'-01')
+                ->where('a.tgl', '<', date('Y-m-01', strtotime('first day of next month')))
                 ->groupBy('a.user_id')
                 ->orderBy('total_hadir', 'desc')
                 ->get();

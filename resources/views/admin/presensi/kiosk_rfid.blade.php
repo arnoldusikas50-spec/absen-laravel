@@ -266,6 +266,7 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             <span id="reader-status">Standby</span>
                         </span>
+                        <span id="outboxBadge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/40"></span>
                     </div>
                 </div>
 
@@ -758,6 +759,96 @@
             updateGpsPill();
         }
 
+        // ── 6a. Outbox offline: scan tersimpan saat koneksi putus, terkirim
+        // otomatis dengan waktu scan asli (client_at, toleransi server ±10 menit).
+        const OUTBOX_KEY = 'kiosk_outbox_v1';
+        let outboxFlushing = false;
+
+        function formatWaktuKlien(d) {
+            const p = (n) => String(n).padStart(2, '0');
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+        }
+
+        function bacaOutbox() {
+            try {
+                const v = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+                return Array.isArray(v) ? v : [];
+            } catch (e) { return []; }
+        }
+
+        function simpanOutbox(items) {
+            try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(items.slice(0, 200))); } catch (e) {}
+            updateOutboxBadge();
+        }
+
+        function antrikanScan(payload) {
+            const items = bacaOutbox();
+            items.push(payload);
+            simpanOutbox(items);
+        }
+
+        function updateOutboxBadge() {
+            const badge = document.getElementById('outboxBadge');
+            if (!badge) return;
+            const n = bacaOutbox().length;
+            badge.classList.toggle('hidden', n === 0);
+            badge.textContent = n > 0 ? ('Antre offline: ' + n + ' scan') : '';
+        }
+
+        function isNetworkError(err) {
+            return !err || (!err.status && !err.body);
+        }
+
+        function kirimScanPayload(payload) {
+            const body = new URLSearchParams();
+            body.append('_token', CSRF_TOKEN);
+            Object.keys(payload).forEach((k) => body.append(k, payload[k]));
+            return fetch(SCAN_URL, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: body,
+            }).then((response) => {
+                if (!response.ok) {
+                    return response.text().then((text) => {
+                        let parsed = null;
+                        try { parsed = JSON.parse(text); } catch (e) {}
+                        const err = new Error('HTTP ' + response.status);
+                        err.status = response.status;
+                        err.body = parsed;
+                        throw err;
+                    });
+                }
+                return response.json();
+            });
+        }
+
+        async function flushOutbox() {
+            if (outboxFlushing) return;
+            outboxFlushing = true;
+            try {
+                let items = bacaOutbox();
+                while (items.length) {
+                    try {
+                        await kirimScanPayload(items[0]);
+                    } catch (err) {
+                        if (isNetworkError(err)) break; // masih offline: coba lagi nanti
+                        // Error HTTP (sudah absen, di luar radius, token kedaluwarsa):
+                        // kirim ulang tidak akan membantu — buang dari antrean.
+                    }
+                    items.shift();
+                    simpanOutbox(items);
+                }
+            } finally {
+                outboxFlushing = false;
+                updateOutboxBadge();
+            }
+        }
+
+        window.addEventListener('online', flushOutbox);
+        setInterval(flushOutbox, 15000);
+        updateOutboxBadge();
+        flushOutbox();
+
         // ── 6. Eksekusi Scan RFID ke Backend ──
         window.processRfidScan = function (rfidCode) {
             const cleanCode = (rfidCode || '').trim();
@@ -775,31 +866,16 @@
             const mode = getEffectiveMode();
             el('reader-status').textContent = 'Membaca...';
 
-            const body = new URLSearchParams();
-            body.append('_token', CSRF_TOKEN);
-            body.append('rfid_value', cleanCode);
-            body.append('mode', mode);
-            body.append('lat', kioskLoc.lat);
-            body.append('lng', kioskLoc.lng);
-            body.append('accuracy', kioskLoc.accuracy);
+            const payload = {
+                rfid_value: cleanCode,
+                mode: mode,
+                lat: kioskLoc.lat,
+                lng: kioskLoc.lng,
+                accuracy: kioskLoc.accuracy,
+                client_at: formatWaktuKlien(witaNow()),
+            };
 
-            fetch(SCAN_URL, {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                body: body,
-            }).then((response) => {
-                if (!response.ok) {
-                    return response.text().then((text) => {
-                        let parsed = null;
-                        try { parsed = JSON.parse(text); } catch (e) {}
-                        const err = new Error('HTTP ' + response.status);
-                        err.status = response.status;
-                        err.body = parsed;
-                        throw err;
-                    });
-                }
-                return response.json();
-            }).then((res) => {
+            kirimScanPayload(payload).then((res) => {
                 isProcessing = false;
                 el('reader-status').textContent = 'Standby';
 
@@ -812,10 +888,17 @@
             }).catch((err) => {
                 isProcessing = false;
                 el('reader-status').textContent = 'Standby';
-                let msg = 'Gagal memproses scan (HTTP ' + ((err && err.status) || 0) + '). Coba lagi.';
-                const parsed = err && err.body;
-                if (parsed && parsed.message) msg = parsed.message;
-                renderScanError({ message: msg }, cleanCode);
+                if (isNetworkError(err)) {
+                    // Koneksi putus: jangan hilangkan scan — antrekan persis
+                    // payload ini dan kirim otomatis saat tersambung lagi.
+                    antrikanScan(payload);
+                    renderScanError({ message: 'Tidak ada koneksi — scan disimpan dan akan dikirim otomatis.' }, cleanCode);
+                } else {
+                    let msg = 'Gagal memproses scan (HTTP ' + ((err && err.status) || 0) + '). Coba lagi.';
+                    const parsed = err && err.body;
+                    if (parsed && parsed.message) msg = parsed.message;
+                    renderScanError({ message: msg }, cleanCode);
+                }
                 focusWedgeInput();
             });
         };

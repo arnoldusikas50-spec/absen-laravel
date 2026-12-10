@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\BackupEncryptionService;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -11,8 +12,9 @@ use Illuminate\Support\Facades\Log;
  *
  *   php artisan db:backup [--keep=7]
  *
- * Hasil: storage/backups/db_YYYYmmdd_HHMMSS.sql.gz (di LUAR webroot,
- * jangan simpan backup di public/ agar tidak bisa diunduh publik).
+ * Hasil: storage/app/backups/db_YYYYmmdd_HHMMSS.sql.gz (+ .sha256 di
+ * sampingnya) — folder yang SAMA dengan halaman Backup & Restore, supaya
+ * backup cron terlihat dan bisa diunduh dari UI. Di luar webroot.
  * Cron harian yang disarankan (02:00) — lihat routes/console.php.
  */
 class DbBackupCommand extends Command
@@ -53,7 +55,7 @@ class DbBackupCommand extends Command
             return self::FAILURE;
         }
 
-        $dir = storage_path('backups');
+        $dir = storage_path('app/backups');
         if (! is_dir($dir) && ! @mkdir($dir, 0755, true)) {
             $this->error('Tidak bisa membuat direktori '.$dir);
 
@@ -126,6 +128,7 @@ class DbBackupCommand extends Command
         // Kompres dengan PHP (tanpa tergantung binary gzip)
         $fh = null;
         $gz = null;
+        $compressOk = true;
         try {
             $gz = gzopen($final, 'wb9');
             $fh = fopen($tmpSql, 'rb');
@@ -140,7 +143,9 @@ class DbBackupCommand extends Command
                 gzwrite($gz, $chunk);
             }
         } catch (\Throwable $e) {
+            $compressOk = false;
             $this->error('Kompresi gagal: '.$e->getMessage());
+            Log::error('[db:backup] kompresi gagal: '.$e->getMessage());
             // Jangan tinggal file setengah jadi + dump mentah di disk: retensi
             // hanya memindai db_*.sql.gz, dan .sql polos tidak akan pernah terhapus.
             if (is_resource($gz)) {
@@ -154,11 +159,87 @@ class DbBackupCommand extends Command
             @unlink($tmpSql);
         }
 
-        // Retensi: simpan N terbaru
-        $files = glob($dir.'/db_*.sql.gz') ?: [];
+        // Kegagalan kompresi WAJIB dilaporkan sebagai kegagalan. Tanpa cek
+        // ini command melanjutkan ke "OK" dengan ukuran dari file yang
+        // sudah dihapus — periode tanpa backup tampak seperti sukses.
+        if (! $compressOk || ! is_file($final) || (filesize($final) ?: 0) === 0) {
+            if (is_file($final)) {
+                @unlink($final);
+            }
+            $pesan = "❌ <b>PENCADANGAN BASIS DATA GAGAL</b>\n\n"
+                ."Yth. Administrator,\n\n"
+                ."Pencadangan basis data malam ini tidak dapat diselesaikan pada tahap kompresi berkas.\n\n"
+                ."Mohon segera melakukan pemeriksaan pada server absensi.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
+            $this->sendAlert($pesan);
+
+            return self::FAILURE;
+        }
+
+        // Enkripsi opsional: bila BACKUP_ENCRYPTION_KEY terisi, artefak yang
+        // dipertahankan adalah .sql.gz.enc dan plaintext-nya dihapus.
+        $encService = BackupEncryptionService::fromConfig();
+        if ($encService !== null) {
+            $finalEnc = $final.'.enc';
+            if (! $encService->encryptFile($final, $finalEnc)) {
+                @unlink($final);
+                $this->error('Enkripsi backup gagal — plaintext ikut dihapus demi keamanan.');
+                Log::error('[db:backup] enkripsi gagal; plaintext dihapus, tidak ada artefak tersisa.');
+                $pesan = "❌ <b>PENCADANGAN BASIS DATA GAGAL</b>\n\n"
+                    ."Yth. Administrator,\n\n"
+                    ."Pencadangan basis data tidak dapat dienkripsi dan salinan plaintext-nya telah dihapus demi keamanan.\n\n"
+                    ."Mohon segera melakukan pemeriksaan pada konfigurasi server.\n\n"
+                    .'Dikirim pada '.date('d/m/Y H:i');
+                $this->sendAlert($pesan);
+
+                return self::FAILURE;
+            }
+            @unlink($final);
+            $final = $finalEnc;
+            $this->info('Backup terenkripsi: '.$final);
+        }
+
+        // Checksum di samping file agar kerusakan backup terdeteksi saat
+        // akan dipakai restore, bukan baru ketahuan di tengah restore.
+        $sha = @hash_file('sha256', $final);
+        if ($sha !== false) {
+            @file_put_contents($final.'.sha256', $sha.'  '.basename($final)."\n");
+        }
+
+        // Salinan kedua (off-site): folder lain di luar folder utama.
+        $secondaryDirRaw = config('backup.secondary_dir');
+        $secondaryDir = is_string($secondaryDirRaw) ? rtrim(trim($secondaryDirRaw), '/') : '';
+        if ($secondaryDir !== '') {
+            if (! is_dir($secondaryDir)) {
+                @mkdir($secondaryDir, 0755, true);
+            }
+            $dest = $secondaryDir.'/'.basename($final);
+            if (is_dir($secondaryDir) && @copy($final, $dest)) {
+                if (is_file($final.'.sha256')) {
+                    @copy($final.'.sha256', $dest.'.sha256');
+                }
+                $this->info('Salinan kedua: '.$dest);
+            } else {
+                $this->warn('Gagal menyalin backup ke folder kedua: '.$secondaryDir);
+                Log::error('[db:backup] salin ke folder kedua gagal: '.$secondaryDir);
+            }
+        }
+
+        // Retensi: simpan N terbaru dari kedua bentuk artefak (checksum ikut)
+        $files = array_merge(glob($dir.'/db_*.sql.gz') ?: [], glob($dir.'/db_*.sql.gz.enc') ?: []);
         rsort($files);
         foreach (array_slice($files, $keep) as $old) {
             @unlink($old);
+            @unlink($old.'.sha256');
+        }
+
+        if ($secondaryDir !== '' && is_dir($secondaryDir)) {
+            $files2 = array_merge(glob($secondaryDir.'/db_*.sql.gz') ?: [], glob($secondaryDir.'/db_*.sql.gz.enc') ?: []);
+            rsort($files2);
+            foreach (array_slice($files2, $keep) as $old) {
+                @unlink($old);
+                @unlink($old.'.sha256');
+            }
         }
 
         $size = round((filesize($final) ?: 0) / 1024 / 1024, 2);

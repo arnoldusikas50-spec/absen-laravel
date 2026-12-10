@@ -806,7 +806,9 @@ class NfcAttendanceService
                     $radius = $defaultRadius;
                 }
                 $distance = $this->haversineDistance($lat, $lng, (float) $loc->lat, (float) $loc->lng);
-                if ($distance <= $radius) {
+                // Koreksi radius akurasi GPS (maksimal yang diizinkan 1000 m
+                // sudah dicek di atas).
+                if (max(0.0, $distance - max(0, (int) ($accuracy ?? 0))) <= $radius) {
                     return ['ok' => true];
                 }
             }

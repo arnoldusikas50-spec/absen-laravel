@@ -283,6 +283,25 @@ class ManualController extends BaseController
                     // 3) Record belum punya jam masuk → tulis jam masuk (+ pulang bila diisi).
                     // Selain itu (sudah ada jam masuk + kirim jam masuk lagi) → lewati agar data asli terjaga.
                     if (in_array($status, ['IJIN', 'SAKIT', 'CUTI', 'DINAS'])) {
+                        // Menimpa presensi yang sudah tercatat (punya jam scan
+                        // atau denda) lewat batch massal wajib beralasan dan
+                        // diaudit per baris di bawah — jalur ini tidak boleh
+                        // menghapus jejak check-in sah secara senyap.
+                        $menimpaScanSah = ! empty($existing->jam_masuk) || ! empty($existing->jam_pulang) || (float) ($existing->denda ?? 0) > 0;
+                        if ($menimpaScanSah && trim((string) $keterangan) === '') {
+                            $errors[] = "Baris {$idx}: menimpa presensi yang sudah tercatat ({$tanggal}) wajib mengisi keterangan/alasan.";
+
+                            continue;
+                        }
+                        $sebelumTimpa = [
+                            'status_masuk' => $existing->status_masuk ?? null,
+                            'status_pulang' => $existing->status_pulang ?? null,
+                            'jam_masuk' => $existing->jam_masuk ?? null,
+                            'jam_pulang' => $existing->jam_pulang ?? null,
+                            'denda' => $existing->denda ?? null,
+                            'telat_menit' => $existing->telat_menit ?? null,
+                            'keterangan' => $existing->keterangan ?? null,
+                        ];
                         $update = ['updated_at' => date('Y-m-d H:i:s')];
                         $update['jam_masuk'] = null;
                         $update['jam_pulang'] = null;
@@ -300,6 +319,22 @@ class ManualController extends BaseController
                         }
                         $db->table('absensi_harian')->where('id', $existing->id)->update($update);
                         (new PoinHistoryModel)->syncAttendancePoint($existing->id);
+                        if ($menimpaScanSah) {
+                            try {
+                                (new AuditLogModel)->log('absensi_harian', $existing->id, 'BATCH_MANUAL_OVERWRITE', $userId, $this->getUserId(), $sebelumTimpa,
+                                    [
+                                        'status_masuk' => $update['status_masuk'],
+                                        'status_pulang' => $update['status_pulang'],
+                                        'jam_masuk' => null,
+                                        'jam_pulang' => null,
+                                        'denda' => 0,
+                                        'keterangan' => $keterangan,
+                                    ],
+                                    'Absen manual massal menimpa presensi tercatat '.$tanggal);
+                            } catch (\Throwable $ex) {
+                                Log::error('[Manual::batch] audit per-baris gagal: '.$ex->getMessage());
+                            }
+                        }
                     } elseif ($jamMasuk === '' && $jamPulang !== '') {
                         // Pulang saja: lengkapi checkout pada record yang sudah punya jam masuk.
                         if (empty($existing->jam_masuk)) {

@@ -13,6 +13,7 @@ use App\Models\AttendanceSettingModel;
 use App\Models\AuthModel;
 use App\Models\LeaveModel;
 use App\Models\UserNotifikasiModel;
+use App\Models\WebPushSubscription;
 use App\Services\AttendancePolicy;
 use App\Services\NotificationService;
 use App\Services\OpenWAService;
@@ -443,6 +444,99 @@ class NotifikasiGuruController extends BaseController
      * Get Notifications API
      * Returns notifications for: leave requests, field duty, corrections, announcements, warnings
      */
+    /** Kunci publik VAPID untuk subscribe dari browser guru. */
+    public function webPushKey(): mixed
+    {
+        if (! $this->inGroup(['guru', 'admin'])) {
+            return $this->respond(false, 'Unauthorized', null, null, 401);
+        }
+
+        $publicKey = config('webpush.public_key');
+        if (! is_string($publicKey) || trim($publicKey) === '') {
+            return $this->respond(false, 'Web push belum dikonfigurasi admin (WEBPUSH_PUBLIC_KEY).', null, null, 503);
+        }
+
+        return $this->respond(true, 'OK', ['publicKey' => trim($publicKey)]);
+    }
+
+    /**
+     * Simpan langganan push browser perangkat ini.
+     * POST presensi/webpush/subscribe {endpoint, keys:{p256dh, auth}}
+     */
+    public function webPushSubscribe(): mixed
+    {
+        if (! $this->inGroup(['guru', 'admin'])) {
+            return $this->respond(false, 'Unauthorized', null, null, 401);
+        }
+
+        $endpoint = trim(static::strVal($this->request->input('endpoint')));
+        $p256dh = trim(static::strVal($this->request->input('keys.p256dh')));
+        $auth = trim(static::strVal($this->request->input('keys.auth')));
+
+        $parts = parse_url($endpoint);
+        $scheme = is_array($parts) ? strtolower((string) ($parts['scheme'] ?? '')) : '';
+        $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
+        $lokalDev = $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true);
+        if (($scheme !== 'https' && ! $lokalDev) || $host === '' || strlen($endpoint) > 2000) {
+            return $this->respond(false, 'Endpoint push tidak valid.');
+        }
+        if ($p256dh === '' || strlen($p256dh) > 500 || $auth === '' || strlen($auth) > 200) {
+            return $this->respond(false, 'Kunci langganan push tidak lengkap.');
+        }
+
+        $sub = WebPushSubscription::query()
+            ->where('endpoint_hash', hash('sha256', $endpoint))
+            ->first() ?? new WebPushSubscription;
+        $sub->user_id = (int) $this->getUserId();
+        $sub->endpoint = $endpoint;
+        $sub->endpoint_hash = hash('sha256', $endpoint);
+        $sub->p256dh = $p256dh;
+        $sub->auth = $auth;
+        $sub->user_agent = mb_substr((string) $this->request->userAgent(), 0, 500);
+        $sub->save();
+
+        return $this->respond(true, 'Notifikasi browser diaktifkan untuk perangkat ini.');
+    }
+
+    /** Cabut langganan push browser perangkat ini. */
+    public function webPushUnsubscribe(): mixed
+    {
+        if (! $this->inGroup(['guru', 'admin'])) {
+            return $this->respond(false, 'Unauthorized', null, null, 401);
+        }
+
+        $endpoint = trim(static::strVal($this->request->input('endpoint')));
+        if ($endpoint !== '') {
+            WebPushSubscription::query()
+                ->where('user_id', (int) $this->getUserId())
+                ->where('endpoint_hash', hash('sha256', $endpoint))
+                ->delete();
+        }
+
+        return $this->respond(true, 'Langganan notifikasi browser dicabut.');
+    }
+
+    /** Uji pengiriman push ke perangkat yang sedang dipakai. */
+    public function webPushTest(): mixed
+    {
+        if (! $this->inGroup(['guru', 'admin'])) {
+            return $this->respond(false, 'Unauthorized', null, null, 401);
+        }
+
+        $userId = (int) $this->getUserId();
+        if ($this->throttleCheck('webpush_test_'.$userId, 1, 20) === false) {
+            return $this->respond(false, 'Terlalu sering. Tunggu 20 detik sebelum mengetes lagi.');
+        }
+
+        $svc = new NotificationService;
+        $sent = $svc->sendWebPushToUser($userId, 'Tes Notifikasi Browser', 'Notifikasi push browser berfungsi.', ['url' => 'presensi']);
+        if ($sent > 0) {
+            return $this->respond(true, 'Notifikasi tes terkirim ke '.$sent.' perangkat.');
+        }
+
+        return $this->respond(false, $svc->lastError !== '' ? $svc->lastError : 'Tidak ada langganan browser aktif. Aktifkan dulu dari tombol Notifikasi Browser di profil.');
+    }
+
     public function getNotifications(): mixed
     {
         if (! $this->inGroup('guru')) {

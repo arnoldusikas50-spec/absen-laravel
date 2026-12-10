@@ -10,6 +10,7 @@ use App\Models\AuthModel;
 use App\Models\LeaveModel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Guru Controller untuk login/logout aplikasi presensi guru.
@@ -67,6 +68,10 @@ class SesiGuruController extends BaseController
         }
 
         // Brute-force: batasi per IP+username seperti endpoint presensi lain.
+        // Fail-closed: bila throttler gagal (cache/DB bermasalah), login
+        // ditolak — bukan dilanjutkan tanpa batas. Kegagalan itu sendiri
+        // dicatat agar terlihat di log, dan administrator dapat memakai
+        // login utama (/auth) yang throttler-nya terpisah.
         try {
 
             $throttleKey = 'applogin_'.md5($this->request->ip().'|'.strtolower(static::strVal($username)));
@@ -74,7 +79,9 @@ class SesiGuruController extends BaseController
                 return $this->respond(false, 'Terlalu banyak percobaan login. Coba lagi dalam 1 menit.', null, null, 429);
             }
         } catch (\Throwable $e) {
-            // Throttler tidak tersedia → lanjut; verifikasi password tetap berlaku.
+            Log::error('[SesiGuru::loginAuth] throttler gagal, login ditolak (fail-closed): '.$e->getMessage());
+
+            return $this->respond(false, 'Terlalu banyak percobaan login. Coba lagi dalam 1 menit.', null, null, 429);
         }
 
         $user = $this->authModel->login($username);

@@ -107,8 +107,12 @@ class WhatsappWebhookController extends BaseController
             'webhook_url' => rtrim(url('/'), '/').'/api/whatsapp/webhook?secret='.$secret,
             'base_url' => $svc->baseUrl(),
             'events' => self::WANTED_EVENTS,
+            // Kunci OpenWA SENGAJA tidak ikut di contoh curl: respon ini
+            // cukup dibuktikan dengan api_key aplikasi, dan kunci gateway
+            // tidak boleh beredar lewat endpoint setup mana pun. Admin
+            // mengambilnya dari Pengaturan → Notifikasi.
             'curl' => 'curl -X POST "'.$svc->baseUrl().'/api/sessions/{sessionId}/webhooks" '
-                .'-H "Content-Type: application/json" -H "X-API-Key: '.$openwaKey.'" '
+                .'-H "Content-Type: application/json" -H "X-API-Key: <API_KEY_OPENWA_DARI_PENGATURAN>" '
                 .'-d \'{"url":"'.rtrim(url('/'), '/').'/api/whatsapp/webhook?secret='.$secret.'",'
                 .'"events":'.json_encode(self::WANTED_EVENTS).',"secret":"ganti-dengan-secret-anda"}\'',
             'status' => $svc->getStatus(),

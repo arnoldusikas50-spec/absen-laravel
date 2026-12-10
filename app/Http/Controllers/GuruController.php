@@ -277,7 +277,7 @@ class GuruController extends BaseController
         ];
 
         if ($newPass !== '') {
-            $rules['new'] = 'required|string|min:6|max:72';
+            $rules['new'] = 'required|string|min:8|max:72';
             $rules['new_confirm'] = 'required|same:new';
         }
 
@@ -311,9 +311,12 @@ class GuruController extends BaseController
             }
 
             try {
-                $db->table('users')->where('id', ($user->id ?? 0))->update([
-                    'password' => Hash::make($newPass),
-                ]);
+                $updatePass = ['password' => Hash::make($newPass)];
+                if (Schema::hasColumn('users', 'must_change_password')) {
+                    $updatePass['must_change_password'] = 0;
+                }
+                $db->table('users')->where('id', ($user->id ?? 0))->update($updatePass);
+                $this->rotateSessionsAfterPasswordChange(static::intVal($user->id ?? 0), $newPass);
             } catch (\Throwable $e) {
                 Log::error('[Guru::updateLogin] update users.password gagal: '.$e->getMessage());
 

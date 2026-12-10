@@ -101,6 +101,8 @@ class NfcController extends BaseController
 
         // Validasi API key
         if (! $this->validateApiKey($apiKey)) {
+            $this->hitAuthFailure($request);
+
             return response()->json([
                 'success' => false,
                 'message' => 'API key tidak valid',
@@ -164,6 +166,14 @@ class NfcController extends BaseController
      */
     public function checkCard(Request $request)
     {
+        if ($this->authThrottleExceeded($request)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terlalu banyak percobaan dengan API key tidak valid. Tunggu sebentar.',
+                'status' => 'RATE_LIMITED',
+            ], 429);
+        }
+
         $nfcUid = trim(static::strVal($request->input('nfc_uid')));
         $apiKey = trim(static::strVal($request->input('api_key') ?? $request->header('X-API-KEY')));
 
@@ -175,6 +185,8 @@ class NfcController extends BaseController
         }
 
         if (! $this->validateApiKey($apiKey)) {
+            $this->hitAuthFailure($request);
+
             return response()->json([
                 'success' => false,
                 'message' => 'API key tidak valid',
@@ -217,9 +229,19 @@ class NfcController extends BaseController
      */
     public function listCards(Request $request)
     {
+        if ($this->authThrottleExceeded($request)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terlalu banyak percobaan dengan API key tidak valid. Tunggu sebentar.',
+                'status' => 'RATE_LIMITED',
+            ], 429);
+        }
+
         $apiKey = trim(static::strVal($request->input('api_key') ?? $request->header('X-API-KEY')));
 
         if (! $this->validateApiKey($apiKey)) {
+            $this->hitAuthFailure($request);
+
             return response()->json([
                 'success' => false,
                 'message' => 'API key tidak valid',
@@ -275,12 +297,32 @@ class NfcController extends BaseController
         }
     }
 
+    /** Kunci limiter kegagalan autentikasi per IP (brute-force api_key). */
+    private function authFailureKey(Request $request): string
+    {
+        return 'nfc_authfail_'.md5((string) $request->ip());
+    }
+
+    private function authThrottleExceeded(Request $request): bool
+    {
+        return RateLimiter::tooManyAttempts($this->authFailureKey($request), 20);
+    }
+
+    private function hitAuthFailure(Request $request): void
+    {
+        RateLimiter::hit($this->authFailureKey($request), 60);
+    }
+
     /**
      * Validasi API key.
      *
-     * Sumber yang didukung: config/services.php (NFC_API_KEY), tabel setting
-     * (legacy), dan api_key per guru di master_guru. Tabel absensi_setting
-     * sengaja tidak dipakai karena tidak memiliki kolom api_key.
+     * Sumber yang didukung: config/services.php (NFC_API_KEY) dan tabel
+     * setting (legacy). Kolom master_guru.api_key SENGAJA tidak dipakai:
+     * di UI kolom itu berlabel "Google API Key", jadi nilainya bukan
+     * kredensial perangkat — menerimanya sebagai kunci global berarti
+     * satu kunci guru yang bocor membuka seluruh API NFC.
+     * Tabel absensi_setting sengaja tidak dipakai karena tidak memiliki
+     * kolom api_key.
      */
     private function validateApiKey(?string $apiKey): bool
     {
@@ -304,15 +346,6 @@ class NfcController extends BaseController
             }
         } catch (\Throwable $e) {
             Log::warning('[NfcController] Gagal membaca api_key dari setting: '.$e->getMessage());
-        }
-
-        try {
-            if (Schema::hasTable('master_guru') && Schema::hasColumn('master_guru', 'api_key')
-                && DB::table('master_guru')->where('api_key', $apiKey)->exists()) {
-                return true;
-            }
-        } catch (\Throwable $e) {
-            Log::warning('[NfcController] Gagal membaca api_key dari master_guru: '.$e->getMessage());
         }
 
         return false;

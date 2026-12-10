@@ -324,6 +324,32 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
             <i class="bi bi-chevron-right text-slate-300 text-sm"></i>
         </button>
 
+        <!-- Verifikasi Dua Faktor -->
+        <a href="{{ url('dua-faktor/setup') }}"
+            class="action-card w-full flex items-center gap-3 px-4 py-3.5 text-left no-underline">
+            <div class="w-11 h-11 rounded-xl bg-violet-50 flex items-center justify-center flex-shrink-0">
+                <i class="bi bi-shield-lock text-violet-600 text-lg"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-slate-800 text-sm m-0 leading-none">Verifikasi Dua Faktor</p>
+                <p class="text-[11px] text-slate-400 m-0 mt-0.5">Kode authenticator saat login</p>
+            </div>
+            <i class="bi bi-chevron-right text-slate-300 text-sm"></i>
+        </a>
+
+        <!-- Notifikasi Browser (Web Push) -->
+        <button id="btnWebPush" onclick="aktifkanWebPush()"
+            class="action-card w-full flex items-center gap-3 px-4 py-3.5 bg-transparent border-none text-left cursor-pointer">
+            <div class="w-11 h-11 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0">
+                <i class="bi bi-bell text-sky-600 text-lg"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-slate-800 text-sm m-0 leading-none">Notifikasi Browser</p>
+                <p class="text-[11px] text-slate-400 m-0 mt-0.5" id="webPushSubLabel">Push saat telat/alpha di perangkat ini</p>
+            </div>
+            <i class="bi bi-chevron-right text-slate-300 text-sm"></i>
+        </button>
+
         <!-- Daftarkan Wajah -->
         <button id="btnRegisterFace" onclick="registerFace()"
             class="action-card w-full flex items-center gap-3 px-4 py-3.5 bg-transparent border-none text-left cursor-pointer">
@@ -537,6 +563,15 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
                         <i class="bi bi-person-badge absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
                         <input type="text" class="m3-input pl-9" name="username"
                             value="{{ $guru->username ?? '' }}" required>
+                    </div>
+                </div>
+                <!-- Password Lama (wajib bila password baru diisi) -->
+                <div>
+                    <label class="{{ $labelForm }}">Password Lama</label>
+                    <div class="relative">
+                        <i class="bi bi-key absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="password" class="m3-input pl-9" name="old_password" autocomplete="current-password"
+                            placeholder="Wajib bila password diganti">
                     </div>
                 </div>
                 <!-- Password -->
@@ -1050,7 +1085,7 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
                     if (out.ok && res && res.status) {
                         $('#regSuccess .check-icon').innerHTML = '<i class="bi bi-check-lg"></i>';
                         $('#regSuccess h5').textContent = 'Wajah Berhasil Disimpan!';
-                        $('#regSuccess p').textContent = 'Data biometrik langsung aktif untuk verifikasi absensi.';
+                        $('#regSuccess p').textContent = 'Pengajuan wajah terkirim — menunggu persetujuan admin sebelum aktif.';
                         $('#regSuccess').classList.add('show');
                         closeRegStream();
                         setTimeout(() => {
@@ -1149,5 +1184,114 @@ $finalSrc = \App\Services\AvatarService::tampilan($guru->foto ?? '', $guru->nama
         }
         await openRegCamera();
     }
+</script>
+<script>
+(function () {
+    var WP_CSRF = '{{ csrf_token() }}';
+    var WP_KEY_URL = '{{ url('presensi/webpush/key') }}';
+    var WP_SUBSCRIBE_URL = '{{ url('presensi/webpush/subscribe') }}';
+    var WP_TEST_URL = '{{ url('presensi/webpush/test') }}';
+    var label = document.getElementById('webPushSubLabel');
+
+    function urlBase64ToUint8Array(base64String) {
+        var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        var raw = window.atob(base64);
+        var output = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+        return output;
+    }
+
+    function bufferToBase64Url(buffer) {
+        if (!buffer) return '';
+        var bytes = new Uint8Array(buffer);
+        var binary = '';
+        bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+        return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function setLabel(text) { if (label) label.textContent = text; }
+
+    async function wpFetchJson(url, options) {
+        var res = await fetch(url, options);
+        var data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok || !data || !data.status) {
+            throw new Error((data && data.message) || ('HTTP ' + res.status));
+        }
+        return data;
+    }
+
+    async function segarkanStatusPush() {
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                setLabel('Browser tidak mendukung push');
+                return;
+            }
+            var reg = await navigator.serviceWorker.ready;
+            var sub = await reg.pushManager.getSubscription();
+            if (sub) setLabel('Aktif di perangkat ini — ketuk untuk uji kirim');
+        } catch (e) {}
+    }
+
+    window.aktifkanWebPush = async function () {
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                throw new Error('Browser ini tidak mendukung notifikasi push.');
+            }
+            var reg = await navigator.serviceWorker.ready;
+            var existing = await reg.pushManager.getSubscription();
+
+            if (existing) {
+                // Sudah terdaftar di perangkat ini: tombol berfungsi sebagai uji kirim.
+                var testRes = await wpFetchJson(WP_TEST_URL, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': WP_CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                });
+                setLabel('Aktif di perangkat ini');
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Notifikasi tes terkirim', text: testRes.message || '', confirmButtonColor: '#2563eb' });
+                return;
+            }
+
+            var permission = await Notification.requestPermission();
+            if (permission !== 'granted') throw new Error('Izin notifikasi browser ditolak.');
+
+            var keyRes = await wpFetchJson(WP_KEY_URL, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            var publicKey = keyRes.data && keyRes.data.publicKey;
+            if (!publicKey) throw new Error('Kunci web push server belum dikonfigurasi.');
+
+            var sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey),
+            });
+
+            await wpFetchJson(WP_SUBSCRIBE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': WP_CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    endpoint: sub.endpoint,
+                    keys: {
+                        p256dh: bufferToBase64Url(sub.getKey('p256dh')),
+                        auth: bufferToBase64Url(sub.getKey('auth')),
+                    },
+                }),
+            });
+
+            setLabel('Aktif di perangkat ini');
+            if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Notifikasi browser aktif', text: 'Perangkat ini sekarang menerima push keterlambatan & alpha.', confirmButtonColor: '#2563eb' });
+        } catch (e) {
+            setLabel('Push belum aktif');
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'Gagal mengaktifkan push', text: e.message || 'Terjadi kesalahan.', confirmButtonColor: '#2563eb' });
+            } else {
+                alert(e.message || 'Gagal mengaktifkan push.');
+            }
+        }
+    };
+
+    segarkanStatusPush();
+})();
 </script>
 @endsection

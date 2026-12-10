@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Admin Controller untuk persetujuan izin, dinas, koreksi, verifikasi, dan izin pulang awal.
@@ -1213,6 +1214,20 @@ class PersetujuanController extends BaseController
                 Log::error('Sibling koreksi cleanup: '.$ex->getMessage());
             }
 
+            // AUDIT LOG di dalam transaksi yang sama: koreksi adalah aksi
+            // finansial (mengubah denda), jadi kegagalan menulis audit
+            // wajib membatalkan koreksi — bukan commit tanpa jejak.
+            (new AuditLogModel)->log(
+                'absensi_harian',
+                $correction->attendance_id,
+                'UPDATE',
+                $correction->user_id,
+                $this->getUserId(),
+                [$correction->field_name => $correction->old_value],
+                $updateData,
+                'Koreksi Disetujui: '.$correction->field_name.' -> '.$correction->new_value
+            );
+
             DB::commit();
 
             // Evaluasi dan sinkronisasi pembatalan surat teguran jika hari alpha gugur
@@ -1231,22 +1246,7 @@ class PersetujuanController extends BaseController
             return $this->respond(false, 'Gagal menyetujui koreksi — periksa log aplikasi.', null, null, 500);
         }
 
-        // AUDIT LOG (di luar transaksi utama agar kegagalan log tak membatalkan koreksi)
-        try {
-            $auditModel = new AuditLogModel;
-            $auditModel->log(
-                'absensi_harian',
-                $correction->attendance_id,
-                'UPDATE',
-                $correction->user_id,
-                $this->getUserId(),
-                [$correction->field_name => $correction->old_value],
-                $updateData,
-                'Koreksi Disetujui: '.$correction->field_name.' -> '.$correction->new_value
-            );
-        } catch (\Throwable $ex) {
-            Log::error('Failed to create audit log: '.$ex->getMessage());
-        }
+        // Audit log koreksi sudah ditulis di dalam transaksi di atas.
 
         // Notifikasi ke guru + grup. Best-effort, setelah transaksi selesai.
         try {
@@ -1807,6 +1807,74 @@ class PersetujuanController extends BaseController
     }
 
     /**
+     * Sajikan berkas bukti izin dari disk privat (atau warisan uploads publik).
+     * Rute khusus admin: bukti izin memuat dokumen pribadi (surat dokter,
+     * tangkapan layar percakapan) dan tidak boleh bisa diunduh publik
+     * hanya dengan mengetahui URL-nya.
+     */
+    public function showBukti(string $filename): mixed
+    {
+        if (! $this->isAdmin()) {
+            return response()->json(['status' => false, 'message' => 'Akses ditolak'], 403);
+        }
+
+        $aman = basename($filename);
+        if ($aman === '' || preg_match('/[^A-Za-z0-9._-]/', $aman) === 1) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('private');
+        $privatPath = 'izin/'.$aman;
+        if ($disk->exists($privatPath)) {
+            return response()->file($disk->path($privatPath), [
+                'Content-Type' => $disk->mimeType($privatPath) ?: 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="'.$aman.'"',
+            ]);
+        }
+
+        // Warisan lama sebelum migrasi ke disk privat.
+        $legacy = public_path('uploads/izin/'.$aman);
+        if (is_file($legacy)) {
+            return response()->file($legacy, [
+                'Content-Disposition' => 'inline; filename="'.$aman.'"',
+            ]);
+        }
+
+        abort(404);
+    }
+
+    /**
+     * Hapus berkas bukti izin dari disk privat dan salinan warisan publik.
+     * Menerima nama file saja atau path tersimpan di DB (izin/… atau uploads/izin/…).
+     */
+    private function hapusBerkasBukti(string $stored): void
+    {
+        $aman = basename(trim($stored));
+        if ($aman === '') {
+            return;
+        }
+
+        try {
+            Storage::disk('private')->delete('izin/'.$aman);
+        } catch (\Throwable $e) {
+            Log::error('[Persetujuan] hapus bukti privat gagal: '.$e->getMessage());
+        }
+
+        $legacy = public_path('uploads/izin/'.$aman);
+        if (is_file($legacy)) {
+            @unlink($legacy);
+        }
+
+        $rel = ltrim(trim($stored), '/');
+        if (str_starts_with($rel, 'uploads/') && ! str_contains($rel, '..')) {
+            $target = public_path($rel);
+            if (is_file($target)) {
+                @unlink($target);
+            }
+        }
+    }
+
+    /**
      * Admin Manual Leave Input
      */
     public function saveManualPermit(): mixed
@@ -1996,12 +2064,11 @@ class PersetujuanController extends BaseController
             if ($fileBukti->getSize() > 2 * 1024 * 1024) {
                 return $this->respond(false, 'Ukuran bukti maksimal 2 MB.');
             }
-            $uploadDir = public_path().'/'.'uploads/izin/';
-            if (! is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
+            // Disk privat (bukan uploads publik): lihat showBukti().
             $buktiName = $fileBukti->hashName();
-            $fileBukti->move($uploadDir, $buktiName);
+            if (Storage::disk('private')->putFileAs('izin', $fileBukti, $buktiName) === false) {
+                return $this->respond(false, 'Bukti gagal disimpan. Silakan coba lagi.');
+            }
         }
 
         $status = $langsungApprove ? 'approved' : 'pending';
@@ -2015,7 +2082,7 @@ class PersetujuanController extends BaseController
             'kategori_cuti' => $kategoriCuti,
             'keterangan' => $keterangan,
             'status' => $status,
-            'bukti' => ! empty($buktiName) ? 'uploads/izin/'.$buktiName : null,
+            'bukti' => ! empty($buktiName) ? 'izin/'.$buktiName : null,
             'verified_by' => $langsungApprove ? auth()->id() : null,
             'verified_at' => $langsungApprove ? date('Y-m-d H:i:s') : null,
             'created_at' => date('Y-m-d H:i:s'),
@@ -2136,8 +2203,8 @@ class PersetujuanController extends BaseController
                 DB::rollBack();
                 // Rollback baris izin yang sudah ter-insert agar tidak yatim
                 $db->table('absensi_izin')->where('id', $permitId)->delete();
-                if (! empty($buktiName) && file_exists(public_path().'/'.'uploads/izin/'.$buktiName)) {
-                    @unlink(public_path().'/'.'uploads/izin/'.$buktiName);
+                if (! empty($buktiName)) {
+                    $this->hapusBerkasBukti($buktiName);
                 }
                 Log::error('Save manual permit gagal: '.$e->getMessage());
 
@@ -2256,14 +2323,9 @@ class PersetujuanController extends BaseController
                 }
             }
 
-            // If file exists, delete it
+            // Hapus berkas bukti (disk privat + warisan publik bila ada)
             if (! empty($permit->bukti)) {
-                $bFile = basename(static::strVal($permit->bukti));
-                if (file_exists(public_path().'/'.'uploads/izin/'.$bFile)) {
-                    @unlink(public_path().'/'.'uploads/izin/'.$bFile);
-                } elseif (file_exists(public_path().'/'.ltrim(static::strVal($permit->bukti), '/'))) {
-                    @unlink(public_path().'/'.ltrim(static::strVal($permit->bukti), '/'));
-                }
+                $this->hapusBerkasBukti(static::strVal($permit->bukti));
             }
 
             $db->table('absensi_izin')->where('id', $id)->delete();

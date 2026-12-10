@@ -291,7 +291,7 @@ class DatasiswaController extends BaseController
             'nis' => 'required|numeric|min_digits:4|max_digits:20|unique:master_siswa,nis',
             'nisn' => 'required|numeric|min_digits:9|max_digits:20|unique:master_siswa,nisn',
             'username' => 'required|string|min:4|max:30|alpha_dash|unique:master_siswa,username|unique:users,username',
-            'password' => 'required|string|min:6|max:72',
+            'password' => 'required|string|min:8|max:72',
             'jenis_kelamin' => 'nullable|in:L,P',
         ];
         // Tanggal diterima dicek terpisah, bukan lewat aturan string.
@@ -381,7 +381,7 @@ class DatasiswaController extends BaseController
                 'created_on' => time(),
             ];
 
-            $db->table('users')->insert($userData);
+            $db->table('users')->insert($this->flagWajibGanti($userData));
             $userId = DB::getPdo()->lastInsertId();
             $db->table('users_groups')->insert(['user_id' => $userId, 'group_id' => 3]);
 

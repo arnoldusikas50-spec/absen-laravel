@@ -178,6 +178,9 @@ if ($userRole == '1') {
                     'sub' => [
                         ['name' => 'Pengaturan Aplikasi', 'link' => 'settings',               'icon' => 'bi-gear-fill'],
                         ['name' => 'Lokasi Kantor',       'link' => 'admin/presensi/lokasi',  'icon' => 'bi-geo-alt-fill'],
+                        ['name' => 'Keamanan Akun (2FA)', 'link' => 'dua-faktor/setup',         'icon' => 'bi-shield-lock-fill'],
+                        ['name' => 'Perangkat Kiosk',     'link' => 'admin/presensi/kiosk-perangkat', 'icon' => 'bi-tablet-landscape-fill'],
+                        ['name' => 'Akun Orang Tua',      'link' => 'admin/ortu',               'icon' => 'bi-people-fill'],
                     ],
                 ],
                 [
@@ -206,6 +209,7 @@ if ($userRole == '1') {
                 ['name' => 'Dashboard',         'link' => 'dashboard',     'icon' => 'bi-grid-1x2-fill'],
                 ['name' => 'Presensi Saya',     'link' => 'guru/absensi',  'icon' => 'bi-calendar-check-fill'],
                 ['name' => 'Kartu QR Saya',     'link' => 'guru/kartu-saya', 'icon' => 'bi-qr-code'],
+                ['name' => 'Keamanan Akun (2FA)', 'link' => 'dua-faktor/setup', 'icon' => 'bi-shield-lock-fill'],
                 ['name' => 'Kalender Akademik', 'link' => 'guru/kalender', 'icon' => 'bi-calendar3'],
             ],
         ],

@@ -40,17 +40,21 @@ class CronUlangTahunCommand extends Command
             return self::SUCCESS;
         }
 
-        if (! $force && $this->sudahTerkirim($tanggal)) {
-            $this->info("Ucapan ulang tahun untuk {$tanggal} sudah terkirim sebelumnya, dilewati. Gunakan --force untuk kirim ulang.");
-
-            return self::SUCCESS;
-        }
-
         $cronController = new CronJobController;
         $guruList = $cronController->getGuruUlangTahun($tanggal);
 
         if (empty($guruList)) {
             $this->info("Tidak ada guru yang berulang tahun pada tanggal {$tanggal}.");
+
+            return self::SUCCESS;
+        }
+
+        // Klaim atomik SEBELUM mengirim: dua proses (scheduler + trigger
+        // manual) tidak bisa sama-sama lolos. Dulu polanya check-then-act
+        // (SELECT sudah terkirim, kirim, INSERT log) yang masih membuka
+        // jendela dobel-kirim antar-proses.
+        if (! $force && ! $this->klaimAwal($tanggal)) {
+            $this->info("Ucapan ulang tahun untuk {$tanggal} sudah terkirim atau sedang diklaim proses lain, dilewati. Gunakan --force untuk kirim ulang.");
 
             return self::SUCCESS;
         }
@@ -99,16 +103,60 @@ class CronUlangTahunCommand extends Command
         return self::SUCCESS;
     }
 
-    private function sudahTerkirim(string $periode): bool
+    /**
+     * Klaim periode ini sebelum mengirim (insert-or-ignore atas UNIQUE
+     * (jenis, periode)). Hanya pemenang klaim yang boleh mengirim.
+     * Baris klaim lama yang belum terkirim (proses sebelumnya gagal di
+     * tengah jalan) boleh diklaim ulang setelah 15 menit agar kegagalan
+     * sesaat tidak mengunci tanggal itu seharian. Tabel belum ada →
+     * fail-open seperti perilaku sudahTerkirim() sebelumnya.
+     */
+    private function klaimAwal(string $periode): bool
     {
+        $now = date('Y-m-d H:i:s');
         try {
-            return DB::table('cron_notifikasi_log')
+            $row = DB::table('cron_notifikasi_log')
                 ->where('jenis', 'ulang_tahun')
                 ->where('periode', $periode)
-                ->where('terkirim', 1)
-                ->exists();
+                ->first();
+
+            if (! $row) {
+                $inserted = DB::table('cron_notifikasi_log')->insertOrIgnore([
+                    'jenis' => 'ulang_tahun',
+                    'periode' => $periode,
+                    'terkirim' => 0,
+                    'percobaan' => 1,
+                    'catatan' => 'klaim awal',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                return $inserted > 0;
+            }
+
+            if ((int) $row->terkirim === 1) {
+                return false;
+            }
+
+            $klaimTerakhir = strtotime((string) ($row->updated_at ?? '')) ?: 0;
+            if ($klaimTerakhir > 0 && (time() - $klaimTerakhir) < 900) {
+                return false;
+            }
+
+            DB::table('cron_notifikasi_log')
+                ->where('id', $row->id)
+                ->where('terkirim', 0)
+                ->update([
+                    'percobaan' => ((int) $row->percobaan) + 1,
+                    'catatan' => 'klaim ulang',
+                    'updated_at' => $now,
+                ]);
+
+            return true;
         } catch (\Throwable $e) {
-            return false;
+            Log::error('[CronUlangTahunCommand] klaim awal gagal (lanjut tanpa klaim): '.$e->getMessage());
+
+            return true;
         }
     }
 

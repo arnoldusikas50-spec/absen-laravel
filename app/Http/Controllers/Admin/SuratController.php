@@ -601,13 +601,18 @@ class SuratController extends BaseController
 
             $notification = new NotificationService;
             $terkirim = $notification->notifySuratPanggilan($daftar, static::strVal($bulan), static::strVal($tahun));
+            $ortuTerkirim = $notification->lastPanggilanOrtuTerkirim;
 
             return $this->respond(
                 true,
-                'Notifikasi terkirim ke '.$terkirim.' wali kelas.',
+                'Notifikasi terkirim ke '.$terkirim.' wali kelas'
+                    .($ortuTerkirim > 0
+                        ? ' dan WA langsung ke orang tua sebanyak '.$ortuTerkirim.' pesan.'
+                        : '. WA langsung ke orang tua tidak terkirim (nomor HP orang tua kosong atau kanal WA personal nonaktif).'),
                 [
                     'diterbitkan' => static::intVal($hasil['diterbitkan']),
                     'terkirim' => static::intVal($terkirim),
+                    'ortu_terkirim' => static::intVal($ortuTerkirim),
                     'gagal' => static::intVal($hasil['gagal']),
                 ]
             );

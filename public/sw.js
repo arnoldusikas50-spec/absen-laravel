@@ -6,7 +6,7 @@
  *  - Aset statis same-origin (/assets/, /icons/): StaleWhileRevalidate (< 1 hari)
  *  - POST / API check-in-out / Realtime data: diabaikan (network only)
  */
-const CACHE_VERSION = 'presensi-v14';
+const CACHE_VERSION = 'presensi-v15';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000; // Batas umur cache: 1 hari (24 jam)
@@ -104,6 +104,40 @@ self.addEventListener('activate', (event) => {
         cleanExpiredCache(PAGES_CACHE)
       ]))
       .then(() => self.clients.claim())
+  );
+});
+
+// Web Push: tampilkan notifikasi dari server (payload JSON {title, body, url, tag})
+self.addEventListener('push', (event) => {
+  let data = { title: 'Absen Sekolah', body: 'Ada notifikasi baru.', url: '/presensi' };
+  try {
+    if (event.data) data = Object.assign(data, event.data.json());
+  } catch (e) {}
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Absen Sekolah', {
+      body: data.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag || undefined,
+      data: { url: data.url || '/presensi' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/presensi';
+  const absolute = new URL(targetUrl, self.location.origin).href;
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) {
+          if ('navigate' in client) client.navigate(absolute).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) return clients.openWindow(absolute);
+    })
   );
 });
 

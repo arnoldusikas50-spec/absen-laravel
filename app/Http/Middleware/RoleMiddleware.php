@@ -23,6 +23,7 @@ class RoleMiddleware
         1 => 'admin',
         2 => 'guru',
         3 => 'siswa',
+        4 => 'ortu',
     ];
 
     public function handle(Request $request, Closure $next, string ...$roles): Response

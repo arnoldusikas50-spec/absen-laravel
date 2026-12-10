@@ -31,7 +31,7 @@ class NfcAttendanceTest extends TestCase
         $this->assertFalse($method->invoke($controller, ''));
     }
 
-    public function test_api_key_falls_back_to_setting_and_master_guru_tables(): void
+    public function test_api_key_falls_back_to_setting_but_not_master_guru(): void
     {
         config()->set('services.nfc.api_key', null);
 
@@ -60,7 +60,10 @@ class NfcAttendanceTest extends TestCase
         $controller = new NfcController;
 
         $this->assertTrue($method->invoke($controller, 'legacy-secret'));
-        $this->assertTrue($method->invoke($controller, 'guru-secret'));
+        // Kolom master_guru.api_key berlabel "Google API Key" di UI, jadi
+        // nilainya bukan kredensial perangkat dan tidak boleh diterima
+        // sebagai kunci global API NFC.
+        $this->assertFalse($method->invoke($controller, 'guru-secret'));
         $this->assertFalse($method->invoke($controller, 'tidak-ada'));
     }
 

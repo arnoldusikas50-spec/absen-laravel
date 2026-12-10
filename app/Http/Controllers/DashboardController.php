@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLogModel;
 use App\Models\AuthModel;
 use App\Models\DashboardModel;
 use App\Models\DropdownModel;
@@ -1052,6 +1053,15 @@ class DashboardController extends BaseController
                 return $this->respond(false, 'Data log tidak ditemukan');
             }
 
+            // Penghapusan jejak aktivitas sendiri wajib tercatat di
+            // audit_logs (yang tidak punya jalur hapus dari UI).
+            try {
+                (new AuditLogModel)->log($this->logTableName(), $id, 'LOG_DELETE', null, (int) $this->getUserId(),
+                    ['id_log' => $id], null, 'Admin menghapus satu baris log aktivitas');
+            } catch (\Throwable $e) {
+                Log::error('[Dashboard::deletelog] audit hapus log gagal: '.$e->getMessage());
+            }
+
             return $this->respond(true, 'Log berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('[Dashboard::deletelog] '.$e->getMessage());
@@ -1071,7 +1081,17 @@ class DashboardController extends BaseController
 
         try {
             $db = DB::connection();
+            $jumlahSebelum = (int) $db->table($this->logTableName())->count();
             $db->table($this->logTableName())->truncate();
+
+            // Truncate massal tanpa jejak = bukti hilang tanpa saksi.
+            // Catat siapa + berapa baris ke audit_logs sebelum/sesudah.
+            try {
+                (new AuditLogModel)->log($this->logTableName(), null, 'LOG_TRUNCATE', null, (int) $this->getUserId(),
+                    ['jumlah_baris' => $jumlahSebelum], null, 'Admin menghapus seluruh log aktivitas');
+            } catch (\Throwable $e) {
+                Log::error('[Dashboard::hapuslog] audit truncate log gagal: '.$e->getMessage());
+            }
 
             return $this->respond(true, 'Seluruh log aktivitas berhasil dihapus.');
         } catch (\Throwable $e) {

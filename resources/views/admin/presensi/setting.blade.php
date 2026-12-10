@@ -1209,8 +1209,13 @@
                                         </span>
                                     </div>
                                     <input type="password" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono" name="qr_kiosk_token" value=""
-                                        placeholder="{{ $tokenKioskAktif ? 'Tidak diubah — isi hanya untuk mengganti token' : 'Isi token untuk mengunci kiosk' }}"
+                                        placeholder="{{ $tokenKioskAktif ? 'Tidak diubah — isi hanya untuk mengganti token' : 'Isi token untuk mengunci kiosk (min. 16 karakter)' }}"
                                         maxlength="64" autocomplete="new-password">
+                                    <button type="button"
+                                        onclick="(()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';let s='';const b=new Uint8Array(32);crypto.getRandomValues(b);for(const x of b)s+=a[x%a.length];const i=document.querySelector('input[name=qr_kiosk_token]');i.type='text';i.value=s;})()"
+                                        class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:text-brand-900">
+                                        <i class="bi bi-dice-5"></i> Buat token 32 karakter acak
+                                    </button>
                                     <?php if ($tokenKioskAktif) { ?>
                                     <label class="flex items-center gap-2 text-[12px] text-slate-500 mt-2">
                                         <input type="checkbox" name="qr_kiosk_token_hapus" value="1" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/30">

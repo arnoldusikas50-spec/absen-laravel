@@ -11,6 +11,7 @@ use App\Models\LogModel;
 use App\Services\OpenWAService;
 use App\Support\ByteSize;
 use App\Support\SchemaForge;
+use App\Support\UrlGuard;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -533,6 +534,16 @@ class SettingsController extends BaseController
             'mikrotik_user' => $input['mikrotik_user'] ?? '',
             'mikrotik_pass' => $input['mikrotik_pass'] ?? '',
         ];
+
+        // URL gateway adalah tujuan server menembak request bertoken:
+        // tolak skema asing dan alamat metadata/link-local (SSRF) sebelum
+        // tersimpan. Gateway lokal (localhost/LAN) tetap diizinkan.
+        foreach (['wa_gateway_url', 'wa_base_url'] as $fieldUrl) {
+            $nilaiUrl = trim(static::strVal($updateData[$fieldUrl]));
+            if ($nilaiUrl !== '' && ! UrlGuard::isSafeGatewayUrl($nilaiUrl)) {
+                return $this->respond(false, 'URL gateway WhatsApp tidak valid atau mengarah ke alamat metadata internal. Gunakan URL http/https gateway yang sah.');
+            }
+        }
 
         // HANYA perbarui field media jika memang ada di input POST (mencegah form profil menghapus path gambar di DB)
         foreach (self::MEDIA_FIELDS as $mf) {

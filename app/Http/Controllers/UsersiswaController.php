@@ -179,7 +179,12 @@ class UsersiswaController extends BaseController
                 ];
                 // register() hanya membuat; 0 berarti akun tidak tercipta,
                 // jadi jangan lapor "diaktifkan" untuk siswa tanpa akun.
-                $active = $this->authRegister($user_data, '3') > 0; // 3 for siswa
+                // Sandi awal = NISN (identitas publik) → wajib diganti.
+                $idUserBaru = $this->authRegister($user_data, '3'); // 3 for siswa
+                if ($idUserBaru > 0) {
+                    $this->tandaiWajibGantiPassword((int) $idUserBaru);
+                }
+                $active = $idUserBaru > 0;
             }
         }
 
@@ -243,9 +248,9 @@ class UsersiswaController extends BaseController
         // plaintext ke master_siswa membuat sandi ikut bocor lewat backup/CSV.
         try {
             DB::transaction(function () use ($db, $account, $nisn) {
-                $db->table('users')->where('id', static::intVal($account->id))->update([
+                $db->table('users')->where('id', static::intVal($account->id))->update($this->flagWajibGanti([
                     'password' => Hash::make($nisn),
-                ]);
+                ]));
             });
         } catch (\Throwable $e) {
             Log::error('[Usersiswa::reset_password] update gagal untuk "'.$username.'": '.$e->getMessage());
@@ -328,6 +333,7 @@ class UsersiswaController extends BaseController
                     'first_name' => trim(static::strVal($s->nama ?? '')) ?: $uname,
                 ], '3');
                 if ($idUser > 0) {
+                    $this->tandaiWajibGantiPassword((int) $idUser);
                     $created++;
                 } else {
                     $gagal++;

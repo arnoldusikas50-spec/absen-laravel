@@ -348,7 +348,7 @@ class QrGuruController extends BaseController
                 $locLng = static::floatVal($loc->lng);
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                 $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
-                if ($dist <= $radius) {
+                if (Geo::effectiveDistanceMeter($dist, $accuracy) <= $radius) {
                     $validDistance = $dist;
                     $lokasiId = $loc->id;
                     break;
@@ -553,7 +553,7 @@ class QrGuruController extends BaseController
             foreach ($locationRows as $loc) {
                 $dist = Geo::distanceMeter($lat, $lng, static::floatVal($loc->lat), static::floatVal($loc->lng));
                 $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
-                if ($dist <= $radius) {
+                if (Geo::effectiveDistanceMeter($dist, $accuracy) <= $radius) {
                     $validDistance = $dist;
                     $lokasiId = $loc->id;
                     break;

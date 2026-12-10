@@ -237,6 +237,40 @@ class BackupController extends BaseController
 
         try {
             $db = DB::connection();
+
+            // Snapshot WAJIB sebelum restore: data saat ini dari tabel-tabel
+            // yang akan disentuh file ini disimpan dulu ke storage/app/backups,
+            // supaya restore yang salah pilih file masih bisa dikembalikan.
+            // Gagal membuat snapshot = restore dibatalkan (fail-closed).
+            $fileSha256 = hash('sha256', static::strVal($content));
+            $snapshotTables = [];
+            foreach (array_keys($data['tables']) as $namaTabel) {
+                $namaTabel = static::strVal($namaTabel);
+                if (preg_match('/^absensi_[A-Za-z0-9_]{1,50}$/', $namaTabel) && Schema::hasTable($namaTabel)) {
+                    $snapshotTables[] = $namaTabel;
+                }
+            }
+            $backupDir = storage_path('app/backups');
+            if (! is_dir($backupDir)) {
+                @mkdir($backupDir, 0755, true);
+            }
+            $snapshotData = [
+                'meta' => [
+                    'generated_at' => date('Y-m-d H:i:s'),
+                    'version' => '1.0',
+                    'source' => 'pre_restore_json',
+                    'file_sha256' => $fileSha256,
+                ],
+                'tables' => [],
+            ];
+            foreach ($snapshotTables as $namaTabel) {
+                $snapshotData['tables'][$namaTabel] = $db->table($namaTabel)->get()->map(fn ($r) => (array) $r)->all();
+            }
+            $snapshotFile = $backupDir.'/pre_restore_json_'.date('Ymd_His').'.json';
+            if (@file_put_contents($snapshotFile, (string) json_encode($snapshotData)) === false) {
+                return $tolak('Snapshot sebelum restore gagal dibuat — restore dibatalkan demi keamanan. Periksa izin folder storage/app/backups.');
+            }
+
             DB::beginTransaction();
 
             $ditulis = 0;
@@ -324,6 +358,8 @@ class BackupController extends BaseController
                 $this->auditLog('sistem_restore', null, 'restore_data_json', (string) json_encode([
                     'status' => 'gagal',
                     'alasan' => array_slice($alasan, 0, 20),
+                    'file_sha256' => $fileSha256,
+                    'snapshot' => basename($snapshotFile),
                     'source' => 'presensi_admin',
                 ]));
 
@@ -338,6 +374,8 @@ class BackupController extends BaseController
             $this->auditLog('sistem_restore', null, 'restore_data_json', (string) json_encode([
                 'status' => 'berhasil',
                 'ditulis' => $ditulis,
+                'file_sha256' => $fileSha256,
+                'snapshot' => basename($snapshotFile),
                 'source' => 'presensi_admin',
             ]));
 

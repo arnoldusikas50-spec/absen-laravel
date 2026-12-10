@@ -257,6 +257,11 @@ class ProfilController extends BaseController
         $idGuru = $this->resolveIdGuru($userId);
         $username = trim(static::strVal($this->request->input('username')));
         $password = static::strVal($this->request->input('new_password') ?? '');
+        // Password lama wajib untuk mengganti password — tanpa ini sesi
+        // yang terbajak dapat mengunci pemilik asli hanya dengan bermodal
+        // sesi dan remember-me. Nama field lama (old/current_password)
+        // diterima agar form lama tidak langsung rusak.
+        $oldPassword = static::strVal($this->request->input('old_password') ?? $this->request->input('password_lama') ?? $this->request->input('old') ?? $this->request->input('current_password') ?? '');
 
         if ($username === '') {
             return $this->respond(false, 'Username tidak boleh kosong');
@@ -288,12 +293,28 @@ class ProfilController extends BaseController
             // Skema tabel users memakai kolom `password` (hash BCRYPT).
             $userUpdate = ['username' => $username];
             if ($password !== '') {
+                if ($oldPassword === '') {
+                    return $this->respond(false, 'Password lama wajib diisi untuk mengganti password.');
+                }
+                $rowUser = $db->table('users')->select('password')->where('id', $guru->id_user)->first();
+                if (! $rowUser || ! Hash::check($oldPassword, static::strVal($rowUser->password ?? ''))) {
+                    return $this->respond(false, 'Password lama salah — password belum diubah.');
+                }
                 $userUpdate['password'] = Hash::make($password);
-                // Rotasi ID sesi tanpa menghapus data login (jangan logout paksa).
-                session()->regenerate(false);
+                if (Schema::hasColumn('users', 'must_change_password')) {
+                    $userUpdate['must_change_password'] = 0;
+                }
             }
 
             $db->table('users')->where('id', $guru->id_user)->update($userUpdate);
+
+            if ($password !== '') {
+                // Rotasi ID sesi tanpa menghapus data login, lalu cabut sesi
+                // lain (logoutOtherDevices me-rotasi remember_token).
+                session()->regenerate(false);
+                $this->rotateSessionsAfterPasswordChange(static::intVal($guru->id_user), $password);
+                $this->saveAuditLog(2, 'Guru ganti password. UserID: '.static::intVal($guru->id_user));
+            }
 
             // Kolom password di master_guru bersifat legacy plaintext dan
             // tidak dibaca kode mana pun — jangan disimpan.

@@ -212,6 +212,9 @@ class UserguruController extends BaseController
                 ]);
             }
 
+            // Akun baru memakai sandi awal default: wajib diganti saat login pertama.
+            $this->tandaiWajibGantiPassword((int) $id_user);
+
             $input = ['id_user' => $id_user];
             $active = $this->updateMasterData('master_guru', $input, 'id_guru', $id_guru) !== false;
             $msg = ' diaktifkan';
@@ -280,9 +283,9 @@ class UserguruController extends BaseController
         // status true). Gunakan DB::transaction() agar commit/rollback otomatis.
         try {
             DB::transaction(function () use ($db, $account, $default) {
-                $db->table('users')->where('id', static::intVal($account->id))->update([
+                $db->table('users')->where('id', static::intVal($account->id))->update($this->flagWajibGanti([
                     'password' => Hash::make($default),
-                ]);
+                ]));
             });
         } catch (\Throwable $e) {
             Log::error('[Userguru::reset_password] update gagal untuk "'.$username.'": '.$e->getMessage());
@@ -354,6 +357,9 @@ class UserguruController extends BaseController
 
                         try {
                             $id_user = $this->authRegister($user, '2');
+                            if ($id_user > 0) {
+                                $this->tandaiWajibGantiPassword((int) $id_user);
+                            }
                             $terhubung = $id_user > 0 && $this->updateMasterData('master_guru', ['id_user' => $id_user], 'id_guru', $guru->id_guru) !== false;
                             if ($terhubung) {
                                 $success_count++;

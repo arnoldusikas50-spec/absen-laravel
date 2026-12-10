@@ -9,6 +9,7 @@ use App\Models\PoinSiswaModel;
 use App\Services\PresensiBdrService;
 use App\Services\SiswaDendaService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -298,6 +299,59 @@ class PresensiController extends BaseController
             'denda' => $this->infoDendaBulan(static::intVal($siswa->id_siswa), static::intVal($siswa->id_kelas ?? 0), $bulan),
             'logo_url' => KartuSiswaController::resolveLogoUrl($setting),
         ]);
+    }
+
+    /**
+     * Halaman ganti password sendiri. Siswa berpassword awal NISN
+     * (must_change_password) diarahkan middleware ke sini dan tidak dapat
+     * membuka halaman lain sampai passwordnya sendiri ditetapkan.
+     */
+    public function gantiPassword(): mixed
+    {
+        if (! $this->isSiswa()) {
+            return redirect()->to('auth')->with('error', 'Akses khusus siswa');
+        }
+
+        return view('members.siswa.ganti_password', [
+            'title' => 'Ganti Password',
+            'user' => $this->getUser(),
+        ]);
+    }
+
+    /** Simpan ganti password siswa; wajib password lama yang benar. */
+    public function simpanGantiPassword(): mixed
+    {
+        if (! $this->isSiswa()) {
+            return redirect()->to('auth')->with('error', 'Akses khusus siswa');
+        }
+
+        $userId = (int) $this->getUserId();
+        $old = static::strVal($this->request->input('old_password') ?? '');
+        $new = static::strVal($this->request->input('new_password') ?? '');
+        $confirm = static::strVal($this->request->input('new_password_confirmation') ?? '');
+
+        $gagal = static fn (string $pesan) => redirect()->to('siswa/ganti-password')->with('error', $pesan);
+
+        if (strlen($new) < 8 || strlen($new) > 72) {
+            return $gagal('Password baru minimal 8 karakter.');
+        }
+        if ($confirm !== $new) {
+            return $gagal('Konfirmasi password baru tidak sama.');
+        }
+
+        $row = DB::table('users')->select('password')->where('id', $userId)->first();
+        if (! $row || ! Hash::check($old, static::strVal($row->password ?? ''))) {
+            return $gagal('Password lama salah — password belum diubah.');
+        }
+
+        $update = ['password' => Hash::make($new)];
+        if (Schema::hasColumn('users', 'must_change_password')) {
+            $update['must_change_password'] = 0;
+        }
+        DB::table('users')->where('id', $userId)->update($update);
+        $this->rotateSessionsAfterPasswordChange($userId, $new);
+
+        return redirect()->to('siswa/presensi')->with('success', 'Password berhasil diganti. Sesi lain telah dikeluarkan.');
     }
 
     /**

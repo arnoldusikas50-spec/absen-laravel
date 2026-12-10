@@ -169,17 +169,17 @@ class PresensiSiswaController extends BaseController
      * - Guru piket hari ini: semua kelas (butuh lintas kelas).
      * - Guru lain yang punya data penugasan TP/SMT aktif: hanya kelas
      *   perwalian (jabatan 4 / master_kelas.guru_id) + kelas yang diampu.
-     * - Guru TANPA data penugasan sama sekali: semua (fallback, bukan
-     *   berarti bebas — admin wajib melengkapi jabatan agar scoping jalan).
-     * - Baris jabatan ada tapi tanpa kelas/mapel (mis. kepala sekolah yang
-     *   tidak mengampu kelas): juga semua, karena tidak ada scope untuk
-     *   dikunci — daftar kosong akan memblokir seluruh rekap/absen.
+     * - Guru TANPA data penugasan sama sekali: TIDAK ADA kelas (fail-closed).
+     *   Dulu fallback-nya "semua kelas", yang berarti guru biasa praktis
+     *   bisa mengelola presensi kelas lain cukup dengan menebak id_kelas
+     *   selama data admin belum lengkap. Admin wajib melengkapi jabatan;
+     *   kepala sekolah dan piket hari ini tetap bebas lintas kelas.
      *
      * @return list<int>|null
      */
     private function allowedKelasIds(): ?array
     {
-        if ($this->isAdmin()) {
+        if ($this->isAdmin() || $this->isKepsek()) {
             return null;
         }
         $guruId = $this->resolveGuruId();
@@ -246,11 +246,11 @@ class PresensiSiswaController extends BaseController
             } catch (\Throwable $e) {
             }
             if (! $adaPenugasan) {
-                return null;
-            } // data admin belum lengkap → jangan kunci
+                return [];
+            } // fail-closed: tanpa penugasan tidak ada kelas yang boleh dikelola
             $ids = array_values(array_unique(array_filter($ids)));
 
-            return $ids !== [] ? $ids : null;
+            return $ids;
         } catch (\Throwable $e) {
             return []; // fail-closed
         }

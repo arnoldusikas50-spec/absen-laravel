@@ -60,6 +60,8 @@
         if ($buktiRaw !== '') {
             if (preg_match('#^https?://#i', $buktiRaw)) {
                 $buktiUrl = $buktiRaw;
+            } elseif (\Illuminate\Support\Facades\Storage::disk('private')->exists('izin/' . basename($buktiRaw))) {
+                $buktiUrl = route('admin.presensi.izin.bukti.show', basename($buktiRaw));
             } elseif (file_exists(public_path() . '/' . ltrim($buktiRaw, '/'))) {
                 $buktiUrl = url(ltrim($buktiRaw, '/'));
             } elseif (file_exists(public_path() . '/uploads/izin/' . basename($buktiRaw))) {

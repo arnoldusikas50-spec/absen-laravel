@@ -244,7 +244,7 @@ class DataguruController extends BaseController
         $rules = [
             'nama_guru' => 'required|string|max:100',
             'username' => 'required|string|min:4|max:30|regex:/^[A-Za-z0-9_.-]+$/|unique:master_guru,username',
-            'password' => 'required|string|min:5|max:72',
+            'password' => 'required|string|min:8|max:72',
         ];
 
         if ($nip) {
@@ -283,7 +283,7 @@ class DataguruController extends BaseController
             $db = DB::connection();
             $db->beginTransaction();
 
-            $db->table('users')->insert($user);
+            $db->table('users')->insert($this->flagWajibGanti($user));
             $id_user = DB::getPdo()->lastInsertId();
 
             // FIX: Add user to 'guru' group (id=2)
@@ -1135,7 +1135,7 @@ class DataguruController extends BaseController
         try {
             foreach ($valid as $v) {
                 $namaArr = preg_split('/\s+/', $v['nama_guru'], -1, PREG_SPLIT_NO_EMPTY) ?: [];
-                $db->table('users')->insert([
+                $db->table('users')->insert($this->flagWajibGanti([
                     'username' => $v['username'],
                     'password' => Hash::make($v['password']),
                     'first_name' => $namaArr[0] ?? $v['username'],
@@ -1143,7 +1143,7 @@ class DataguruController extends BaseController
                     'active' => 1,
                     'ip_address' => (string) ($this->request->ip() ?? ''),
                     'created_on' => time(),
-                ]);
+                ]));
                 $id_user = DB::getPdo()->lastInsertId();
                 // Wajib: masukkan ke grup guru (id=2) agar bisa login sebagai guru
                 $db->table('users_groups')->insert(['user_id' => $id_user, 'group_id' => 2]);
@@ -1951,7 +1951,7 @@ class DataguruController extends BaseController
         // Username selalu wajib; password opsional (kosong = tidak diganti, sesuai label form)
         $rules = ['username' => 'required|string|min:4|max:30|alpha_dash'];
         if ($password !== '' || $passwordConfirm !== '') {
-            $rules['new'] = 'required|string|min:6|max:72';
+            $rules['new'] = 'required|string|min:8|max:72';
             $rules['new_confirm'] = 'required|same:new';
         }
 
@@ -2219,7 +2219,7 @@ class DataguruController extends BaseController
 
             foreach ($gantiPassword as $idUser => $plain) {
                 try {
-                    $db->table('users')->where('id', $idUser)->update(['password' => Hash::make($plain)]);
+                    $db->table('users')->where('id', $idUser)->update($this->flagWajibGanti(['password' => Hash::make($plain)]));
                 } catch (\Throwable $e) {
                     DB::rollBack();
                     Log::error('[Dataguru::update_all] update users.password gagal untuk id_user '.$idUser.': '.$e->getMessage());

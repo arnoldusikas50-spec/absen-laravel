@@ -254,7 +254,7 @@ class AttendanceController extends BaseController
                 }
 
                 $distance = $this->euclideanDistance(array_map(static fn ($v): float => static::floatVal($v), array_values($descriptorArr)), array_map(static fn ($v): float => static::floatVal($v), array_values($storedArr)));
-                $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? static::floatVal($setting->face_threshold) : 0.72;
+                $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? min(static::floatVal($setting->face_threshold), 0.65) : 0.6;
                 $matchScore = $this->calculateSimilarity($distance);
 
                 if ($distance > $faceThreshold) {
@@ -358,7 +358,7 @@ class AttendanceController extends BaseController
                     $locLng = static::floatVal($loc->lng);
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                     $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
-                    if ($dist <= $radius) {
+                    if (Geo::effectiveDistanceMeter($dist, $accuracy) <= $radius) {
                         $validDistance = $dist;
                         $lokasiId = $loc->id;
                         break;
@@ -934,7 +934,7 @@ class AttendanceController extends BaseController
                     $locLng = static::floatVal($loc->lng);
                     $radius = (float) (! empty($loc->radius_meter) ? $loc->radius_meter : ($setting->radius_meter ?? 100));
                     $dist = Geo::distanceMeter($lat, $lng, $locLat, $locLng);
-                    if ($dist <= $radius) {
+                    if (Geo::effectiveDistanceMeter($dist, $accuracy) <= $radius) {
                         $validDistance = $dist;
                         $lokasiId = $loc->id;
                         break;
@@ -1108,7 +1108,7 @@ class AttendanceController extends BaseController
             return ['ok' => false, 'message' => 'Data wajah profil rusak. Silakan daftarkan ulang di menu Profil.'];
         }
         $distance = $this->euclideanDistance(array_map(static fn ($v): float => static::floatVal($v), array_values($descriptorArr)), array_map(static fn ($v): float => static::floatVal($v), array_values($storedArr)));
-        $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? static::floatVal($setting->face_threshold) : 0.72;
+        $faceThreshold = isset($setting->face_threshold) && static::floatVal($setting->face_threshold) > 0 ? min(static::floatVal($setting->face_threshold), 0.65) : 0.6;
         $matchScore = $this->calculateSimilarity($distance);
         if ($distance > $faceThreshold) {
             return [
@@ -1465,6 +1465,7 @@ class AttendanceController extends BaseController
                     // Hitung alpha per kandidat menggunakan AttendancePenaltyService
                     $candIds = array_values(array_filter(array_map(static fn ($c) => static::intVal($c->user_id ?? 0), $candidates)));
                     $candAlphaMap = $this->getAlphaCountMapForUsersMonth($candIds, $monthPrefix, $db, $setting);
+                    $alphaMapCache = $candAlphaMap;
                     foreach ($candidates as $c) {
                         $alpha = static::intVal($candAlphaMap[(int) ($c->user_id ?? 0)] ?? 0);
                         $c->alpha = $alpha;
@@ -1515,7 +1516,25 @@ class AttendanceController extends BaseController
             if ($db && ! empty($allRankingUsers)) {
                 $userIds = array_map(static fn ($r) => static::intVal($r->user_id ?? 0), $allRankingUsers);
                 $userIds = array_values(array_filter(array_unique($userIds)));
-                $alphaMap = $this->getAlphaCountMapForUsersMonth($userIds, date('Y-m'), $db, $setting);
+                // Peta alpha kandidat di atas SUDAH menghitung semua guru
+                // aktif untuk bulan yang sama (monthPrefix = bulan ini) —
+                // pakai ulang, hitung hanya ID yang belum ada di cache.
+                if (isset($alphaMapCache)) {
+                    $alphaMap = [];
+                    $missing = [];
+                    foreach ($userIds as $uid) {
+                        if (array_key_exists($uid, $alphaMapCache)) {
+                            $alphaMap[$uid] = $alphaMapCache[$uid];
+                        } else {
+                            $missing[] = $uid;
+                        }
+                    }
+                    if ($missing !== []) {
+                        $alphaMap += $this->getAlphaCountMapForUsersMonth($missing, date('Y-m'), $db, $setting);
+                    }
+                } else {
+                    $alphaMap = $this->getAlphaCountMapForUsersMonth($userIds, date('Y-m'), $db, $setting);
+                }
 
                 $recordedAlphaDenda = [];
                 $alphaRows = $db->table('absensi_harian')

@@ -20,4 +20,24 @@ class Geo
 
         return $earthRadius * $c;
     }
+
+    /**
+     * Jarak efektif untuk keputusan geofence: jarak titik ke pusat dikurangi
+     * radius akurasi GPS yang dilaporkan perangkat. GPS dengan akurasi
+     * ratusan meter tidak boleh gagal hanya karena titiknya bergeser,
+     * tetapi juga tidak boleh lolos dari jauh hanya karena akurasinya
+     * dilaporkan besar — pemanggil tetap menolak akurasi >1000 m.
+     */
+    public static function effectiveDistanceMeter(float $distance, float $accuracy = 0.0): float
+    {
+        return max(0.0, $distance - max(0.0, $accuracy));
+    }
+
+    /** Uji "di dalam radius" dengan koreksi akurasi GPS. */
+    public static function withinRadius(float $lat1, float $lng1, float $lat2, float $lng2, float $radius, float $accuracy = 0.0): bool
+    {
+        $distance = self::distanceMeter($lat1, $lng1, $lat2, $lng2);
+
+        return self::effectiveDistanceMeter($distance, $accuracy) <= $radius;
+    }
 }

@@ -407,6 +407,68 @@ class BaseController extends Controller
     }
 
     /**
+     * Setelah password user berubah di database: segarkan instance user di
+     * guard dan hash sesi saat ini (agar sesi ini tidak ikut ter-logout oleh
+     * pemeriksaan password_hash_web), lalu cabut sesi lain lewat
+     * logoutOtherDevices() — yang juga me-rotasi remember_token sehingga
+     * recaller lama di perangkat lain mati.
+     *
+     * Pemanggil wajib sudah menulis hash password baru ke `users.password`.
+     * Kegagalan pencabutan sesi lain tidak boleh menggagalkan pergantian
+     * password itu sendiri; sesi lain toh akan ditolak guard pada request
+     * berikutnya karena password_hash_web mereka tidak lagi cocok.
+     */
+    protected function rotateSessionsAfterPasswordChange(int $userId, string $newPasswordPlain): void
+    {
+        try {
+            $fresh = User::query()->find($userId);
+            if ($fresh !== null) {
+                auth()->setUser($fresh);
+                session()->put('password_hash_web', (string) $fresh->password);
+            }
+            auth()->logoutOtherDevices($newPasswordPlain);
+        } catch (\Throwable $e) {
+            Log::error('[BaseController::rotateSessionsAfterPasswordChange] '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Tambahkan flag wajib-ganti-password ke array update/insert tabel
+     * users bila kolomnya ada (instalasi lama tanpa migrasi terbaru tidak
+     * boleh gagal hanya karena flag ini).
+     *
+     * @param  array<string, mixed>  $update
+     * @return array<string, mixed>
+     */
+    protected function flagWajibGanti(array $update): array
+    {
+        try {
+            if (Schema::hasColumn('users', 'must_change_password')) {
+                $update['must_change_password'] = 1;
+            }
+        } catch (\Throwable $e) {
+            Log::error('[BaseController::flagWajibGanti] '.$e->getMessage());
+        }
+
+        return $update;
+    }
+
+    /** Tandai satu akun users wajib mengganti password saat login berikutnya. */
+    protected function tandaiWajibGantiPassword(int $userId): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        try {
+            if (Schema::hasColumn('users', 'must_change_password')) {
+                DB::table('users')->where('id', $userId)->update(['must_change_password' => 1]);
+            }
+        } catch (\Throwable $e) {
+            Log::error('[BaseController::tandaiWajibGantiPassword] '.$e->getMessage());
+        }
+    }
+
+    /**
      * ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true, 'default' => x].
      */
     /** @param array<string, array<string, mixed>> $fields */

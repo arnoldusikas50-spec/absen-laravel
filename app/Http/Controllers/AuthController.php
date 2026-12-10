@@ -6,10 +6,14 @@ use App\Models\AuthModel;
 use App\Models\LogModel;
 use App\Models\SettingsModel;
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\PasswordBroker as PasswordBrokerContract;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -82,7 +86,11 @@ class AuthController extends BaseController
                 // Validation — tidak perlu login_variant lagi
                 $rules = [
                     'username' => 'required|string|min:3|max:50',
-                    'password' => 'required|string|min:4|max:50',
+                    // Tanpa minimum di login: kekuatan password ditegakkan
+                    // saat pembuatan/pergantian (min. 8). Login harus tetap
+                    // menerima password lama yang sah (<8) dan yang >50
+                    // karakter dari jalur pembuatan mana pun (maks. 72).
+                    'password' => 'required|string|max:72',
                 ];
 
                 if (! $this->validate($rules)) {
@@ -130,51 +138,58 @@ class AuthController extends BaseController
                     // Cek apakah siswa aktif (hanya untuk role siswa)
                     $dataUser = $this->findSiswaAktif($username);
                     $isSiswa = $dataUser !== null;
+                    $siswaNonaktif = $isSiswa && isset($dataUser->status) && static::strVal($dataUser->status) !== '1';
 
-                    // PDO mengembalikan kolom integer sebagai int, bukan string
-                    if ($isSiswa && isset($dataUser->status) && static::strVal($dataUser->status) !== '1') {
-                        return $this->respond(false, 'Akun Anda dinonaktifkan!');
-                    }
+                    // Password selalu diverifikasi lebih dulu (termasuk untuk
+                    // akun nonaktif): pesan "dinonaktifkan" hanya boleh keluar
+                    // setelah kredensial terbukti benar, supaya respons tidak
+                    // bisa dipakai memetakan username/status akun (enumerasi).
+                    // PDO mengembalikan kolom integer sebagai int, bukan string.
+                    $akunAktif = static::strVal($user->active) === '1' && ! $siswaNonaktif;
+                    $passwordOk = Hash::check(static::strVal($password), static::strVal($user->password));
 
-                    if (static::strVal($user->active) === '1') {
-                        // Verify password
-                        if (Hash::check(static::strVal($password), static::strVal($user->password))) {
-                            $role = $user->role;
+                    if ($akunAktif && $passwordOk) {
+                        $role = $user->role;
 
-                            // Guard Laravel menangani sesi (regenerate ID anti
-                            // session-fixation), sinkronisasi role lewat model
-                            // User, dan recaller terenkripsi bila $remember.
-                            // Remember-me 30 hari hanya untuk guru & siswa;
-                            // admin dikecualikan demi keamanan.
-                            $remember = in_array($roleName, ['guru', 'siswa'], true);
-                            $this->loginUser(static::intVal($user->id), $remember);
+                        // Guard Laravel menangani sesi (regenerate ID anti
+                        // session-fixation), sinkronisasi role lewat model
+                        // User, dan recaller terenkripsi bila $remember.
+                        // Remember-me 30 hari hanya untuk guru & siswa;
+                        // admin dikecualikan demi keamanan.
+                        $remember = in_array($roleName, ['guru', 'siswa'], true);
+                        $this->loginUser(static::intVal($user->id), $remember);
 
-                            RateLimiter::clear($userKey);
-                            $this->authModel->resetErrorLogin($username);
-                            $message = 'Login berhasil';
-                            $success = true;
-                            $redirectUrl = $this->determineRedirect($user, $cbtOnly);
+                        RateLimiter::clear($userKey);
+                        $this->authModel->resetErrorLogin($username);
+                        $message = 'Login berhasil';
+                        $success = true;
+                        $redirectUrl = $this->determineRedirect($user, $cbtOnly);
 
-                            // Log with explicit userId since session might not be committed yet
-                            $this->saveAuditLog(1, 'Login', static::intVal($user->id));
-                        } else {
-                            // Wrong password — catat audit + hit limiter.
-                            $this->authModel->errorLogin([
-                                'ip_address' => $this->request->ip(),
-                                'login' => $username,
-                                'time' => time(),
-                            ]);
-                            RateLimiter::hit($userKey, $detikKunci);
-                            RateLimiter::hit($ipKey, $detikKunci);
-                            $message = 'Username atau Password salah!';
-                        }
-                    } else {
+                        // Log with explicit userId since session might not be committed yet
+                        $this->saveAuditLog(1, 'Login', static::intVal($user->id));
+                    } elseif ($passwordOk) {
+                        // Kredensial benar tapi akun nonaktif.
                         RateLimiter::hit($ipKey, $detikKunci);
                         $message = 'Akun Anda dinonaktifkan!';
+                    } else {
+                        // Wrong password — catat audit + hit limiter. Pesan
+                        // generik yang sama untuk semua kegagalan.
+                        $this->authModel->errorLogin([
+                            'ip_address' => $this->request->ip(),
+                            'login' => $username,
+                            'time' => time(),
+                        ]);
+                        RateLimiter::hit($userKey, $detikKunci);
+                        RateLimiter::hit($ipKey, $detikKunci);
+                        $message = 'Username atau Password salah!';
                     }
                 } else {
+                    // Username tidak ada: jalankan Hash::check terhadap hash
+                    // dummy agar waktu respons menyamai verifikasi sungguhan,
+                    // lalu pesan generik yang sama (anti user-enumeration).
+                    Hash::check(static::strVal($password), Hash::make(Str::random(32)));
                     RateLimiter::hit($ipKey, $detikKunci);
-                    $message = 'Akun tidak terdaftar!';
+                    $message = 'Username atau Password salah!';
                 }
             }
 
@@ -192,6 +207,117 @@ class AuthController extends BaseController
 
             return $this->respond(false, 'Terjadi kesalahan pada server. Silakan coba lagi.');
         }
+    }
+
+    /**
+     * Halaman "Lupa password" — reset mandiri lewat email (Password Broker).
+     * Sebelumnya satu-satunya jalan adalah admin me-reset ke password
+     * default yang diketahui publik.
+     */
+    public function forgotPassword(): mixed
+    {
+        return view('backend.forgot_password');
+    }
+
+    /** Kirim tautan reset. Respons selalu generik agar tidak membocorkan email terdaftar. */
+    public function sendResetLink(): mixed
+    {
+        $email = strtolower(trim(static::strVal($this->request->input('email'))));
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return redirect()->to('lupa-password')->with('error', 'Format email tidak valid.');
+        }
+
+        try {
+            $status = Password::sendResetLink(['email' => $email]);
+        } catch (\Throwable $e) {
+            Log::error('[Auth::sendResetLink] '.$e->getMessage());
+
+            return redirect()->to('lupa-password')->with('error', 'Pengiriman tautan reset gagal. Coba lagi atau hubungi admin sekolah.');
+        }
+
+        if ($status === PasswordBrokerContract::RESET_THROTTLED) {
+            return redirect()->to('lupa-password')->with('error', 'Tautan reset baru saja dikirim. Tunggu beberapa menit sebelum meminta lagi.');
+        }
+
+        // RESET_LINK_SENT maupun INVALID_USER sama-sama menjawab generik.
+        return redirect()->to('auth')->with('success', 'Jika email tersebut terdaftar, tautan untuk mengatur ulang kata sandi telah dikirim. Periksa kotak masuk email Anda.');
+    }
+
+    /** Form atur password baru dari tautan email. */
+    public function resetPasswordForm(string $token): mixed
+    {
+        $email = strtolower(trim(static::strVal($this->request->query('email'))));
+
+        return view('backend.reset_password', [
+            'token' => $token,
+            'email' => $email,
+        ]);
+    }
+
+    /** Simpan password baru dari tautan reset yang sah. */
+    public function resetPasswordSubmit(): mixed
+    {
+        $email = strtolower(trim(static::strVal($this->request->input('email'))));
+        $token = trim(static::strVal($this->request->input('token')));
+        $password = static::strVal($this->request->input('password'));
+        $confirm = static::strVal($this->request->input('password_confirmation'));
+
+        $kembali = static fn (string $pesan) => redirect()->to($token !== '' ? 'reset-password/'.$token.'?email='.urlencode($email) : 'lupa-password')->with('error', $pesan);
+
+        if ($token === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return redirect()->to('lupa-password')->with('error', 'Tautan reset tidak valid. Minta tautan baru lewat halaman Lupa Password.');
+        }
+        if (strlen($password) < 8 || strlen($password) > 72) {
+            return $kembali('Password baru minimal 8 karakter.');
+        }
+        if ($confirm !== $password) {
+            return $kembali('Konfirmasi password baru tidak sama.');
+        }
+
+        try {
+            $status = Password::reset(
+                [
+                    'email' => $email,
+                    'password' => $password,
+                    'password_confirmation' => $confirm,
+                    'token' => $token,
+                ],
+                function (Authenticatable $user) use ($password): void {
+                    $userIdRaw = $user->getAuthIdentifier();
+                    $model = is_numeric($userIdRaw) ? User::query()->find((int) $userIdRaw) : null;
+                    if ($model === null) {
+                        return;
+                    }
+                    $model->password = Hash::make($password);
+                    if (Schema::hasColumn('users', 'must_change_password')) {
+                        $model->must_change_password = false;
+                    }
+                    $model->save();
+
+                    // Cabut remember-me lama: recaller di perangkat lain
+                    // tidak boleh tetap memberinya jalan masuk.
+                    if (Schema::hasColumn('users', 'remember_token')) {
+                        DB::table('users')->where('id', (int) $userIdRaw)
+                            ->update(['remember_token' => Str::random(60)]);
+                    }
+                }
+            );
+        } catch (\Throwable $e) {
+            Log::error('[Auth::resetPasswordSubmit] '.$e->getMessage());
+
+            return $kembali('Pengaturan ulang password gagal. Coba lagi atau hubungi admin sekolah.');
+        }
+
+        if ($status === PasswordBrokerContract::PASSWORD_RESET) {
+            $userId = static::intVal(DB::table('users')->where('email', $email)->value('id'));
+            if ($userId > 0) {
+                $this->saveAuditLog(2, 'Reset password mandiri via email. UserID: '.$userId, $userId);
+            }
+
+            return redirect()->to('auth')->with('success', 'Password berhasil diatur ulang. Silakan login dengan password baru.');
+        }
+
+        return $kembali('Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru lewat halaman Lupa Password.');
     }
 
     /**
@@ -217,6 +343,10 @@ class AuthController extends BaseController
 
         if ($roleName === 'siswa') {
             return url('siswa/presensi');
+        }
+
+        if ($roleName === 'ortu') {
+            return url('ortu/presensi');
         }
 
         // Guru → halaman presensi (absensi harian)

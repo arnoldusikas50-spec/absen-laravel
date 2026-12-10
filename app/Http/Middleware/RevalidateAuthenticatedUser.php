@@ -33,7 +33,8 @@ class RevalidateAuthenticatedUser
     {
         if (auth()->check()) {
             $response = $this->enforceRememberPolicy($request)
-                ?? $this->revalidateActive($request);
+                ?? $this->revalidateActive($request)
+                ?? $this->enforceMustChangePassword($request);
             if ($response !== null) {
                 return $response;
             }
@@ -104,6 +105,58 @@ class RevalidateAuthenticatedUser
         session()->put('role_checked_at', time());
 
         return null;
+    }
+
+    /**
+     * Akun dengan kredensial awal dari admin (flag must_change_password)
+     * wajib menetapkan password sendiri sebelum memakai aplikasi.
+     * Semua route diblokir kecuali halaman/proses ganti password milik
+     * role-nya, logout, dan aset — supaya sesi hasil tebakan password
+     * default tidak bisa dipakai untuk apa pun selain mengganti password.
+     */
+    private function enforceMustChangePassword(Request $request): ?Response
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return null;
+        }
+
+        $must = $user->getAttribute('must_change_password');
+        if (! $must) {
+            return null;
+        }
+
+        $path = $request->path();
+        $boleh = [
+            'auth/logout', 'admin/logout', 'presensi/logout',
+            'siswa/ganti-password', 'admin/ganti-password', 'ortu/ganti-password',
+            'presensi/profile', 'presensi/update-profile', 'presensi/update-login',
+            'presensi/upload-foto', 'presensi/csrf-refresh',
+            'guru', 'guru/updateProfil', 'guru/updateLogin', 'guru/uploadFoto',
+            'guru/deleteFoto', 'guru/saveSignature', 'guru/deleteTtd', 'guru/deleteDokumen',
+        ];
+        if (in_array($path, $boleh, true) || str_starts_with($path, 'assets/')) {
+            return null;
+        }
+
+        $roleName = strtolower(trim((string) ($user->role_name ?? '')));
+        $target = match ($roleName) {
+            'siswa' => 'siswa/ganti-password',
+            'admin' => 'admin/ganti-password',
+            'ortu' => 'ortu/ganti-password',
+            default => 'presensi/profile',
+        };
+        $pesan = 'Demi keamanan, Anda wajib mengganti password terlebih dahulu.';
+
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'status' => false,
+                'message' => $pesan,
+                'redirect' => url($target),
+            ], 403);
+        }
+
+        return redirect()->to($target)->with('error', $pesan);
     }
 
     /**

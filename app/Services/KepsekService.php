@@ -116,8 +116,10 @@ class KepsekService
                 $kepsekNama = strtolower(trim((string) ($setting->kepsek ?? '')));
                 $kepsekNip = trim((string) ($setting->nip ?? ''));
                 $namaGuru = strtolower(trim((string) ($guruRow->nama_guru ?? '')));
-                if ($kepsekNama !== '' && $namaGuru !== ''
-                    && ($namaGuru === $kepsekNama || str_contains($namaGuru, $kepsekNama) || str_contains($kepsekNama, $namaGuru))) {
+                // Persis sama — BUKAN saling-mengandung: nama guru yang
+                // kebetulan substring dari nama kepsek (atau sebaliknya)
+                // bukan kepala sekolah.
+                if ($kepsekNama !== '' && $namaGuru !== '' && $namaGuru === $kepsekNama) {
                     return $cache[$userId] = true;
                 }
                 $guruNip = trim((string) ($guruRow->nip ?? ''));

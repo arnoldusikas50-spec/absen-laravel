@@ -6,6 +6,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class AdminUserSeeder extends Seeder
 {
@@ -34,7 +35,7 @@ class AdminUserSeeder extends Seeder
         $userId = DB::table('users')->where('username', 'admin')->value('id');
 
         if ($userId === null) {
-            $userId = DB::table('users')->insertGetId([
+            $adminBaru = [
                 'ip_address' => '127.0.0.1',
                 'username' => 'admin',
                 'password' => Hash::make('admin123'),
@@ -42,7 +43,13 @@ class AdminUserSeeder extends Seeder
                 'created_on' => time(),
                 'active' => 1,
                 'first_name' => 'Admin',
-            ]);
+            ];
+            // Password seeder diketahui publik (tertulis di repo): paksa
+            // ganti pada login pertama lewat middleware must_change_password.
+            if (Schema::hasColumn('users', 'must_change_password')) {
+                $adminBaru['must_change_password'] = 1;
+            }
+            $userId = DB::table('users')->insertGetId($adminBaru);
         }
 
         $exists = DB::table('users_groups')

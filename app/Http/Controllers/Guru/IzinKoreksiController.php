@@ -16,6 +16,7 @@ use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Guru Controller untuk pengajuan izin, koreksi, dan daftar absensi guru yang login.
@@ -323,14 +324,15 @@ class IzinKoreksiController extends BaseController
 
             $buktiPath = null;
             if ($fileBukti && $fileBukti->isValid()) {
-                $uploadDir = public_path().'/'.'uploads/izin/';
-                if (! is_dir($uploadDir)) {
-                    @mkdir($uploadDir, 0755, true);
-                }
+                // Disk privat: bukti izin adalah dokumen pribadi dan tidak
+                // boleh dapat diunduh publik lewat URL-nya. Penyajian lewat
+                // PersetujuanController@showBukti untuk admin.
                 $newName = $fileBukti->hashName();
-                $fileBukti->move($uploadDir, $newName);
-                $buktiPath = 'uploads/izin/'.$newName;
                 $namaBaru = $newName;
+                if (Storage::disk('private')->putFileAs('izin', $fileBukti, $newName) === false) {
+                    throw new \RuntimeException('Gagal menyimpan berkas bukti ke disk privat');
+                }
+                $buktiPath = 'izin/'.$newName;
             }
 
             $this->leaveModel->newQuery()->insert([
@@ -356,8 +358,11 @@ class IzinKoreksiController extends BaseController
             DB::rollBack();
             // Berkas sudah sempat naik ke disk sebelum insert gagal —
             // bersihkan supaya tidak jadi yatim.
-            if ($namaBaru !== '' && file_exists(public_path().'/'.'uploads/izin/'.$namaBaru)) {
-                @unlink(public_path().'/'.'uploads/izin/'.$namaBaru);
+            if ($namaBaru !== '') {
+                try {
+                    Storage::disk('private')->delete('izin/'.$namaBaru);
+                } catch (\Throwable $ignored) {
+                }
             }
             Log::error('Leave request gagal: '.$e->getMessage());
 

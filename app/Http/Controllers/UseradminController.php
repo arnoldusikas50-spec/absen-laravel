@@ -9,6 +9,7 @@ use App\Models\UsersModel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class UseradminController extends BaseController
 {
@@ -75,7 +76,7 @@ class UseradminController extends BaseController
             'username' => 'required|string|min:4|max:30|alpha_dash',
             'first_name' => 'required|string|max:50',
             'email' => 'nullable|email|max:100',
-            'password' => 'required|string|min:6|max:72',
+            'password' => 'required|string|min:8|max:72',
             'confirm_password' => 'required|same:password',
         ];
 
@@ -105,6 +106,11 @@ class UseradminController extends BaseController
                     'email' => $email !== '' ? $email : null,
                 ];
                 $id_user = $this->authRegister($user, '1');
+                if ($id_user > 0) {
+                    // Password awal ditetapkan admin → pemilik akun wajib
+                    // menggantinya sendiri pada login pertama.
+                    $this->tandaiWajibGantiPassword((int) $id_user);
+                }
                 if ($id_user <= 0) {
                     return $this->response->json([
                         'status' => false,
@@ -400,6 +406,57 @@ class UseradminController extends BaseController
         return strpos($rel, 'uploads/profiles/') === 0 ? $rel : null;
     }
 
+    /** Halaman ganti password sendiri (admin berflag must_change_password diarahkan ke sini). */
+    public function gantiPassword(): mixed
+    {
+        if (! $this->isAdmin()) {
+            return redirect()->to('dashboard')->with('error', 'Akses ditolak');
+        }
+
+        return view('users.admin.ganti_password', [
+            'user' => $this->getUser(),
+            'judul' => 'Ganti Password',
+            'subjudul' => 'Keamanan akun administrator',
+        ]);
+    }
+
+    /** Simpan ganti password sendiri; wajib password lama yang benar. */
+    public function simpanGantiPassword(): mixed
+    {
+        if (! $this->isAdmin()) {
+            return redirect()->to('dashboard')->with('error', 'Akses ditolak');
+        }
+
+        $userId = (int) $this->getUserId();
+        $old = static::strVal($this->request->input('old_password') ?? '');
+        $new = static::strVal($this->request->input('new_password') ?? '');
+        $confirm = static::strVal($this->request->input('new_password_confirmation') ?? '');
+
+        $gagal = static fn (string $pesan) => redirect()->to('admin/ganti-password')->with('error', $pesan);
+
+        if (strlen($new) < 8 || strlen($new) > 72) {
+            return $gagal('Password baru minimal 8 karakter.');
+        }
+        if ($confirm !== $new) {
+            return $gagal('Konfirmasi password baru tidak sama.');
+        }
+
+        $row = DB::table('users')->select('password')->where('id', $userId)->first();
+        if (! $row || ! Hash::check($old, static::strVal($row->password ?? ''))) {
+            return $gagal('Password lama salah — password belum diubah.');
+        }
+
+        $update = ['password' => Hash::make($new)];
+        if (Schema::hasColumn('users', 'must_change_password')) {
+            $update['must_change_password'] = 0;
+        }
+        DB::table('users')->where('id', $userId)->update($update);
+        $this->rotateSessionsAfterPasswordChange($userId, $new);
+        $this->saveAuditLog(2, 'Admin mengganti password sendiri. UserID: '.$userId);
+
+        return redirect()->to('admin/ganti-password')->with('success', 'Password berhasil diganti. Sesi lain telah dikeluarkan.');
+    }
+
     public function change_password(): mixed
     {
         if (! $this->isLoggedIn()) {
@@ -415,7 +472,7 @@ class UseradminController extends BaseController
         ];
         if ($wantPassword) {
             $rules['old'] = 'required';
-            $rules['new'] = 'required|string|min:6|max:72';
+            $rules['new'] = 'required|string|min:8|max:72';
             $rules['new_confirm'] = 'required|same:new';
         }
 
@@ -473,6 +530,21 @@ class UseradminController extends BaseController
                     ? 'Username sudah berganti, tapi password gagal diubah — ulangi ubah password.'
                     : 'Gagal mengubah password (password lama salah?)',
             ]);
+        }
+
+        if ($wantPassword) {
+            if ($id === (int) $this->getUserId()) {
+                // Ganti password sendiri: flag kredensial awal dibersihkan
+                // dan sesi lain dicabut.
+                if (Schema::hasColumn('users', 'must_change_password')) {
+                    DB::table('users')->where('id', $id)->update(['must_change_password' => 0]);
+                }
+                $this->rotateSessionsAfterPasswordChange($id, static::strVal($new));
+            } elseif ($this->isAdmin()) {
+                // Admin menetapkan password untuk akun lain: pemilik akun
+                // wajib menggantinya sendiri pada login berikutnya.
+                $this->tandaiWajibGantiPassword($id);
+            }
         }
 
         return $this->response->json(['status' => true, 'msg' => $msg]);

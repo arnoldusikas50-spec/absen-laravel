@@ -162,6 +162,14 @@ class GoogleFaceController extends BaseController
                 return redirect()->to('auth')->with('error', 'Email tidak ditemukan dari profil akun Google Anda.');
             }
 
+            // Email yang belum diverifikasi pemiliknya di Google tidak
+            // boleh menjadi kunci pengaitan akun: siapa pun dapat membuat
+            // akun Google dengan alamat yang belum terverifikasi.
+            $emailVerified = $userData['email_verified'] ?? null;
+            if ($emailVerified !== true && $emailVerified !== 'true' && $emailVerified !== 1 && $emailVerified !== '1') {
+                return redirect()->to('auth')->with('error', 'Email Google Anda belum terverifikasi. Verifikasi dulu di akun Google Anda, lalu coba lagi.');
+            }
+
             // 4. Check DB for matching user
             $db = DB::connection();
 
@@ -280,35 +288,37 @@ class GoogleFaceController extends BaseController
 
             $existingFace = ! empty($user->face_descriptor);
 
-            // Pendaftaran pertama (belum punya wajah): langsung aktif agar user baru bisa absen.
+            // Pendaftaran pertama (belum punya wajah): MASUK ANTREAN
+            // PERSETUJUAN ADMIN, sama seperti perubahan wajah. Dulu langsung
+            // aktif tanpa verifikasi apa pun — akun yang diambil alih sebelum
+            // wajahnya terdaftar dapat mendaftarkan wajah penyerang sebagai
+            // pemilik sah permanen. Selama menunggu, guru dapat absen lewat
+            // QR/NFC/manual.
             if (! $existingFace) {
-                // Descriptor biometrik disimpan terenkripsi.
-                $encrypted = FaceDescriptorService::encrypt($descriptor);
-                DB::beginTransaction();
-                $okUpdate = $db->table('users')
-                    ->where('id', $userId)
-                    ->update(['face_descriptor' => $encrypted]) > 0;
-
-                $okLog = true;
-                if ($okUpdate && Schema::hasTable('face_registration_requests')) {
-                    $okLog = $db->table('face_registration_requests')->insert([
-                        'user_id' => $userId,
-                        'face_descriptor' => $encrypted,
-                        'status' => 'approved',
-                        'keterangan' => 'Pendaftaran pertama (otomatis)',
-                        'created_at' => date('Y-m-d H:i:s'),
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
+                if (! Schema::hasTable('face_registration_requests')) {
+                    return $this->respond(false, 'Pengajuan wajah belum dapat diproses karena tabel pengajuan belum tersedia. Hubungi admin sekolah.');
                 }
 
-                if (! $okUpdate || ! $okLog) {
-                    DB::rollBack();
-
-                    return $this->respond(false, 'Gagal mendaftarkan wajah. Silakan coba lagi.', null, null, 500);
+                $pendingFirst = $db->table('face_registration_requests')
+                    ->where('user_id', $userId)
+                    ->where('status', 'pending')
+                    ->count();
+                if ($pendingFirst > 0) {
+                    return $this->respond(false, 'Pengajuan pendaftaran wajah Anda masih menunggu persetujuan admin.');
                 }
-                DB::commit();
 
-                return $this->respond(true, 'Data wajah berhasil didaftarkan dan langsung aktif untuk verifikasi absensi.');
+                $db->table('face_registration_requests')->insert([
+                    'user_id' => $userId,
+                    'face_descriptor' => FaceDescriptorService::encrypt($descriptor),
+                    'status' => 'pending',
+                    'keterangan' => 'Pendaftaran pertama — menunggu verifikasi admin',
+                    'created_at' => date('Y-m-d H:i:s'),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+                $this->saveAuditLog(2, 'Guru mengajukan pendaftaran wajah pertama (pending admin). UserID: '.static::intVal($userId), static::intVal($userId));
+
+                return $this->respond(true, 'Pengajuan wajah terkirim. Menunggu persetujuan admin sebelum dapat dipakai untuk absensi wajah — sementara itu gunakan absen QR/NFC/manual.');
             }
 
             // Perubahan wajah berikutnya: WAJIB persetujuan admin (anti titip absen —

@@ -18,6 +18,7 @@ use App\Services\AttendancePolicy;
 use App\Services\IzinKuotaService;
 use App\Services\OpenWAService;
 use App\Support\SchemaForge;
+use App\Support\UrlGuard;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -273,6 +274,16 @@ class SettingController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
+        // URL gateway WA adalah tujuan request bertoken dari server: tolak
+        // skema asing dan alamat metadata/link-local (SSRF). Gateway lokal
+        // (localhost/LAN untuk OpenWA self-hosted) tetap diizinkan.
+        foreach (['wa_gateway_url', 'wa_base_url'] as $fieldUrl) {
+            $nilaiUrl = trim(static::strVal($data[$fieldUrl]));
+            if ($nilaiUrl !== '' && ! UrlGuard::isSafeGatewayUrl($nilaiUrl)) {
+                return $this->respond(false, 'URL gateway WhatsApp tidak valid atau mengarah ke alamat metadata internal. Gunakan URL http/https gateway yang sah.');
+            }
+        }
+
         // Token kiosk: kolomnya write-only (nilainya tidak pernah ditampilkan ke
         // form, lihat Views/admin/presensi/setting.php). Karena field-nya ikut
         // terkirim dengan nilai kosong setiap kali form disimpan, "kosong" tidak
@@ -284,6 +295,10 @@ class SettingController extends BaseController
 
         if ($hapusToken && $tokenBaru !== '') {
             return $this->respond(false, 'Pilih salah satu: ganti token kiosk, atau hapus token kiosk.');
+        }
+
+        if ($tokenBaru !== '' && strlen($tokenBaru) < 16) {
+            return $this->respond(false, 'Token kiosk minimal 16 karakter agar tidak mudah ditebak. Gunakan tombol Buat Token di form untuk membuat token acak yang aman.');
         }
 
         if ($tokenBaru !== '' && ! preg_match('/^[A-Za-z0-9\-_]+$/', $tokenBaru)) {

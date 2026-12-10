@@ -6,6 +6,7 @@ use App\Models\AttendanceSettingModel;
 use App\Models\NotifChannelConfigModel;
 use App\Models\SettingsModel;
 use App\Models\UserNotifikasiModel;
+use App\Models\WebPushSubscription;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -38,6 +39,9 @@ class NotificationService
 
     /** Pesan error terakhir yang ramah (untuk ditampilkan ke admin). */
     public string $lastError = '';
+
+    /** Jumlah WA langsung ke orang tua yang terkirim pada notifySuratPanggilan terakhir. */
+    public int $lastPanggilanOrtuTerkirim = 0;
 
     // ── Channel config ────────────────────────────────────────────────
 
@@ -1046,14 +1050,107 @@ class NotificationService
     }
 
     /**
+     * Kirim WhatsApp ke nomor tertentu (bukan wa_target_number grup).
+     * Dipakai untuk pesan langsung ke orang tua siswa. Best-effort.
+     */
+    public function sendWhatsAppToNumber(string $number, string $message): bool
+    {
+        $number = trim($number);
+        if ($number === '') {
+            return false;
+        }
+
+        $mode = $this->waMode();
+        if ($mode === 'off') {
+            return false;
+        }
+
+        if ($mode === 'openwa') {
+            $openwa = $this->openwaService();
+            $ok = $openwa->sendText($number, $message);
+            if (! $ok) {
+                $this->lastError = $openwa->lastError;
+            }
+
+            return $ok;
+        }
+
+        return $this->sendFonnte($message, $number);
+    }
+
+    /**
+     * Kirim notifikasi browser (Web Push/VAPID) ke semua langganan perangkat
+     * milik satu pengguna. Langganan yang ditolak permanen (404/410 dari
+     * push service) dihapus otomatis. Menghormati preferensi notifikasi
+     * pengguna bila $prefKey diberikan. Mengembalikan jumlah langganan
+     * yang berhasil dikirimi pesan.
+     *
+     * @param  array<string, mixed>  $data  Opsi payload: url, tag
+     */
+    public function sendWebPushToUser(int $userId, string $title, string $body, array $data = [], string $prefKey = ''): int
+    {
+        if ($userId <= 0 || ! Schema::hasTable('web_push_subscriptions')) {
+            return 0;
+        }
+
+        if ($prefKey !== '') {
+            try {
+                $prefs = $this->notifModel()->getPrefs($userId);
+                if (empty($prefs[$prefKey])) {
+                    return 0;
+                }
+            } catch (\Throwable $e) {
+                Log::error('[Notification] cek preferensi web push gagal: '.$e->getMessage());
+            }
+        }
+
+        $subs = WebPushSubscription::query()->where('user_id', $userId)->get();
+        if ($subs->isEmpty()) {
+            return 0;
+        }
+
+        $payload = json_encode([
+            'title' => $title,
+            'body' => $body,
+            'url' => isset($data['url']) && is_string($data['url']) && $data['url'] !== '' ? $data['url'] : 'presensi',
+            'tag' => isset($data['tag']) && is_string($data['tag']) ? $data['tag'] : null,
+        ]);
+        if ($payload === false) {
+            return 0;
+        }
+
+        $svc = new WebPushService;
+        $sent = 0;
+        foreach ($subs as $sub) {
+            try {
+                if ($svc->send((string) $sub->endpoint, (string) $sub->p256dh, (string) $sub->auth, $payload)) {
+                    $sent++;
+                } elseif (in_array($svc->lastStatus, [404, 410], true)) {
+                    $sub->delete();
+                }
+            } catch (\Throwable $e) {
+                Log::error('[Notification] web push ke langganan gagal: '.$e->getMessage());
+            }
+        }
+
+        if ($sent === 0 && $svc->lastError !== '') {
+            $this->lastError = $svc->lastError;
+        }
+
+        return $sent;
+    }
+
+    /**
      * Jalur Fonnte yang sudah ada sebelumnya, dipertahankan supaya
      * instalasi yang tidak pindah ke OpenWA tidak ikut rusak.
      */
-    private function sendFonnte(string $message): bool
+    private function sendFonnte(string $message, ?string $targetOverride = null): bool
     {
         $url = trim((string) ($this->setting->wa_gateway_url ?? ''));
         $token = trim((string) ($this->setting->wa_token ?? ''));
-        $target = trim((string) ($this->setting->wa_target_number ?? ''));
+        $target = $targetOverride !== null && trim($targetOverride) !== ''
+            ? trim($targetOverride)
+            : trim((string) ($this->setting->wa_target_number ?? ''));
 
         if ($url === '' || $token === '' || $target === '') {
             $this->lastError = 'Kredensial Fonnte (URL / token / nomor tujuan) belum lengkap.';
@@ -1147,6 +1244,12 @@ class NotificationService
                  ."Semoga ke depan kehadiran dapat lebih tepat waktu. Terima kasih atas perhatiannya.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
             $this->notifyPersonal('keterlambatan', $userId, $msgPribadi, 'kehadiran', false);
+
+            try {
+                $this->sendWebPushToUser($userId, 'Keterlambatan Presensi', "Presensi masuk {$namaGuru} tercatat pukul {$jam} — telat {$menitTelat} menit.", ['url' => 'presensi'], 'kehadiran');
+            } catch (\Throwable $e) {
+                Log::error('[Notification] web push keterlambatan gagal: '.$e->getMessage());
+            }
         }
     }
 
@@ -1163,6 +1266,12 @@ class NotificationService
                  ."Mohon segera menghubungi Tata Usaha apabila terdapat keterangan yang perlu disampaikan. Terima kasih.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
             $this->notifyPersonal('alpha', $userId, $msgPribadi, 'alpha', false);
+
+            try {
+                $this->sendWebPushToUser($userId, 'Tidak Hadir Tanpa Keterangan', "Anda tercatat alpha {$hariAlpha} hari pada {$bulanTahun}. Segera hubungi Tata Usaha.", ['url' => 'presensi'], 'alpha');
+            } catch (\Throwable $e) {
+                Log::error('[Notification] web push alpha gagal: '.$e->getMessage());
+            }
         }
     }
 
@@ -1675,7 +1784,136 @@ class NotificationService
             }
         }
 
+        // ── WhatsApp langsung ke orang tua/wali siswa ─────
+        // Nomor diambil dari master_siswa (nohp_ayah/ibu/wali yang selama
+        // ini tersimpan tetapi tidak pernah jadi tujuan kirim). Menghormati
+        // toggle kanal wa_personal jenis 'panggilan'.
+        $this->notifyOrangTuaPanggilan($daftar, $periode, $info);
+
         return $kirim;
+    }
+
+    /**
+     * WA langsung per siswa ke nomor ayah/ibu/wali yang tercatat.
+     * Satu nomor yang sama (mis. ayah=ibu) hanya dikirimi satu pesan.
+     * Mengembalikan jumlah pesan yang terkirim.
+     *
+     * @param  array<int, array{id_siswa:int, level:int, alpha:int, terlambat:int, id_user_wali?:int}>  $daftar
+     * @param  array<int, array{nama:string, kelas:string}>  $info
+     */
+    private function notifyOrangTuaPanggilan(array $daftar, string $periode, array $info): int
+    {
+        $this->lastPanggilanOrtuTerkirim = 0;
+
+        if (! $this->isChannelEnabled('panggilan', 'wa_personal')) {
+            return 0;
+        }
+        if ($this->waMode() === 'off') {
+            return 0;
+        }
+
+        $ids = [];
+        foreach ($daftar as $d) {
+            if ($d['id_siswa'] > 0) {
+                $ids[] = $d['id_siswa'];
+            }
+        }
+        if ($ids === []) {
+            return 0;
+        }
+
+        $nomorBySiswa = [];
+        try {
+            if (! Schema::hasTable('master_siswa')) {
+                return 0;
+            }
+            $cols = ['id_siswa'];
+            foreach (['nohp_ayah', 'nohp_ibu', 'nohp_wali'] as $kolomHp) {
+                if (Schema::hasColumn('master_siswa', $kolomHp)) {
+                    $cols[] = $kolomHp;
+                }
+            }
+            if (count($cols) < 2) {
+                return 0;
+            }
+            foreach (DB::table('master_siswa')->select($cols)->whereIn('id_siswa', array_values(array_unique($ids)))->get() as $r) {
+                $targets = [];
+                foreach (['nohp_ayah', 'nohp_ibu', 'nohp_wali'] as $kolomHp) {
+                    $nomor = $this->normalizeNomorWa((string) ($r->{$kolomHp} ?? ''));
+                    if ($nomor !== '') {
+                        $targets[$nomor] = true; // dedup per nomor
+                    }
+                }
+                $nomorBySiswa[(int) $r->id_siswa] = array_keys($targets);
+            }
+        } catch (\Throwable $e) {
+            Log::error('[Notification] gagal membaca nomor orang tua surat panggilan: '.$e->getMessage());
+
+            return 0;
+        }
+
+        $terkirim = 0;
+        foreach ($daftar as $d) {
+            $id = $d['id_siswa'];
+            $targets = $nomorBySiswa[$id] ?? [];
+            if ($id <= 0 || $targets === []) {
+                continue;
+            }
+
+            $nama = trim((string) ($info[$id]['nama'] ?? ''));
+            $kelas = trim((string) ($info[$id]['kelas'] ?? ''));
+            $labelAnak = $nama !== '' ? $this->plain($this->clip($nama, 40)) : 'putra/putri Bapak/Ibu';
+            if ($kelas !== '') {
+                $labelAnak .= ' ('.$this->plain($this->clip($kelas, 20)).')';
+            }
+
+            $msg = "📋 <b>SURAT PANGGILAN ORANG TUA/WALI SISWA</b>\n\n"
+                ."Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\n"
+                ."Yth. Bapak/Ibu Orang Tua/Wali dari <b>{$labelAnak}</b>,\n\n"
+                ."Berdasarkan rekap kehadiran periode <b>{$periode}</b>, ananda tidak hadir tanpa keterangan selama "
+                .$d['alpha']
+                .' hari dan terlambat '.$d['terlambat']
+                .' kali, sehingga termasuk kategori Tingkat '.$this->tingkatPanggilan($d['level']).".\n\n"
+                ."Mohon Bapak/Ibu dapat hadir ke sekolah untuk bertemu wali kelas dan/atau guru piket guna membicarakan hal ini. Terima kasih atas perhatiannya.\n\n"
+                .'Dikirim pada '.date('d/m/Y H:i');
+
+            foreach ($targets as $nomor) {
+                if ($this->sendWhatsAppToNumber($nomor, $msg)) {
+                    $terkirim++;
+                }
+            }
+        }
+
+        $this->lastPanggilanOrtuTerkirim = $terkirim;
+        if ($terkirim > 0) {
+            Log::info('[Notification] WA orang tua surat panggilan terkirim: '.$terkirim.' pesan');
+        }
+
+        return $terkirim;
+    }
+
+    /**
+     * Normalisasi nomor HP Indonesia ke format internasional digit saja
+     * (08… → 628…, 8… → 628…, +62… → 62…). Mengembalikan '' bila tidak
+     * masuk akal sebagai nomor WA (terlalu pendek/panjang).
+     */
+    private function normalizeNomorWa(string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($digits === '') {
+            return '';
+        }
+        if (str_starts_with($digits, '62')) {
+            $hasil = $digits;
+        } elseif (str_starts_with($digits, '0')) {
+            $hasil = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $hasil = '62'.$digits;
+        } else {
+            return '';
+        }
+
+        return strlen($hasil) >= 10 && strlen($hasil) <= 15 ? $hasil : '';
     }
 
     /**
@@ -2235,7 +2473,7 @@ class NotificationService
     private function namaSekolahLengkap(): string
     {
         try {
-            $nama = trim((string) (SettingsModel::current()?->sekolah ?? ''));
+            $nama = trim((string) (SettingsModel::current()->sekolah ?? ''));
             if ($nama !== '') {
                 return $nama;
             }

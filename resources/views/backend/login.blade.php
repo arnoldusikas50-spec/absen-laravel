@@ -523,7 +523,7 @@
                 </label>
                 <button type="button" class="link" id="forgotBtn" aria-expanded="false" aria-controls="forgotHelp">Lupa kata sandi?</button>
             </div>
-            <p class="forgot-help" id="forgotHelp" role="status" hidden>Hubungi admin sekolah untuk mengatur ulang kata sandi.</p>
+            <p class="forgot-help" id="forgotHelp" role="status" hidden>Atur ulang sendiri lewat <a href="{{ url('lupa-password') }}">tautan reset email</a>, atau hubungi admin sekolah.</p>
 
             <div class="alert" id="formAlert" data-kind="{{ $flashError ? 'error' : 'success' }}" role="alert"{{ $flashMsg ? '' : ' hidden' }}>
                 <svg class="alert__icon alert__icon--error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,6 +32,10 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $kode_guru Di-merge dari master_guru.
  * @property string|null $nuptk Di-merge dari master_guru.
  * @property int|null $id_guru Di-merge dari master_guru.
+ * @property bool $must_change_password Wajib ganti password (kredensial awal dari admin).
+ * @property string|null $two_factor_secret Secret TOTP (terdekripsi oleh cast 'encrypted').
+ * @property list<string>|null $two_factor_recovery_codes Hash kode pemulihan 2FA (cast 'encrypted:array').
+ * @property Carbon|null $two_factor_confirmed_at Waktu aktivasi 2FA.
  * @property string|null $jenis_ptk Di-merge dari master_guru.
  * @property string|null $tgs_tambahan Di-merge dari master_guru.
  * @property int|null $role ID grup pertama user (accessor, memoized).
@@ -41,6 +47,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory;
+
+    use Notifiable;
 
     protected $table = 'users';
 
@@ -67,6 +75,10 @@ class User extends Authenticatable
         'remember_code',
         'remember_token',
         'remember_issued_at',
+        'must_change_password',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
         'created_on',
         'last_login',
         'active',
@@ -92,6 +104,8 @@ class User extends Authenticatable
         'remember_code',
         'remember_token',
         'face_descriptor',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -105,6 +119,10 @@ class User extends Authenticatable
             'last_login' => 'integer',
             'forgotten_password_time' => 'integer',
             'remember_issued_at' => 'integer',
+            'must_change_password' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 

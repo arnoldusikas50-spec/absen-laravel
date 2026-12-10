@@ -378,6 +378,7 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             <span id="reader-status">Memuat…</span>
                         </span>
+                        <span id="outboxBadge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/40"></span>
                     </div>
                 </div>
 
@@ -1206,6 +1207,99 @@
             processScan(decodedText);
         }
 
+        // ── 6a. Outbox offline (sama seperti kiosk RFID) ──
+        const OUTBOX_KEY = 'kiosk_outbox_v1';
+        let outboxFlushing = false;
+
+        function formatWaktuKlien(d) {
+            const p = (n) => String(n).padStart(2, '0');
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+        }
+
+        function bacaOutbox() {
+            try {
+                const v = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+                return Array.isArray(v) ? v : [];
+            } catch (e) { return []; }
+        }
+
+        function simpanOutbox(items) {
+            try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(items.slice(0, 200))); } catch (e) {}
+            updateOutboxBadge();
+        }
+
+        function antrikanScan(payload) {
+            const items = bacaOutbox();
+            items.push(payload);
+            simpanOutbox(items);
+        }
+
+        function updateOutboxBadge() {
+            const badge = document.getElementById('outboxBadge');
+            if (!badge) return;
+            const n = bacaOutbox().length;
+            badge.classList.toggle('hidden', n === 0);
+            badge.textContent = n > 0 ? ('Antre offline: ' + n + ' scan') : '';
+        }
+
+        function isNetworkError(err) {
+            return !err || (!err.status && !err.body);
+        }
+
+        function kirimScanPayload(payload) {
+            const kioskToken = (function () { try { return localStorage.getItem('qr_kiosk_token') || ''; } catch (e) { return ''; } })();
+            const headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
+            if (kioskToken) headers['X-Kiosk-Token'] = kioskToken;
+
+            const body = new URLSearchParams();
+            body.append('_token', CSRF_TOKEN);
+            Object.keys(payload).forEach((k) => body.append(k, payload[k]));
+            if (kioskToken) body.append('k', kioskToken);
+
+            return fetch(SCAN_URL, { method: 'POST', headers: headers, body: body })
+                .then((response) => {
+                    if (!response.ok) {
+                        return response.text().then((text) => {
+                            let parsed = null;
+                            try { parsed = JSON.parse(text); } catch (e) {}
+                            const err = new Error('HTTP ' + response.status);
+                            err.status = response.status;
+                            err.body = parsed;
+                            throw err;
+                        });
+                    }
+                    return response.json();
+                });
+        }
+
+        async function flushOutbox() {
+            if (outboxFlushing) return;
+            outboxFlushing = true;
+            let terkirim = 0;
+            try {
+                let items = bacaOutbox();
+                while (items.length) {
+                    try {
+                        await kirimScanPayload(items[0]);
+                        terkirim++;
+                    } catch (err) {
+                        if (isNetworkError(err)) break;
+                    }
+                    items.shift();
+                    simpanOutbox(items);
+                }
+            } finally {
+                outboxFlushing = false;
+                updateOutboxBadge();
+            }
+            if (terkirim > 0 && typeof loadFeed === 'function') loadFeed();
+        }
+
+        window.addEventListener('online', flushOutbox);
+        setInterval(flushOutbox, 15000);
+        updateOutboxBadge();
+        flushOutbox();
+
         // ── 6. PROSES PRESENSI ──────────────────────────
         function processScan(value) {
             const raw = String(value == null ? '' : value).trim();
@@ -1227,40 +1321,28 @@
 
             const filterVal = el('select-kelas-filter').value;
             const idKelas = (filterVal === 'guru') ? 0 : (filterVal || 0);
-            const kioskToken = (function () { try { return localStorage.getItem('qr_kiosk_token') || ''; } catch (e) { return ''; } })();
 
-            const headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
-            if (kioskToken) headers['X-Kiosk-Token'] = kioskToken;
+            const payload = {
+                qr_value: raw,
+                mode: mode === 'pulang' ? 'keluar' : 'masuk',
+                id_kelas: idKelas,
+                lat: kioskLoc.lat,
+                lng: kioskLoc.lng,
+                accuracy: kioskLoc.accuracy,
+                client_at: formatWaktuKlien(new Date()),
+            };
 
-            const body = new URLSearchParams();
-            body.append('_token', CSRF_TOKEN);
-            body.append('qr_value', raw);
-            body.append('mode', mode === 'pulang' ? 'keluar' : 'masuk');
-            body.append('id_kelas', idKelas);
-            body.append('lat', kioskLoc.lat);
-            body.append('lng', kioskLoc.lng);
-            body.append('accuracy', kioskLoc.accuracy);
-            if (kioskToken) body.append('k', kioskToken);
-
-            fetch(SCAN_URL, { method: 'POST', headers: headers, body: body })
-                .then((response) => {
-                    if (!response.ok) {
-                        return response.text().then((text) => {
-                            let parsed = null;
-                            try { parsed = JSON.parse(text); } catch (e) {}
-                            const err = new Error('HTTP ' + response.status);
-                            err.status = response.status;
-                            err.body = parsed;
-                            throw err;
-                        });
-                    }
-                    return response.json();
-                })
+            kirimScanPayload(payload)
                 .then((res) => {
                     renderResult(res, mode);
                     loadFeed();
                 })
                 .catch((err) => {
+                    if (isNetworkError(err)) {
+                        antrikanScan(payload);
+                        renderError('Tidak ada koneksi — scan disimpan dan akan dikirim otomatis.');
+                        return;
+                    }
                     let msg = 'Gagal memproses presensi.';
                     const parsed = err && err.body;
                     if (parsed && parsed.message) msg = parsed.message;
