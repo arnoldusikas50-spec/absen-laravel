@@ -1087,6 +1087,12 @@
         }
 
         function startNewScanner() {
+            if (typeof Html5Qrcode === 'undefined') {
+                setCameraOverlay('error');
+                setReaderStatus('Library kamera gagal dimuat');
+                return;
+            }
+
             html5QrCode = new Html5Qrcode('qr-reader-desktop');
 
             Html5Qrcode.getCameras().then(function (devices) {
@@ -1731,11 +1737,19 @@
         });
 
         // ── 11. INISIALISASI ────────────────────────────
-        // Script berada di akhir <body>, DOM sudah siap.
+        // Script berada di akhir <body>, DOM sudah siap untuk pemanggilan
+        // langsung di bawah. Khusus initCamera() harus menunggu:
+        // Html5Qrcode dimuat lewat @vite sebagai module script (deferred)
+        // yang baru dieksekusi setelah parsing selesai, jadi pemanggilan
+        // seketika di sini melempar "Html5Qrcode is not defined".
         syncAudioUi();
         refreshModes();
         startGpsWatch();
-        initCamera();
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initCamera);
+        } else {
+            initCamera();
+        }
         loadFeed();
         focusBarcodeInput();
 

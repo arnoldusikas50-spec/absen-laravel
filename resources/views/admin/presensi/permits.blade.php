@@ -354,9 +354,13 @@
             </table>
         </div>
 
+        <div class="px-4 py-3">
+            {{ $permits->appends(request()->query())->links() }}
+        </div>
+
         <x-slot:footer>
             <div class="flex items-center justify-between text-xs text-slate-400">
-                <span x-text="'Menampilkan ' + baris.length + ' dari ' + rows.length + ' data'"></span>
+                <span>Menampilkan {{ $permits->count() }} dari {{ $permits->total() }} data</span>
                 <span>Periode: {{ $periodeLabel }}</span>
             </div>
         </x-slot:footer>

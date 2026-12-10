@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -259,6 +261,106 @@ class ParentPortalTest extends TestCase
             'Akun baru harus masuk grup ortu (ID numeriknya tergantung urutan pembuatan grup).'
         );
         $this->assertDatabaseHas('ortu_anak', ['user_id' => $user->id, 'id_siswa' => 11, 'hubungan' => 'Ayah']);
+    }
+
+    public function test_lampiran_bukti_ortu_privat_hanya_untuk_pemilik_dan_admin(): void
+    {
+        Storage::fake('private');
+
+        $ortu = $this->buatUser('ortu');
+        $ortuLain = $this->buatUser('ortu');
+        $admin = $this->buatUser('admin');
+        $this->buatSiswa(11, '24010011', 'Anak A');
+        $this->tautkan($ortu, 11);
+
+        $buktiPdf = UploadedFile::fake()->createWithContent(
+            'surat-dokter.pdf',
+            "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+        );
+
+        $this->actingAs($ortu)->post('ortu/izin', [
+            'id_siswa' => 11,
+            'jenis' => 'sakit',
+            'tgl_mulai' => date('Y-m-d', strtotime('-1 day')),
+            'tgl_selesai' => date('Y-m-d', strtotime('-1 day')),
+            'keterangan' => 'Demam tinggi sejak semalam',
+            'bukti' => $buktiPdf,
+        ])->assertRedirect();
+
+        $pengajuan = DB::table('izin_siswa_pengajuan')->where('id_siswa', 11)->first();
+        $this->assertNotNull($pengajuan);
+        $this->assertNotEmpty($pengajuan->bukti);
+        $this->assertStringStartsWith('izin-siswa/', (string) $pengajuan->bukti);
+        Storage::disk('private')->assertExists((string) $pengajuan->bukti);
+
+        $this->actingAs($ortu)->get(route('ortu.izin.bukti', $pengajuan->id))->assertOk();
+        $this->actingAs($admin)->get(route('ortu.izin.bukti', $pengajuan->id))->assertOk();
+        $this->actingAs($ortuLain)->get(route('ortu.izin.bukti', $pengajuan->id))->assertStatus(403);
+    }
+
+    public function test_piket_hari_ini_bisa_menyetujui_dan_guru_biasa_ditolak(): void
+    {
+        $ortu = $this->buatUser('ortu');
+        $this->buatSiswa(11, '24010011', 'Anak A');
+        $this->tautkan($ortu, 11);
+        $kelas = $this->buatKelasAktif(11);
+
+        $piket = $this->buatUser('guru');
+        DB::table('master_guru')->insert([
+            'id_guru' => 21,
+            'id_user' => $piket->id,
+            'nama_guru' => 'Guru Piket Uji',
+            'nip' => '1987654321',
+            'kode_guru' => 'PK',
+        ]);
+        $hariIndo = ['Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu'][date('l')];
+        DB::table('piket_jadwal')->insert([
+            'id_guru' => 21,
+            'hari' => $hariIndo,
+            'id_tp' => $kelas['tp'],
+            'id_smt' => $kelas['smt'],
+        ]);
+
+        $guruBiasa = $this->buatUser('guru');
+        DB::table('master_guru')->insert([
+            'id_guru' => 22,
+            'id_user' => $guruBiasa->id,
+            'nama_guru' => 'Guru Biasa Uji',
+            'nip' => '1987654322',
+            'kode_guru' => 'GB',
+        ]);
+
+        $idPengajuan = (int) DB::table('izin_siswa_pengajuan')->insertGetId([
+            'id_siswa' => 11,
+            'user_ortu_id' => $ortu->id,
+            'tgl_mulai' => date('Y-m-d', strtotime('-1 day')),
+            'tgl_selesai' => date('Y-m-d', strtotime('-1 day')),
+            'jenis' => 'izin',
+            'keterangan' => 'Keperluan keluarga mendesak',
+            'status' => 'pending',
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        // Guru yang tidak piket hari ini ditolak gerbang piket.
+        $this->actingAs($guruBiasa)->get('guru/piket/izin-siswa')
+            ->assertRedirect(url('guru/piket'));
+
+        // Petugas piket hari ini melihat daftar dan bisa menyetujui.
+        $this->actingAs($piket)->get('guru/piket/izin-siswa')
+            ->assertOk()
+            ->assertSee('Anak A');
+
+        $this->actingAs($piket)->post('guru/piket/izin-siswa/'.$idPengajuan.'/approve')
+            ->assertRedirect(url('guru/piket/izin-siswa'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('izin_siswa_pengajuan', ['id' => $idPengajuan, 'status' => 'approved', 'processed_by' => $piket->id]);
+        $this->assertDatabaseHas('presensi_siswa', [
+            'id_siswa' => 11,
+            'tgl' => date('Y-m-d', strtotime('-1 day')),
+            'status' => 'IZIN',
+        ]);
     }
 
     public function test_ortu_berflag_wajib_ganti_password_diarahkan_lalu_bisa_mengganti(): void

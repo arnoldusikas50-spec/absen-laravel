@@ -70,8 +70,8 @@ class PoinSiswaController extends BaseController
         $diBawah75 = count(array_filter($skorList, fn ($s) => $s < 75));
         try {
             $kasusBulanIni = (int) $this->db->table('poin_siswa_history')
-                ->whereRaw('MONTH(created_at) = ?', [date('n')])
-                ->whereRaw('YEAR(created_at) = ?', [date('Y')])
+                ->where('created_at', '>=', date('Y-m-01'))
+                ->where('created_at', '<', date('Y-m-01', strtotime('first day of next month')))
                 ->count();
         } catch (\Throwable $e) {
             $kasusBulanIni = 0;
@@ -228,7 +228,8 @@ class PoinSiswaController extends BaseController
         try {
             $b = $this->db->table('presensi_siswa as ps')
                 ->select('ps.*')
-                ->whereRaw('MONTH(ps.tgl) = ?', [$bulan])->whereRaw('YEAR(ps.tgl) = ?', [$tahun]);
+                ->where('ps.tgl', '>=', sprintf('%04d-%02d-01', $tahun, $bulan))
+                ->where('ps.tgl', '<', date('Y-m-d', strtotime(sprintf('%04d-%02d-01', $tahun, $bulan).' +1 month') ?: time()));
             if ($idKelas) {
                 $b->where('ps.id_kelas', $idKelas);
             }

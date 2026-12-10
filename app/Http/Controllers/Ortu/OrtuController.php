@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Portal orang tua/wali (role 'ortu'): hanya dapat melihat presensi
@@ -56,7 +57,8 @@ class OrtuController extends BaseController
                     $rows = $db->table('presensi_siswa')
                         ->select('tgl', 'status', 'jam_masuk', 'jam_keluar', 'keterangan')
                         ->where('id_siswa', $idSiswa)
-                        ->where('tgl', 'like', $bulan.'%')
+                        ->where('tgl', '>=', $bulan.'-01')
+                        ->where('tgl', '<', date('Y-m-d', strtotime($bulan.'-01 +1 month') ?: time()))
                         ->orderBy('tgl', 'desc')
                         ->get();
                     foreach ($rows as $r) {
@@ -141,6 +143,24 @@ class OrtuController extends BaseController
             return $kembali('Keterangan wajib diisi (minimal 10 karakter) agar dapat diverifikasi.');
         }
 
+        // Lampiran bukti opsional (surat dokter/screenshot), disk privat.
+        $buktiPath = null;
+        $namaBuktiBaru = '';
+        $fileBukti = $this->request->file('bukti');
+        if ($fileBukti && $fileBukti->isValid()) {
+            if (! in_array(strtolower($fileBukti->guessExtension() ?? ''), ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+                return $kembali('Bukti harus berupa PDF/JPG/PNG.');
+            }
+            if ($fileBukti->getSize() > 2 * 1024 * 1024) {
+                return $kembali('Ukuran bukti maksimal 2 MB.');
+            }
+            $namaBuktiBaru = $fileBukti->hashName();
+            if (Storage::disk('private')->putFileAs('izin-siswa', $fileBukti, $namaBuktiBaru) === false) {
+                return $kembali('Bukti gagal disimpan. Coba lagi.');
+            }
+            $buktiPath = 'izin-siswa/'.$namaBuktiBaru;
+        }
+
         try {
             $db = DB::connection();
             $overlap = $db->table('izin_siswa_pengajuan')
@@ -153,7 +173,7 @@ class OrtuController extends BaseController
                 return $kembali('Sudah ada pengajuan yang masih menunggu persetujuan pada rentang tanggal tersebut.');
             }
 
-            $db->table('izin_siswa_pengajuan')->insert([
+            $insertPengajuan = [
                 'id_siswa' => $idSiswa,
                 'user_ortu_id' => (int) $this->getUserId(),
                 'tgl_mulai' => $tglMulai,
@@ -163,8 +183,18 @@ class OrtuController extends BaseController
                 'status' => 'pending',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+            ];
+            if ($buktiPath !== null && Schema::hasColumn('izin_siswa_pengajuan', 'bukti')) {
+                $insertPengajuan['bukti'] = $buktiPath;
+            }
+            $db->table('izin_siswa_pengajuan')->insert($insertPengajuan);
         } catch (\Throwable $e) {
+            if ($namaBuktiBaru !== '') {
+                try {
+                    Storage::disk('private')->delete('izin-siswa/'.$namaBuktiBaru);
+                } catch (\Throwable $ignored) {
+                }
+            }
             Log::error('[Ortu] ajukan izin gagal: '.$e->getMessage());
 
             return $kembali('Pengajuan gagal disimpan. Coba lagi atau hubungi sekolah.');
@@ -173,6 +203,110 @@ class OrtuController extends BaseController
         $this->saveAuditLog(2, 'Orang tua mengajukan izin siswa #'.$idSiswa.' ('.$tglMulai.' s.d. '.$tglSelesai.')');
 
         return $kembali('Pengajuan izin terkirim. Sekolah akan memverifikasi dan memberitahu hasilnya.', false);
+    }
+
+    /**
+     * Sajikan lampiran bukti satu pengajuan. Boleh dibuka oleh: admin,
+     * orang tua pemilik pengajuan, guru piket yang bertugas hari ini
+     * (atau kepala sekolah). Selain itu 403 — bukti adalah dokumen pribadi.
+     */
+    public function showBukti(int $id): mixed
+    {
+        $pengajuan = null;
+        try {
+            $pengajuan = DB::table('izin_siswa_pengajuan')->where('id', $id)->first();
+        } catch (\Throwable $e) {
+            Log::error('[Ortu] muat pengajuan bukti gagal: '.$e->getMessage());
+        }
+        if ($pengajuan === null) {
+            abort(404);
+        }
+
+        $userId = (int) $this->getUserId();
+        $boleh = $this->inGroup('admin')
+            || $userId === static::intVal($pengajuan->user_ortu_id ?? 0)
+            || $this->guruPiketHariIni();
+        if (! $boleh) {
+            abort(403);
+        }
+
+        $stored = trim(static::strVal($pengajuan->bukti ?? ''));
+        $aman = basename($stored);
+        if ($aman === '' || preg_match('/[^A-Za-z0-9._-]/', $aman) === 1) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('private');
+        $privatPath = 'izin-siswa/'.$aman;
+        if ($disk->exists($privatPath)) {
+            return response()->file($disk->path($privatPath), [
+                'Content-Type' => $disk->mimeType($privatPath) ?: 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="'.$aman.'"',
+            ]);
+        }
+
+        abort(404);
+    }
+
+    /**
+     * Apakah guru yang login bertugas piket hari ini (atau kepsek)?
+     * Pola sama dengan gerbang piket lain: tugas tambahan piket, roster
+     * piket_jadwal hari ini, atau tim piket bila jadwal hari ini kosong.
+     */
+    private function guruPiketHariIni(): bool
+    {
+        if (! $this->inGroup('guru')) {
+            return false;
+        }
+        if ($this->isKepsek()) {
+            return true;
+        }
+
+        try {
+            $db = DB::connection();
+            if (! Schema::hasTable('master_guru')) {
+                return false;
+            }
+            $guru = $db->table('master_guru')
+                ->select('id_guru', 'tgs_tambahan', 'tugas_tambahan')
+                ->where('id_user', (int) $this->getUserId())
+                ->first();
+            if ($guru === null) {
+                return false;
+            }
+            foreach ([$guru->tgs_tambahan ?? null, $guru->tugas_tambahan ?? null] as $tgs) {
+                if (stripos(trim(static::strVal($tgs)), 'piket') !== false) {
+                    return true;
+                }
+            }
+
+            if (! Schema::hasTable('piket_jadwal')) {
+                return false;
+            }
+            $idGuru = static::intVal($guru->id_guru ?? 0);
+            $hariIni = match (date('l')) {
+                'Sunday' => 'Minggu',
+                'Monday' => 'Senin',
+                'Tuesday' => 'Selasa',
+                'Wednesday' => 'Rabu',
+                'Thursday' => 'Kamis',
+                'Friday' => 'Jumat',
+                'Saturday' => 'Sabtu',
+            };
+            $hariIniRow = $db->table('piket_jadwal')->where('hari', $hariIni)->count() > 0;
+            if ($hariIniRow) {
+                return $db->table('piket_jadwal')
+                    ->where('hari', $hariIni)
+                    ->where('id_guru', $idGuru)
+                    ->count() > 0;
+            }
+
+            return $db->table('piket_jadwal')->where('id_guru', $idGuru)->count() > 0;
+        } catch (\Throwable $e) {
+            Log::error('[Ortu] cek piket bukti gagal: '.$e->getMessage());
+
+            return false;
+        }
     }
 
     /** Halaman ganti password orang tua (akun baru wajib ganti lewat sini). */

@@ -162,11 +162,11 @@ class AttendanceController extends BaseController
                     return $this->respond(false, 'Fitur WFH tidak aktif. Hubungi admin.');
                 }
                 // Check WFH quota
-                $bulanIni = date('Y-m');
                 $wfhCount = $db->table('absensi_harian')
                     ->where('user_id', auth()->id())
                     ->where('is_wfh', 1)
-                    ->where('tgl', 'like', $bulanIni.'%')
+                    ->where('tgl', '>=', date('Y-m-01'))
+                    ->where('tgl', '<', date('Y-m-01', strtotime('first day of next month')))
                     ->count();
                 $maxWfh = (int) ($setting->wfh_max_per_bulan ?? 5);
                 if ($wfhCount >= $maxWfh) {
@@ -1399,9 +1399,13 @@ class AttendanceController extends BaseController
 
         $disciplineRanking = [];
         $lazyRanking = [];
+        $monthStart = date('Y-m-01');
+        $monthEnd = date('Y-m-01', strtotime('first day of next month'));
         try {
             if ($db && Schema::hasTable('absensi_harian') && Schema::hasTable('users') && Schema::hasTable('users_groups')) {
                 $monthPrefix = date('Y-m');
+                $monthStart = $monthPrefix.'-01';
+                $monthEnd = date('Y-m-01', strtotime('first day of next month'));
                 $hasTelatMenit = Schema::hasColumn('absensi_harian', 'telat_menit');
                 $hasPulangCepat = Schema::hasColumn('absensi_harian', 'pulang_cepat_menit');
                 $hasDatangAwal = Schema::hasColumn('absensi_harian', 'datang_awal_menit');
@@ -1433,7 +1437,8 @@ class AttendanceController extends BaseController
                     // Kecualikan akun yang juga terdaftar sebagai siswa (cegah siswa nyasar ke ranking guru)
                     ->whereRaw('u.id NOT IN (SELECT user_id FROM users_groups WHERE group_id = 3)')
                     ->where('u.active', 1)
-                    ->where('a.tgl', 'like', $monthPrefix.'%')
+                    ->where('a.tgl', '>=', $monthStart)
+                    ->where('a.tgl', '<', $monthEnd)
                     ->groupBy('a.user_id', 'u.first_name', 'u.last_name', 'u.username', 'u.foto', 'mg.nama_guru', 'mg.foto');
 
                 // 3 Guru Paling Disiplin (Top Skor)
@@ -1451,8 +1456,8 @@ class AttendanceController extends BaseController
                         ->selectRaw("COALESCE($scoreExpr, 0) as score")
                         ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
                         ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
-                        ->leftJoin('absensi_harian as a', function ($join) use ($monthPrefix) {
-                            $join->on('a.user_id', '=', 'u.id')->where('a.tgl', 'LIKE', $monthPrefix.'%');
+                        ->leftJoin('absensi_harian as a', function ($join) use ($monthStart, $monthEnd) {
+                            $join->on('a.user_id', '=', 'u.id')->where('a.tgl', '>=', $monthStart)->where('a.tgl', '<', $monthEnd);
                         })
                         ->where('ug.group_id', 2)
                         // Kecualikan akun yang juga terdaftar sebagai siswa (cegah siswa nyasar ke ranking guru)
@@ -1540,7 +1545,8 @@ class AttendanceController extends BaseController
                 $alphaRows = $db->table('absensi_harian')
                     ->select('user_id')->selectRaw('SUM(COALESCE(denda, 0)) as total_alpha_denda')
                     ->whereIn('user_id', $userIds)
-                    ->where('tgl', 'like', date('Y-m').'%')
+                    ->where('tgl', '>=', $monthStart)
+                    ->where('tgl', '<', $monthEnd)
                     ->whereIn('status_masuk', ['ALPHA', 'ALPA'])
                     ->groupBy('user_id')
                     ->get();

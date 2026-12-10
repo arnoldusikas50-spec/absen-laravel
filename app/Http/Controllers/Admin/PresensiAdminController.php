@@ -445,6 +445,7 @@ class PresensiAdminController extends BaseController
 
         // 2. Attendance Comparison per Teacher (This Month)
         $bulanIni = date('Y-m');
+        $bulanBerikut = date('Y-m-01', strtotime('first day of next month'));
         $termHadir = AttendancePolicy::sqlTermHadir('a');
         try {
             $comparison = $db->table('absensi_harian as a')
@@ -498,7 +499,7 @@ class PresensiAdminController extends BaseController
                         ) as score
                     FROM absensi_harian a
                     JOIN users u ON u.id = a.user_id
-                    WHERE a.tgl LIKE '{$bulanIni}%' AND u.active = 1
+                    WHERE a.tgl >= '{$bulanIni}-01' AND a.tgl < '{$bulanBerikut}' AND u.active = 1
                     GROUP BY a.user_id
                     ORDER BY score DESC
                     LIMIT 20
@@ -521,7 +522,7 @@ class PresensiAdminController extends BaseController
                         {$skor} as score
                     FROM absensi_harian a
                     JOIN users u ON u.id = a.user_id
-                    WHERE a.tgl LIKE '{$bulanIni}%' AND u.active = 1
+                    WHERE a.tgl >= '{$bulanIni}-01' AND a.tgl < '{$bulanBerikut}' AND u.active = 1
                     GROUP BY a.user_id
                     ORDER BY score DESC
                     LIMIT 20
@@ -544,7 +545,7 @@ class PresensiAdminController extends BaseController
                         {$skor} as score
                     FROM absensi_harian a
                     JOIN users u ON u.id = a.user_id
-                    WHERE a.tgl LIKE '{$bulanIni}%'
+                    WHERE a.tgl >= '{$bulanIni}-01' AND a.tgl < '{$bulanBerikut}'
                     GROUP BY a.user_id
                     ORDER BY score DESC
                     LIMIT 20
@@ -573,7 +574,7 @@ class PresensiAdminController extends BaseController
                 ->where('tgl', date('Y-m-d'))->count(),
             'telat_bulan_ini' => $db->table('absensi_harian')
                 ->where('status_masuk', 'LATE')
-                ->where('tgl', 'like', $bulanIni.'%')->count(),
+                ->where('tgl', '>=', $bulanIni.'-01')->where('tgl', '<', $bulanBerikut)->count(),
             'pending_koreksi' => $pendingKoreksi,
             'pending_dinas' => $db->table('absensi_harian')
                 ->where('status_masuk', 'DINAS_PENDING')->count(),

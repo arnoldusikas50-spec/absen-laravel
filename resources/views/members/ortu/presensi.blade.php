@@ -152,7 +152,7 @@ td{padding:8px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top}
                 Pengajuan akan diverifikasi sekolah terlebih dahulu. Status kehadiran pada rentang
                 tanggal hanya diubah setelah disetujui admin.
             </p>
-            <form method="POST" action="{{ url('ortu/izin') }}">
+            <form method="POST" action="{{ url('ortu/izin') }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="id_siswa" value="{{ (int) $siswa->id_siswa }}">
                 <div class="row">
@@ -174,6 +174,8 @@ td{padding:8px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top}
                 </div>
                 <label for="keterangan">Keterangan</label>
                 <textarea id="keterangan" name="keterangan" rows="3" minlength="10" maxlength="500" required placeholder="Contoh: Demam sejak semalam, sudah diperiksa di puskesmas…"></textarea>
+                <label for="bukti">Lampiran Bukti (opsional, PDF/JPG/PNG maks 2 MB)</label>
+                <input id="bukti" type="file" name="bukti" accept=".pdf,.jpg,.jpeg,.png">
                 <button type="submit" style="margin-top:14px">Kirim Pengajuan</button>
             </form>
 
@@ -186,7 +188,7 @@ td{padding:8px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top}
                         <tr>
                             <td>{{ $p->tgl_mulai }} s.d. {{ $p->tgl_selesai }}</td>
                             <td>{{ ucfirst($p->jenis) }}</td>
-                            <td><span class="badge b-{{ $p->status }}">{{ ucfirst($p->status) }}</span>@if ($p->status === 'rejected' && ! empty($p->admin_note))<div style="font-size:11px;color:var(--muted)">{{ $p->admin_note }}</div>@endif</td>
+                            <td><span class="badge b-{{ $p->status }}">{{ ucfirst($p->status) }}</span>@if ($p->status === 'rejected' && ! empty($p->admin_note))<div style="font-size:11px;color:var(--muted)">{{ $p->admin_note }}</div>@endif @if (! empty($p->bukti))<a href="{{ route('ortu.izin.bukti', $p->id) }}" target="_blank" rel="noopener" style="font-size:12px">Lihat bukti</a>@endif</td>
                             <td>{{ $p->keterangan }}</td>
                         </tr>
                     @endforeach

@@ -240,6 +240,7 @@ if ($userRole == '1') {
                     'icon' => 'bi-shield-check',
                     'sub' => [
                         ['name' => 'Panel Piket',       'link' => 'guru/piket',            'icon' => 'bi-shield-fill-check'],
+                        ['name' => 'Izin Siswa (Ortu)', 'link' => 'guru/piket/izin-siswa', 'icon' => 'bi-file-earmark-medical'],
                         ['name' => 'Buku Tamu',         'link' => 'guru/piket/tamu',       'icon' => 'bi-person-badge'],
                         ['name' => 'Catatan Kejadian',  'link' => 'guru/piket/kejadian',   'icon' => 'bi-exclamation-triangle'],
                         ['name' => 'Pemantauan Kelas',  'link' => 'guru/piket/absensi',    'icon' => 'bi-eye-fill'],

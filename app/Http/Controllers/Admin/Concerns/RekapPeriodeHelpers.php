@@ -37,6 +37,20 @@ trait RekapPeriodeHelpers
     }
 
     /**
+     * Rentang [awal, akhir) untuk satu bulan — pengganti sargable dari
+     * MONTH(col)=b AND YEAR(col)=y / col LIKE 'Y-m%' yang tidak bisa
+     * memakai indeks tanggal.
+     *
+     * @return array{string, string}
+     */
+    private function rentangBulanTgl(int $bulan, int $tahun): array
+    {
+        $awal = sprintf('%04d-%02d-01', $tahun, $bulan);
+
+        return [$awal, date('Y-m-d', strtotime($awal.' +1 month') ?: time())];
+    }
+
+    /**
      * Terima "9", "09", atau "2026-09" supaya tidak ada yang bisa mengirim
      * periode di luar 12 bulan dan membuat PDF kosong.
      */

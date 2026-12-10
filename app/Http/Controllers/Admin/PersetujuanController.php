@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\AttendancePenaltyHelpers;
 use App\Http\Controllers\Admin\Concerns\PatchAbsensiHarianTable;
 use App\Http\Controllers\Admin\Concerns\RecalculatePresensiHelpers;
+use App\Http\Controllers\Admin\Concerns\RekapPeriodeHelpers;
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\Admin\RejectIzinPulangRequest;
 use App\Models\AttendanceCorrectionModel;
@@ -39,6 +40,7 @@ class PersetujuanController extends BaseController
     use AttendancePenaltyHelpers;
     use PatchAbsensiHarianTable;
     use RecalculatePresensiHelpers;
+    use RekapPeriodeHelpers;
 
     protected AttendanceModel $attendanceModel;
 
@@ -65,6 +67,7 @@ class PersetujuanController extends BaseController
         $db = DB::connection();
         $bulanIni = date('m');
         $tahunIni = date('Y');
+        [$awalBulanIni, $akhirBulanIni] = $this->rentangBulanTgl(static::intVal($bulanIni), static::intVal($tahunIni));
 
         $pending = $db->table('absensi_harian as a')
             ->select('a.*', 'u.username', 'u.foto', 'mg.nip')->selectRaw('COALESCE(mg.nama_guru, TRIM(CONCAT_WS(\' \', u.first_name, u.last_name)), u.username) as nama_guru')
@@ -81,8 +84,8 @@ class PersetujuanController extends BaseController
             ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
             ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->whereIn('a.status_masuk', ['DINAS_APPROVED', 'DINAS_REJECTED', 'DINAS'])
-            ->whereRaw('MONTH(a.tgl) = ?', [$bulanIni])
-            ->whereRaw('YEAR(a.tgl) = ?', [$tahunIni])
+            ->where('a.tgl', '>=', $awalBulanIni)
+            ->where('a.tgl', '<', $akhirBulanIni)
             ->orderBy('a.updated_at', 'desc')
             ->limit(100)
             ->get();
@@ -91,13 +94,13 @@ class PersetujuanController extends BaseController
         $countPending = count($pending);
         $countApproved = $db->table('absensi_harian')
             ->whereIn('status_masuk', ['DINAS_APPROVED', 'DINAS'])
-            ->whereRaw('MONTH(tgl) = ?', [$bulanIni])
-            ->whereRaw('YEAR(tgl) = ?', [$tahunIni])
+            ->where('tgl', '>=', $awalBulanIni)
+            ->where('tgl', '<', $akhirBulanIni)
             ->count();
         $countRejected = $db->table('absensi_harian')
             ->where('status_masuk', 'DINAS_REJECTED')
-            ->whereRaw('MONTH(tgl) = ?', [$bulanIni])
-            ->whereRaw('YEAR(tgl) = ?', [$tahunIni])
+            ->where('tgl', '>=', $awalBulanIni)
+            ->where('tgl', '<', $akhirBulanIni)
             ->count();
 
         $stats = [
@@ -1706,11 +1709,28 @@ class PersetujuanController extends BaseController
             ->leftJoin('master_guru as g', 'g.id_user', '=', 'u.id')
             ->leftJoin('users as adm', 'adm.id', '=', 'i.verified_by');
 
-        if ($bulan !== 'all' && is_numeric($bulan)) {
-            $builder->whereRaw('(MONTH(i.tgl_mulai) = ? OR MONTH(i.tgl_selesai) = ?)', [static::intVal($bulan), static::intVal($bulan)]);
-        }
-        if ($tahun !== 'all' && is_numeric($tahun)) {
-            $builder->whereRaw('(YEAR(i.tgl_mulai) = ? OR YEAR(i.tgl_selesai) = ?)', [static::intVal($tahun), static::intVal($tahun)]);
+        $bulanTerisi = $bulan !== 'all' && is_numeric($bulan);
+        $tahunTerisi = $tahun !== 'all' && is_numeric($tahun);
+        if ($bulanTerisi && $tahunTerisi) {
+            // Izin yang rentangnya beririsan dengan bulan terfilter
+            // (rentang tanggal sargable, bukan MONTH()/YEAR()).
+            [$awalFilter, $akhirFilter] = $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun));
+            $builder->where('i.tgl_mulai', '<', $akhirFilter)
+                ->where('i.tgl_selesai', '>=', $awalFilter);
+        } else {
+            if ($bulanTerisi) {
+                // Hanya bulan tanpa tahun memang tidak bisa menjadi satu
+                // rentang — pertahankan pencocokan bulan lintas tahun.
+                $builder->whereRaw('(MONTH(i.tgl_mulai) = ? OR MONTH(i.tgl_selesai) = ?)', [static::intVal($bulan), static::intVal($bulan)]);
+            }
+            if ($tahunTerisi) {
+                $awalTahun = sprintf('%04d-01-01', static::intVal($tahun));
+                $akhirTahun = sprintf('%04d-01-01', static::intVal($tahun) + 1);
+                $builder->where(function ($q) use ($awalTahun, $akhirTahun): void {
+                    $q->where('i.tgl_mulai', '>=', $awalTahun)->where('i.tgl_mulai', '<', $akhirTahun)
+                        ->orWhere('i.tgl_selesai', '>=', $awalTahun)->where('i.tgl_selesai', '<', $akhirTahun);
+                });
+            }
         }
         if ($filterStatus !== 'all') {
             $builder->where('i.status', strtolower(static::strVal($filterStatus)));
@@ -1719,13 +1739,39 @@ class PersetujuanController extends BaseController
             $builder->where('i.jenis', strtolower(static::strVal($filterJenis)));
         }
 
+        // Statistik atas SELURUH hasil terfilter (agregat SQL), bukan
+        // hanya halaman yang sedang ditampilkan.
+        $totalAll = (clone $builder)->count();
+        $approvedCount = (clone $builder)
+            ->where(function ($q): void {
+                $q->where('i.status', 'approved')->orWhere('i.status', '1');
+            })->count();
+        $rejectedCount = (clone $builder)
+            ->where(function ($q): void {
+                $q->where('i.status', 'rejected')->orWhere('i.status', '2');
+            })->count();
+        $pendingCount = max(0, $totalAll - $approvedCount - $rejectedCount);
+
+        $jenisRow = (clone $builder)->selectRaw(
+            "SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'sakit' THEN 1 ELSE 0 END) as sakit,"
+            ." SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'cuti' THEN 1 ELSE 0 END) as cuti,"
+            ." SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'dinas' THEN 1 ELSE 0 END) as dinas,"
+            ." SUM(CASE WHEN COALESCE(LOWER(i.jenis), '') NOT IN ('sakit', 'cuti', 'dinas') THEN 1 ELSE 0 END) as izin"
+        )->first();
+        $sakitCount = static::intVal($jenisRow->sakit ?? 0);
+        $izinCount = static::intVal($jenisRow->izin ?? 0);
+        $cutiCount = static::intVal($jenisRow->cuti ?? 0);
+        $dinasCount = static::intVal($jenisRow->dinas ?? 0);
+
         // Baris lama bisa punya created_at NULL (insert guru sebelum ada
         // timestamp manual). Urutan memakai COALESCE supaya baris seperti
         // itu tidak tenggelam di bawah, lalu id DESC sebagai tie-break.
+        // Daftar dipaginasi server-side (25/baris) agar tidak memuat
+        // seluruh riwayat izin ke memori dan ke JS Alpine sekaligus.
         $permits = $builder
             ->orderByDesc(DB::raw('COALESCE(i.created_at, i.updated_at, i.tgl_mulai)'))
             ->orderByDesc('i.id')
-            ->get();
+            ->paginate(25);
 
         // Get all active teachers for manual input modal
         $teachers = $db->table('users as u')
@@ -1736,38 +1782,6 @@ class PersetujuanController extends BaseController
             ->where('u.active', 1)
             ->orderBy('g.nama_guru', 'asc')
             ->get();
-
-        // Compute Statistics
-        $totalAll = count($permits);
-        $pendingCount = 0;
-        $approvedCount = 0;
-        $rejectedCount = 0;
-        $sakitCount = 0;
-        $izinCount = 0;
-        $cutiCount = 0;
-        $dinasCount = 0;
-
-        foreach ($permits as $p) {
-            $st = strtolower(trim(static::strVal($p->status)));
-            if ($st === 'approved' || $st === '1') {
-                $approvedCount++;
-            } elseif ($st === 'rejected' || $st === '2') {
-                $rejectedCount++;
-            } else {
-                $pendingCount++;
-            }
-
-            $jn = strtolower(trim(static::strVal($p->jenis)));
-            if ($jn === 'sakit') {
-                $sakitCount++;
-            } elseif ($jn === 'cuti') {
-                $cutiCount++;
-            } elseif ($jn === 'dinas') {
-                $dinasCount++;
-            } else {
-                $izinCount++;
-            }
-        }
 
         $stats = [
             'total' => $totalAll,

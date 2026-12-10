@@ -82,8 +82,8 @@ class DendaController extends BaseController
             ->get();
 
         $attendances = $db->table('absensi_harian')
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[0])
+            ->where('tgl', '<', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[1])
             ->get();
 
         $mapByUser = [];
@@ -417,7 +417,8 @@ class DendaController extends BaseController
             $wfhCond = Schema::hasColumn('absensi_harian', 'is_wfh') ? ' OR is_wfh = 1' : '';
             $seedRows = $db->table('absensi_harian')
                 ->select('user_id')->selectRaw('SUM(denda) as s')
-                ->whereRaw('MONTH(tgl) = ?', [$bulan])->whereRaw('YEAR(tgl) = ?', [$tahun])
+                ->where('tgl', '>=', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[0])
+                ->where('tgl', '<', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[1])
                 ->whereRaw(
                     '(tgl >= ? OR (tgl < ? AND (status_masuk IN ('.$statusList.') OR status_pulang IN ('.$statusList.')'.$wfhCond.')))',
                     array_merge([$todayStr, $todayStr], $leaveStatuses, $leaveStatuses)
@@ -431,8 +432,8 @@ class DendaController extends BaseController
 
         // 1. Recalculate attendance records in absensi_harian for this month
         $attendances = $db->table('absensi_harian')
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[0])
+            ->where('tgl', '<', $this->rentangBulanTgl(static::intVal($bulan), static::intVal($tahun))[1])
             ->orderBy('tgl', 'asc')
             ->orderBy('id', 'asc')
             ->get();

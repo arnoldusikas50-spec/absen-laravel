@@ -59,13 +59,23 @@ class AbsensiController extends BaseController
         // Get current month and year
         $bulan = $this->request->query('bulan') ?: date('m');
         $tahun = $this->request->query('tahun') ?: date('Y');
+        $bulanInt = static::intVal($bulan);
+        if ($bulanInt < 1 || $bulanInt > 12) {
+            $bulanInt = (int) date('n');
+        }
+        $tahunInt = static::intVal($tahun);
+        if ($tahunInt < 2000 || $tahunInt > (int) date('Y') + 1) {
+            $tahunInt = (int) date('Y');
+        }
+        $awalBulan = sprintf('%04d-%02d-01', $tahunInt, $bulanInt);
+        $akhirBulan = date('Y-m-d', strtotime($awalBulan.' +1 month') ?: time());
 
         // Get attendance records for this teacher
         // Fix: Filter by user_id (PK di absensi_harian), bukan id_guru
         $absensi = $this->attendanceModel
             ->where('user_id', $user->id)
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $awalBulan)
+            ->where('tgl', '<', $akhirBulan)
             ->orderBy('tgl', 'desc')
             ->get();
 
@@ -119,8 +129,8 @@ class AbsensiController extends BaseController
         // Get leave/permission requests — filter by user_id
         $izin_list = $this->leaveModel
             ->where('user_id', $user->id)
-            ->whereRaw('MONTH(tgl_mulai) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl_mulai) = ?', [$tahun])
+            ->where('tgl_mulai', '>=', $awalBulan)
+            ->where('tgl_mulai', '<', $akhirBulan)
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -247,11 +257,13 @@ class AbsensiController extends BaseController
             $tahun = (int) date('Y');
         }
         $bulanStr = str_pad(static::strVal($bulan), 2, '0', STR_PAD_LEFT);
+        $awalBulan = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $akhirBulan = date('Y-m-d', strtotime($awalBulan.' +1 month') ?: time());
 
         $absensi = $this->attendanceModel
             ->where('user_id', $user->id)
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $awalBulan)
+            ->where('tgl', '<', $akhirBulan)
             ->orderBy('tgl', 'asc')
             ->get();
 

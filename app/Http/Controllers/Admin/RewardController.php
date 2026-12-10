@@ -71,7 +71,8 @@ class RewardController extends BaseController
         $yearlyRows = $this->db->table('poin_history')
             ->select('user_id')
             ->selectRaw('SUM(poin) as total')
-            ->whereRaw('YEAR(created_at) = ?', [$year])
+            ->where('created_at', '>=', sprintf('%04d-01-01', $year))
+            ->where('created_at', '<', sprintf('%04d-01-01', $year + 1))
             ->groupBy('user_id')
             ->get();
         $yearlyMap = [];
@@ -728,7 +729,8 @@ class RewardController extends BaseController
         // total per tipe yang lebih kecil dari kenyataannya — tanpa pesan.
         $history = $this->db->table('poin_history')
             ->where('user_id', $userId)
-            ->whereRaw('YEAR(created_at) = ?', [$year])
+            ->where('created_at', '>=', sprintf('%04d-01-01', $year))
+            ->where('created_at', '<', sprintf('%04d-01-01', $year + 1))
             ->orderBy('created_at', 'desc')
             ->limit(200)
             ->get();
@@ -736,7 +738,8 @@ class RewardController extends BaseController
         $aggRows = $this->db->table('poin_history')
             ->selectRaw('MONTH(created_at) AS bulan, tipe, SUM(poin) AS total_poin, COUNT(*) AS jumlah')
             ->where('user_id', $userId)
-            ->whereRaw('YEAR(created_at) = ?', [$year])
+            ->where('created_at', '>=', sprintf('%04d-01-01', $year))
+            ->where('created_at', '<', sprintf('%04d-01-01', $year + 1))
             ->groupByRaw('MONTH(created_at), tipe')
             ->get();
 

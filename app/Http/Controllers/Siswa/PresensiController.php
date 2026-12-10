@@ -126,7 +126,8 @@ class PresensiController extends BaseController
             $rows = $db->table('presensi_siswa')
                 ->select('status')
                 ->where('id_siswa', $idSiswa)
-                ->where('tgl', 'like', $yyyymm.'%')
+                ->where('tgl', '>=', $yyyymm.'-01')
+                ->where('tgl', '<', date('Y-m-d', strtotime($yyyymm.'-01 +1 month') ?: time()))
                 ->get();
             foreach ($rows as $r) {
                 $cat = self::normalizeStatus($r->status ?? '');
@@ -383,7 +384,8 @@ class PresensiController extends BaseController
                 $rows = $db->table('presensi_siswa')
                     ->select('id', 'tgl', 'jam_masuk', 'jam_keluar', 'status', 'keterangan')
                     ->where('id_siswa', $siswa->id_siswa)
-                    ->where('tgl', 'like', $bulan.'%')
+                    ->where('tgl', '>=', $bulan.'-01')
+                    ->where('tgl', '<', date('Y-m-d', strtotime($bulan.'-01 +1 month') ?: time()))
                     ->orderBy('tgl', 'desc')
                     ->get();
                 foreach ($rows as $r) {

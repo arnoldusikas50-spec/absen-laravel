@@ -630,6 +630,7 @@ Route::get('siswa/ganti-password', [PresensiController::class, 'gantiPassword'])
 Route::post('siswa/ganti-password', [PresensiController::class, 'simpanGantiPassword'])->middleware(['auth', 'role:siswa'])->name('siswa.ganti-password.simpan');
 Route::get('ortu/presensi', [OrtuController::class, 'index'])->middleware(['auth', 'role:ortu'])->name('ortu.presensi');
 Route::post('ortu/izin', [OrtuController::class, 'ajukanIzin'])->middleware(['auth', 'role:ortu'])->name('ortu.izin.store');
+Route::get('ortu/izin/{id}/bukti', [OrtuController::class, 'showBukti'])->whereNumber('id')->middleware(['auth'])->name('ortu.izin.bukti');
 Route::get('ortu/ganti-password', [OrtuController::class, 'gantiPassword'])->middleware(['auth', 'role:ortu'])->name('ortu.ganti-password');
 Route::post('ortu/ganti-password', [OrtuController::class, 'simpanGantiPassword'])->middleware(['auth', 'role:ortu'])->name('ortu.ganti-password.simpan');
 Route::get('admin/ortu', [AdminOrtuController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.ortu.index');
@@ -662,6 +663,9 @@ Route::post('guru/piket/kirim_rekap', [App\Http\Controllers\Guru\PiketController
 Route::get('guru/piket/input_laporan', [App\Http\Controllers\Guru\PiketController::class, 'inputLaporan'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.input_laporan');
 Route::post('guru/piket/save_laporan_guru', [App\Http\Controllers\Guru\PiketController::class, 'saveLaporanGuru'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.save_laporan_guru');
 Route::post('guru/piket/validasi_jurnal', [App\Http\Controllers\Guru\PiketController::class, 'validasiJurnal'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.validasi_jurnal');
+Route::get('guru/piket/izin-siswa', [App\Http\Controllers\Guru\PiketController::class, 'izinSiswa'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_siswa');
+Route::post('guru/piket/izin-siswa/{id}/approve', [App\Http\Controllers\Guru\PiketController::class, 'approveIzinSiswa'])->whereNumber('id')->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_siswa.approve');
+Route::post('guru/piket/izin-siswa/{id}/reject', [App\Http\Controllers\Guru\PiketController::class, 'rejectIzinSiswa'])->whereNumber('id')->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_siswa.reject');
 Route::get('guru/piket/izin-pulang', [App\Http\Controllers\Guru\PiketController::class, 'izinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang');
 Route::post('guru/piket/izin-pulang/approve/{id}', [App\Http\Controllers\Guru\PiketController::class, 'approveIzinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang.approve');
 Route::post('guru/piket/izin-pulang/reject/{id}', [App\Http\Controllers\Guru\PiketController::class, 'rejectIzinPulang'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.izin_pulang.reject');

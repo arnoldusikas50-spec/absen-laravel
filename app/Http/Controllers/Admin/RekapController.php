@@ -71,8 +71,8 @@ class RekapController extends BaseController
 
         // Get attendance data for the month
         $attendances = $db->table('absensi_harian')
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $this->rentangBulanTgl($bulan, $tahun)[0])
+            ->where('tgl', '<', $this->rentangBulanTgl($bulan, $tahun)[1])
             ->get();
 
         // Map attendance by user_id
@@ -212,8 +212,8 @@ class RekapController extends BaseController
 
         // Get attendance
         $attendances = $db->table('absensi_harian')
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $this->rentangBulanTgl($bulan, $tahun)[0])
+            ->where('tgl', '<', $this->rentangBulanTgl($bulan, $tahun)[1])
             ->get();
 
         $mapByUser = [];
@@ -340,8 +340,8 @@ class RekapController extends BaseController
 
         // Get attendance
         $attendances = $db->table('absensi_harian')
-            ->whereRaw('MONTH(tgl) = ?', [$bulan])
-            ->whereRaw('YEAR(tgl) = ?', [$tahun])
+            ->where('tgl', '>=', $this->rentangBulanTgl($bulan, $tahun)[0])
+            ->where('tgl', '<', $this->rentangBulanTgl($bulan, $tahun)[1])
             ->get();
 
         $mapByUser = [];

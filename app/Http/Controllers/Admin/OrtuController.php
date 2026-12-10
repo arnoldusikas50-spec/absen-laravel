@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\BaseController;
 use App\Models\AuditLogModel;
+use App\Services\IzinSiswaService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -37,8 +38,7 @@ class OrtuController extends BaseController
                     ->where('g.name', 'ortu')
                     ->groupBy('u.id', 'u.username', 'u.first_name', 'u.last_name', 'u.email', 'u.active')
                     ->orderBy('u.username')
-                    ->get()
-                    ->all();
+                    ->paginate(25, ['*'], 'ortu_page');
             }
 
             if (Schema::hasTable('ortu_anak') && Schema::hasTable('master_siswa')) {
@@ -56,9 +56,7 @@ class OrtuController extends BaseController
                     ->leftJoin('users as u', 'u.id', '=', 'p.user_ortu_id')
                     ->select('p.*', 's.nama as nama_siswa', 'u.username as username_ortu')
                     ->orderByDesc('p.created_at')
-                    ->limit(50)
-                    ->get()
-                    ->all();
+                    ->paginate(25, ['*'], 'pengajuan_page');
             }
         } catch (\Throwable $e) {
             Log::error('[AdminOrtu] muat daftar gagal: '.$e->getMessage());
@@ -221,78 +219,7 @@ class OrtuController extends BaseController
         }
 
         try {
-            $hasil = DB::transaction(function () use ($id): array {
-                $db = DB::connection();
-                $pengajuan = $db->table('izin_siswa_pengajuan')->where('id', $id)->first();
-                if ($pengajuan === null) {
-                    throw new \RuntimeException('Pengajuan tidak ditemukan.');
-                }
-
-                $affected = $db->table('izin_siswa_pengajuan')
-                    ->where('id', $id)
-                    ->where('status', 'pending')
-                    ->update([
-                        'status' => 'approved',
-                        'processed_by' => (int) $this->getUserId(),
-                        'processed_at' => date('Y-m-d H:i:s'),
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
-                if ($affected !== 1) {
-                    throw new \RuntimeException('Pengajuan sudah diproses. Muat ulang halaman.');
-                }
-
-                $idSiswa = static::intVal($pengajuan->id_siswa);
-                $statusPresensi = strtoupper(static::strVal($pengajuan->jenis)) === 'SAKIT' ? 'SAKIT' : 'IZIN';
-                $keterangan = 'Izin/Sakit via portal orang tua: '.static::strVal($pengajuan->keterangan ?? '');
-                $idKelas = $this->idKelasAktifSiswa($db, $idSiswa);
-
-                $ditulis = 0;
-                $dilewati = 0;
-                $cursor = strtotime(static::strVal($pengajuan->tgl_mulai));
-                $akhir = strtotime(static::strVal($pengajuan->tgl_selesai));
-                while ($cursor !== false && $akhir !== false && $cursor <= $akhir) {
-                    $tgl = date('Y-m-d', $cursor);
-                    $existing = $db->table('presensi_siswa')
-                        ->where('id_siswa', $idSiswa)
-                        ->where('tgl', $tgl)
-                        ->first();
-
-                    if ($existing !== null && ! empty($existing->jam_masuk)) {
-                        $dilewati++;
-                    } elseif ($existing !== null) {
-                        $db->table('presensi_siswa')->where('id', $existing->id)->update([
-                            'status' => $statusPresensi,
-                            'keterangan' => $keterangan,
-                            'updated_at' => date('Y-m-d H:i:s'),
-                        ]);
-                        $ditulis++;
-                    } elseif ($idKelas !== null) {
-                        $insert = [
-                            'id_kelas' => $idKelas,
-                            'id_siswa' => $idSiswa,
-                            'tgl' => $tgl,
-                            'status' => $statusPresensi,
-                            'keterangan' => $keterangan,
-                            'created_at' => date('Y-m-d H:i:s'),
-                            'updated_at' => date('Y-m-d H:i:s'),
-                        ];
-                        if (Schema::hasColumn('presensi_siswa', 'sumber_masuk')) {
-                            $insert['sumber_masuk'] = 'izin_ortu';
-                        }
-                        $db->table('presensi_siswa')->insert($insert);
-                        $ditulis++;
-                    } else {
-                        $dilewati++;
-                    }
-
-                    $cursor = strtotime('+1 day', $cursor);
-                }
-
-                (new AuditLogModel)->log('izin_siswa_pengajuan', $id, 'APPROVE', $idSiswa, $this->getUserId(), null,
-                    ['ditulis' => $ditulis, 'dilewati' => $dilewati], 'Admin menyetujui izin siswa dari portal ortu');
-
-                return ['ditulis' => $ditulis, 'dilewati' => $dilewati];
-            });
+            $hasil = (new IzinSiswaService)->approve($id, (int) $this->getUserId());
         } catch (\Throwable $e) {
             Log::error('[AdminOrtu] approve pengajuan gagal: '.$e->getMessage());
 
@@ -313,27 +240,14 @@ class OrtuController extends BaseController
             return redirect()->to('dashboard')->with('error', 'Akses ditolak');
         }
 
-        $note = mb_substr(trim(static::strVal($this->request->input('admin_note'))), 0, 500);
-        $affected = DB::table('izin_siswa_pengajuan')
-            ->where('id', $id)
-            ->where('status', 'pending')
-            ->update([
-                'status' => 'rejected',
-                'admin_note' => $note !== '' ? $note : null,
-                'processed_by' => (int) $this->getUserId(),
-                'processed_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-
-        if ($affected !== 1) {
-            return redirect()->to('admin/ortu')->with('error', 'Pengajuan sudah diproses atau tidak ditemukan.');
-        }
-
         try {
-            (new AuditLogModel)->log('izin_siswa_pengajuan', $id, 'REJECT', null, $this->getUserId(), null,
-                ['admin_note' => $note], 'Admin menolak izin siswa dari portal ortu');
+            (new IzinSiswaService)->reject(
+                $id,
+                (int) $this->getUserId(),
+                static::strVal($this->request->input('admin_note'))
+            );
         } catch (\Throwable $e) {
-            Log::error('[AdminOrtu] audit reject gagal: '.$e->getMessage());
+            return redirect()->to('admin/ortu')->with('error', $e->getMessage());
         }
 
         return redirect()->to('admin/ortu')->with('success', 'Pengajuan ditolak.');
@@ -391,29 +305,5 @@ class OrtuController extends BaseController
             static fn ($r): int => static::intVal($r->id_siswa),
             $rows->all()
         )));
-    }
-
-    /** @param Connection $db */
-    private function idKelasAktifSiswa($db, int $idSiswa): ?int
-    {
-        if ($idSiswa <= 0 || ! Schema::hasTable('kelas_siswa')) {
-            return null;
-        }
-
-        $tp = Schema::hasTable('master_tp') ? $db->table('master_tp')->where('active', 1)->first() : null;
-        $smt = Schema::hasTable('master_smt') ? $db->table('master_smt')->where('active', 1)->first() : null;
-
-        $query = $db->table('kelas_siswa')->select('id_kelas')->where('id_siswa', $idSiswa);
-        if ($tp && Schema::hasColumn('kelas_siswa', 'id_tp')) {
-            $query->where('id_tp', static::intVal($tp->id_tp));
-        }
-        if ($smt && Schema::hasColumn('kelas_siswa', 'id_smt')) {
-            $query->where('id_smt', static::intVal($smt->id_smt));
-        }
-
-        $row = $query->first();
-        $idKelas = $row ? static::intVal($row->id_kelas) : 0;
-
-        return $idKelas > 0 ? $idKelas : null;
     }
 }

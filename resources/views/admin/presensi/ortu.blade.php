@@ -93,6 +93,7 @@
                 @endforelse
             </tbody>
         </table>
+        <div class="px-4 py-3">{{ $users->appends(request()->query())->links() }}</div>
     </div>
 
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -115,7 +116,7 @@
                             <div class="text-xs text-slate-400">oleh {{ $p->username_ortu ?? '—' }}</div>
                         </td>
                         <td class="px-4 py-3">{{ $p->tgl_mulai }} s.d. {{ $p->tgl_selesai }}</td>
-                        <td class="px-4 py-3">{{ ucfirst($p->jenis) }}<div class="text-slate-500 text-xs mt-0.5">{{ $p->keterangan }}</div></td>
+                        <td class="px-4 py-3">{{ ucfirst($p->jenis) }}<div class="text-slate-500 text-xs mt-0.5">{{ $p->keterangan }}</div>@if (! empty($p->bukti))<a href="{{ route('ortu.izin.bukti', $p->id) }}" target="_blank" rel="noopener" class="text-blue-600 text-xs font-bold">Lihat bukti</a>@endif</td>
                         <td class="px-4 py-3">
                             @if ($p->status === 'pending')
                                 <span class="inline-flex rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[11px] font-bold">Pending</span>
@@ -149,6 +150,7 @@
                 @endforelse
             </tbody>
         </table>
+        <div class="px-4 py-3">{{ $pengajuan->appends(request()->query())->links() }}</div>
     </div>
 </div>
 @endsection

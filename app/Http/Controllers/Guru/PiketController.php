@@ -12,6 +12,7 @@ use App\Models\PiketModel;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
 use App\Services\IzinPulangService;
+use App\Services\IzinSiswaService;
 use App\Services\NotificationService;
 use App\Services\SiswaPoinService;
 use Dompdf\Dompdf;
@@ -2858,6 +2859,85 @@ class PiketController extends BaseController
             'status' => $result['status'],
             'message' => $result['message'],
         ]);
+    }
+
+    // --- IZIN/SAKIT SISWA DARI PORTAL ORANG TUA (PETUGAS PIKET) ---
+
+    public function izinSiswa(): mixed
+    {
+        if (! $this->initUser()) {
+            return redirect()->to('auth');
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        $pengajuan = [];
+        try {
+            if (Schema::hasTable('izin_siswa_pengajuan')) {
+                $pengajuan = DB::table('izin_siswa_pengajuan as p')
+                    ->join('master_siswa as s', 's.id_siswa', '=', 'p.id_siswa')
+                    ->leftJoin('users as u', 'u.id', '=', 'p.user_ortu_id')
+                    ->select('p.*', 's.nama as nama_siswa', 's.nis', 'u.username as username_ortu')
+                    ->orderByDesc('p.created_at')
+                    ->limit(50)
+                    ->get()
+                    ->all();
+            }
+        } catch (\Throwable $e) {
+            Log::error('[Piket] muat pengajuan izin siswa gagal: '.$e->getMessage());
+        }
+
+        $data = $this->getCommonData('Izin Siswa Orang Tua');
+        $data['pengajuan'] = $pengajuan;
+        $data['current_user_id'] = static::intVal($this->user->id ?? 0);
+
+        return view('members.guru.piket_izin_siswa_mobile', $data);
+    }
+
+    public function approveIzinSiswa(int $id): mixed
+    {
+        if (! $this->initUser()) {
+            return redirect()->to('auth');
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        try {
+            $hasil = (new IzinSiswaService)->approve(static::intVal($id), static::intVal($this->user->id ?? 0));
+        } catch (\Throwable $e) {
+            return redirect()->to('guru/piket/izin-siswa')->with('error', $e->getMessage());
+        }
+
+        $pesan = 'Pengajuan disetujui. Presensi diperbarui untuk '.$hasil['ditulis'].' hari';
+        if ($hasil['dilewati'] > 0) {
+            $pesan .= ' ('.$hasil['dilewati'].' hari dilewati karena sudah tercatat hadir / kelas aktif tidak ditemukan)';
+        }
+
+        return redirect()->to('guru/piket/izin-siswa')->with('success', $pesan.'.');
+    }
+
+    public function rejectIzinSiswa(int $id): mixed
+    {
+        if (! $this->initUser()) {
+            return redirect()->to('auth');
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+
+        try {
+            (new IzinSiswaService)->reject(
+                static::intVal($id),
+                static::intVal($this->user->id ?? 0),
+                static::strVal($this->request->input('admin_note') ?? $this->request->input('alasan'))
+            );
+        } catch (\Throwable $e) {
+            return redirect()->to('guru/piket/izin-siswa')->with('error', $e->getMessage());
+        }
+
+        return redirect()->to('guru/piket/izin-siswa')->with('success', 'Pengajuan ditolak.');
     }
 
     protected function getTpSmt(): \stdClass

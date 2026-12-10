@@ -64,7 +64,8 @@ class IzinKoreksiController extends BaseController
                 $wfhCount = $db->table('absensi_harian')
                     ->where('user_id', $userId)
                     ->where('is_wfh', 1)
-                    ->where('tgl', 'like', date('Y-m').'%')
+                    ->where('tgl', '>=', date('Y-m-01'))
+                    ->where('tgl', '<', date('Y-m-01', strtotime('first day of next month')))
                     ->count();
             }
 

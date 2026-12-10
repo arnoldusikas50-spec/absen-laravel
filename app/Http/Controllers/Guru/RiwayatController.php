@@ -285,20 +285,22 @@ class RiwayatController extends BaseController
                     ->join('users_groups as ug', 'ug.user_id', '=', 'a.user_id')
                     ->where('ug.group_id', 2)
                     ->where('a.user_id', $userId)
-                    ->where('a.tgl', 'like', $monthPrefix.'%')
+                    ->where('a.tgl', '>=', $monthPrefix.'-01')
+                    ->where('a.tgl', '<', date('Y-m-01', strtotime($monthPrefix.'-01 +1 month') ?: time()))
                     ->groupBy('a.user_id')
                     ->first();
 
                 if ($userAgg) {
-                    $monthLike = $monthPrefix.'%';
-                    $baseFrom = 'FROM absensi_harian a JOIN users_groups ug ON ug.user_id = a.user_id WHERE ug.group_id = 2 AND a.tgl LIKE ?';
+                    $monthStart = $monthPrefix.'-01';
+                    $monthEnd = date('Y-m-01', strtotime($monthStart.' +1 month') ?: time());
+                    $baseFrom = 'FROM absensi_harian a JOIN users_groups ug ON ug.user_id = a.user_id WHERE ug.group_id = 2 AND a.tgl >= ? AND a.tgl < ?';
 
                     $totalSql = "SELECT COUNT(*) as total FROM (SELECT a.user_id $baseFrom GROUP BY a.user_id) t";
-                    $totalRow = $db->select($totalSql, [$monthLike])[0] ?? null;
+                    $totalRow = $db->select($totalSql, [$monthStart, $monthEnd])[0] ?? null;
                     $total = static::intVal($totalRow->total ?? 0);
 
                     $rankSql = "SELECT COUNT(*) + 1 as rank FROM (SELECT a.user_id, $scoreExpr as score $baseFrom GROUP BY a.user_id) t WHERE t.score > ?";
-                    $rankRow = $db->select($rankSql, [AttendancePolicy::hariIniWita(), $monthLike, static::floatVal($userAgg->score)])[0] ?? null;
+                    $rankRow = $db->select($rankSql, [AttendancePolicy::hariIniWita(), $monthStart, $monthEnd, static::floatVal($userAgg->score)])[0] ?? null;
                     $rank = static::intVal($rankRow->rank ?? 0);
 
                     $disciplineRank = [

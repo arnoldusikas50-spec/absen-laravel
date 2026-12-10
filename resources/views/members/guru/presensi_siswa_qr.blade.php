@@ -1496,6 +1496,11 @@ $csrfHash  = csrf_token();
     };
 
     function startScannerEngine() {
+        if (typeof Html5Qrcode === 'undefined') {
+            showCameraError();
+            return;
+        }
+
         scanner = new Html5Qrcode('qr-reader', { verbose: false });
 
         Html5Qrcode.getCameras()
