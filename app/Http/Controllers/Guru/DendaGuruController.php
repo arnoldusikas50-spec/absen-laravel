@@ -121,7 +121,7 @@ class DendaGuruController extends BaseController
                 ->where('u.active', 1)
                 ->where('a.tgl', 'like', $monthPrefix.'%')
                 ->groupBy('a.user_id', 'u.first_name', 'u.last_name', 'u.username', 'u.foto', 'mg.nama_guru', 'mg.foto')
-                ->orderBy('score', 'DESC')
+                ->orderBy('score', 'desc')
                 ->get();
         } catch (\Throwable $e) {
             Log::error('Ranking API query gagal: '.$e->getMessage());
@@ -138,7 +138,7 @@ class DendaGuruController extends BaseController
         try {
             $alphaFine = (int) ($setting->denda_alpha_per_hari ?? 0);
             if ($ranking->isNotEmpty()) {
-                $userIds = array_map(static fn ($r) => (int) ($r->user_id ?? 0), $ranking);
+                $userIds = array_map(static fn ($r) => (int) ($r->user_id ?? 0), $ranking->all());
                 $userIds = array_values(array_filter(array_unique($userIds)));
 
                 if ($alphaFine > 0) {
@@ -148,10 +148,10 @@ class DendaGuruController extends BaseController
                     foreach ($ranking as $r) {
                         $uid = (int) ($r->user_id ?? 0);
                         $missMonth = $penaltySvcMonth->missingAlphaFines($uid, $mStart, $mEnd, $setting, false);
-                        $alphaCount = (int) ($missMonth['count'] ?? 0);
+                        $alphaCount = (int) $missMonth['count'];
                         $r->alpha = $alphaCount;
-                        $r->alpha_denda = (float) ($missMonth['total'] ?? 0);
-                        $r->total_denda = (float) ($r->total_denda ?? 0) + (float) ($missMonth['total'] ?? 0);
+                        $r->alpha_denda = (float) $missMonth['total'];
+                        $r->total_denda = (float) ($r->total_denda ?? 0) + (float) $missMonth['total'];
                     }
                 }
 
@@ -247,7 +247,7 @@ class DendaGuruController extends BaseController
                         $uidTmp = (int) $uidTmp;
                         $missDenda = 0.0;
                         $missCount = 0;
-                        foreach (($infoTmp['items'] ?? []) as $it) {
+                        foreach ($infoTmp['items'] as $it) {
                             $t = substr($it['tgl'] ?? '', 0, 10);
                             if ($t < $yearStart || $t > $yearEnd || $t >= $todayRank) {
                                 continue;
@@ -350,7 +350,7 @@ class DendaGuruController extends BaseController
             ->where('a.user_id', $targetUserId)
             ->where('a.tgl', 'like', $month.'%')
             ->where('a.denda', '>', 0)
-            ->orderBy('a.tgl', 'ASC')
+            ->orderBy('a.tgl', 'asc')
             ->get();
 
         $items = [];
@@ -395,8 +395,8 @@ class DendaGuruController extends BaseController
             $endM = date('Y-m-t', strtotime($startM));
             $penaltySvcDenda = new AttendancePenaltyService;
             $miss = $penaltySvcDenda->missingAlphaFines($targetUserId, $startM, $endM, $setting, false);
-            $alphaCount = (int) ($miss['count'] ?? 0);
-            foreach (($miss['items'] ?? []) as $mi) {
+            $alphaCount = (int) $miss['count'];
+            foreach ($miss['items'] as $mi) {
                 $items[] = [
                     'tgl' => $mi['tgl'],
                     'denda' => (float) ($mi['denda'] ?? 0),
@@ -470,7 +470,7 @@ class DendaGuruController extends BaseController
                 ->where('tgl', '>=', $startDate)
                 ->where('tgl', '<=', $endDate)
                 ->where('denda', '>', 0)
-                ->orderBy('tgl', 'DESC')
+                ->orderBy('tgl', 'desc')
                 ->get();
 
             foreach ($records as $r) {
@@ -531,7 +531,7 @@ class DendaGuruController extends BaseController
         $alphaFineInt = (int) ($setting->denda_alpha_per_hari ?? 0);
         if ($alphaFineInt > 0 && Schema::hasTable('absensi_harian')) {
             $miss = $penaltySvc->missingAlphaFines((int) $userId, $startDate, $endDate, $setting, false);
-            foreach (($miss['items'] ?? []) as $mi) {
+            foreach ($miss['items'] as $mi) {
                 $fineDenda = (float) ($mi['denda'] ?? 0);
                 $items[] = [
                     'tgl' => $mi['tgl'],
@@ -559,7 +559,7 @@ class DendaGuruController extends BaseController
                 ->where('user_id', $userId)
                 ->where('tahun', $yearPrefix)
                 ->where('status', '!=', 'batal')
-                ->orderBy('created_at', 'DESC')
+                ->orderBy('created_at', 'desc')
                 ->get();
 
             foreach ($allPayments as $p) {
@@ -679,7 +679,7 @@ class DendaGuruController extends BaseController
         if (Schema::hasTable('absensi_harian')) {
             // Estimasi kanonik: hanya tanggal bolong (recorded-aware, tanpa hari ini).
             $missYtd = $penaltyYtd->missingAlphaFines((int) $targetUserId, $startDate, $endDate, $setting, false);
-            $totalAlphaProg = (float) ($missYtd['total'] ?? 0);
+            $totalAlphaProg = (float) $missYtd['total'];
             $totalYtd += $totalAlphaProg;
         }
 
@@ -756,7 +756,7 @@ class DendaGuruController extends BaseController
             $dendaHarianBulanIni = (float) ($rowBln->total ?? 0);
         }
         $missBln = $penaltyYtd->missingAlphaFines((int) $targetUserId, $monthStart, $monthEnd, $setting, false);
-        $dendaBulanIni = $dendaHarianBulanIni + (float) ($missBln['total'] ?? 0);
+        $dendaBulanIni = $dendaHarianBulanIni + (float) $missBln['total'];
 
         return $this->respond(true, 'Data Denda YTD', [
             'denda_bulan_ini' => $dendaBulanIni,

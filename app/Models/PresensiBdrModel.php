@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class PresensiBdrModel extends Model
 {
+    /** Nilai lingkup yang valid pada kolom `lingkup`. */
+    public const LINGKUP = ['KELAS', 'TINGKAT', 'SEMUA'];
+
     protected $table = 'presensi_bdr';
 
     protected $fillable = [
@@ -53,7 +56,7 @@ class PresensiBdrModel extends Model
                 ->orWhere('tgl_selesai', '>=', $tgl);
         });
 
-        return $q->orderBy('id', 'ASC')->get()->all();
+        return $q->orderBy('id', 'asc')->get()->all();
     }
 
     /**
@@ -74,7 +77,7 @@ class PresensiBdrModel extends Model
                 ->orWhere('tgl_selesai', '>=', $tglAwal);
         });
 
-        return $q->orderBy('tgl_mulai', 'ASC')->orderBy('id', 'ASC')->get()->all();
+        return $q->orderBy('tgl_mulai', 'asc')->orderBy('id', 'asc')->get()->all();
     }
 
     /**
@@ -92,8 +95,8 @@ class PresensiBdrModel extends Model
             ->selectRaw('b.*, mk.nama_kelas, lk.level')
             ->leftJoin('master_kelas as mk', 'mk.id_kelas', '=', 'b.id_kelas')
             ->leftJoin('level_kelas as lk', 'lk.id_level', '=', 'b.level_id')
-            ->orderBy('b.tgl_mulai', 'DESC')
-            ->orderBy('b.id', 'DESC')
+            ->orderBy('b.tgl_mulai', 'desc')
+            ->orderBy('b.id', 'desc')
             ->limit($limit);
         if ($sejak !== null) {
             // Jadwal yang masih berlangsung pada/ sesudah tanggal ini

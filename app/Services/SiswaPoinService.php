@@ -37,9 +37,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class SiswaPoinService
 {
-    /** Status yang menandai kehadiran, sehingga tidak dipoin. */
-    private const STATUS_HADIR = ['HADIR', 'HADIR TELAT', 'TERLAMBAT'];
-
     /** Status absen yang berarti tidak masuk sekolah. */
     private const STATUS_ALPA = ['ALPA', 'TANPA_KETERANGAN', 'BOS', 'ALPA (TIDAK ADA KETERANGAN)'];
 
@@ -122,7 +119,7 @@ class SiswaPoinService
                 ->where('jenis', 'PELANGGARAN')
                 ->where('is_active', 1)
                 ->where('nama', 'like', '%'.$cariNama.'%')
-                ->orderBy('id', 'ASC')
+                ->orderBy('id', 'asc')
                 ->first();
         } catch (\Throwable $e) {
             Log::error('[SiswaPoinService::kategori] '.$e->getMessage());
@@ -381,6 +378,8 @@ class SiswaPoinService
     /**
      * Ambil id baris presensi milik seorang siswa pada satu tanggal, lalu
      * hitung ulang. Dipanggil dari koreksi jam / hapus per siswa.
+     *
+     * @return array{status: bool, message: string, poin: int, skor: ?int, skipped: bool}
      */
     public function recalcSiswaTanggal(int $idSiswa, string $tgl): array
     {
@@ -392,7 +391,7 @@ class SiswaPoinService
                 ->select('id')
                 ->where('id_siswa', $idSiswa)
                 ->where('tgl', substr($tgl, 0, 10))
-                ->orderBy('id', 'DESC')
+                ->orderBy('id', 'desc')
                 ->first();
             if (! $row) {
                 // Tidak ada baris: buang sisa pengurangan milik ref yang menunjuk id ini.
@@ -495,6 +494,7 @@ class SiswaPoinService
         }
     }
 
+    /** @return array{status: false, message: string, poin: int, skor: null, skipped: true} */
     private function hasil(string $msg, int $poin): array
     {
         return ['status' => false, 'message' => $msg, 'poin' => $poin, 'skor' => null, 'skipped' => true];
@@ -502,6 +502,8 @@ class SiswaPoinService
 
     /**
      * Tutup transaksi yang gagal dengan jujur (rollback + log).
+     *
+     * @return array{status: false, message: string, poin: int, skor: null, skipped: true}
      */
     private function gagalTrans(string $pesan): array
     {

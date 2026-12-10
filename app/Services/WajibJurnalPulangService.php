@@ -204,7 +204,7 @@ final class WajibJurnalPulangService
     {
         $ids = [];
         foreach (self::petugasValidasi($tanggal, $db) as $p) {
-            $idUser = (int) ($p['id_user'] ?? 0);
+            $idUser = (int) $p['id_user'];
             if ($idUser > 0) {
                 $ids[$idUser] = true;
             }
@@ -378,7 +378,7 @@ final class WajibJurnalPulangService
      */
     private static function namaPetugas(array $petugas): string
     {
-        $nama = array_map(static fn ($p) => trim((string) ($p['nama'] ?? '')), $petugas);
+        $nama = array_map(static fn ($p) => trim((string) $p['nama']), $petugas);
         $nama = array_values(array_filter($nama, static fn ($n) => $n !== ''));
         if (empty($nama)) {
             return '';

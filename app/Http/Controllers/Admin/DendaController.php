@@ -78,7 +78,7 @@ class DendaController extends BaseController
             ->where(function ($q) {
                 $q->where('g.status_aktif', 'Aktif')->orWhereRaw('g.status_aktif IS NULL')->orWhere('g.status_aktif', '');
             })
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         $attendances = $db->table('absensi_harian')
@@ -142,7 +142,7 @@ class DendaController extends BaseController
             ->leftJoin('users as u', 'u.id', '=', 'pd.paid_by')
             ->where('pd.bulan', $bulan)
             ->where('pd.tahun', $tahun)
-            ->orderBy('pd.paid_at', 'DESC')
+            ->orderBy('pd.paid_at', 'desc')
             ->get();
 
         $historyByUser = [];
@@ -434,8 +434,8 @@ class DendaController extends BaseController
         $attendances = $db->table('absensi_harian')
             ->whereRaw('MONTH(tgl) = ?', [$bulan])
             ->whereRaw('YEAR(tgl) = ?', [$tahun])
-            ->orderBy('tgl', 'ASC')
-            ->orderBy('id', 'ASC')
+            ->orderBy('tgl', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         $updatedAttendanceCount = 0;
@@ -782,7 +782,7 @@ class DendaController extends BaseController
         }
 
         $namaBulanList = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        $namaBulan = $namaBulanList[$bulan] ?? (string) $bulan;
+        $namaBulan = $namaBulanList[$bulan];
         $msg = "Berhasil menghitung ulang denda presensi periode {$namaBulan} {$tahun}. "
              ."({$updatedAttendanceCount} data presensi dievaluasi, {$updatedAlphaCount} data alpa disinkronkan, {$skippedUnchangedCount} data sudah sesuai dilewati"
              .($dendaDipertahankan > 0 ? ", {$dendaDipertahankan} denda dipertahankan karena sudah dibayar" : '').').';
@@ -1002,7 +1002,7 @@ class DendaController extends BaseController
             ->where('status', '!=', 'batal')
             ->get();
 
-        if ($existingRows) {
+        if ($existingRows->isNotEmpty()) {
             DB::beginTransaction();
             try {
                 $poinModel = new PoinHistoryModel;
@@ -1178,7 +1178,7 @@ class DendaController extends BaseController
         DB::beginTransaction();
         try {
             // Deduct points once for the whole payment if POIN method
-            if ($metodeBayar === 'POIN' && $poinDigunakan > 0) {
+            if ($metodeBayar === 'POIN') {
                 $bulanStr = implode(', ', $bulanTerbayar);
                 $tercatat = $poinModel->newQuery()->insertGetId([
                     'user_id' => $userId,
@@ -1551,7 +1551,7 @@ class DendaController extends BaseController
         try {
             foreach (Schema::getColumns('absensi_pembayaran_denda') as $f) {
                 if ($f['name'] === 'status') {
-                    $out['alter'] = strtolower((string) ($f['type_name'] ?? '')) !== 'varchar';
+                    $out['alter'] = strtolower((string) $f['type_name']) !== 'varchar';
                     break;
                 }
             }
@@ -1587,7 +1587,7 @@ class DendaController extends BaseController
     private function tarifDendaPerPoin(): float
     {
         try {
-            $row = DB::connection()->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $row = DB::connection()->table('absensi_setting')->orderBy('id', 'asc')->first();
             $tarif = (float) ($row->denda_per_point ?? 0);
 
             return $tarif > 0 ? $tarif : 1000.0;
@@ -1808,18 +1808,14 @@ class DendaController extends BaseController
         if ($filterUserId) {
             $builder->where('pd.user_id', $filterUserId);
         }
-        if ($filterTglDari) {
-            $builder->where('pd.tanggal_bayar', '>=', $filterTglDari);
-        }
-        if ($filterTglSampai) {
-            $builder->where('pd.tanggal_bayar', '<=', $filterTglSampai);
-        }
+        $builder->where('pd.tanggal_bayar', '>=', $filterTglDari);
+        $builder->where('pd.tanggal_bayar', '<=', $filterTglSampai);
         if ($filterMetode && in_array(strtoupper($filterMetode), ['TUNAI', 'POIN', 'SALDO'])) {
             $builder->where('pd.metode_bayar', strtoupper($filterMetode));
         }
 
-        $payments = $builder->orderBy('pd.tanggal_bayar', 'DESC')
-            ->orderBy('pd.paid_at', 'DESC')
+        $payments = $builder->orderBy('pd.tanggal_bayar', 'desc')
+            ->orderBy('pd.paid_at', 'desc')
             ->get();
 
         // Summary
@@ -1849,7 +1845,7 @@ class DendaController extends BaseController
             ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
             ->where('ug.group_id', 2)
             ->where('u.active', 1)
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         $setting = $this->getSettingRow();

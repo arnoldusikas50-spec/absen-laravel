@@ -64,7 +64,7 @@ class ProfilController extends BaseController
             ];
 
             if (! $this->validate($rules)) {
-                return $this->respond(false, 'Data tidak valid: '.implode(', ', $this->validator->getErrors()));
+                return $this->respond(false, 'Data tidak valid: '.implode(', ', $this->validation()->getErrors()));
             }
 
             // ID Telegram: opsional, divalidasi terpisah karena formatnya
@@ -200,45 +200,42 @@ class ProfilController extends BaseController
             $newName = $file->hashName();
 
             // Move file
-            if ($file->move($uploadPath, $newName)) {
-                $fullPath = 'uploads/users/'.$userId.'/profile/'.$newName;
+            // Move file (melempar exception bila gagal — ditangkap catch luar)
+            $file->move($uploadPath, $newName);
+            $fullPath = 'uploads/users/'.$userId.'/profile/'.$newName;
 
-                // Update master_guru (Store FULL PATH like Dataguru controller)
-                $db->table('master_guru')
-                    ->where('id_guru', $idGuru)
-                    ->update(['foto' => $fullPath]);
-                $okMguru = 1 > 0 || ($oldData && ($oldData->foto ?? null) === $fullPath);
+            // Update master_guru (Store FULL PATH like Dataguru controller)
+            $okMguru = $db->table('master_guru')
+                ->where('id_guru', $idGuru)
+                ->update(['foto' => $fullPath]) > 0
+                || ($oldData && ($oldData->foto ?? null) === $fullPath);
 
-                // Update users table (Store FULL PATH)
-                $okUsers = true;
-                if ($userId) {
-                    $db->table('users')
-                        ->where('id', $userId)
-                        ->update(['foto' => $fullPath]);
-                    $okUsers = 1 > 0;
-                }
-
-                if (! $okMguru || ! $okUsers) {
-                    // DB gagal — jangan tinggalkan file yatim, dan jangan hapus foto lama.
-                    @unlink($uploadPath.$newName);
-                    Log::error('Upload Foto: update DB gagal (master_guru='.var_export($okMguru, true)
-                        .', users='.var_export($okUsers, true).') utk user '.$userId);
-
-                    return $this->respond(false, 'Foto terunggah tapi gagal disimpan ke profil. Silakan coba lagi.', null, null, 500);
-                }
-
-                // Baru hapus foto lama setelah kedua tulis DB berhasil
-                if ($oldData && $oldData->foto && $oldData->foto !== $fullPath && file_exists(public_path().'/'.$oldData->foto)) {
-                    // Avoid deleting default assets if accidentally stored
-                    if (strpos($oldData->foto, 'assets/') === false) {
-                        @unlink(public_path().'/'.$oldData->foto);
-                    }
-                }
-
-                return $this->respond(true, 'Foto profil berhasil diupdate');
-            } else {
-                return $this->respond(false, 'Gagal upload file');
+            // Update users table (Store FULL PATH)
+            $okUsers = true;
+            if ($userId) {
+                $okUsers = $db->table('users')
+                    ->where('id', $userId)
+                    ->update(['foto' => $fullPath]) > 0;
             }
+
+            if (! $okMguru || ! $okUsers) {
+                // DB gagal — jangan tinggalkan file yatim, dan jangan hapus foto lama.
+                @unlink($uploadPath.$newName);
+                Log::error('Upload Foto: update DB gagal (master_guru='.var_export($okMguru, true)
+                    .', users='.var_export($okUsers, true).') utk user '.$userId);
+
+                return $this->respond(false, 'Foto terunggah tapi gagal disimpan ke profil. Silakan coba lagi.', null, null, 500);
+            }
+
+            // Baru hapus foto lama setelah kedua tulis DB berhasil
+            if ($oldData && $oldData->foto && $oldData->foto !== $fullPath && file_exists(public_path().'/'.$oldData->foto)) {
+                // Avoid deleting default assets if accidentally stored
+                if (strpos($oldData->foto, 'assets/') === false) {
+                    @unlink(public_path().'/'.$oldData->foto);
+                }
+            }
+
+            return $this->respond(true, 'Foto profil berhasil diupdate');
 
         } catch (\Throwable $e) {
             Log::error('Upload Foto Error: '.$e->getMessage());

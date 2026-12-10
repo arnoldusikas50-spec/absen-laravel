@@ -63,7 +63,7 @@ class JadwalController extends BaseController
             ];
 
             // Ambil Data Guru
-            $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp->id_tp, $smt->id_smt);
+            $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
             if (! $guru) {
                 return redirect()->back()->with('error', 'Data tahun pelajaran guru tidak ditemukan/tidak aktif.');
@@ -151,7 +151,7 @@ class JadwalController extends BaseController
         } catch (\Throwable $th) {
             // die($th->getMessage()) dulu membocorkan isi error ke peramban
             // dan tidak pernah masuk log server.
-            Log::error('[guru/jadwal] '.$th->getMessage().' @ '.$th->file().':'.$th->getLine());
+            Log::error('[guru/jadwal] '.$th->getMessage().' @ '.$th->getFile().':'.$th->getLine());
 
             return redirect()->back()->with('error', 'Jadwal mengajar gagal dimuat. Silakan muat ulang halaman, atau laporkan ke admin bila terus terjadi.');
         }
@@ -171,7 +171,7 @@ class JadwalController extends BaseController
         $tp = (int) $tpSmt->tp->id_tp;
         $smt = (int) $tpSmt->smt->id_smt;
 
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp, $smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         $idGuru = $guru ? (int) $guru->id_guru : 0;
 
         $jadwal_kbm = $this->elearningModel->getJadwalKbm($tp, $smt);
@@ -325,7 +325,7 @@ class JadwalController extends BaseController
         $tp = (int) $tpSmt->tp->id_tp;
         $smt = (int) $tpSmt->smt->id_smt;
 
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp, $smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
         }
@@ -411,7 +411,7 @@ class JadwalController extends BaseController
         $tp = (int) $tpSmt->tp->id_tp;
         $smt = (int) $tpSmt->smt->id_smt;
 
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp, $smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
         }

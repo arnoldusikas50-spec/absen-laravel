@@ -54,8 +54,8 @@ class MasterModel extends Model
             });
         }
 
-        return $builder->orderBy('a.nama', 'ASC')
-            ->limit($limit, $offset)
+        return $builder->orderBy('a.nama', 'asc')
+            ->limit($limit)->offset($offset)
             ->get()
             ->all();
     }
@@ -147,7 +147,7 @@ class MasterModel extends Model
 
     public function getAllGuru()
     {
-        return DB::table('master_guru')->orderBy('nama_guru', 'ASC')->get()->all();
+        return DB::table('master_guru')->orderBy('nama_guru', 'asc')->get()->all();
     }
 
     /**
@@ -217,8 +217,8 @@ class MasterModel extends Model
 
         return $builder
             ->select('a.id_siswa', 'a.foto', 'a.nama', 'a.nis', 'a.nisn', 'a.nomor_rfid', 'a.jenis_kelamin', 'a.agama', 'a.username', 'd.id_kelas', 'f.nama_kelas', 'us.active', 'u.status')
-            ->orderBy('a.nama', 'ASC')
-            ->limit($limit, $offset)
+            ->orderBy('a.nama', 'asc')
+            ->limit($limit)->offset($offset)
             ->get()
             ->all();
     }
@@ -357,7 +357,7 @@ class MasterModel extends Model
             ->where('a.id_kelas', $id_kelas);
 
         if ($limit > 0) {
-            $builder->limit($limit, $offset);
+            $builder->limit($limit)->offset($offset);
         }
 
         if ($search) {
@@ -368,7 +368,7 @@ class MasterModel extends Model
             });
         }
 
-        return $builder->orderBy('b.nama', 'ASC')->get()->all();
+        return $builder->orderBy('b.nama', 'asc')->get()->all();
     }
 
     /**
@@ -423,8 +423,8 @@ class MasterModel extends Model
             ->leftJoin('master_tp as e', 'b.id_tp', '=', 'e.id_tp')
             ->leftJoin('master_smt as f', 'b.id_smt', '=', 'f.id_smt')
             ->leftJoin('users as g', 'a.username', '=', 'g.username')
-            ->orderBy('c.id_level', 'DESC')
-            ->orderBy('a.id_guru', 'ASC')
+            ->orderBy('c.id_level', 'desc')
+            ->orderBy('a.id_guru', 'asc')
             ->get()->all();
     }
 
@@ -491,8 +491,8 @@ class MasterModel extends Model
             ->leftJoin('master_tp as e', 'b.id_tp', '=', 'e.id_tp')
             ->leftJoin('master_smt as f', 'b.id_smt', '=', 'f.id_smt')
             ->where('a.id_guru', $id_guru)
-            ->orderBy('b.id_tp', 'DESC')
-            ->orderBy('b.id_smt', 'ASC')
+            ->orderBy('b.id_tp', 'desc')
+            ->orderBy('b.id_smt', 'asc')
             ->get()->all();
     }
 
@@ -641,8 +641,8 @@ class MasterModel extends Model
             ->leftJoin('master_guru as b', 'a.guru_id', '=', 'b.id_guru')
             ->where('a.id_tp', $tp)
             ->where('a.id_smt', $smt)
-            ->orderBy('a.level_id', 'ASC')
-            ->orderBy('a.nama_kelas', 'ASC')
+            ->orderBy('a.level_id', 'asc')
+            ->orderBy('a.nama_kelas', 'asc')
             ->get()
             ->all();
     }
@@ -667,7 +667,7 @@ class MasterModel extends Model
             ->where('id_tp', $tp)
             ->where('id_smt', $smt)
             ->where('level_id', $level)
-            ->orderBy('nama_kelas', 'ASC')
+            ->orderBy('nama_kelas', 'asc')
             ->get()
             ->all();
     }
@@ -731,8 +731,8 @@ class MasterModel extends Model
             $builder->where('jenjang', $jenjang);
         }
 
-        return $builder->orderBy('urutan_tampil', 'ASC')
-            ->orderBy('nama_mapel', 'ASC')
+        return $builder->orderBy('urutan_tampil', 'asc')
+            ->orderBy('nama_mapel', 'asc')
             ->get()
             ->all();
     }
@@ -832,7 +832,7 @@ class MasterModel extends Model
     {
         // Prefer master_jurusan if exists and has data, otherwise fallback to jurusan (legacy)
         if (Schema::hasTable('master_jurusan')) {
-            $rows = DB::table('master_jurusan')->orderBy('nama_jurusan', 'ASC')->get()->all();
+            $rows = DB::table('master_jurusan')->orderBy('nama_jurusan', 'asc')->get()->all();
             $normalized = [];
             foreach ($rows as $r) {
                 $r->singkatan = $r->kode_jurusan ?? '';
@@ -844,7 +844,7 @@ class MasterModel extends Model
         }
         // Fallback legacy table (column jurusan_id -> id_jurusan)
         if (Schema::hasTable('jurusan')) {
-            $rows = DB::table('jurusan')->orderBy('nama_jurusan', 'ASC')->get()->all();
+            $rows = DB::table('jurusan')->orderBy('nama_jurusan', 'asc')->get()->all();
             $normalized = [];
             foreach ($rows as $r) {
                 $obj = (object) [
@@ -1051,8 +1051,8 @@ class MasterModel extends Model
             ->where('id_tp', $tp)
             ->where('id_smt', $smt)
             ->whereIn('id_kelas', $ids)
-            ->orderBy('level_id', 'ASC')
-            ->orderBy('nama_kelas', 'ASC')
+            ->orderBy('level_id', 'asc')
+            ->orderBy('nama_kelas', 'asc')
             ->get()
             ->all();
     }

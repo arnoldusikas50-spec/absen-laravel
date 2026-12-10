@@ -50,7 +50,7 @@ class AbsensiController extends BaseController
         // Get guru data
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
         if (! $guru) {
             return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
@@ -66,7 +66,7 @@ class AbsensiController extends BaseController
             ->where('user_id', $user->id)
             ->whereRaw('MONTH(tgl) = ?', [$bulan])
             ->whereRaw('YEAR(tgl) = ?', [$tahun])
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->get();
 
         // Calculate statistics for current month
@@ -121,13 +121,13 @@ class AbsensiController extends BaseController
             ->where('user_id', $user->id)
             ->whereRaw('MONTH(tgl_mulai) = ?', [$bulan])
             ->whereRaw('YEAR(tgl_mulai) = ?', [$tahun])
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', 'desc')
             ->get();
 
         // Get all leave requests for history table (limit 10)
         $history_izin = $this->leaveModel
             ->where('user_id', $user->id)
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get();
 
@@ -141,8 +141,8 @@ class AbsensiController extends BaseController
             $endDate = date('Y-m-t', strtotime($startDate));
             $miss = (new AttendancePenaltyService)
                 ->missingAlphaFines((int) $user->id, $startDate, $endDate, $absenSet, false);
-            $alphaMissingCount = (int) ($miss['count'] ?? 0);
-            $alphaMissingDenda = (float) ($miss['total'] ?? 0);
+            $alphaMissingCount = (int) $miss['count'];
+            $alphaMissingDenda = (float) $miss['total'];
         } catch (\Throwable $e) {
         }
 
@@ -187,7 +187,7 @@ class AbsensiController extends BaseController
 
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
         if (! $guru) {
             return redirect()->to('guru/absensi')->with('error', 'Data guru tidak ditemukan');
@@ -228,7 +228,7 @@ class AbsensiController extends BaseController
         $user = $this->getUser();
         $tp = DB::table('master_tp')->where('active', 1)->first();
         $smt = DB::table('master_smt')->where('active', 1)->first();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
         if (! $guru) {
             return redirect()->to('guru/absensi')->with('error', 'Data guru tidak ditemukan');
@@ -249,7 +249,7 @@ class AbsensiController extends BaseController
             ->where('user_id', $user->id)
             ->whereRaw('MONTH(tgl) = ?', [$bulan])
             ->whereRaw('YEAR(tgl) = ?', [$tahun])
-            ->orderBy('tgl', 'ASC')
+            ->orderBy('tgl', 'asc')
             ->get();
 
         // Excel export (simple CSV for now)

@@ -79,7 +79,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'mode' => $mode == '1' ? '1' : '2',
             'is_admin' => $this->isAdmin(),
@@ -178,7 +178,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'id_active' => $id,
             'guru' => $guru,
@@ -202,7 +202,7 @@ class DataguruController extends BaseController
             // Nomor WA notifikasi, bukan no_hp. Keduanya sengaja dipisah:
             // no_hp milik Dapodik dan ditimpa tiap sinkronisasi, sementara
             // ini tujuan kiriman yang tidak boleh berubah diam-diam.
-            (object) ['label' => 'No. WhatsApp', 'name' => 'wa_number', 'value' => $waNumber ?? '', 'icon' => 'bi bi-whatsapp', 'type' => 'text'],
+            (object) ['label' => 'No. WhatsApp', 'name' => 'wa_number', 'value' => $waNumber, 'icon' => 'bi bi-whatsapp', 'type' => 'text'],
             // Kartu RFID dan mesin sidik jari — diisi admin, tidak dari Dapodik.
             (object) ['label' => 'Nomor Kartu RFID', 'name' => 'nomor_rfid', 'value' => $guru->nomor_rfid ?? '', 'icon' => 'bi bi-card-id', 'type' => 'text'],
             (object) ['label' => 'UserID Mesin Sidik Jari', 'name' => 'fingerprint_uid', 'value' => $guru->fingerprint_uid ?? '', 'icon' => 'bi bi-fingerprint', 'type' => 'text'],
@@ -254,7 +254,7 @@ class DataguruController extends BaseController
         if (! $this->validate($rules)) {
             return $this->response->json([
                 'status' => false,
-                'errors' => $this->validator->getErrors(),
+                'errors' => $this->validation()->getErrors(),
             ]);
         }
 
@@ -278,7 +278,7 @@ class DataguruController extends BaseController
             ];
 
             $db = DB::connection();
-            $db->transException(true)->transStart();
+            $db->beginTransaction();
 
             $db->table('users')->insert($user);
             $id_user = DB::getPdo()->lastInsertId();
@@ -367,8 +367,6 @@ class DataguruController extends BaseController
                 'message' => 'Gagal menyimpan data guru — periksa log aplikasi.',
             ]);
         }
-
-        return $this->response->json(['status' => false]);
     }
 
     /**
@@ -505,7 +503,7 @@ class DataguruController extends BaseController
             }
         }
 
-        if ($existingGuru && $existingGuru->id_user) {
+        if ($existingGuru->id_user) {
             $id_user = $existingGuru->id_user;
             $dokumen = json_decode($existingGuru->dokumen ?? '{}', true);
             $docPathRel = 'uploads/users/'.$id_user.'/documents/';
@@ -579,35 +577,20 @@ class DataguruController extends BaseController
         $success = $this->updateMasterData('master_guru', $data, 'id_guru', $id_guru);
         if ($success) {
             // SYNC TO USERS TABLE
-            if ($existingGuru && $existingGuru->id_user) {
+            if ($existingGuru->id_user) {
                 $userUpdate = [];
                 // Map fields from guru form to users table
                 if (isset($data['email'])) {
                     $userUpdate['email'] = $data['email'];
                 }
 
-                if (isset($data['nama_guru'])) {
-                    $nama = trim($data['nama_guru']);
-                    $parts = explode(' ', $nama, 2);
-                    $userUpdate['first_name'] = $parts[0];
-                    $userUpdate['last_name'] = isset($parts[1]) ? $parts[1] : '';
-                }
+                $nama = trim($data['nama_guru']);
+                $parts = explode(' ', $nama, 2);
+                $userUpdate['first_name'] = $parts[0];
+                $userUpdate['last_name'] = isset($parts[1]) ? $parts[1] : '';
 
-                if (isset($data['no_hp'])) {
-                    $userUpdate['phone'] = $data['no_hp'];
-                }
-
-                if (! empty($userUpdate)) {
-                    $db = DB::connection();
-                    // Check if 'phone' column exists before updating
-                    if (isset($userUpdate['phone']) && ! Schema::hasColumn('users', 'phone')) {
-                        unset($userUpdate['phone']);
-                    }
-
-                    if (! empty($userUpdate)) {
-                        $db->table('users')->where('id', $existingGuru->id_user)->update($userUpdate);
-                    }
-                }
+                $db = DB::connection();
+                $db->table('users')->where('id', $existingGuru->id_user)->update($userUpdate);
             }
 
             $this->saveAuditLog(2, 'Mengedit profile guru ID: '.$id_guru); // 2 = EDIT
@@ -643,7 +626,7 @@ class DataguruController extends BaseController
             }
 
             // Nomor WhatsApp notifikasi — hanya dilapor bila benar-benar berubah.
-            if ($success && $waSent) {
+            if ($waSent) {
                 $idUser = (int) ($existingGuru->id_user ?? 0);
                 $lama = WhatsAppLink::numberForGuru($id_guru, $idUser);
                 $ditolak = false;
@@ -678,7 +661,7 @@ class DataguruController extends BaseController
             'status' => $success,
             // Daftar kanal yang benar-benar berubah. Kosong = tidak ada
             // yang perlu disebutkan, dan UI cukup menampilkan pesan umum.
-            'notif' => array_values($notifChanged),
+            'notif' => $notifChanged,
         ]);
     }
 
@@ -963,7 +946,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'id_guru' => $id_guru,
             'can_manage' => $canManage,
@@ -1000,7 +983,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
         ];
 
@@ -1268,7 +1251,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'guru' => $guru,
             'kelass' => $this->dropdownModel->getAllKelas($tp->id_tp, $smt->id_smt),
@@ -1618,7 +1601,7 @@ class DataguruController extends BaseController
                 if (empty($sisa)) {
                     unset($mapels[$i]);
                 } else {
-                    $mapels[$i]['kelas_mapel'] = array_values($sisa);
+                    $mapels[$i]['kelas_mapel'] = $sisa;
                 }
             }
 
@@ -1742,7 +1725,7 @@ class DataguruController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Guru tidak ditemukan']);
         }
 
-        if ($file && $file->isValid() && ! false /* was: $file->hasMoved() */) {
+        if ($file && $file->isValid()) {
             $id_user = $guru->id_user;
             if (! $id_user) {
                 return $this->response->json(['status' => false, 'message' => 'User ID null']);
@@ -1753,7 +1736,7 @@ class DataguruController extends BaseController
             if ($file->getSize() > 2 * 1024 * 1024) {
                 return $this->response->json(['status' => false, 'message' => 'Ukuran foto maksimal 2MB']);
             }
-            if (! $file->isValid() || ! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
+            if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
                 return $this->response->json(['status' => false, 'message' => 'Format foto harus JPG/PNG']);
             }
             if (! in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png'], true)) {
@@ -1956,7 +1939,7 @@ class DataguruController extends BaseController
         if (! $this->validate($rules)) {
             return $this->response->json([
                 'status' => false,
-                'errors' => $this->validator->getErrors(),
+                'errors' => $this->validation()->getErrors(),
             ]);
         }
 
@@ -2015,7 +1998,7 @@ class DataguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'gurus' => $this->masterModel->getAllDataGuru($tp->id_tp, $smt->id_smt),
         ];

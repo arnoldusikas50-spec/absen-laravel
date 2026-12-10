@@ -42,7 +42,7 @@ class RewardTierModel extends Model
                             ->orWhere('poin_max', 0);
                     });
             })
-            ->orderBy('poin_min', 'DESC')
+            ->orderBy('poin_min', 'desc')
             ->first();
     }
 }

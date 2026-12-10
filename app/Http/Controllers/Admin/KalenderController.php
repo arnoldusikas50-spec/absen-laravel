@@ -144,7 +144,7 @@ class KalenderController extends BaseController
 
         $warna = trim((string) ($this->request->input('warna') ?? ''));
         if (! preg_match('/^#[0-9a-fA-F]{6}$/', $warna)) {
-            $warna = self::TIPE_WARNA[$tipe] ?? '#3b82f6';
+            $warna = self::TIPE_WARNA[$tipe];
         }
 
         $deskripsi = mb_substr(trim((string) ($this->request->input('deskripsi') ?? '')), 0, 2000);
@@ -438,32 +438,6 @@ class KalenderController extends BaseController
         return checkdate($m, $d, $y);
     }
 
-    private function normalisasiTanggalApi($value): ?string
-    {
-        $value = trim((string) $value);
-        if ($value === '') {
-            return null;
-        }
-
-        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $format) {
-            $dt = \DateTime::createFromFormat('!'.$format, substr($value, 0, 10));
-            if ($dt instanceof \DateTime) {
-                $hasil = $dt->format('Y-m-d');
-                if ($this->validDate($hasil)) {
-                    return $hasil;
-                }
-            }
-        }
-
-        $ts = strtotime($value);
-        if ($ts === false) {
-            return null;
-        }
-        $hasil = date('Y-m-d', $ts);
-
-        return $this->validDate($hasil) ? $hasil : null;
-    }
-
     private function warnaTeksKontras(string $hex): string
     {
         $hex = ltrim($hex, '#');
@@ -481,7 +455,7 @@ class KalenderController extends BaseController
     {
         try {
             return $this->db->table('absensi_hari_libur')
-                ->orderBy('tanggal', 'ASC')
+                ->orderBy('tanggal', 'asc')
                 ->get()
                 ->all();
         } catch (\Throwable $e) {
@@ -507,7 +481,7 @@ class KalenderController extends BaseController
                 ->where('is_libur', 1)
                 ->get();
 
-            return array_map(static fn ($r) => (int) $r->hari, $rows);
+            return array_map(static fn ($r) => (int) $r->hari, $rows->all());
         } catch (\Throwable $e) {
             return [];
         }

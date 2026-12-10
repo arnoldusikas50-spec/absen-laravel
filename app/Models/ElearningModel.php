@@ -99,7 +99,7 @@ class ElearningModel extends Model
     {
         return DB::table('master_mapel')
             ->select('id_mapel', 'nama_mapel', 'kode')
-            ->orderBy('nama_mapel', 'ASC')
+            ->orderBy('nama_mapel', 'asc')
             ->get()->all();
     }
 
@@ -124,7 +124,7 @@ class ElearningModel extends Model
     {
         return DB::table('master_guru')
             ->select('id_guru', 'nama_guru', 'nip', 'kode_guru')
-            ->orderBy('nama_guru', 'ASC')
+            ->orderBy('nama_guru', 'asc')
             ->get()->all();
     }
 
@@ -174,7 +174,7 @@ class ElearningModel extends Model
             $builder->groupBy('k.id_kelas', 'k.nama_kelas', 'k.kode_kelas');
         }
 
-        return $builder->orderBy('k.nama_kelas', 'ASC')
+        return $builder->orderBy('k.nama_kelas', 'asc')
             ->get()->all();
     }
 
@@ -204,7 +204,7 @@ class ElearningModel extends Model
         $rows = DB::table('master_kelas as k')
             ->select('k.id_kelas', 'k.nama_kelas')
             ->whereIn('k.id_kelas', $arrId)
-            ->orderBy('k.nama_kelas', 'ASC')
+            ->orderBy('k.nama_kelas', 'asc')
             ->get()->all();
 
         $result = [];
@@ -361,8 +361,8 @@ class ElearningModel extends Model
             ->where('jm.id_smt', $idSmt)
             ->where('jm.id_mapel', '>', 0)
             ->groupBy('jm.id_kelas', 'jm.id_mapel', 'k.nama_kelas', 'm.nama_mapel')
-            ->orderBy('k.nama_kelas', 'ASC')
-            ->orderBy('m.nama_mapel', 'ASC')
+            ->orderBy('k.nama_kelas', 'asc')
+            ->orderBy('m.nama_mapel', 'asc')
             ->get()->all();
 
         if (empty($rows)) {
@@ -427,7 +427,7 @@ class ElearningModel extends Model
             ->where('jm.id_smt', $idSmt)
             ->where('jm.id_hari', $hari)
             ->where('jm.id_mapel', '>', 0)
-            ->orderBy('jm.dari', 'ASC')
+            ->orderBy('jm.dari', 'asc')
             ->get()->all();
 
         $out = [];
@@ -449,7 +449,7 @@ class ElearningModel extends Model
             ->select('jm.*', 'm.kode', 'm.nama_mapel')
             ->leftJoin('master_mapel as m', 'm.id_mapel', '=', 'jm.id_mapel')
             ->where(['jm.id_tp' => $tp, 'jm.id_smt' => $smt, 'jm.id_hari' => $hari])
-            ->orderBy('jm.dari', 'ASC');
+            ->orderBy('jm.dari', 'asc');
 
         if ($kelas) {
             $builder->where('jm.id_kelas', $kelas);

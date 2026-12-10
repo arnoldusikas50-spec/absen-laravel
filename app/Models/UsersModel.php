@@ -177,9 +177,9 @@ class UsersModel extends Model
         $builder->leftJoin('users as us', 'us.username', '=', 'a.username');
 
         $builder->orderByRaw('IF(ISNULL(f.level_id), 1, 0)');
-        $builder->orderBy('f.level_id', 'ASC');
-        $builder->orderBy('f.nama_kelas', 'ASC');
-        $builder->orderBy('a.nama', 'ASC');
+        $builder->orderBy('f.level_id', 'asc');
+        $builder->orderBy('f.nama_kelas', 'asc');
+        $builder->orderBy('a.nama', 'asc');
 
         if ($search) {
             $builder->where(function ($q) use ($search) {

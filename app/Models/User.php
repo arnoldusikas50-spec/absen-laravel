@@ -9,6 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @property int|null $role ID grup pertama user (accessor, memoized).
+ * @property string|null $role_name Nama grup pertama user (accessor).
+ * @property string $nama Nama lengkap dari first_name + last_name (accessor).
+ * @property string|null $nama_lengkap Di-set dinamis oleh BaseController::getUser().
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -95,6 +101,8 @@ class User extends Authenticatable
      * Grup user (admin/guru/siswa) via pivot users_groups.
      * Pakai eager loading `User::with('groups')` untuk daftar user agar
      * accessor di bawah tidak menembakkan query per baris.
+     *
+     * @return BelongsToMany<Group, $this>
      */
     public function groups(): BelongsToMany
     {

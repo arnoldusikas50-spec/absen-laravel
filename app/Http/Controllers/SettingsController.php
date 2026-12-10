@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Admin\PresensiAdminController;
+use App\Http\Controllers\Admin\ManualController;
 use App\Libraries\SuratNomor;
 use App\Libraries\Theme;
 use App\Models\AttendanceLocationModel;
@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use ZipArchive;
 
 class SettingsController extends BaseController
 {
@@ -65,7 +68,7 @@ class SettingsController extends BaseController
         }
 
         $locations = $locationModel->newQuery()->get();
-        $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'ASC')->get();
+        $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'asc')->get();
 
         $this->ensureNomorSettingColumns();
         SuratNomor::flushCache();
@@ -81,7 +84,7 @@ class SettingsController extends BaseController
             'subjudul' => 'Profil Sekolah & Kebijakan Presensi',
             'user' => $user,
             'setting' => $appSetting,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
@@ -107,7 +110,7 @@ class SettingsController extends BaseController
             'subjudul' => 'Backup dan Restore',
         ];
 
-        $data['tp'] = DB::table('master_tp')->orderBy('id_tp', 'DESC')->get();
+        $data['tp'] = DB::table('master_tp')->orderBy('id_tp', 'desc')->get();
         $data['tp_active'] = DB::table('master_tp')->where('active', 1)->first();
         $data['smt'] = DB::table('master_smt')->get();
         $data['smt_active'] = DB::table('master_smt')->where('active', 1)->first();
@@ -170,7 +173,7 @@ class SettingsController extends BaseController
             }
 
             $list[] = [
-                'nama' => $info['filename'] ?? $filename,
+                'nama' => $info['filename'],
                 'type' => $info['extension'] ?? '',
                 'size' => ByteSize::format($bytes, 2),
                 'size_bytes' => $bytes,
@@ -623,7 +626,7 @@ class SettingsController extends BaseController
             }
 
             try {
-                (new PresensiAdminController)->doRecalculateDate(date('Y-m-d'));
+                (new ManualController)->doRecalculateDate(date('Y-m-d'));
             } catch (\Throwable $e) {
                 Log::error('[Settings::saveSetting] doRecalculateDate error: '.$e->getMessage());
             }
@@ -682,7 +685,7 @@ class SettingsController extends BaseController
     {
         try {
             $row = $db->table('absensi_setting')->select('id')
-                ->orderBy('id', 'ASC')->limit(1)->first();
+                ->orderBy('id', 'asc')->limit(1)->first();
 
             return (int) ($row->id ?? 0);
         } catch (\Throwable $e) {
@@ -913,14 +916,6 @@ class SettingsController extends BaseController
                 continue;
             } // skip migration tables
             $result = $db->table($table)->get();
-            if ($result === false) {
-                // get() mengembalikan false saat query gagal; melanjutkan berarti
-                // dump tanpa tabel ini tapi tetap dilaporkan "berhasil".
-                Log::error('[Settings::buatDumpDatabase] gagal membaca '.$table);
-                $dilewati[] = $table;
-
-                continue;
-            }
             $fields = Schema::getColumnListing($table);
             if (empty($fields)) {
                 Log::error('[Settings::buatDumpDatabase] tidak bisa membaca kolom '.$table);

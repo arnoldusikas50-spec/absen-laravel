@@ -128,7 +128,7 @@ class RekapHarianController extends BaseController
     private function extractKey(): string
     {
         $key = $this->request->query('key') ?? $this->request->input('key') ?? '';
-        if ($key === '' || $key === null) {
+        if ($key === '') {
             $key = $this->request->header('X-API-KEY');
         }
         if ($key === '') {
@@ -204,7 +204,7 @@ class RekapHarianController extends BaseController
             ->select('u.id', 'u.first_name', 'u.last_name', 'g.nip', 'g.nama_guru')
             ->join('master_guru as g', 'g.id_user', '=', 'u.id')
             ->where('u.active', 1)
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         // Presensi hari itu
@@ -302,8 +302,8 @@ class RekapHarianController extends BaseController
             ->select('id_kelas', 'nama_kelas')
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
-            ->orderBy('level_id', 'ASC')
-            ->orderBy('nama_kelas', 'ASC')
+            ->orderBy('level_id', 'asc')
+            ->orderBy('nama_kelas', 'asc')
             ->get();
 
         $grand = ['hadir' => 0, 'sakit' => 0, 'ijin' => 0, 'alpha' => 0, 'bdr' => 0];
@@ -329,7 +329,7 @@ class RekapHarianController extends BaseController
                 }
             } catch (\Throwable $e) {
             }
-            $anggota = $anggotaQ->orderBy('ms.nama', 'ASC')
+            $anggota = $anggotaQ->orderBy('ms.nama', 'asc')
                 ->get();
 
             // Presensi hari itu
@@ -387,7 +387,7 @@ class RekapHarianController extends BaseController
                         'nama' => $s->nama,
                         'nis' => $s->nis ?? null,
                         'status' => $st,
-                        'kode' => self::KODE[$st] ?? '?',
+                        'kode' => self::KODE[$st],
                     ];
                 }
             }

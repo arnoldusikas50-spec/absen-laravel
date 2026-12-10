@@ -88,7 +88,7 @@ class DashboardModel extends Model
     public function getTahun(): array
     {
         return DB::table('master_tp')
-            ->orderBy('id_tp', 'DESC')
+            ->orderBy('id_tp', 'desc')
             ->get()
             ->all();
     }
@@ -177,7 +177,7 @@ class DashboardModel extends Model
     /**
      * Get data guru by user ID
      */
-    public function getDataGuruByUserId(int $userId, int $tp, int $smt): ?object
+    public function getDataGuruByUserId(int $userId): ?object
     {
         return DB::table('master_guru as a')
             ->select('a.*')
@@ -287,7 +287,7 @@ class DashboardModel extends Model
     public function getDataTahun(): array
     {
         return DB::table('master_tp')
-            ->orderBy('id_tp', 'ASC')
+            ->orderBy('id_tp', 'asc')
             ->get()
             ->all();
     }
@@ -305,7 +305,7 @@ class DashboardModel extends Model
         if (count($thns) < 2) {
             return null;
         }
-        $thn_before = ($thns[0] - 1).'/'.$thns[0];
+        $thn_before = ((int) $thns[0] - 1).'/'.$thns[0];
 
         return $this->getTahunByTahun($thn_before);
     }

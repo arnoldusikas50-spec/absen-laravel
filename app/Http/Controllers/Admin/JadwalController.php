@@ -465,7 +465,7 @@ class JadwalController extends BaseController
             ->where('dari', '<', $jamSelesai)
             ->where('sampai', '>', $jamMulai)
             ->where('id_jadwal', '!=', $idJadwal)
-            ->orderBy('dari', 'ASC')
+            ->orderBy('dari', 'asc')
             ->first();
         if ($classConflict) {
             $conflictLabel = 'jadwal';
@@ -482,31 +482,29 @@ class JadwalController extends BaseController
         }
 
         // Guru tidak boleh mengajar dua kelas pada waktu yang beririsan.
-        if ($idMapel > 0 && $idGuru > 0) {
-            $pairs = $this->elearningModel->getGuruAssignedPairs($idGuru, $tp, $smt);
-            $pairs[$idKelas.':'.$idMapel] = true;
+        $pairs = $this->elearningModel->getGuruAssignedPairs($idGuru, $tp, $smt);
+        $pairs[$idKelas.':'.$idMapel] = true;
 
-            $teacherRows = $db->table('kelas_jadwal_mapel as jm')
-                ->select('jm.id_jadwal', 'jm.id_kelas', 'jm.id_mapel', 'jm.dari', 'jm.sampai', 'k.nama_kelas')
-                ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jm.id_kelas')
-                ->where('jm.id_tp', $tp)
-                ->where('jm.id_smt', $smt)
-                ->where('jm.id_hari', $idHari)
-                ->where('jm.id_mapel', '>', 0)
-                ->where('jm.dari', '<', $jamSelesai)
-                ->where('jm.sampai', '>', $jamMulai)
-                ->get();
+        $teacherRows = $db->table('kelas_jadwal_mapel as jm')
+            ->select('jm.id_jadwal', 'jm.id_kelas', 'jm.id_mapel', 'jm.dari', 'jm.sampai', 'k.nama_kelas')
+            ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jm.id_kelas')
+            ->where('jm.id_tp', $tp)
+            ->where('jm.id_smt', $smt)
+            ->where('jm.id_hari', $idHari)
+            ->where('jm.id_mapel', '>', 0)
+            ->where('jm.dari', '<', $jamSelesai)
+            ->where('jm.sampai', '>', $jamMulai)
+            ->get();
 
-            foreach ($teacherRows as $tr) {
-                if ((int) $tr->id_jadwal === $idJadwal) {
-                    continue;
-                }
-                if (isset($pairs[(int) $tr->id_kelas.':'.(int) $tr->id_mapel])) {
-                    return $this->response->json([
-                        'status' => false,
-                        'message' => 'Bentrok guru: '.($guruNama ?: 'guru ini').' sudah mengajar di '.($tr->nama_kelas ?: ('kelas #'.$tr->id_kelas)).' pada jam tersebut',
-                    ]);
-                }
+        foreach ($teacherRows as $tr) {
+            if ((int) $tr->id_jadwal === $idJadwal) {
+                continue;
+            }
+            if (isset($pairs[(int) $tr->id_kelas.':'.(int) $tr->id_mapel])) {
+                return $this->response->json([
+                    'status' => false,
+                    'message' => 'Bentrok guru: '.($guruNama ?: 'guru ini').' sudah mengajar di '.($tr->nama_kelas ?: ('kelas #'.$tr->id_kelas)).' pada jam tersebut',
+                ]);
             }
         }
 
@@ -551,12 +549,10 @@ class JadwalController extends BaseController
             // ada jurnal lama yang masih menautkan id_jadwal ke slot tersebut.
             (new JurnalGuruModel)->detachStaleJadwalLinks($tp, $smt);
 
-            if ($idMapel > 0 && $idGuru > 0) {
-                // Satu pasangan kelas:mapel diampu satu guru agar quick-pick
-                // jurnal dan monitoring tidak menampilkan sesi ganda.
-                $this->removePairFromOtherTeachers($tp, $smt, $idKelas, $idMapel, $idGuru);
-                $this->assignTeacherPair($tp, $smt, $idGuru, $idKelas, $idMapel);
-            }
+            // Satu pasangan kelas:mapel diampu satu guru agar quick-pick
+            // jurnal dan monitoring tidak menampilkan sesi ganda.
+            $this->removePairFromOtherTeachers($tp, $smt, $idKelas, $idMapel, $idGuru);
+            $this->assignTeacherPair($tp, $smt, $idGuru, $idKelas, $idMapel);
 
             DB::commit();
         } catch (\Throwable $e) {
@@ -674,7 +670,7 @@ class JadwalController extends BaseController
         }
 
         $affected = $builder->get();
-        if (empty($affected)) {
+        if ($affected->isEmpty()) {
             return $this->response->json(['status' => false, 'message' => 'Tidak ada jadwal pada periode ini'.($idHari ? ' untuk hari tersebut' : '')]);
         }
 
@@ -937,7 +933,7 @@ class JadwalController extends BaseController
         return $this->response->json([
             'status' => true,
             'message' => $pesan,
-            'lewat' => array_keys($lewatKelas ?? []),
+            'lewat' => array_keys($lewatKelas),
         ]);
     }
 
@@ -1011,7 +1007,7 @@ class JadwalController extends BaseController
     {
         $rows = $db->table('kelas_jadwal_mapel')
             ->where(['id_tp' => $tp, 'id_smt' => $smt, 'id_kelas' => $idKelas, 'id_hari' => $hari])
-            ->orderBy('dari', 'ASC')
+            ->orderBy('dari', 'asc')
             ->get();
 
         // Hari tanpa jadwal dibiarkan apa adanya kecuali sedang membuat format penuh.
@@ -1224,8 +1220,8 @@ class JadwalController extends BaseController
             ->where('id_smt', $smt)
             ->where('id_kelas', $idKelas)
             ->where('id_hari', $idHari)
-            ->orderBy('dari', 'ASC')
-            ->orderBy('id_jadwal', 'ASC')
+            ->orderBy('dari', 'asc')
+            ->orderBy('id_jadwal', 'asc')
             ->get();
 
         $jamKe = 1;
@@ -1326,7 +1322,7 @@ class JadwalController extends BaseController
                 if (empty($sisa)) {
                     unset($mapels[$i]);
                 } else {
-                    $mapels[$i]['kelas_mapel'] = array_values($sisa);
+                    $mapels[$i]['kelas_mapel'] = $sisa;
                 }
             }
 
@@ -1404,7 +1400,7 @@ class JadwalController extends BaseController
                 if (empty($sisa)) {
                     unset($mapels[$i]);
                 } else {
-                    $mapels[$i]['kelas_mapel'] = array_values($sisa);
+                    $mapels[$i]['kelas_mapel'] = $sisa;
                 }
             }
 
@@ -1634,7 +1630,7 @@ class JadwalController extends BaseController
         $smtId = (int) $smt->id_smt;
 
         $file = $this->request->file('jadwal_file');
-        if (! $file || ! $file->isValid() || false /* was: $file->hasMoved() */) {
+        if (! $file || ! $file->isValid()) {
             return $this->response->json(['status' => false, 'message' => 'File tidak valid atau tidak diunggah']);
         }
 
@@ -1663,7 +1659,7 @@ class JadwalController extends BaseController
 
         // Baris judul template bukan data jadwal — jangan dilaporkan gagal.
         $firstRowNo = array_key_first($rows);
-        if ($firstRowNo !== null && $this->isImportHeaderRow($rows[$firstRowNo])) {
+        if ($this->isImportHeaderRow($rows[$firstRowNo])) {
             unset($rows[$firstRowNo]);
         }
 
@@ -1695,6 +1691,7 @@ class JadwalController extends BaseController
         $insert = [];
         $errorRows = [];
         $success = 0;
+        $idGuru = 0;
         foreach ($rows as $lineNo => $r) {
             $kodeKelas = strtoupper(trim($r[0] ?? ''));
             $namaKelas = strtoupper(trim($r[1] ?? ''));
@@ -1752,7 +1749,7 @@ class JadwalController extends BaseController
 
             // Resolve hari
             $idHari = $hariMap[$hari] ?? null;
-            if (! $idHari || $idHari < 1 || $idHari > 7) {
+            if ($idHari === null) {
                 $errorRows[] = ['baris' => $lineNo, 'pesan' => 'Hari tidak valid: '.$hari];
 
                 continue;
@@ -2010,7 +2007,7 @@ class JadwalController extends BaseController
         arsort($counts);
         $best = (string) array_key_first($counts);
 
-        return ($counts[$best] ?? 0) > 0 ? $best : ',';
+        return $counts[$best] > 0 ? $best : ',';
     }
 
     /** True bila baris dianggap judul kolom template. */

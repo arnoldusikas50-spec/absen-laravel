@@ -80,8 +80,8 @@ class DropdownModel extends Model
             $builder->where('level_id', $level);
         }
 
-        $result = $builder->orderBy('level_id', 'ASC')
-            ->orderBy('nama_kelas', 'ASC')
+        $result = $builder->orderBy('level_id', 'asc')
+            ->orderBy('nama_kelas', 'asc')
             ->get()->all();
 
         $ret = [];

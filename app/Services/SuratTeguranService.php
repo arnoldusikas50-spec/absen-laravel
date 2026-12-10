@@ -250,7 +250,7 @@ final class SuratTeguranService
             // Fallback untuk database yang belum menjalankan migrasi kolom
             // penanda: pakai teks alasannya sebagai pembeda. Tidak seideal
             // flag, tapi mencegah pembatalan manual ikut dibalik.
-            $select .= ', keterangan_batal';
+            $select[] = 'keterangan_batal';
         }
 
         $rows = DB::table(self::TABEL)
@@ -453,6 +453,8 @@ final class SuratTeguranService
      * ada, teks keterangan_batal dipakai sebagai pengganti: hanya alasan
      * yang menjelaskan alpha turun yang dianggap otomatis. Alasan lain
      * (mis. "sudah dihapus manual") dianggap keputusan operator.
+     *
+     * @param  array<string, mixed>  $row
      */
     private function pembatalanOtomatis(array $row, bool $punyaOtomatis): bool
     {

@@ -51,7 +51,7 @@ class AttendanceCorrectionModel extends Model
             ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->leftJoin('absensi_harian as a', 'a.id', '=', 'absensi_koreksi.attendance_id')
             ->where('absensi_koreksi.status', 'pending')
-            ->orderBy('absensi_koreksi.created_at', 'DESC')
+            ->orderBy('absensi_koreksi.created_at', 'desc')
             ->get()->all();
     }
 
@@ -71,7 +71,7 @@ class AttendanceCorrectionModel extends Model
             ->leftJoin('absensi_harian as a', 'a.id', '=', 'absensi_koreksi.attendance_id')
             ->leftJoin('users as adm', 'adm.id', '=', 'absensi_koreksi.processed_by')
             ->whereIn('absensi_koreksi.status', ['approved', 'rejected'])
-            ->orderBy('absensi_koreksi.processed_at', 'DESC')
+            ->orderBy('absensi_koreksi.processed_at', 'desc')
             ->limit($limit)
             ->get()->all();
     }

@@ -27,7 +27,7 @@ class KelasModel extends Model
             ->where('type', '1')
             ->where('id_tp', $id_tp)
             ->where('id_smt', $id_smt)
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->get()->all();
     }
 
@@ -49,7 +49,7 @@ class KelasModel extends Model
             ->where('id_mapel', $id_mapel)
             ->where('id_tp', $id_tp)
             ->where('id_smt', $id_smt)
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->get()->all();
     }
 
@@ -214,7 +214,7 @@ class KelasModel extends Model
             ->join('master_guru as b', 'b.id_guru', '=', 'a.id_guru')
             ->where('a.id_tp', $id_tp)
             ->where('a.id_smt', $id_smt)
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->get()->all();
     }
 
@@ -226,7 +226,7 @@ class KelasModel extends Model
             ->join('master_guru as c', 'c.id_guru', '=', 'b.id_guru')
             ->where('a.id_tp', $id_tp)
             ->where('a.id_smt', $id_smt)
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->get()->all();
     }
 
@@ -282,7 +282,7 @@ class KelasModel extends Model
             ->where('a.id_tp', $tp)
             ->where('a.id_smt', $smt)
             ->groupBy('a.id_kelas', 'a.nama_kelas', 'a.kode_kelas', 'a.level_id', 'a.jurusan_id', 'a.id_tp', 'a.id_smt', 'a.jumlah_siswa', 'a.guru_id')
-            ->orderBy('a.level_id', 'ASC')
+            ->orderBy('a.level_id', 'asc')
             ->get()->all();
     }
 
@@ -295,9 +295,9 @@ class KelasModel extends Model
             ->select('a.*', 'b.nama_guru', 'c.nama_jurusan')
             ->leftJoin('master_guru as b', 'a.guru_id', '=', 'b.id_guru')
             ->leftJoin('master_jurusan as c', 'a.jurusan_id', '=', 'c.id_jurusan')
-            ->orderBy('a.id_tp', 'DESC')
-            ->orderBy('a.id_smt', 'DESC')
-            ->orderBy('a.level_id', 'ASC')
+            ->orderBy('a.id_tp', 'desc')
+            ->orderBy('a.id_smt', 'desc')
+            ->orderBy('a.level_id', 'asc')
             ->get()->all();
     }
 
@@ -365,7 +365,7 @@ class KelasModel extends Model
             ->where('a.id_kelas', $id)
             ->where('a.id_tp', $tp)
             ->where('a.id_smt', $smt)
-            ->orderBy('b.nama', 'ASC')
+            ->orderBy('b.nama', 'asc')
             ->get()->all();
     }
 

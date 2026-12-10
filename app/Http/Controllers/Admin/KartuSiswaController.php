@@ -244,7 +244,7 @@ class KartuSiswaController extends BaseController
         $lembar = [];
         foreach (array_chunk($kartu, $grid['per_sheet']) as $potongan) {
             $lembar[] = [
-                'depan' => array_values($potongan),
+                'depan' => $potongan,
                 'belakang' => self::urutanSisiBelakang($potongan, $grid['cols'], $flip),
             ];
         }
@@ -319,7 +319,7 @@ class KartuSiswaController extends BaseController
                 // nama_kelas/kode_kelas ikut di GROUP BY: secara fungsional memang
                 // bergantung pada PK, tapi hanya mode SQL tertentu yang tahu itu.
                 $kelases = $qKelas->groupBy('mk.id_kelas', 'mk.nama_kelas', 'mk.kode_kelas')
-                    ->orderBy('mk.nama_kelas', 'ASC')
+                    ->orderBy('mk.nama_kelas', 'asc')
                     ->get();
             } catch (\Throwable $e) {
                 Log::error('[KartuSiswa::index] daftar kelas gagal dibaca: '.$e->getMessage());
@@ -352,7 +352,7 @@ class KartuSiswaController extends BaseController
                     if ($hasBukuInduk) {
                         $this->filterSiswaAktif($optQ);
                     }
-                    $siswaOptions = $optQ->orderBy('ms.nama', 'ASC')
+                    $siswaOptions = $optQ->orderBy('ms.nama', 'asc')
                         ->get()
                         ->each(function ($siswa) {
                             [$siswa->id_label, $siswa->id_value] = KartuSiswaFormatter::identitas($siswa);
@@ -388,8 +388,8 @@ class KartuSiswaController extends BaseController
                     $builder->where('ms.id_siswa', $idSiswa);
                 }
 
-                $siswaList = $builder->orderBy('mk.nama_kelas', 'ASC')
-                    ->orderBy('ms.nama', 'ASC')
+                $siswaList = $builder->orderBy('mk.nama_kelas', 'asc')
+                    ->orderBy('ms.nama', 'asc')
                     ->limit(self::BATAS_CETAK + 1)
                     ->get();
                 $terpotong = $siswaList->count() > self::BATAS_CETAK;
@@ -526,8 +526,8 @@ class KartuSiswaController extends BaseController
 
                 // Batasi BATAS_CETAK kartu per lembar cetak agar browser tidak macet —
                 // satu baris ekstra dibaca supaya pemotongan bisa dilaporkan, bukan diam-diam.
-                $siswaList = $builder->orderBy('mk.nama_kelas', 'ASC')
-                    ->orderBy('ms.nama', 'ASC')
+                $siswaList = $builder->orderBy('mk.nama_kelas', 'asc')
+                    ->orderBy('ms.nama', 'asc')
                     ->limit(self::BATAS_CETAK + 1)
                     ->get();
                 $terpotong = $siswaList->count() > self::BATAS_CETAK;
@@ -674,7 +674,7 @@ class KartuSiswaController extends BaseController
                 ->where('ks.id_tp', $idTp)
                 ->where('ks.id_smt', $idSmt);
             $this->filterSiswaAktif($sq);
-            $siswa = $sq->orderBy('ms.nama', 'ASC')
+            $siswa = $sq->orderBy('ms.nama', 'asc')
                 ->get()
                 ->each(function ($row) {
                     [$row->id_label, $row->id_value] = KartuSiswaFormatter::identitas($row);

@@ -60,7 +60,7 @@ class PiketController extends BaseController
         $this->smt = $tpSmt->smt;
 
         // Ensure user is guru/admin
-        $this->guru = $this->dashboardModel->getDataGuruByUserId($this->user->id, $this->tp->id_tp, $this->smt->id_smt);
+        $this->guru = $this->dashboardModel->getDataGuruByUserId($this->user->id);
 
         return true;
     }
@@ -404,8 +404,8 @@ class PiketController extends BaseController
             ->join('master_kelas as k', 'k.id_kelas', '=', 'ks.id_kelas')
             ->where('ks.id_tp', $this->tp->id_tp)
             ->where('ks.id_smt', $this->smt->id_smt)
-            ->orderBy('k.nama_kelas', 'ASC')
-            ->orderBy('m.nama', 'ASC')
+            ->orderBy('k.nama_kelas', 'asc')
+            ->orderBy('m.nama', 'asc')
             ->get();
         // Satu siswa satu baris (data ganda riwayat tahun lalu terbuang)
         $seen = [];
@@ -591,7 +591,7 @@ class PiketController extends BaseController
                 }
             } catch (\Throwable $e) {
             }
-            $students = $qb->orderBy('s.nama', 'ASC')->get()->all();
+            $students = $qb->orderBy('s.nama', 'asc')->get()->all();
 
             // Backfill best-effort: siswa yang scan telat otomatis tercatat
             // 'T' bila piket belum mengisinya. Kegagalan tak menggagalkan halaman.
@@ -719,7 +719,7 @@ class PiketController extends BaseController
         if ($id_kelas <= 0) {
             return $this->response->json(['status' => false, 'message' => 'Kelas tidak valid']);
         }
-        if (! $absensi || ! is_array($absensi) || empty($absensi)) {
+        if (! $absensi || ! is_array($absensi)) {
             return $this->response->json(['status' => false, 'message' => 'Tidak ada data yang diubah']);
         }
         if (count($absensi) > 500) {
@@ -860,7 +860,7 @@ class PiketController extends BaseController
         if ($id_kelas <= 0) {
             return $this->response->json(['status' => false, 'message' => 'Kelas tidak valid']);
         }
-        if (! $jam || ! is_array($jam) || empty($jam)) {
+        if (! $jam || ! is_array($jam)) {
             return $this->response->json(['status' => false, 'message' => 'Tidak ada jam yang diubah']);
         }
         if (count($jam) > 500) {
@@ -1323,7 +1323,7 @@ class PiketController extends BaseController
             } else {
                 continue;
             }
-            if ($mapels && is_array($mapels)) {
+            if ($mapels) {
                 foreach ($mapels as $m) {
                     if (isset($m['kelas_mapel']) && is_array($m['kelas_mapel'])) {
                         foreach ($m['kelas_mapel'] as $km) {
@@ -1627,8 +1627,11 @@ class PiketController extends BaseController
                 // Monitoring: pengganti = jurnal ditulis guru lain; scan yang
                 // dinilai adalah scan pelaksana (sama seperti inputLaporan).
                 $jurnalGuruId = (int) ($jurnalRow->id_guru ?? 0);
-                $pengganti = $jurnalRow && $guruId && $jurnalGuruId > 0 && $jurnalGuruId !== (int) $guruId;
-                $absensiGuru = $guruId ? ($absensiMap[(int) $guruId] ?? null) : null;
+                $pengganti = false;
+                if ($jurnalRow) {
+                    $pengganti = $jurnalGuruId !== (int) $guruId;
+                }
+                $absensiGuru = $absensiMap[(int) $guruId] ?? null;
                 $absensiJurnal = $pengganti ? ($absensiMap[$jurnalGuruId] ?? null) : null;
                 $scanMasuk = ! empty($absensiGuru->jam_masuk);
                 $penggantiScanMasuk = $pengganti && ! empty($absensiJurnal->jam_masuk);
@@ -1641,7 +1644,7 @@ class PiketController extends BaseController
                     'id_mapel' => $s->id_mapel,
                     'nama_mapel' => $s->nama_mapel,
                     'id_guru' => $guruId,
-                    'nama_guru' => $guruId ? ($guruNames[$guruId] ?? 'Guru Tidak Ditemukan') : 'Belum Diset',
+                    'nama_guru' => $guruNames[$guruId] ?? 'Guru Tidak Ditemukan',
                     'jurnal' => $jurnalId ? true : false,
                     'jurnal_id' => $jurnalId,
                     'materi' => ($jurnalId && isset($jurnalInfo[$jurnalId]))
@@ -1702,7 +1705,7 @@ class PiketController extends BaseController
                     $summary['jurnal_kosong']++;
                 }
                 if (! empty($s['jurnal'])) {
-                    $st = (string) ($s['validasi_status'] ?? '');
+                    $st = (string) $s['validasi_status'];
                     if ($st !== JurnalGuruModel::VALIDASI_APPROVED && $st !== JurnalGuruModel::VALIDASI_REJECTED) {
                         $summary['perlu_validasi']++;
                     }
@@ -1718,7 +1721,7 @@ class PiketController extends BaseController
                 if (! empty($s['tanpa_scan'])) {
                     $summary['tanpa_scan']++;
                 }
-                $summary['siswa_absen'] += (int) ($s['siswa_absen_jumlah'] ?? 0);
+                $summary['siswa_absen'] += (int) $s['siswa_absen_jumlah'];
                 if (! empty($s['absensi']) && ! empty($s['absensi']->jam_masuk) && ! empty($s['absensi']->id_guru)) {
                     $uniqueGuruAbsen[(int) $s['absensi']->id_guru] = true;
                 }
@@ -1779,7 +1782,7 @@ class PiketController extends BaseController
             foreach ($kls['slots'] as $s) {
                 if (! empty($s['jurnal'])) {
                     $isi++;
-                    if (trim((string) ($s['materi'] ?? '')) !== '') {
+                    if (trim((string) $s['materi']) !== '') {
                         $materi[] = 'Jam '.$s['jam_ke'].' '.$s['nama_mapel'].': '.$s['materi'];
                     }
                 }
@@ -1953,7 +1956,7 @@ class PiketController extends BaseController
         $bulan = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
             7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
         $ts = strtotime($tanggal);
-        $labelTgl = $this->getHariIndo(date('l', $ts)).', '.date('j', $ts).' '.($bulan[(int) date('n', $ts)] ?? '').' '.date('Y', $ts);
+        $labelTgl = $this->getHariIndo(date('l', $ts)).', '.date('j', $ts).' '.$bulan[(int) date('n', $ts)].' '.date('Y', $ts);
 
         // Petugas piket tanggal tersebut.
         $petugas = [];
@@ -2205,10 +2208,13 @@ class PiketController extends BaseController
                         $validasiStatus = JurnalGuruModel::VALIDASI_PENDING;
                     }
                 }
-                $pengganti = $jurnalRow && $guruId && $jurnalGuruId > 0 && $jurnalGuruId !== (int) $guruId;
+                $pengganti = false;
+                if ($jurnalRow) {
+                    $pengganti = $jurnalGuruId !== (int) $guruId;
+                }
 
-                $absensiGuru = $guruId ? ($absensiMap[(int) $guruId] ?? null) : null;
-                $absensiJurnal = $pengganti ? ($absensiMap[$jurnalGuruId] ?? null) : null;
+                $absensiGuru = $absensiMap[(int) $guruId] ?? null;
+                $absensiJurnal = $absensiMap[$jurnalGuruId] ?? null;
 
                 $scanMasuk = ! empty($absensiGuru->jam_masuk);
                 $penggantiScanMasuk = $pengganti && ! empty($absensiJurnal->jam_masuk);
@@ -2256,7 +2262,7 @@ class PiketController extends BaseController
                         $statSummary['hadir_tanpa_jurnal']++;
                     }
                 }
-                if ($scanMasuk && $guruId) {
+                if ($scanMasuk) {
                     $scanGuruIds[(int) $guruId] = true;
                 }
 
@@ -2265,7 +2271,7 @@ class PiketController extends BaseController
                     'id_mapel' => $s->id_mapel,
                     'nama_mapel' => $s->nama_mapel,
                     'id_guru' => $guruId,
-                    'nama_guru' => $guruId ? ($guruNames[$guruId] ?? 'Guru Tidak Ditemukan') : 'Belum Diset',
+                    'nama_guru' => $guruNames[$guruId] ?? 'Guru Tidak Ditemukan',
                     'manual' => $manualEntry,
                     'jurnal' => $jurnalRow,
                     'jurnal_id' => $jurnalRow ? (int) $jurnalId : null,
@@ -2568,7 +2574,7 @@ class PiketController extends BaseController
     /** Nama penanda tangan untuk balasan AJAX (users tidak punya kolom `name`). */
     private function namaAktor(): string
     {
-        $nama = trim((string) (auth()->user()?->nama ?? ''));
+        $nama = trim((string) optional(auth()->user())->nama);
         if ($nama !== '') {
             return $nama;
         }

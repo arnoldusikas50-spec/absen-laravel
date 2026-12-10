@@ -7,6 +7,7 @@ use App\Models\LogModel;
 use App\Models\MasterModel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class DatatahunController extends BaseController
 {
@@ -38,9 +39,9 @@ class DatatahunController extends BaseController
             'judul' => 'Tahun Pelajaran & Semester',
             'subjudul' => 'Atur periode akademik aktif dan hari efektif pembelajaran',
             'setting' => $this->getSettingRow(),
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => $tp,
-            'smt' => DB::table('master_smt')->orderBy('id_smt', 'ASC')->get(),
+            'smt' => DB::table('master_smt')->orderBy('id_smt', 'asc')->get(),
             'smt_active' => $smt,
             'tp_active_obj' => $tp,
             'smt_active_obj' => $smt,

@@ -31,7 +31,7 @@ class AbsensiSettingSingleton
     /**
      * @return array{archived: list<int>, guard: string}
      */
-    public static function enforce($db = null): array
+    public static function enforce(): array
     {
         $archived = [];
         $guard = 'skip';
@@ -40,7 +40,7 @@ class AbsensiSettingSingleton
             return ['archived' => $archived, 'guard' => 'no-table'];
         }
 
-        $rows = DB::table('absensi_setting')->orderBy('id', 'ASC')->get()
+        $rows = DB::table('absensi_setting')->orderBy('id', 'asc')->get()
             ->map(fn ($r) => (array) $r)->all();
 
         $extras = array_slice($rows, 1);
@@ -63,7 +63,7 @@ class AbsensiSettingSingleton
     }
 
     /** Kembalikan baris yang pernah diarsipkan (untuk down() / uji coba). */
-    public static function restore($db = null): int
+    public static function restore(): int
     {
         self::dropGuard();
 
@@ -73,7 +73,7 @@ class AbsensiSettingSingleton
 
         $existing = DB::table('absensi_setting')->pluck('id')->all();
         $moved = 0;
-        foreach (DB::table(self::BACKUP_TABLE)->orderBy('id', 'ASC')->get() as $rowObj) {
+        foreach (DB::table(self::BACKUP_TABLE)->orderBy('id', 'asc')->get() as $rowObj) {
             $row = (array) $rowObj;
             if (! in_array($row['id'], $existing, true)) {
                 unset($row[self::GUARD_COLUMN]);
@@ -85,6 +85,7 @@ class AbsensiSettingSingleton
         return $moved;
     }
 
+    /** @param array<string, mixed> $row */
     private static function archiveThenDelete(array $row, int $id): int
     {
         if (! DB::table(self::BACKUP_TABLE)->where('id', $id)->exists()) {

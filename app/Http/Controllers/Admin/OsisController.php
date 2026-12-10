@@ -412,7 +412,7 @@ class OsisController extends BaseController
 
         if ($id > 0) {
             // Jika status aktif, nonaktifkan periode lain
-            if (($data['status'] ?? '') === 'aktif') {
+            if ($data['status'] === 'aktif') {
                 OsisModel::setPeriodeAktif($id);
             }
             $this->saveAuditLog(1, "Tambah periode OSIS (ID: {$id})");
@@ -443,7 +443,7 @@ class OsisController extends BaseController
         ];
 
         if (OsisModel::updatePeriode($id, $data)) {
-            if (($data['status'] ?? '') === 'aktif') {
+            if ($data['status'] === 'aktif') {
                 OsisModel::setPeriodeAktif($id);
             }
 
@@ -621,11 +621,6 @@ class OsisController extends BaseController
         } catch (\Throwable $e) {
             return [];
         }
-    }
-
-    private function resolveFotoUrl(?string $foto, ?string $nis): string
-    {
-        return KartuSiswaController::resolveFotoUrl($foto, $nis);
     }
 
     private function resolveLogoUrl(?object $setting): string

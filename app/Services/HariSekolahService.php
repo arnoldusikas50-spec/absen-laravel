@@ -58,7 +58,7 @@ class HariSekolahService
     public function status(?string $tanggal = null): array
     {
         $tanggal = $this->normalizeDate($tanggal);
-        $namaHari = self::NAMA_HARI[date('D', strtotime($tanggal))] ?? date('D', strtotime($tanggal));
+        $namaHari = self::NAMA_HARI[date('D', strtotime($tanggal))];
 
         // 1. Libur mingguan (Minggu / hari yang disetel di pengaturan).
         //    Daftar nama hari datang dari AttendancePolicy, jadi 'SUN',
@@ -118,7 +118,7 @@ class HariSekolahService
     {
         $tanggal = $this->normalizeDate($tanggal);
 
-        return self::NAMA_HARI[date('D', strtotime($tanggal))] ?? '';
+        return self::NAMA_HARI[date('D', strtotime($tanggal))];
     }
 
     /**
@@ -130,7 +130,7 @@ class HariSekolahService
         $ts = strtotime($tanggal);
 
         return $this->namaHari($tanggal).', '.(int) date('j', $ts)
-            .' '.(self::NAMA_BULAN[(int) date('n', $ts)] ?? date('F', $ts))
+            .' '.(self::NAMA_BULAN[(int) date('n', $ts)])
             .' '.date('Y', $ts);
     }
 
@@ -189,6 +189,7 @@ class HariSekolahService
         return null;
     }
 
+    /** @return array{status: string, keterangan: string, nama_hari: string, tanggal: string, peringatan: null} */
     private function result(string $status, string $namaHari, string $tanggal, string $keterangan): array
     {
         return [

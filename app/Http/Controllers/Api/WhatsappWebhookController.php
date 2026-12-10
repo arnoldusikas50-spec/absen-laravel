@@ -143,7 +143,7 @@ class WhatsappWebhookController extends BaseController
         }
 
         try {
-            $payload = $this->request->json()->all() ?? [];
+            $payload = $this->request->json()->all();
         } catch (\Throwable $e) {
             return $this->response->statusCode(200);
         }
@@ -286,7 +286,7 @@ class WhatsappWebhookController extends BaseController
         return $key;
     }
 
-    private function json(bool $status, string $message, $data, int $code)
+    private function json(bool $status, string $message, $data, int $code = 200)
     {
         $body = ['status' => $status, 'message' => $message];
         if ($data !== null) {

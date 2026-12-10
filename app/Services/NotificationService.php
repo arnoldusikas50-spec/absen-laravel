@@ -543,9 +543,7 @@ class NotificationService
 
             // Sengaja TANPA fallback grup: dokumen personal tidak boleh
             // terekspos ke grup. Kegagalan dilaporkan apa adanya.
-            $this->lastError = $alasan === []
-                ? 'Tidak ada kanal personal yang tertaut.'
-                : implode(' | ', $alasan);
+            $this->lastError = implode(' | ', $alasan);
             $this->lastChannel = 'tidak-terkirim';
 
             return $gagal('tidak-terkirim', $this->lastError);
@@ -602,7 +600,7 @@ class NotificationService
                     ->select('*')
                     ->whereNotNull($key)
                     ->where($key, '!=', '')
-                    ->orderBy('id', 'ASC')
+                    ->orderBy('id', 'asc')
                     ->first();
 
                 if ($row !== null) {
@@ -743,7 +741,7 @@ class NotificationService
      * bergantung pada token bot Telegram yang bisa dicabut atau kehabisan
      * masa berlaku. Telegram tetap dijaga sebagai jaring pengaman.
      *
-     * @return array{ok:bool, kanal:string, alasan:string}
+     * @return array{ok:bool, kanal:string, alasan:string}|array{whatsapp?:array{nomor:string,aktif:bool,alasan?:string},telegram?:array{nomor:string,aktif:bool,alasan?:string}}
      */
     public function personalChannels(int $userId): array
     {
@@ -832,6 +830,9 @@ class NotificationService
             $alasan = [];
 
             foreach ($this->personalChannels($userId) as $kanal => $info) {
+                if (! is_array($info)) {
+                    continue;
+                }
                 if (! $info['aktif']) {
                     $alasan[] = ($info['alasan'] ?? ($kanal.' tidak terkonfigurasi'));
 
@@ -888,7 +889,7 @@ class NotificationService
                 $alasan === [] ? 'Tidak ada kanal personal yang tertaut.' : implode(' | ', $alasan),
                 'WhatsApp grup: '.($waErr !== '' ? $waErr : 'ditolak'),
                 'Telegram grup: '.($this->lastError !== '' ? $this->lastError : 'ditolak'),
-            ]));
+            ], static fn ($v) => (bool) $v));
             $this->lastChannel = 'tidak-terkirim';
 
             return false;
@@ -1792,7 +1793,7 @@ class NotificationService
      *
      * @param  object  $peminat  Baris berisi user_id, nama_guru, sapaan, jam_masuk
      * @param  string  $chatId  Chat id personal guru, string kosong bila belum tertaut
-     * @return array{grup:bool,dm:bool,alasan:string,alasan_dm:string}
+     * @return array{grup:bool,dm:bool,kanal_dm:string,alasan:string,alasan_dm:string}
      */
     public function notifyGuruTerawal(object $peminat, string $chatId = ''): array
     {
@@ -2146,24 +2147,14 @@ class NotificationService
      * Rekap piket harian. Dikirim manual dari tombol "Kirim ke Grup" di
      * /guru/piket/laporan oleh petugas piket hari itu.
      *
-     * @param  array  $data  {
+     * Kunci $data: tanggal (label tanggal, mis. "Jumat, 9 Oktober 2026"),
+     * petugas (nama piket), siswa/siswa_total/siswa_bolos (per kelas,
+     * angka REAL: nama_kelas,total,H,T,S,I,A,masuk,pulang,tanpa_pulang,
+     * belum), bolos_resmi (gerbang label bolos), guru_hadir_total,
+     * guru_hadir_tepat, guru_hadir_telat, guru_absen ({nama, alasan,
+     * alpha}), pengirim (petugas yang menekan tombol).
      *
-     * @var string $tanggal   Label tanggal, mis. "Jumat, 9 Oktober 2026"
-     * @var string[] $petugas Nama petugas piket
-     * @var array[] $siswa    Per kelas (angka REAL): nama_kelas,total,
-     *              H(hadir tepat),T(telat),S,I,A,masuk,pulang,
-     *              tanpa_pulang,belum
-     * @var array $siswa_total Subtotal dengan kunci yang sama
-     * @var array[] $siswa_bolos [{nama, kelas, jam}] — tampil hanya bila
-     *              bolos_resmi true (sudah lewat jam pulang)
-     * @var bool $bolos_resmi Gerbang label bolos
-     * @var int $guru_hadir_total Jumlah guru hadir
-     * @var int $guru_hadir_tepat Jumlah hadir tepat waktu
-     * @var int $guru_hadir_telat Jumlah hadir terlambat
-     * @var array[] $guru_absen  [{nama, alasan, alpha}]
-     * @var string $pengirim  Nama pengirim (petugas yang menekan tombol)
-     *             }
-     *
+     * @param  array{tanggal?: string, petugas?: string[], siswa?: array<int, array>, siswa_total?: array, siswa_bolos?: array<int, array>, bolos_resmi?: bool, guru_hadir_total?: int, guru_hadir_tepat?: int, guru_hadir_telat?: int, guru_absen?: array<int, array>, pengirim?: string}  $data
      * @return bool true bila salah satu kanal grup berhasil
      */
     public function notifyRekapPiket(array $data): bool

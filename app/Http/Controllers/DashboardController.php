@@ -56,7 +56,7 @@ class DashboardController extends BaseController
             'judul' => 'Beranda',
             'subjudul' => 'Halaman Utama',
             'setting' => $setting,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => $tp,
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => $smt,
@@ -200,7 +200,7 @@ class DashboardController extends BaseController
                     ->where('pj.hari', $piketHariRoster)
                     ->where('pj.id_tp', $tp->id_tp)
                     ->where('pj.id_smt', $smt->id_smt)
-                    ->orderBy('g.nama_guru', 'ASC')
+                    ->orderBy('g.nama_guru', 'asc')
                     ->get();
             }
         } catch (\Throwable $e) {
@@ -239,7 +239,7 @@ class DashboardController extends BaseController
                     ->leftJoin('master_guru as g', 'g.id_guru', '=', 'a.id_guru')
                     ->leftJoin('absensi_lokasi as loc_in', 'loc_in.id', '=', 'a.lokasi_masuk_id')
                     ->where('a.tgl', $checkinDate)
-                    ->orderBy('a.jam_masuk', 'DESC')
+                    ->orderBy('a.jam_masuk', 'desc')
                     ->limit(8)
                     ->get();
             }
@@ -1040,9 +1040,9 @@ class DashboardController extends BaseController
 
         try {
             $db = DB::connection();
-            $db->table($this->logTableName())->where('id_log', $id)->delete();
+            $terhapus = $db->table($this->logTableName())->where('id_log', $id)->delete();
 
-            if (1 < 1) {
+            if ($terhapus < 1) {
                 return $this->respond(false, 'Data log tidak ditemukan');
             }
 

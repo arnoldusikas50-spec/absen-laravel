@@ -19,6 +19,9 @@ class Group extends Model
 
     public $timestamps = false;
 
+    /**
+     * @return BelongsToMany<User, $this>
+     */
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(

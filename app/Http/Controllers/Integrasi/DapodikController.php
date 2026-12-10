@@ -100,7 +100,7 @@ class DapodikController extends BaseController
         $logs = [];
         if (Schema::hasTable('dapodik_log')) {
             $logs = $db->table('dapodik_log')
-                ->orderBy('id', 'DESC')
+                ->orderBy('id', 'desc')
                 ->limit(20)
                 ->get()->map(fn ($r) => (array) $r)->all();
         }
@@ -180,9 +180,10 @@ class DapodikController extends BaseController
             }
         }
 
-        $hasil = $db->table('dapodik_settings')->where('id', '>', 0)->update($data);
-        if ($hasil === false) {
-            Log::error('[Dapodik::saveSettings] update dapodik_settings gagal: '.json_encode(['code' => 0, 'message' => '']));
+        try {
+            $db->table('dapodik_settings')->where('id', '>', 0)->update($data);
+        } catch (\Throwable $e) {
+            Log::error('[Dapodik::saveSettings] update dapodik_settings gagal: '.$e->getMessage());
 
             return redirect()->back()->withInput()->with('error', 'Konfigurasi Dapodik gagal disimpan. Silakan coba lagi.');
         }
@@ -317,10 +318,10 @@ class DapodikController extends BaseController
         }
 
         $jumlahSebelum = (int) $db->table('dapodik_log')->count();
-        $hasil = $db->table('dapodik_log')->truncate();
+        $db->table('dapodik_log')->truncate();
         $sisa = (int) $db->table('dapodik_log')->count();
 
-        if ($hasil === false || $sisa > 0) {
+        if ($sisa > 0) {
             Log::error('[Dapodik::clearLogs] truncate dapodik_log gagal/tidak lengkap: '.json_encode(['code' => 0, 'message' => '']));
 
             return $this->response->json([

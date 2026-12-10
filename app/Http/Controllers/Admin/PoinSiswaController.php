@@ -86,7 +86,7 @@ class PoinSiswaController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'kelas_list' => $kelasList,
             'filter_kelas' => $idKelas,

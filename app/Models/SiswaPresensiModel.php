@@ -88,7 +88,7 @@ class SiswaPresensiModel extends Model
             ->where('ks.id_smt', $idSmt);
         $this->filterSiswaAktif($b, 'ms');
 
-        return $b->orderBy('ms.nama', 'ASC')
+        return $b->orderBy('ms.nama', 'asc')
             ->get()->all();
     }
 
@@ -106,7 +106,7 @@ class SiswaPresensiModel extends Model
             ->where('kjm.id_tp', $idTp)
             ->where('kjm.id_smt', $idSmt)
             ->groupBy('mm.id_mapel')
-            ->orderBy('mm.nama_mapel', 'ASC')
+            ->orderBy('mm.nama_mapel', 'asc')
             ->get()->all();
 
         // Fallback: semua mapel aktif
@@ -114,7 +114,7 @@ class SiswaPresensiModel extends Model
             $result = DB::table('master_mapel')
                 ->select('id_mapel', 'nama_mapel')
                 ->where('status', '1')
-                ->orderBy('nama_mapel', 'ASC')
+                ->orderBy('nama_mapel', 'asc')
                 ->get()->all();
         }
 
@@ -145,7 +145,7 @@ class SiswaPresensiModel extends Model
             $builder->where('ps.id_mapel', $idMapel);
         }
 
-        return $builder->orderBy('ms.nama', 'ASC')->get()->all();
+        return $builder->orderBy('ms.nama', 'asc')->get()->all();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ class SiswaPresensiModel extends Model
         $this->filterSiswaAktif($b, 'ms');
 
         return $b->groupBy('ps.id_siswa', 'ms.nama', 'ms.nis', 'ms.nisn')
-            ->orderBy('ms.nama', 'ASC')
+            ->orderBy('ms.nama', 'asc')
             ->get()->all();
     }
 
@@ -224,7 +224,7 @@ class SiswaPresensiModel extends Model
         }
         $this->filterSiswaAktif($builder, 'ms');
 
-        return $builder->orderBy('ms.nama', 'ASC')->get()->all();
+        return $builder->orderBy('ms.nama', 'asc')->get()->all();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -271,7 +271,7 @@ class SiswaPresensiModel extends Model
             ->leftJoin('master_mapel as mm', 'mm.id_mapel', '=', 'ps.id_mapel')
             ->where('ps.id_guru', $idGuru)
             ->groupBy('ps.tgl', 'ps.id_kelas', 'ps.id_mapel', 'mk.nama_kelas', 'mm.nama_mapel')
-            ->orderBy('ps.tgl', 'DESC')
+            ->orderBy('ps.tgl', 'desc')
             ->limit($limit)
             ->get()->all();
     }

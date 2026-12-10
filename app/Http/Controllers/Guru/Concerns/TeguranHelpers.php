@@ -66,8 +66,8 @@ trait TeguranHelpers
                 $builder->whereNull('ack_at');
             }
 
-            return $builder->orderBy('level', 'ASC')
-                ->orderBy('nomor_urut', 'ASC')
+            return $builder->orderBy('level', 'asc')
+                ->orderBy('nomor_urut', 'asc')
                 ->limit(10)
                 ->get()
                 ->all();

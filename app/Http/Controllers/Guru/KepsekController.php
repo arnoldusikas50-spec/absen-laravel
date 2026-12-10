@@ -107,7 +107,7 @@ class KepsekController extends BaseController
         $ymd = $this->tglIzinYmd($val, $fallback);
         $parts = explode('-', $ymd);
 
-        return [(int) ($parts[0] ?? date('Y')), (int) ($parts[1] ?? date('n'))];
+        return [(int) $parts[0], (int) ($parts[1] ?? date('n'))];
     }
 
     public function kepsekDinasPage()
@@ -129,7 +129,7 @@ class KepsekController extends BaseController
             if ($db && Schema::hasTable('absensi_harian')) {
                 $builder = $db->table('absensi_harian as a')
                     ->select('a.*')
-                    ->orderBy('a.created_at', 'DESC')
+                    ->orderBy('a.created_at', 'desc')
                     ->where('a.status_masuk', 'DINAS_PENDING');
 
                 if (Schema::hasTable('users')) {
@@ -205,10 +205,10 @@ class KepsekController extends BaseController
 
         // Atomik seperti Admin\PresensiAdmin::approveDinas: hanya DINAS_PENDING
         // yang bisa berpindah, cegah double-approve kepsek vs admin paralel.
-        $db->table('absensi_harian')
+        $affected = $db->table('absensi_harian')
             ->where('id', $id)->where('status_masuk', 'DINAS_PENDING')
             ->update($data);
-        if (1 !== 1) {
+        if ($affected !== 1) {
             return $this->respond(false, 'Status sudah diproses admin lain. Muat ulang halaman.');
         }
         (new PoinHistoryModel)->syncAttendancePoint($id);
@@ -305,10 +305,10 @@ class KepsekController extends BaseController
 
         // Atomik + reset ledger seperti Admin::rejectDinas: klaim palsu
         // tidak boleh sisakan poin/denda, dan refresh ledger poin.
-        $db->table('absensi_harian')
+        $affected = $db->table('absensi_harian')
             ->where('id', $id)->where('status_masuk', 'DINAS_PENDING')
             ->update($data);
-        if (1 !== 1) {
+        if ($affected !== 1) {
             return $this->respond(false, 'Status sudah diproses admin lain. Muat ulang halaman.');
         }
         (new PoinHistoryModel)->syncAttendancePoint($id);
@@ -362,7 +362,7 @@ class KepsekController extends BaseController
             if ($db && Schema::hasTable('absensi_izin')) {
                 $builder = $db->table('absensi_izin as i')
                     ->select('i.*')
-                    ->orderBy('i.created_at', 'DESC')
+                    ->orderBy('i.created_at', 'desc')
                     ->where('i.status', 'pending');
                 if (Schema::hasTable('users')) {
                     $builder->addSelect('u.first_name', 'u.last_name', 'u.username', 'u.foto')->leftJoin('users as u', 'u.id', '=', 'i.user_id');
@@ -469,10 +469,10 @@ class KepsekController extends BaseController
                 // yang kondisinya sudah tidak jelas ikut berubah status diam-
                 // diam. Baris legacy ditangani migrasi, bukan dibiarkan
                 // lolos ke jalur tulis.
-                $db->table('absensi_izin')
+                $affected = $db->table('absensi_izin')
                     ->where('id', $id)->where('status', 'pending')
                     ->update($update);
-                if (1 !== 1) {
+                if ($affected !== 1) {
                     throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
                 }
 
@@ -678,10 +678,10 @@ class KepsekController extends BaseController
         // hanya jalan bila pengajuan ini benar-benar pernah disetujui.
         DB::beginTransaction();
         try {
-            $db->table('absensi_izin')
+            $affected = $db->table('absensi_izin')
                 ->where('id', $id)->where('status', 'pending')
                 ->update($update);
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -766,8 +766,8 @@ class KepsekController extends BaseController
         try {
             $notif = new NotificationService;
             $permitUserId = (int) ($permit->user_id ?? 0);
-            $guruRow = $db ? $db->table('master_guru')->select('nama_guru')
-                ->where('id_user', $permitUserId)->first() : null;
+            $guruRow = $db->table('master_guru')->select('nama_guru')
+                ->where('id_user', $permitUserId)->first();
             $namaGuru = $guruRow->nama_guru ?? 'Guru';
             $notif->notifyPermitRejected(
                 $namaGuru,
@@ -804,7 +804,7 @@ class KepsekController extends BaseController
             if ($db && Schema::hasTable('absensi_surat_teguran')) {
                 $builder = $db->table('absensi_surat_teguran as a')
                     ->select('a.*')
-                    ->orderBy('a.created_at', 'DESC')
+                    ->orderBy('a.created_at', 'desc')
                     ->where('a.bulan', $bulan)
                     ->where('a.tahun', $tahun);
 

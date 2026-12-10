@@ -42,10 +42,9 @@ class GuruTerawalService
      * Sengaja static + tidak melempar exception, supaya setiap call site cukup
      * satu baris dan kegagalan notifikasi tidak pernah menggagalkan absensi guru.
      *
-     * @param  $db  Koneksi database yang sudah dipakai pemanggil
      * @param  string  $tanggal  Format Y-m-d
      */
-    public static function afterCheckIn($db, string $tanggal, int $userId = 0): void
+    public static function afterCheckIn(string $tanggal, int $userId = 0): void
     {
         try {
             (new self)->cekDanKirim($tanggal, $userId);
@@ -61,14 +60,14 @@ class GuruTerawalService
      * gagal. Semua masalah dicatat di log dan dikembalikan sebagai array status.
      *
      * @param  string  $tanggal  Format Y-m-d
-     * @return array{terkirim:bool,alasan:string,peminat:?array}
+     * @return array{terkirim:bool,alasan:string,dm_kirim?:bool,peminat:object|null}
      */
     public function cekDanKirim(string $tanggal, int $triggerUserId = 0): array
     {
         $tanggal = $this->normalizeDate($tanggal);
 
         try {
-            $peminat = $this->guruTerawal(null, $tanggal);
+            $peminat = $this->guruTerawal($tanggal);
         } catch (\Throwable $e) {
             Log::error('[GuruTerawal] gagal menghitung guru terawal: '.$e->getMessage());
 
@@ -125,15 +124,15 @@ class GuruTerawalService
 
         try {
             $res = $notif->notifyGuruTerawal($peminat, $this->chatIdGuru((int) $peminat->user_id));
-            $grpOk = ($res['grup'] ?? false) === true;
-            $dmOk = ($res['dm'] ?? false) === true;
+            $grpOk = $res['grup'] === true;
+            $dmOk = $res['dm'] === true;
 
             if (! $grpOk) {
-                $catatan[] = 'grup gagal: '.($res['alasan'] ?? 'tanpa keterangan');
+                $catatan[] = 'grup gagal: '.$res['alasan'];
             }
             if (! $dmOk) {
-                $catatan[] = 'DM gagal: '.($res['alasan_dm'] ?? 'guru belum menautkan WhatsApp/Telegram');
-            } elseif (($res['kanal_dm'] ?? '') === 'grup') {
+                $catatan[] = 'DM gagal: '.$res['alasan_dm'];
+            } elseif ($res['kanal_dm'] === 'grup') {
                 // DM "berhasil" lewat fallback ke grup. dm_terkirim tetap
                 // dicatat 1 — pesan memang sampai ke semua orang — tapi
                 // catatannya menyebutkan supaya tidak menyesatkan saat
@@ -182,7 +181,7 @@ class GuruTerawalService
      * yang tercatat dari perangkat/scan guru sendiri.
      * Diurutkan jam_masuk ASC lalu id ASC sebagai pemutus saat jam sama persis.
      */
-    public function guruTerawal($db = null, string $tanggal = ''): ?object
+    public function guruTerawal(string $tanggal = ''): ?object
     {
         $builder = DB::table('absensi_harian as a')
             ->select('a.user_id', 'a.jam_masuk', 'a.id', 'g.nama_guru', 'g.jenis_kelamin')
@@ -196,19 +195,19 @@ class GuruTerawalService
                     ->orWhereNull('a.device_info');
             });
         }
-        $builder->orderBy('a.jam_masuk', 'ASC')
-            ->orderBy('a.id', 'ASC');
+        $builder->orderBy('a.jam_masuk', 'asc')
+            ->orderBy('a.id', 'asc');
 
         $row = $builder->first();
 
-        return $row !== null ? $this->isiNama($db, $row) : null;
+        return $row !== null ? $this->isiNama($row) : null;
     }
 
     /**
      * Pastikan nama & sapaan terisi. Guru yang belum punya baris master_guru
      * (mis. akun admin) tetap bisa dapat nama dari tabel users.
      */
-    private function isiNama($db, object $row): object
+    private function isiNama(object $row): object
     {
         $row->nama_guru = trim((string) ($row->nama_guru ?? ''));
         $row->sapaan = 'Bapak atau Ibu';

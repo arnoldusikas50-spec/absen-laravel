@@ -50,6 +50,8 @@ class AvatarService
      * URL foto yang pasti tersedia, atau null kalau file-nya tidak ditemukan.
      * Nilai http(s) diteruskan apa adanya; nama tanpa ekstensi dicari dengan
      * ekstensi gambar yang umum dipakai aplikasi ini.
+     *
+     * @param  list<string>  $direktori
      */
     public static function url(?string $foto, array $direktori = self::DIREKTORI_GURU): ?string
     {
@@ -99,6 +101,8 @@ class AvatarService
      * Foto kalau ada, avatar inisial kalau tidak — selalu mengembalikan URL.
      * $warna memakai format hex (#rgb/#rrggbb) dan hanya dipakai untuk
      * avatar inisial; lewati argumen terakhir untuk orang selain guru.
+     *
+     * @param  list<string>  $direktori
      */
     public static function tampilan(?string $foto, ?string $nama, ?string $warna = null, array $direktori = self::DIREKTORI_GURU): string
     {
@@ -177,6 +181,7 @@ class AvatarService
      * dengan tiap direktori yang pernah dipakai, lalu dengan ekstensi gambar
      * (data lama ada yang menyimpan nama tanpa ekstensi).
      *
+     * @param  list<string>  $direktori
      * @return string[]
      */
     private static function kandidat(string $rel, array $direktori): array

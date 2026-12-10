@@ -19,7 +19,7 @@ trait ResolveIdGuruHelper
     {
         try {
             $db = DB::connection();
-            if ($db && Schema::hasTable('master_guru')) {
+            if (Schema::hasTable('master_guru')) {
                 $guru = $db->table('master_guru')->where('id_user', $userId)->first();
                 if ($guru && ! empty($guru->id_guru)) {
                     return (int) $guru->id_guru;

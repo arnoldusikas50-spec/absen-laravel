@@ -65,10 +65,10 @@ class NotifikasiGuruController extends BaseController
         if ($showKepsekMenu) {
             try {
                 $db = DB::connection();
-                if ($db && Schema::hasTable('absensi_harian')) {
+                if (Schema::hasTable('absensi_harian')) {
                     $kepsekPendingDinas = (int) $db->table('absensi_harian')->where('status_masuk', 'DINAS_PENDING')->count();
                 }
-                if ($db && Schema::hasTable('absensi_izin')) {
+                if (Schema::hasTable('absensi_izin')) {
                     $kepsekPendingIzin = (int) $db->table('absensi_izin')->whereIn('status', LeaveModel::STATUS_PENDING)->count();
                 }
             } catch (\Throwable $e) {
@@ -256,7 +256,7 @@ class NotifikasiGuruController extends BaseController
                 ]);
             }
 
-            $nama = trim((string) auth()->user()?->nama ?? '');
+            $nama = trim((string) auth()->user()?->nama);
             if ($nama === '') {
                 $nama = 'Guru';
             }
@@ -407,7 +407,7 @@ class NotifikasiGuruController extends BaseController
             // Nomor yang belum dikonfirmasi admin tetap boleh diuji: ini
             // justru gunanya, supaya guru memastikan nomornya benar sebelum
             // dinonaktifkan. Pesan tes tidak memuat data absensi pribadi.
-            $nama = trim((string) (auth()->user()?->nama ?? '')) ?: 'Guru';
+            $nama = trim((string) (auth()->user()->nama ?? '')) ?: 'Guru';
             $msg = "<b>PESAN TES</b>\n"
                  .'Halo <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n"
                  .'Jika pesan ini sampai, nomor WhatsApp Anda sudah benar dan notifikasi '
@@ -458,7 +458,7 @@ class NotifikasiGuruController extends BaseController
             if (Schema::hasTable('absensi_izin')) {
                 $permits = $db->table('absensi_izin')
                     ->where('user_id', $userId)
-                    ->orderBy('updated_at', 'DESC')
+                    ->orderBy('updated_at', 'desc')
                     ->limit(10)
                     ->get();
 
@@ -497,7 +497,7 @@ class NotifikasiGuruController extends BaseController
             $dinasRecords = $db->table('absensi_harian')
                 ->where('user_id', $userId)
                 ->where('status_masuk', 'LIKE', 'DINAS%')
-                ->orderBy('updated_at', 'DESC')
+                ->orderBy('updated_at', 'desc')
                 ->limit(10)
                 ->get();
 
@@ -534,7 +534,7 @@ class NotifikasiGuruController extends BaseController
             if (Schema::hasTable('absensi_koreksi')) {
                 $corrections = $db->table('absensi_koreksi')
                     ->where('user_id', $userId)
-                    ->orderBy('updated_at', 'DESC')
+                    ->orderBy('updated_at', 'desc')
                     ->limit(10)
                     ->get();
 
@@ -699,14 +699,14 @@ class NotifikasiGuruController extends BaseController
 
             try {
                 $idGuruNotif = 0;
-                if ($db && Schema::hasTable('master_guru')) {
+                if (Schema::hasTable('master_guru')) {
                     $grow = $db->table('master_guru')->select('id_guru')
                         ->where('id_user', $userId)->first();
                     if ($grow) {
                         $idGuruNotif = (int) ($grow->id_guru ?? 0);
                     }
                 }
-                if ($idGuruNotif > 0 && $db && Schema::hasTable('absensi_surat_teguran')) {
+                if ($idGuruNotif > 0 && Schema::hasTable('absensi_surat_teguran')) {
                     $blnIni = (int) date('n');
                     $thnIni = (int) date('Y');
                     $namaBulanPendek = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
@@ -719,7 +719,7 @@ class NotifikasiGuruController extends BaseController
                     $letters = $db->table('absensi_surat_teguran')
                         ->where('id_guru', $idGuruNotif)
                         ->where('tahun', $thnIni)
-                        ->orderBy('bulan', 'DESC')->orderBy('level', 'DESC')
+                        ->orderBy('bulan', 'desc')->orderBy('level', 'desc')
                         ->limit(3)->get();
                     foreach ($letters as $lt) {
                         $lvl = (int) ($lt->level ?? 0);
@@ -849,7 +849,7 @@ class NotifikasiGuruController extends BaseController
                 $upcomingHolidays = $db->table('absensi_hari_libur')
                     ->where('tanggal', '>=', $today)
                     ->where('tanggal', '<=', date('Y-m-d', strtotime('+30 days')))
-                    ->orderBy('tanggal', 'ASC')
+                    ->orderBy('tanggal', 'asc')
                     ->limit(5)
                     ->get();
 

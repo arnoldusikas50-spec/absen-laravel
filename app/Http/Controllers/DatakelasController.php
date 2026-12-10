@@ -62,7 +62,7 @@ class DatakelasController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
         ];
 
@@ -117,7 +117,7 @@ class DatakelasController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'kelas' => $kelas,
             'jurusan' => $this->dropdownModel->getDataJurusan(),
@@ -196,7 +196,7 @@ class DatakelasController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'id_kelas' => $id,
             'kelas' => $kelas,
@@ -617,7 +617,7 @@ class DatakelasController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'kelas' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, '1'),
             'kelas2' => $this->kelasModel->getNamaKelasByNama($tp->id_tp, '2'),
@@ -768,7 +768,7 @@ class DatakelasController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
         ];
 
@@ -844,7 +844,7 @@ class DatakelasController extends BaseController
         $arr = explode(' ', $name);
         if (count($arr) > 1) {
             $level = $arr[0];
-            $next_level = $this->is_roman($level) ? $this->roman_to_int($level) + 1 : $level + 1;
+            $next_level = $this->is_roman($level) ? $this->roman_to_int($level) + 1 : (is_numeric($level) ? (int) $level + 1 : $level);
             $arr[0] = $this->is_roman($level) ? $this->int_to_roman($next_level) : $next_level;
         }
 

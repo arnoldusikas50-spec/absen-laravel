@@ -48,7 +48,7 @@ class ShiftModel extends Model
                 // Abaikan baris warisan yang jam-nya belum dilengkapi
                 ->whereNotNull('s.jam_masuk')
                 ->whereNotNull('s.jam_pulang')
-                ->orderBy('s.id', 'ASC')
+                ->orderBy('s.id', 'asc')
                 ->first();
             if ($row) {
                 return $row;

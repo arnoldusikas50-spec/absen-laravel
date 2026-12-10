@@ -75,7 +75,7 @@ final class AttendancePolicy
     /** @var array<string, string>|null map tanggal Y-m-d => keterangan libur */
     private static ?array $liburNasional = null;
 
-    /** @var array<string, array> cache jadwal per tanggal/user */
+    /** @var array<string, array<string, mixed>> cache jadwal per tanggal/user */
     private static array $jadwalCache = [];
 
     private static ?ShiftModel $shiftModel = null;
@@ -102,7 +102,7 @@ final class AttendancePolicy
         try {
             if (Schema::hasTable('absensi_setting')) {
                 self::$setting = DB::table('absensi_setting')
-                    ->orderBy('id', 'ASC')->first() ?: null;
+                    ->orderBy('id', 'asc')->first() ?: null;
             }
         } catch (\Throwable $e) {
             Log::error('[AttendancePolicy] gagal memuat absensi_setting: '.$e->getMessage());
@@ -204,7 +204,7 @@ final class AttendancePolicy
 
         $jadwal = self::jadwalKerja()[$iso] ?? null;
         if ($jadwal !== null) {
-            $flag = is_array($jadwal) ? ($jadwal['is_libur'] ?? 0) : ($jadwal->is_libur ?? 0);
+            $flag = $jadwal->is_libur ?? 0;
 
             return (int) $flag === 1;
         }
@@ -239,7 +239,7 @@ final class AttendancePolicy
         if (self::isLiburMingguan($tanggal)) {
             $iso = self::isoHari($tanggal);
             $jadwal = self::jadwalKerja()[$iso] ?? null;
-            $flag = $jadwal !== null ? (int) (is_array($jadwal) ? ($jadwal['is_libur'] ?? 0) : ($jadwal->is_libur ?? 0)) : 0;
+            $flag = $jadwal !== null ? (int) ($jadwal->is_libur ?? 0) : 0;
             if ($flag === 1) {
                 return 'Libur per jadwal hari kerja';
             }
@@ -258,7 +258,7 @@ final class AttendancePolicy
         ];
         $kode = self::NAMA_HARI[(int) date('w', strtotime(self::normalisasiTanggal($tanggal)))];
 
-        return $nama[$kode] ?? $kode;
+        return $nama[$kode];
     }
 
     /**
@@ -337,6 +337,8 @@ final class AttendancePolicy
     /**
      * Timestamp batas akhir masuk (inklusif). Scan sampai detik ke-59 pada
      * menit terakhir masih dihitung tepat waktu.
+     *
+     * @param  array<string, mixed>  $jadwal
      */
     public static function batasAkhirMasukTs(string $tanggal, array $jadwal): int
     {
@@ -350,7 +352,11 @@ final class AttendancePolicy
         return $ts + ($grace * 60) + self::GRACE_EPS_DETIK;
     }
 
-    /** Label 'H:i' untuk umpan balik ke pengguna. */
+    /**
+     * Label 'H:i' untuk umpan balik ke pengguna.
+     *
+     * @param  array<string, mixed>  $jadwal
+     */
     public static function batasMasukLabel(string $tanggal, array $jadwal): string
     {
         return date('H:i', self::batasAkhirMasukTs($tanggal, $jadwal));
@@ -386,6 +392,7 @@ final class AttendancePolicy
      *
      * @param  string  $tanggal  Y-m-d
      * @param  string  $waktu  'H:i:s', 'Y-m-d H:i:s', atau 'Y-m-d H:i'
+     * @param  array<string, mixed>  $jadwal
      * @return array{status:string, telat_menit:int, datang_awal_menit:int, batas:string}
      */
     public static function telat(string $tanggal, string $waktu, array $jadwal): array
@@ -446,6 +453,7 @@ final class AttendancePolicy
      * tidak dihukum ganda sebagai "tidak pulang" — hukuman itu untuk orang yang
      * menghilang, bukan untuk dinas yang ditolak.
      */
+    /** @return list<string> */
     public static function statusBebasPenaltiPulang(): array
     {
         return [
@@ -456,7 +464,7 @@ final class AttendancePolicy
     }
 
     /** Apakah satu status membebaskan baris dari penalti "belum pulang"? */
-    public static function bebasPenaltiPulang($status): bool
+    public static function bebasPenaltiPulang(mixed $status): bool
     {
         $st = strtoupper(trim((string) ($status ?? '')));
         if ($st === '') {
@@ -534,7 +542,7 @@ final class AttendancePolicy
     /**
      * Versi PHP dari sqlTermHadir(), untuk satu nilai status.
      */
-    public static function isHadir($status): bool
+    public static function isHadir(mixed $status): bool
     {
         if (! is_scalar($status)) {
             return false;
@@ -562,6 +570,8 @@ final class AttendancePolicy
      *  - hari dinas (DINAS*) dihitung seperti hadir penuh;
      *  - menit telat/pulang-cepat tidak dipotong untuk hari dinas;
      *  - WFH/dinas tidak pernah dikenai penalti "belum pulang".
+     *
+     * @param  array<string, bool>  $adaKolom
      */
     public static function sqlExprSkorHarian(string $alias = 'a', array $adaKolom = []): string
     {
@@ -598,7 +608,7 @@ final class AttendancePolicy
     /**
      * '07:15' / '07:15:00' / '7:15' → 'H:i:s'; null bila tidak dapat dibaca.
      */
-    public static function pickTime($value): ?string
+    public static function pickTime(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
         if ($value === '' || str_starts_with($value, '0000-00-00')) {

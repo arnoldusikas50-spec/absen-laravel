@@ -250,8 +250,8 @@ class JurnalGuruModel extends Model
             $builder->whereRaw('MONTH(j.tanggal) = ?', [$bulan]);
         }
 
-        $builder->orderBy('j.tanggal', 'DESC');
-        $builder->orderBy('j.created_at', 'DESC');
+        $builder->orderBy('j.tanggal', 'desc');
+        $builder->orderBy('j.created_at', 'desc');
 
         return $builder->get()->all();
     }
@@ -306,8 +306,8 @@ class JurnalGuruModel extends Model
             });
         }
 
-        return $builder->orderBy('j.tanggal', $kronologis ? 'ASC' : 'DESC')
-            ->orderBy('j.jam_ke', 'ASC')
+        return $builder->orderBy('j.tanggal', $kronologis ? 'asc' : 'desc')
+            ->orderBy('j.jam_ke', 'asc')
             ->get()->all();
     }
 
@@ -445,8 +445,8 @@ class JurnalGuruModel extends Model
             ->where('id_guru', $idGuru)
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
-            ->orderBy('tanggal', 'DESC')
-            ->orderBy('id_jurnal', 'DESC')
+            ->orderBy('tanggal', 'desc')
+            ->orderBy('id_jurnal', 'desc')
             ->limit(1)
             ->first();
     }
@@ -499,7 +499,7 @@ class JurnalGuruModel extends Model
      * Slot yang sebenarnya sudah ada jurnalnya ditandai 'menunggu_validasi'
      * supaya layar bisa membedakan "belum diisi" dan "menunggu validasi".
      *
-     * @return array<int,array{slot:object,sudah_dijurnal:bool,id_jurnal:int}>
+     * @return array<int,array{slot:object,sudah_dijurnal:bool,id_jurnal:int,menunggu_validasi?:bool,validasi_status?:string}>
      */
     public function getStatusJurnalHarian(int $idGuru, int $idTp, int $idSmt, int $hari, string $tanggal, bool $hanyaTervalidasi = false): array
     {
@@ -518,7 +518,7 @@ class JurnalGuruModel extends Model
                 : ['id_jurnal', 'id_jadwal', 'id_kelas', 'id_mapel', 'jam_ke'])
             ->where('id_guru', $idGuru)
             ->where('tanggal', $tanggal)
-            ->orderBy('id_jurnal', 'ASC')
+            ->orderBy('id_jurnal', 'asc')
             ->get()->all();
 
         $hasil = self::cocokkanJurnalKeSlot($slots, $jurnal);
@@ -725,7 +725,7 @@ class JurnalGuruModel extends Model
                     if (strcmp($dari, $batas) > 0) {
                         continue;
                     }
-                } elseif ($sampai !== '' && strcmp($sampai, $batas) > 0) {
+                } elseif (strcmp($sampai, $batas) > 0) {
                     continue;
                 }
             }

@@ -404,9 +404,9 @@ class SuratPanggilanService
                 ->join('master_kelas as mk', 'mk.id_kelas', '=', 'ks.id_kelas')
                 ->leftJoin('master_tp as tp', 'tp.id_tp', '=', 'mk.id_tp')
                 ->leftJoin('master_smt as sm', 'sm.id_smt', '=', 'mk.id_smt')
-                ->orderBy('tp.active', 'DESC')
-                ->orderBy('sm.active', 'DESC')
-                ->orderBy('ks.id_kelas', 'DESC')
+                ->orderBy('tp.active', 'desc')
+                ->orderBy('sm.active', 'desc')
+                ->orderBy('ks.id_kelas', 'desc')
                 ->get()->all();
             foreach ($rows as $r) {
                 $sid = (int) ($r->id_siswa ?? 0);
@@ -468,7 +468,7 @@ class SuratPanggilanService
      * Dipanggil dari cron pada tanggal 7/14/21/akhir bulan — sama seperti
      * surat teguran guru.
      *
-     * @return array{diterbitkan:int, dicek:int, gagal:int}
+     * @return array{diterbitkan:int, dicek:int, gagal:int, dibatalkan:int, detail:array<int,array{id_siswa:int,level:int,alpha:int,terlambat:int}>}
      */
     public static function generate(int $bulan, int $tahun, array $ctx): array
     {
@@ -644,7 +644,7 @@ class SuratPanggilanService
 
         foreach ($aktif as $surat) {
             $sid = (int) ($surat->id_siswa ?? 0);
-            $alpha = isset($rekap[$sid]) ? (int) ($rekap[$sid]['alpha'] ?? 0) : 0;
+            $alpha = isset($rekap[$sid]) ? (int) $rekap[$sid]['alpha'] : 0;
             if ($alpha >= (int) ($surat->level ?? 0)) {
                 continue; // masih sah
             }
@@ -982,8 +982,8 @@ class SuratPanggilanService
         foreach ($aktif as $surat) {
             $hasil['dicek']++;
             $sid = (int) ($surat->id_siswa ?? 0);
-            $alphaLive = isset($rekap[$sid]) ? (int) ($rekap[$sid]['alpha'] ?? 0) : 0;
-            $terlambatLive = isset($rekap[$sid]) ? (int) ($rekap[$sid]['terlambat'] ?? 0) : 0;
+            $alphaLive = isset($rekap[$sid]) ? (int) $rekap[$sid]['alpha'] : 0;
+            $terlambatLive = isset($rekap[$sid]) ? (int) $rekap[$sid]['terlambat'] : 0;
             $level = (int) ($surat->level ?? 0);
 
             // Syarat sudah gugur → batalkan, jangan perbarui angka. Surat

@@ -131,7 +131,7 @@ class SuratTeguranAuditCommand extends Command
             ->select('a.id', 'a.id_guru', 'a.bulan', 'a.tahun', 'a.level', 'a.status', 'a.nomor_urut')
             ->leftJoin('master_guru as g', 'g.id_guru', '=', 'a.id_guru')
             ->whereNull('g.id_guru')
-            ->orderBy('a.id', 'ASC')
+            ->orderBy('a.id', 'asc')
             ->get();
 
         $this->newLine();

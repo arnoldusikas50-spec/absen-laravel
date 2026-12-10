@@ -54,7 +54,8 @@ class AuthModel extends Model
      */
     public function inGroup(string|array $group): bool
     {
-        $role = strtolower((string) (auth()->user()?->role_name ?? ''));
+        $currentUser = auth()->user();
+        $role = $currentUser instanceof User ? strtolower((string) ($currentUser->role_name ?? '')) : '';
         $norm = static function ($g): string {
             return strtolower((string) $g);
         };

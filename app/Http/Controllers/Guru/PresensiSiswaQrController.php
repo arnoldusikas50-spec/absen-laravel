@@ -37,8 +37,6 @@ class PresensiSiswaQrController extends BaseController
 
     protected SiswaPresensiModel $presensiModel;
 
-    private const VALID_STATUS = ['HADIR', 'SAKIT', 'IZIN', 'ALPA', 'TANPA_KETERANGAN', 'BDR'];
-
     /** Cookie penanda perangkat kiosk yang sudah mendaftar dengan token. */
     private const KIOSK_GATE_COOKIE = 'qr_kiosk_gate';
 
@@ -180,7 +178,7 @@ class PresensiSiswaQrController extends BaseController
                 return '';
             }
             $row = $db->table('absensi_setting')
-                ->select('qr_kiosk_token')->orderBy('id', 'ASC')->limit(1)->first();
+                ->select('qr_kiosk_token')->orderBy('id', 'asc')->limit(1)->first();
 
             $token = trim((string) ($row->qr_kiosk_token ?? ''));
             if ($token === '') {
@@ -355,7 +353,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 1. Cek Admin
-        if ($this->isAdmin() || $this->inGroup('admin') || (string) auth()->user()?->role === '1') {
+        if ($this->isAdmin() || $this->inGroup('admin') || (string) optional(auth()->user())->role === '1') {
             return [
                 'authorized' => true,
                 'is_admin' => true,
@@ -371,7 +369,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // 1b. Cek Kepala Sekolah — group/role kepsek langsung lolos
-        $roleName = strtolower(trim((string) (auth()->user()?->role_name ?? '')));
+        $roleName = strtolower(trim((string) (optional(auth()->user())->role_name ?? '')));
         if ($this->inGroup('kepsek') || in_array($roleName, ['kepsek', 'kepala sekolah', 'kepala_sekolah'], true)) {
             return [
                 'authorized' => true,
@@ -461,7 +459,7 @@ class PresensiSiswaQrController extends BaseController
         }
 
         // c. Cek group / role piket
-        if (! $isPiket && ($this->inGroup('piket') || (string) auth()->user()?->role_name === 'piket')) {
+        if (! $isPiket && ($this->inGroup('piket') || (string) optional(auth()->user())->role_name === 'piket')) {
             $isPiket = true;
         }
 
@@ -700,7 +698,7 @@ class PresensiSiswaQrController extends BaseController
             if ($auth['reason'] === 'unauthenticated') {
                 return redirect()->to('auth')->with('error', $auth['message']);
             }
-            $target = ($this->inGroup('guru') || (string) auth()->user()?->role === '2') ? 'presensi' : 'dashboard';
+            $target = ($this->inGroup('guru') || (string) optional(auth()->user())->role === '2') ? 'presensi' : 'dashboard';
             session()->flash('error', $auth['message']);
 
             return redirect()->to($target)->with('error', $auth['message']);
@@ -749,7 +747,7 @@ class PresensiSiswaQrController extends BaseController
         $smt = DB::table('master_smt')->where('active', 1)->first();
 
         // Nama guru pencatat / petugas
-        $namaGuru = $guru?->nama_guru ?? ($user->first_name ?? ($isAdmin ? 'Administrator' : ($isKepsek ? 'Kepala Sekolah' : ($isWali ? 'Wali Kelas' : 'Guru Piket'))));
+        $namaGuru = optional($guru)->nama_guru ?? ($user->first_name ?? ($isAdmin ? 'Administrator' : ($isKepsek ? 'Kepala Sekolah' : ($isWali ? 'Wali Kelas' : 'Guru Piket'))));
 
         // Tanggal & kelas terpilih
         $tanggal = date('Y-m-d');
@@ -763,11 +761,11 @@ class PresensiSiswaQrController extends BaseController
             if ($tp && $smt) {
                 $builder->where('id_tp', $tp->id_tp)->where('id_smt', $smt->id_smt);
             }
-            $kelasList = $builder->orderBy('nama_kelas', 'ASC')->get();
+            $kelasList = $builder->orderBy('nama_kelas', 'asc')->get();
             if ($kelasList->isEmpty()) {
                 $kelasList = $db->table('master_kelas')
                     ->select('id_kelas', 'nama_kelas')
-                    ->orderBy('nama_kelas', 'ASC')
+                    ->orderBy('nama_kelas', 'asc')
                     ->get();
             }
         } catch (\Throwable $e) {
@@ -903,7 +901,7 @@ class PresensiSiswaQrController extends BaseController
                     ->select('nama_guru')
                     ->where('id_user', $user->id)
                     ->first();
-                $namaGuru = $guruRow?->nama_guru ?? ($user->first_name ?? 'Administrator');
+                $namaGuru = optional($guruRow)->nama_guru ?? ($user->first_name ?? 'Administrator');
             } catch (\Throwable $e) {
                 $namaGuru = $user->first_name ?? 'Administrator';
             }
@@ -934,11 +932,11 @@ class PresensiSiswaQrController extends BaseController
             if ($tp && $smt) {
                 $builder->where('id_tp', $tp->id_tp)->where('id_smt', $smt->id_smt);
             }
-            $kelasList = $builder->orderBy('nama_kelas', 'ASC')->get();
+            $kelasList = $builder->orderBy('nama_kelas', 'asc')->get();
             if ($kelasList->isEmpty()) {
                 $kelasList = $db->table('master_kelas')
                     ->select('id_kelas', 'nama_kelas')
-                    ->orderBy('nama_kelas', 'ASC')
+                    ->orderBy('nama_kelas', 'asc')
                     ->get();
             }
         } catch (\Throwable $e) {
@@ -950,7 +948,7 @@ class PresensiSiswaQrController extends BaseController
         try {
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
-                $ar = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $ar = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
                 if ($ar && (int) ($ar->qr_scan_aktif ?? 0) === 1) {
                     $qrWindow = substr((string) ($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
                         .'–'.substr((string) ($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
@@ -1047,7 +1045,7 @@ class PresensiSiswaQrController extends BaseController
                     ->select('nama_guru')
                     ->where('id_user', $user->id)
                     ->first();
-                $namaGuru = $guruRow?->nama_guru ?? ($user->first_name ?? 'Administrator');
+                $namaGuru = optional($guruRow)->nama_guru ?? ($user->first_name ?? 'Administrator');
             } catch (\Throwable $e) {
                 $namaGuru = $user->first_name ?? 'Administrator';
             }
@@ -1077,11 +1075,11 @@ class PresensiSiswaQrController extends BaseController
             if ($tp && $smt) {
                 $builder->where('id_tp', $tp->id_tp)->where('id_smt', $smt->id_smt);
             }
-            $kelasList = $builder->orderBy('nama_kelas', 'ASC')->get();
+            $kelasList = $builder->orderBy('nama_kelas', 'asc')->get();
             if ($kelasList->isEmpty()) {
                 $kelasList = $db->table('master_kelas')
                     ->select('id_kelas', 'nama_kelas')
-                    ->orderBy('nama_kelas', 'ASC')
+                    ->orderBy('nama_kelas', 'asc')
                     ->get();
             }
         } catch (\Throwable $e) {
@@ -1092,7 +1090,7 @@ class PresensiSiswaQrController extends BaseController
         try {
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
-                $ar = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $ar = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
                 if ($ar && (int) ($ar->qr_scan_aktif ?? 0) === 1) {
                     $qrWindow = substr((string) ($ar->qr_scan_mulai ?? '05:30:00'), 0, 5)
                         .'–'.substr((string) ($ar->qr_scan_selesai ?? '18:00:00'), 0, 5);
@@ -1640,7 +1638,7 @@ class PresensiSiswaQrController extends BaseController
                 return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.'];
             }
             $rows = $db->table('absensi_lokasi')->get();
-            if (empty($rows)) {
+            if ($rows->isEmpty()) {
                 return ['ok' => false, 'message' => 'Titik lokasi sekolah belum dikonfigurasi admin.'];
             }
 
@@ -1702,7 +1700,7 @@ class PresensiSiswaQrController extends BaseController
             if (! Schema::hasTable('absensi_setting')) {
                 return null;
             }
-            $row = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $row = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
             if (! $row) {
                 return null;
             }
@@ -1861,7 +1859,7 @@ class PresensiSiswaQrController extends BaseController
         try {
             $db = DB::connection();
             if (Schema::hasTable('absensi_setting')) {
-                $row = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $row = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
                 if ($row && (int) ($row->qr_scan_aktif ?? 0) === 1) {
                     $qrAktif = true;
                     $qrMulai = substr((string) ($row->qr_scan_mulai ?? '05:30:00'), 0, 5);
@@ -2033,7 +2031,7 @@ class PresensiSiswaQrController extends BaseController
                     $builder->whereIn('ps.id_kelas', $allowedKelas);
                 }
 
-                $siswaRows = $builder->orderBy('ps.updated_at', 'DESC')->limit($fetch)->get();
+                $siswaRows = $builder->orderBy('ps.updated_at', 'desc')->limit($fetch)->get();
 
                 foreach ($siswaRows as $r) {
                     $r->foto = $this->resolveAvatar((object) ['foto' => $r->foto, 'nama' => $r->nama]);
@@ -2061,7 +2059,7 @@ class PresensiSiswaQrController extends BaseController
                     })
                     ->where('ah.tgl', $tanggal);
 
-                $guruRows = $gBuilder->orderBy('ah.updated_at', 'DESC')->limit($fetch)->get();
+                $guruRows = $gBuilder->orderBy('ah.updated_at', 'desc')->limit($fetch)->get();
 
                 foreach ($guruRows as $gr) {
                     $gr->foto = $this->resolveGuruAvatar((object) ['foto' => $gr->foto, 'nama_guru' => $gr->nama]);
@@ -2278,7 +2276,7 @@ class PresensiSiswaQrController extends BaseController
                 ->where('id_kelas', $idKelas)
                 ->first();
 
-            return $row?->nama_kelas ?? '';
+            return optional($row)->nama_kelas ?? '';
         } catch (\Throwable $e) {
             return '';
         }
@@ -2881,7 +2879,7 @@ class PresensiSiswaQrController extends BaseController
 
         $attSetting = null;
         if (Schema::hasTable('absensi_setting')) {
-            $attSetting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $attSetting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
         }
         if (! $attSetting) {
             $attSetting = (object) [
@@ -2977,7 +2975,7 @@ class PresensiSiswaQrController extends BaseController
             DB::commit();
 
             try {
-                GuruTerawalService::afterCheckIn($db, $tanggal, $userId);
+                GuruTerawalService::afterCheckIn($tanggal, $userId);
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -3104,7 +3102,7 @@ class PresensiSiswaQrController extends BaseController
 
         $attSetting = null;
         if (Schema::hasTable('absensi_setting')) {
-            $attSetting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $attSetting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
         }
         if (! $attSetting) {
             $attSetting = (object) [

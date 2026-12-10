@@ -113,11 +113,9 @@ class UserNotifikasiModel extends Model
                 }
             } else {
                 $data['user_id'] = $userId;
-                if (! static::query()->create($data)) {
-                    Log::error('[notify] issueLinkToken: gagal membuat baris untuk user '.$userId);
-
-                    return null;
-                }
+                // create() melempar exception saat gagal (bukan kembali
+                // false) — ditangkap catch luar dan dikembalikan null.
+                static::query()->create($data);
             }
 
             return $token;
@@ -300,7 +298,7 @@ class UserNotifikasiModel extends Model
                 ->leftJoin('master_guru as g', 'g.id_user', '=', 'n.user_id')
                 ->whereNotNull('n.telegram_chat_id')
                 ->where('n.telegram_chat_id', '!=', '')
-                ->orderBy('g.nama_guru', 'ASC')
+                ->orderBy('g.nama_guru', 'asc')
                 ->get()->all();
         } catch (\Throwable $e) {
             return [];
@@ -454,7 +452,7 @@ class UserNotifikasiModel extends Model
                 ->leftJoin('master_guru as g', 'g.id_user', '=', 'n.user_id')
                 ->whereNotNull('n.wa_number')
                 ->where('n.wa_number', '!=', '')
-                ->orderBy('g.nama_guru', 'ASC')
+                ->orderBy('g.nama_guru', 'asc')
                 ->get()->all();
         } catch (\Throwable $e) {
             return [];

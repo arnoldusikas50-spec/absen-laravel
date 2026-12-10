@@ -109,7 +109,7 @@ class SettingController extends BaseController
         }
 
         $locations = $locationModel->newQuery()->get();
-        $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'ASC')->get();
+        $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'asc')->get();
 
         $this->patchSettingNomorTable();
 
@@ -121,7 +121,7 @@ class SettingController extends BaseController
             $appSetting = (object) ['logo_kiri' => null, 'nama_aplikasi' => 'absensi by ikasmedia'];
         }
 
-        $tp = DB::table('master_tp')->orderBy('id_tp', 'DESC')->get();
+        $tp = DB::table('master_tp')->orderBy('id_tp', 'desc')->get();
         $smt = DB::table('master_smt')->get();
 
         return view('admin.presensi.setting', [

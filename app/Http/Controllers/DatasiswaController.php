@@ -489,7 +489,7 @@ class DatasiswaController extends BaseController
             'setting' => $setting,
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'input_data' => $input_data,
             'input_bio' => $input_bio,
@@ -767,13 +767,7 @@ class DatasiswaController extends BaseController
                 // dengan ONLY_FULL_GROUP_BY aktif (default MySQL 5.7/8.0).
                 ->groupBy('ps.id_siswa', 'ms.nama', 'ms.nis')
                 ->get();
-            if ($q === false) {
-                Log::error('[Datasiswa::delete] riwayat presensi tidak dapat diperiksa: '.json_encode(['code' => 0, 'message' => '']));
-
-                return $this->respond(false, 'Riwayat presensi siswa tidak dapat diperiksa, jadi penghapusan ditolak. Coba lagi nanti.');
-            }
-
-            $berpresensi = array_map(fn ($r) => (array) $r, $q);
+            $berpresensi = array_map(fn ($r) => (array) $r, $q->all());
             if ($berpresensi !== []) {
                 $contoh = array_slice(array_map(
                     static fn ($b) => trim(($b['nama'] ?? '').' ('.($b['nis'] ?? '-').'): '.$b['jml'].' absen'),
@@ -1047,12 +1041,12 @@ class DatasiswaController extends BaseController
                 }
 
                 // Jika tidak ada mapping dari kelas_awal, gunakan id_kelas yang dipilih secara manual
-                if ($targetKelasId === null && $id_kelas > 0 && $tp && $smt) {
+                if ($targetKelasId === null && $id_kelas > 0) {
                     $targetKelasId = $id_kelas;
                 }
 
                 // Masukkan ke kelas_siswa jika ada target kelas
-                if ($targetKelasId !== null && $tp && $smt) {
+                if ($targetKelasId !== null) {
                     $kelasSiswa[] = [
                         // kelas_siswa tidak auto_increment dan concat(tp,smt,siswa)
                         // ambigu antar nilai multi-digit, jadi pakai urut di atas
@@ -1149,7 +1143,7 @@ class DatasiswaController extends BaseController
             'setting' => $this->getSettingRow(),
             'tp_active' => $tp,
             'smt_active' => $smt,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'smt' => DB::table('master_smt')->get(),
             'tipe' => 'update',
             'kelas' => $this->dropdownModel->getAllKelas($tp->id_tp, $smt->id_smt),
@@ -1168,7 +1162,7 @@ class DatasiswaController extends BaseController
         }
 
         $file = $this->request->file('foto');
-        if ($file && $file->isValid() && ! false /* was: $file->hasMoved() */) {
+        if ($file && $file->isValid()) {
             $siswa = $this->masterModel->getSiswaById($id_siswa);
             if (! $siswa) {
                 return $this->response->json(['status' => false, 'message' => 'Siswa tidak ditemukan']);
@@ -1178,7 +1172,7 @@ class DatasiswaController extends BaseController
             if ($file->getSize() > 2 * 1024 * 1024) {
                 return $this->response->json(['status' => false, 'message' => 'Ukuran foto maksimal 2MB']);
             }
-            if (! $file->isValid() || ! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
+            if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true)) {
                 return $this->response->json(['status' => false, 'message' => 'Format foto harus JPG/PNG']);
             }
             if (! in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png'], true)) {
@@ -1186,7 +1180,7 @@ class DatasiswaController extends BaseController
             }
             $safeNis = preg_replace('/[^0-9A-Za-z\-_]/', '', (string) ($siswa->nis ?? 'siswa'.$id_siswa));
             $newName = $safeNis.'.jpg';
-            $file->move(public_path().'/'.'uploads/foto_siswa/', $newName, true);
+            $file->move(public_path().'/'.'uploads/foto_siswa/', $newName);
 
             $this->updateMasterData('master_siswa', ['foto' => 'uploads/foto_siswa/'.$newName], 'id_siswa', $id_siswa);
 
@@ -1607,7 +1601,7 @@ class DatasiswaController extends BaseController
                     ->where('d.id_smt', '=', (int) $smt->id_smt);
             })
             ->leftJoin('master_kelas as f', 'f.id_kelas', '=', 'd.id_kelas')
-            ->orderBy('a.nama', 'ASC');
+            ->orderBy('a.nama', 'asc');
 
         if ($idKelas > 0) {
             $query->where('d.id_kelas', $idKelas);

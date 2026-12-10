@@ -63,14 +63,14 @@ class JurnalController extends BaseController
         $kolomValidasi = $this->adaKolomValidasi();
 
         $jurnals = $this->monitoringBuilder($idTp, $idSmt, $p)
-            ->orderBy('j.tanggal', 'DESC')
-            ->orderBy('j.jam_ke', 'ASC')
+            ->orderBy('j.tanggal', 'desc')
+            ->orderBy('j.jam_ke', 'asc')
             ->get();
 
         // Ambil daftar guru, kelas, dan mapel untuk filter. Opsi kelas mengikuti
         // TP/SMT aktif agar kelas tahun lalu tidak muncul.
         $db = DB::connection();
-        $gurus = $db->table('master_guru')->orderBy('nama_guru', 'ASC')->get();
+        $gurus = $db->table('master_guru')->orderBy('nama_guru', 'asc')->get();
         $kelasBuilder = $db->table('master_kelas')->select('id_kelas', 'nama_kelas');
         if (Schema::hasColumn('master_kelas', 'id_tp')) {
             $kelasBuilder->where('id_tp', $idTp);
@@ -78,13 +78,13 @@ class JurnalController extends BaseController
         if (Schema::hasColumn('master_kelas', 'id_smt')) {
             $kelasBuilder->where('id_smt', $idSmt);
         }
-        $kelases = $kelasBuilder->orderBy('nama_kelas', 'ASC')->get();
-        if (empty($kelases)) {
+        $kelases = $kelasBuilder->orderBy('nama_kelas', 'asc')->get();
+        if ($kelases->isEmpty()) {
             $kelases = $db->table('master_kelas')->select('id_kelas', 'nama_kelas')
-                ->orderBy('nama_kelas', 'ASC')->get();
+                ->orderBy('nama_kelas', 'asc')->get();
         }
         $mapels = $db->table('master_mapel')->select('id_mapel', 'nama_mapel')
-            ->orderBy('nama_mapel', 'ASC')->get();
+            ->orderBy('nama_mapel', 'asc')->get();
 
         // Ringkasan sesi terpilih.
         $guruMengajar = [];
@@ -329,8 +329,8 @@ class JurnalController extends BaseController
             $builder->where('jm.id_mapel', (int) $p['id_mapel']);
         }
 
-        $rows = $builder->orderBy('jm.dari', 'ASC')->get();
-        if (empty($rows)) {
+        $rows = $builder->orderBy('jm.dari', 'asc')->get();
+        if ($rows->isEmpty()) {
             return [];
         }
 
@@ -348,7 +348,7 @@ class JurnalController extends BaseController
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
             ->where('tanggal', $tanggal)
-            ->orderBy('id_jurnal', 'ASC')
+            ->orderBy('id_jurnal', 'asc')
             ->get() as $j) {
             $jurnalByGuru[(int) $j->id_guru][] = $j;
             if ($kolomValidasi) {
@@ -416,7 +416,7 @@ class JurnalController extends BaseController
                 $slot = $row['slot'];
                 $dari = (string) ($slot->dari ?? '');
                 $sampai = (string) ($slot->sampai ?? '');
-                $validasi = (string) ($validasiByJurnal[(int) ($row['id_jurnal'] ?? 0)] ?? '');
+                $validasi = (string) ($validasiByJurnal[(int) $row['id_jurnal']] ?? '');
                 $terisi = ! empty($row['sudah_dijurnal']);
 
                 $sessions[] = [
@@ -431,7 +431,7 @@ class JurnalController extends BaseController
                     'dari' => $dari,
                     'sampai' => $sampai,
                     'terisi' => $terisi,
-                    'id_jurnal' => (int) ($row['id_jurnal'] ?? 0),
+                    'id_jurnal' => (int) $row['id_jurnal'],
                     // Jurnal terisi tapi belum disetujui piket: dihitung belum
                     // memenuhi kewajiban selama mode ketat aktif, sama seperti
                     // gerbang absen pulang guru.
@@ -499,7 +499,7 @@ class JurnalController extends BaseController
             return strcmp($dari, $sekarang) <= 0;
         }
 
-        return $sampai === '' || strcmp($sampai, $sekarang) <= 0;
+        return strcmp($sampai, $sekarang) <= 0;
     }
 
     /**
@@ -519,7 +519,7 @@ class JurnalController extends BaseController
         $dayCounts = [];
         for ($ts = strtotime($firstDay); $ts <= strtotime($endDay); $ts = strtotime('+1 day', $ts)) {
             $w = (int) date('N', $ts);
-            if ($w >= 1 && $w <= 6) {
+            if ($w <= 6) {
                 $dayCounts[$w] = ($dayCounts[$w] ?? 0) + 1;
             }
         }
@@ -534,7 +534,7 @@ class JurnalController extends BaseController
             ->where('id_smt', $idSmt)
             ->where('id_mapel', '>', 0)
             ->get();
-        if (empty($slots)) {
+        if ($slots->isEmpty()) {
             return $out;
         }
 
@@ -734,7 +734,7 @@ class JurnalController extends BaseController
             ->leftJoin('master_guru as g', 'g.id_guru', '=', 'a.id_guru')
             ->where('a.tgl', '>=', $mulai)
             ->where('a.tgl', '<=', $selesai)
-            ->orderBy('a.jam_masuk', 'ASC')
+            ->orderBy('a.jam_masuk', 'asc')
             ->get()
             ->all();
     }
@@ -794,8 +794,8 @@ class JurnalController extends BaseController
         $p = $this->monitoringParams();
 
         $jurnals = $this->monitoringBuilder($idTp, $idSmt, $p)
-            ->orderBy('j.tanggal', 'ASC')
-            ->orderBy('j.jam_ke', 'ASC')
+            ->orderBy('j.tanggal', 'asc')
+            ->orderBy('j.jam_ke', 'asc')
             ->get()
             ->all();
 
@@ -830,7 +830,7 @@ class JurnalController extends BaseController
 
             $baris = array_map([$this, 'csvSafe'], [
                 $j->tanggal,
-                $hari[(int) date('N', strtotime($j->tanggal))] ?? '',
+                $hari[(int) date('N', strtotime($j->tanggal))],
                 $j->jam_ke,
                 $j->nama_guru,
                 $j->nip,
@@ -1066,7 +1066,7 @@ class JurnalController extends BaseController
         $db = DB::connection();
         $allGurus = $db->table('master_guru')
             ->select('id_guru', 'nama_guru', 'nip')
-            ->orderBy('nama_guru', 'ASC')
+            ->orderBy('nama_guru', 'asc')
             ->get();
 
         $kolomValidasi = $this->adaKolomValidasi();
@@ -1107,7 +1107,7 @@ class JurnalController extends BaseController
         $scheduledMap = $scheduled['per_guru'];
         $totalScheduled = $scheduled['total'];
 
-        $gurus = $allGurus;
+        $gurus = $allGurus->all();
         if ($q !== '') {
             $gurus = array_values(array_filter($gurus, static function ($g) use ($q) {
                 return mb_stripos((string) $g->nama_guru, $q) !== false
@@ -1360,7 +1360,7 @@ class JurnalController extends BaseController
                 ->select('k.id_kelas', 'k.nama_kelas')
                 ->addSelect($db->raw('COALESCE(g.nama_guru, \'\') AS nama_wali'))
                 ->leftJoin('master_guru as g', 'g.id_guru', '=', 'k.guru_id')
-                ->orderBy('k.nama_kelas', 'ASC')
+                ->orderBy('k.nama_kelas', 'asc')
                 ->get()->all();
         };
 
@@ -1374,7 +1374,7 @@ class JurnalController extends BaseController
         if (Schema::hasColumn('master_kelas', 'id_smt')) {
             $kelasBuilder->where('k.id_smt', $idSmt);
         }
-        $kelases = $kelasBuilder->orderBy('k.nama_kelas', 'ASC')->get()->all();
+        $kelases = $kelasBuilder->orderBy('k.nama_kelas', 'asc')->get()->all();
         if (empty($kelases)) {
             // Kelas bisa belum diberi id_tp/id_smt; rekap tetap harus bisa dicetak.
             $kelases = $kelasQuery();
@@ -1406,15 +1406,15 @@ class JurnalController extends BaseController
                 'validasi' => '',
             ];
             $jurnals = $this->monitoringBuilder($idTp, $idSmt, $p)
-                ->orderBy('j.tanggal', 'ASC')
-                ->orderBy('j.jam_ke', 'ASC')
+                ->orderBy('j.tanggal', 'asc')
+                ->orderBy('j.jam_ke', 'asc')
                 ->get()->all();
         }
 
         $gurus = $db->table('master_guru')->select('id_guru', 'nama_guru', 'nip')
-            ->orderBy('nama_guru', 'ASC')->get()->all();
+            ->orderBy('nama_guru', 'asc')->get()->all();
         $mapels = $db->table('master_mapel')->select('id_mapel', 'nama_mapel')
-            ->orderBy('nama_mapel', 'ASC')->get()->all();
+            ->orderBy('nama_mapel', 'asc')->get()->all();
 
         // Ringkasan per guru di kelas ini — inti "rekap per guru/kelas".
         $perGuru = [];

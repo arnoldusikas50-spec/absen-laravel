@@ -32,7 +32,7 @@ class SingleSettingRowCommand extends Command
             return self::FAILURE;
         }
 
-        $before = DB::table('absensi_setting')->orderBy('id', 'ASC')->get();
+        $before = DB::table('absensi_setting')->orderBy('id', 'asc')->get();
         $this->line('Baris sebelum: '.count($before));
         foreach ($before as $r) {
             $this->line(sprintf(
@@ -46,13 +46,13 @@ class SingleSettingRowCommand extends Command
         }
 
         if ($this->option('restore')) {
-            $moved = AbsensiSettingSingleton::restore(DB::connection());
+            $moved = AbsensiSettingSingleton::restore();
             $this->warn("Baris dipulihkan dari arsip: {$moved}");
 
             return self::SUCCESS;
         }
 
-        $result = AbsensiSettingSingleton::enforce(DB::connection());
+        $result = AbsensiSettingSingleton::enforce();
 
         $this->line(
             $result['archived'] === []

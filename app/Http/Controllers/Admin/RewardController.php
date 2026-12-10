@@ -40,8 +40,8 @@ class RewardController extends BaseController
             $setting = (object) ['logo_kiri' => null, 'nama_aplikasi' => 'absensi by ikasmedia'];
         }
 
-        $rewards = $rewardModel->orderBy('is_active', 'DESC')->orderBy('poin_dibutuhkan', 'ASC')->get();
-        $tiers = $tierModel->orderBy('poin_min', 'ASC')->get();
+        $rewards = $rewardModel->orderBy('is_active', 'desc')->orderBy('poin_dibutuhkan', 'asc')->get();
+        $tiers = $tierModel->orderBy('poin_min', 'asc')->get();
         $pending = $redemptionModel->getPending();
 
         // Get all redemptions history with teacher and admin names
@@ -53,7 +53,7 @@ class RewardController extends BaseController
             ->leftJoin('users as u', 'u.id', '=', 'rr.user_id')
             ->leftJoin('master_guru as g', 'g.id_user', '=', 'u.id')
             ->leftJoin('users as adm', 'adm.id', '=', 'rr.approved_by')
-            ->orderBy('rr.created_at', 'DESC')
+            ->orderBy('rr.created_at', 'desc')
             ->limit(100)
             ->get();
 
@@ -64,7 +64,7 @@ class RewardController extends BaseController
             ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
             ->where('ug.group_id', 2)
             ->where('u.active', 1)
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         // Poin tahun berjalan per user (live SUM, bukan cache)
@@ -418,13 +418,13 @@ class RewardController extends BaseController
                 return $this->respond(false, 'Anda tidak dapat memproses klaim reward milik sendiri. Mintakan admin lain.', null, null, 403);
             }
 
-            $this->db->table('reward_redemptions')->where('id', $id)->where('status', 'PENDING')->update([
+            $affected = $this->db->table('reward_redemptions')->where('id', $id)->where('status', 'PENDING')->update([
                 'status' => 'APPROVED',
                 'approved_by' => $this->getUserId(),
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \DomainException('Klaim sudah diproses (race condition). Muat ulang halaman.');
             }
 
@@ -484,14 +484,14 @@ class RewardController extends BaseController
                 return $this->respond(false, 'Anda tidak dapat memproses klaim reward milik sendiri. Mintakan admin lain.', null, null, 403);
             }
 
-            $this->db->table('reward_redemptions')->where('id', $id)->where('status', 'PENDING')->update([
+            $affected = $this->db->table('reward_redemptions')->where('id', $id)->where('status', 'PENDING')->update([
                 'status' => 'REJECTED',
                 'keterangan' => $alasan,
                 'approved_by' => $this->getUserId(),
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \DomainException('Klaim sudah diproses (race condition). Muat ulang halaman.');
             }
 
@@ -507,10 +507,9 @@ class RewardController extends BaseController
             ]);
 
             // Kembalikan stok yang dicadangkan saat guru redeem (hanya jika reward masih ada)
-            $this->db->table('rewards')
+            $stokOk = $this->db->table('rewards')
                 ->where('id', $r->reward_id)
-                ->update(['stok' => DB::raw('stok+1')]);
-            $stokOk = 1 === 1;
+                ->update(['stok' => DB::raw('stok+1')]) === 1;
 
             // Update total points cache in master_guru
             $poinHistory->updateTotalPoin($r->user_id);
@@ -693,7 +692,7 @@ class RewardController extends BaseController
 
         $history = $this->db->table('poin_history')
             ->where('user_id', $userId)
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get();
 
@@ -731,7 +730,7 @@ class RewardController extends BaseController
         $history = $this->db->table('poin_history')
             ->where('user_id', $userId)
             ->whereRaw('YEAR(created_at) = ?', [$year])
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('created_at', 'desc')
             ->limit(200)
             ->get();
 
@@ -786,7 +785,7 @@ class RewardController extends BaseController
         }
 
         $userId = (int) $this->request->input('user_id');
-        $bulan = str_pad((int) ($this->request->input('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
+        $bulan = str_pad((string) (int) ($this->request->input('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
         $tahun = (int) ($this->request->input('tahun') ?? date('Y'));
 
         if ($userId <= 0) {

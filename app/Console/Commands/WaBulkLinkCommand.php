@@ -60,7 +60,7 @@ class WaBulkLinkCommand extends Command
             ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
             ->where('ug.group_id', 2)
             ->where('u.active', 1)
-            ->orderBy('g.id_guru', 'ASC')
+            ->orderBy('g.id_guru', 'asc')
             ->get();
 
         $this->line('Nomor tujuan : '.$nomor.'  (OpenWA: '.$nomor.'@c.us)');

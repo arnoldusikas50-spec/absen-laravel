@@ -69,7 +69,7 @@ class KartuGuruController extends BaseController
                 $guruOptionsQ->where('id_guru', $idGuru);
             }
             $guruOptions = $guruOptionsQ
-                ->orderBy('nama_guru', 'ASC')
+                ->orderBy('nama_guru', 'asc')
                 ->get();
         } catch (\Throwable $e) {
             Log::error('[KartuGuru::index] daftar guru untuk filter gagal dibaca: '.$e->getMessage());
@@ -87,12 +87,12 @@ class KartuGuruController extends BaseController
                 }
 
                 // BATAS_CETAK + 1 dibaca supaya pemotongan bisa dilaporkan, bukan diam-diam.
-                $guruList = $builder->orderBy('nama_guru', 'ASC')
+                $guruList = $builder->orderBy('nama_guru', 'asc')
                     ->limit(self::BATAS_CETAK + 1)
                     ->get();
                 $terpotong = count($guruList) > self::BATAS_CETAK;
                 if ($terpotong) {
-                    $guruList = array_slice($guruList, 0, self::BATAS_CETAK);
+                    $guruList = array_slice($guruList->all(), 0, self::BATAS_CETAK);
                 }
             } catch (\Throwable $e) {
                 Log::error('[KartuGuru::index] daftar kartu guru gagal dibaca: '.$e->getMessage());
@@ -190,12 +190,12 @@ class KartuGuruController extends BaseController
             }
 
             // BATAS_CETAK + 1 dibaca supaya pemotongan bisa dilaporkan, bukan diam-diam.
-            $guruList = $builder->orderBy('nama_guru', 'ASC')
+            $guruList = $builder->orderBy('nama_guru', 'asc')
                 ->limit(self::BATAS_CETAK + 1)
                 ->get();
             $terpotong = count($guruList) > self::BATAS_CETAK;
             if ($terpotong) {
-                $guruList = array_slice($guruList, 0, self::BATAS_CETAK);
+                $guruList = array_slice($guruList->all(), 0, self::BATAS_CETAK);
             }
         } catch (\Throwable $e) {
             Log::error('[KartuGuru::cetak] daftar kartu guru gagal dibaca: '.$e->getMessage());

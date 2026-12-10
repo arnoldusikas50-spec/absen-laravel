@@ -30,7 +30,7 @@ class CronController extends BaseController
                 $key = trim(substr($authHeader, 7));
             }
         }
-        $raw = env('CRON_SECRET_KEY');
+        $raw = config('services.cron.secret_key');
         $raw = is_string($raw) ? trim($raw) : '';
 
         if ($raw === '') {

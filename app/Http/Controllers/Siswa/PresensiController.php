@@ -329,7 +329,7 @@ class PresensiController extends BaseController
                     ->select('id', 'tgl', 'jam_masuk', 'jam_keluar', 'status', 'keterangan')
                     ->where('id_siswa', $siswa->id_siswa)
                     ->where('tgl', 'like', $bulan.'%')
-                    ->orderBy('tgl', 'DESC')
+                    ->orderBy('tgl', 'desc')
                     ->get();
                 foreach ($rows as $r) {
                     $r->kategori = self::normalizeStatus($r->status ?? '');

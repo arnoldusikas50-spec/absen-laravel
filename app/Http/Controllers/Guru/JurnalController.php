@@ -90,17 +90,17 @@ class JurnalController extends BaseController
         if (Schema::hasColumn('master_kelas', 'id_smt')) {
             $builder->where('id_smt', $idSmt);
         }
-        $kelases = $builder->orderBy('nama_kelas', 'ASC')->get()->all();
+        $kelases = $builder->orderBy('nama_kelas', 'asc')->get()->all();
 
         if (empty($kelases)) {
             $kelases = $db->table('master_kelas')->select('id_kelas', 'nama_kelas')
-                ->orderBy('nama_kelas', 'ASC')->get()->all();
+                ->orderBy('nama_kelas', 'asc')->get()->all();
         }
 
         if ($jurnal) {
             $kelasId = (int) $jurnal->id_kelas;
             $ada = in_array($kelasId, array_map(
-                static fn ($k): int => (int) (is_object($k) ? $k->id_kelas : $k),
+                static fn ($k): int => (int) $k->id_kelas,
                 $kelases
             ), true);
             if (! $ada) {
@@ -988,7 +988,7 @@ class JurnalController extends BaseController
                 return;
             }
 
-            $tanggal = (string) ($in['tanggal'] ?? '');
+            $tanggal = (string) $in['tanggal'];
             if ($tanggal === '') {
                 return;
             }
@@ -1114,8 +1114,8 @@ class JurnalController extends BaseController
         // Ringkasan siswa absen memakai parser yang sama dengan halaman riwayat,
         // sehingga JSON ID dan teks mentah tidak tampil polos di detail/modal.
         $absenInfo = (new PiketModel)->infoAbsenJurnal($jurnal);
-        $absenJumlah = (int) ($absenInfo['jumlah'] ?? 0);
-        $absenLabel = implode(', ', (array) ($absenInfo['nama'] ?? []));
+        $absenJumlah = (int) $absenInfo['jumlah'];
+        $absenLabel = implode(', ', (array) $absenInfo['nama']);
 
         if ($this->request->ajax()) {
             return $this->response->json([
@@ -1319,7 +1319,7 @@ class JurnalController extends BaseController
         $mapelPerKelas = [];
         foreach (array_keys($this->elearningModel->getGuruAssignedPairs($idGuru, $idTp, $idSmt)) as $pair) {
             $parts = explode(':', (string) $pair, 2);
-            $kelasId = (int) ($parts[0] ?? 0);
+            $kelasId = (int) $parts[0];
             $mapelId = (int) ($parts[1] ?? 0);
             if ($kelasId <= 0) {
                 continue;
@@ -1344,7 +1344,7 @@ class JurnalController extends BaseController
         $kelases = empty($kelasIds) ? [] : $db->table('master_kelas')
             ->select('id_kelas', 'nama_kelas')
             ->whereIn('id_kelas', array_keys($kelasIds))
-            ->orderBy('nama_kelas', 'ASC')
+            ->orderBy('nama_kelas', 'asc')
             ->get()->all();
 
         $idKelas = $f['id_kelas'] > 0 && isset($kelasIds[$f['id_kelas']])
@@ -1371,7 +1371,7 @@ class JurnalController extends BaseController
         $mapels = empty($mapelDiampu) ? [] : $db->table('master_mapel')
             ->select('id_mapel', 'nama_mapel')
             ->whereIn('id_mapel', $mapelDiampu)
-            ->orderBy('nama_mapel', 'ASC')
+            ->orderBy('nama_mapel', 'asc')
             ->get()->all();
 
         $namaMapelTerpakai = [];
@@ -1496,7 +1496,7 @@ class JurnalController extends BaseController
                 return redirect()->to('guru/jurnal')->with('error', 'Jurnal tidak ditemukan.');
             }
 
-            $isOwner = $guru && (int) $jurnal->id_guru === (int) $guru->id_guru;
+            $isOwner = (int) $jurnal->id_guru === (int) $guru->id_guru;
             if (! $isOwner && ! $this->isAdmin() && ! $this->isKepsek()) {
                 return redirect()->to('guru/jurnal')->with('error', 'Anda tidak memiliki akses ke jurnal ini.');
             }

@@ -68,7 +68,7 @@ class OpenWAService
     /** Kunci cache untuk id sesi hasil resolusi. */
     private const CACHE_KEY = 'openwa_session_id';
 
-    protected $setting;
+    protected object $setting;
 
     /** Pesan error terakhir yang ramah, untuk ditampilkan ke admin. */
     public string $lastError = '';
@@ -167,7 +167,7 @@ class OpenWAService
      *                        sudah termasuk prefix /api
      * @param  array<string,mixed>|null  $body  Body JSON, null untuk GET
      * @param  int  $timeout  Override timeout (detik)
-     * @return array{status:int, body:array|null, error:string}
+     * @return array{status:int, body:array<array-key, mixed>|null, error:string}
      *                                                          error non-kosong hanya bila koneksi
      *                                                          sendiri gagal (bukan HTTP error)
      */
@@ -482,7 +482,7 @@ class OpenWAService
     /**
      * Daftar sesi mentah dari gateway.
      *
-     * @return array<int,array>|null null bila gateway tidak bisa dihubungi
+     * @return array<int, array<array-key, mixed>>|null null bila gateway tidak bisa dihubungi
      */
     public function listSessions(): ?array
     {
@@ -513,7 +513,7 @@ class OpenWAService
     /**
      * Ringkasan status untuk UI admin.
      *
-     * @return array{ok:bool,base_url:string,session_name:string,sessions:array,error:string}
+     * @return array{ok:bool,base_url:string,session_name:string,sessions:array<int, array<array-key, mixed>>,error:string}
      */
     public function getStatus(): array
     {
@@ -575,7 +575,7 @@ class OpenWAService
         return WhatsAppFormatter::normalizeNumber($raw);
     }
 
-    private function cacheGet(string $key)
+    private function cacheGet(string $key): mixed
     {
         try {
             return Cache::get($key);

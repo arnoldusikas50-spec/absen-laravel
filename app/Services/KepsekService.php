@@ -40,7 +40,7 @@ class KepsekService
         $target = $currentUser !== null && (int) $currentUser->getAuthIdentifier() === $userId
             ? $currentUser
             : User::query()->find($userId);
-        $roleName = strtolower((string) ($target?->role_name ?? ''));
+        $roleName = $target instanceof User ? strtolower((string) ($target->role_name ?? '')) : '';
         if (in_array($roleName, ['kepsek', 'kepala sekolah', 'kepala_sekolah'], true)) {
             return $cache[$userId] = true;
         }

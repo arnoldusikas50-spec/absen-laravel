@@ -22,7 +22,7 @@ class IzinPulangService
     /**
      * Ambil daftar pengajuan pending dan riwayat keputusan terbaru.
      *
-     * @return array{pending: Collection, history: Collection}
+     * @return array{pending: Collection<int, \stdClass>, history: Collection<int, \stdClass>}
      */
     public function listData(): array
     {
@@ -47,15 +47,15 @@ class IzinPulangService
 
         $pending = (clone $base)
             ->where('a.izin_pulang_status', 'pending')
-            ->orderBy('a.tgl', 'DESC')
-            ->orderBy('a.id', 'DESC')
+            ->orderBy('a.tgl', 'desc')
+            ->orderBy('a.id', 'desc')
             ->limit(200)
             ->get();
 
         $history = (clone $base)
             ->whereIn('a.izin_pulang_status', ['approved', 'rejected'])
-            ->orderBy('a.izin_pulang_decided_at', 'DESC')
-            ->orderBy('a.id', 'DESC')
+            ->orderBy('a.izin_pulang_decided_at', 'desc')
+            ->orderBy('a.id', 'desc')
             ->limit(100)
             ->get();
 

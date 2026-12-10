@@ -28,7 +28,7 @@ trait PatchAbsensiGuruTables
             if ($f['name'] !== 'id_guru') {
                 continue;
             }
-            $tipe = strtolower((string) ($f['type_name'] ?? ''));
+            $tipe = strtolower((string) $f['type_name']);
 
             return ! ($tipe === 'int' && ! empty($f['nullable']) && (string) ($f['default'] ?? '') === '0');
         }

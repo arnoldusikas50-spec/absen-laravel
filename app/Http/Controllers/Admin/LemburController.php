@@ -66,7 +66,7 @@ class LemburController extends BaseController
     private function getPointPerJam(): int
     {
         try {
-            $row = $this->db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $row = $this->db->table('absensi_setting')->orderBy('id', 'asc')->first();
             $rate = (int) ($row->point_lembur_per_jam ?? 5);
         } catch (\Throwable $e) {
             $rate = 5;
@@ -112,7 +112,7 @@ class LemburController extends BaseController
 
         $this->ensureCatatanAdmin();
 
-        $bulan = str_pad((int) ($this->request->query('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
+        $bulan = str_pad((string) (int) ($this->request->query('bulan') ?? date('m')), 2, '0', STR_PAD_LEFT);
         $tahun = (int) ($this->request->query('tahun') ?? date('Y'));
         $curYear = (int) date('Y');
         if ((int) $bulan < 1 || (int) $bulan > 12) {

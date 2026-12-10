@@ -20,8 +20,8 @@ class NfcAttendanceService
      *
      * @param  string  $nfcUid  UID kartu NFC yang di-scan
      * @param  string  $jenisScan  'masuk' atau 'pulang'
-     * @param  array  $options  Opsi tambahan (lat, lng, accuracy, device_id, ip)
-     * @return array Hasil proses dengan status, pesan, dan data
+     * @param  array<string, mixed>  $options  Opsi tambahan (lat, lng, accuracy, device_id, ip)
+     * @return array<string, mixed> Hasil proses dengan status, pesan, dan data
      */
     public function processScan(string $nfcUid, string $jenisScan, array $options = []): array
     {
@@ -205,6 +205,8 @@ class NfcAttendanceService
      * Cari user (guru/siswa) berdasarkan NFC UID.
      * Match case-insensitive dengan normalisasi separator yang konsisten
      * dengan assignRfid() dan findSiswaByRfid()/findGuruByRfid().
+     *
+     * @return array{tipe: string, user_id: int|null, reference_id: int, nama: string}|null
      */
     public function findUserByNfcUid(string $nfcUid): ?array
     {
@@ -310,6 +312,8 @@ class NfcAttendanceService
 
     /**
      * Validasi waktu absensi.
+     *
+     * @return array{valid: bool, message?: string}
      */
     private function validateTime(string $jenisScan, object $setting, string $tanggal, string $jam): array
     {
@@ -397,6 +401,8 @@ class NfcAttendanceService
 
     /**
      * Proses absensi guru.
+     *
+     * @return array<string, mixed>
      */
     private function processGuruAttendance(int $idGuru, int $userId, string $jenisScan, string $tanggal, string $jam, ?float $lat, ?float $lng, ?int $accuracy, object $setting, ?string $deviceId = null, ?string $ip = null): array
     {
@@ -426,8 +432,8 @@ class NfcAttendanceService
             $keteranganDenda = null;
             if ($telatMenit > 0) {
                 $penalty = (new AttendancePenaltyService)->calculatePenalty($telatMenit, $setting, 'Telat');
-                $denda = $penalty['denda'] ?? 0;
-                $keteranganDenda = $penalty['keterangan'] ?? null;
+                $denda = $penalty['denda'];
+                $keteranganDenda = $penalty['keterangan'];
             }
 
             // Hitung poin
@@ -510,7 +516,7 @@ class NfcAttendanceService
             ];
         }
 
-        $jamPulangBatas = AttendancePolicy::pickTime($jadwal['jam_pulang'] ?? null)
+        $jamPulangBatas = AttendancePolicy::pickTime($jadwal['jam_pulang'])
             ?? AttendancePolicy::DEFAULT_JAM_PULANG;
         $pulang = (new AttendancePenaltyService)->calcStatusPulang($tanggal.' '.$jam, $tanggal, $jamPulangBatas);
         $pulangCepat = (int) $pulang['pulang_cepat_menit'];
@@ -554,6 +560,8 @@ class NfcAttendanceService
 
     /**
      * Proses absensi siswa.
+     *
+     * @return array<string, mixed>
      */
     private function processSiswaAttendance(int $idSiswa, string $jenisScan, string $tanggal, string $jam, ?float $lat, ?float $lng, ?int $accuracy, object $setting, ?string $ip = null): array
     {
@@ -751,6 +759,8 @@ class NfcAttendanceService
     /**
      * Validasi geofence: tolak scan jika di luar radius semua lokasi sekolah.
      * Mengembalikan ['ok' => bool, 'message' => string].
+     *
+     * @return array{ok: bool, message?: string}
      */
     private function validateGeofence(float $lat, float $lng, ?int $accuracy, object $setting): array
     {

@@ -61,7 +61,7 @@ class DatamapelController extends BaseController
             'judul' => 'Mata Pelajaran',
             'subjudul' => 'Daftar Mata Pelajaran',
             'setting' => $setting,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => $tp,
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => $smt,
@@ -84,7 +84,7 @@ class DatamapelController extends BaseController
         $db = DB::connection();
         $builder = $db->table('master_kelompok_mapel')
             ->where('id_parent', $id_parent)
-            ->orderBy('kode_kel_mapel', 'ASC');
+            ->orderBy('kode_kel_mapel', 'asc');
 
         $data = $builder->get();
 
@@ -104,7 +104,7 @@ class DatamapelController extends BaseController
         $db = DB::connection();
         $builder = $db->table('master_kelompok_mapel')
             ->where('id_parent', '<>', 0)
-            ->orderBy('kode_kel_mapel', 'ASC');
+            ->orderBy('kode_kel_mapel', 'asc');
 
         $data = $builder->get();
 
@@ -138,10 +138,10 @@ class DatamapelController extends BaseController
         $kolomOrder = ['id_mapel', 'urutan_tampil', 'nama_mapel', 'kode', 'status', null];
         $idxOrder = $this->request->input('order.0.column');
         $dirOrder = strtolower((string) $this->request->input('order.0.dir', 'asc')) === 'desc' ? 'desc' : 'asc';
-        if (is_numeric($idxOrder) && isset($kolomOrder[(int) $idxOrder]) && $kolomOrder[(int) $idxOrder] !== null) {
+        if (is_numeric($idxOrder) && isset($kolomOrder[(int) $idxOrder])) {
             $builder->orderBy($kolomOrder[(int) $idxOrder], $dirOrder);
         } else {
-            $builder->orderBy('kelompok', 'ASC')->orderBy('urutan_tampil', 'ASC');
+            $builder->orderBy('kelompok', 'asc')->orderBy('urutan_tampil', 'asc');
         }
 
         $recordsFiltered = $builder->count();
@@ -284,10 +284,10 @@ class DatamapelController extends BaseController
         if (mb_strlen($kode) > 20) {
             return [null, 'Kode mapel maksimal 20 karakter.'];
         }
-        if ($kode !== '' && ! preg_match('/^[A-Za-z0-9._-]+$/', $kode)) {
+        if (! preg_match('/^[A-Za-z0-9._-]*$/', $kode)) {
             return [null, 'Kode mapel hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung.'];
         }
-        if ($kelompok === '' || ! isset($this->kodeKelompok()[$kelompok])) {
+        if (! isset($this->kodeKelompok()[$kelompok])) {
             return [null, 'Kelompok "'.$kelompok.'" tidak terdaftar — pilih kelompok yang tersedia dulu.'];
         }
         if (mb_strlen($kelompok) > 5) {

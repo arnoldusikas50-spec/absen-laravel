@@ -40,7 +40,7 @@ class JabatanGuruModel extends Model
             ->where('id_guru', $idGuru)
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
-            ->orderBy('id_jabatan_guru', 'ASC')
+            ->orderBy('id_jabatan_guru', 'asc')
             ->first();
     }
 

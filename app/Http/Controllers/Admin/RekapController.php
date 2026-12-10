@@ -66,7 +66,7 @@ class RekapController extends BaseController
             ->where(function ($q) {
                 $q->where('g.status_aktif', 'Aktif')->orWhereRaw('g.status_aktif IS NULL')->orWhere('g.status_aktif', '');
             })
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         // Get attendance data for the month
@@ -685,7 +685,7 @@ class RekapController extends BaseController
                 ->with('error', "Belum ada data rekap semester {$semLabel} {$tahun}. Klik Generate Rekap terlebih dahulu.");
         }
 
-        $rata = $rekap ? round(array_sum(array_map(fn ($r) => (float) $r->persentase_kehadiran, $rekap)) / count($rekap), 1) : 0.0;
+        $rata = round(array_sum(array_map(fn ($r) => (float) $r->persentase_kehadiran, $rekap)) / count($rekap), 1);
 
         $html = view('admin.presensi.rekap_semester_excel', [
             'rekap' => $rekap,
@@ -888,7 +888,7 @@ class RekapController extends BaseController
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
-        $namaGrup = ($namaBulan[(int) $bulan] ?? $bulan).' '.$tahun;
+        $namaGrup = $namaBulan[(int) $bulan].' '.$tahun;
 
         $caption = "<b>📋 REKAP PRESENSI GURU</b>\n"
             ."Periode: {$namaGrup}\n"
@@ -917,10 +917,10 @@ class RekapController extends BaseController
         $rincian = [];
         $rincian[] = 'Telegram: '.($hasilKirim['telegram']
             ? 'terkirim'
-            : 'GAGAL — '.($hasilKirim['telegram_error'] ?? 'tidak diketahui'));
+            : 'GAGAL — '.$hasilKirim['telegram_error']);
         $rincian[] = 'WhatsApp: '.($hasilKirim['whatsapp']
             ? 'terkirim'
-            : 'GAGAL — '.($hasilKirim['whatsapp_error'] ?? 'tidak diketahui'));
+            : 'GAGAL — '.$hasilKirim['whatsapp_error']);
 
         return $this->respond(
             $berhasil,

@@ -865,7 +865,7 @@ class PiketModel extends Model
                 ->where('id_tp', $tpId)
                 ->where('id_smt', $smtId)
                 ->whereNull('deleted_at')
-                ->orderBy('nama_kelas', 'ASC')
+                ->orderBy('nama_kelas', 'asc')
                 ->get()->all();
             if (empty($kelas)) {
                 return [];
@@ -963,7 +963,7 @@ class PiketModel extends Model
             if ($filterKelas > 0) {
                 $kb->where('id_kelas', $filterKelas);
             }
-            $kelas = $kb->orderBy('nama_kelas', 'ASC')->get()->all();
+            $kelas = $kb->orderBy('nama_kelas', 'asc')->get()->all();
             if (empty($kelas)) {
                 return ['kelas' => [], 'total' => $kosong];
             }
@@ -1203,7 +1203,7 @@ class PiketModel extends Model
                 }
             }
 
-            return $b->orderBy('mk.nama_kelas', 'ASC')->orderBy('ms.nama', 'ASC')->get()->all();
+            return $b->orderBy('mk.nama_kelas', 'asc')->orderBy('ms.nama', 'asc')->get()->all();
         } catch (\Throwable $e) {
             Log::error('[PiketModel::getSiswaTanpaPulang] '.$e->getMessage());
 
@@ -1234,7 +1234,7 @@ class PiketModel extends Model
         $tahun = (int) date('Y');
         $senin = date('Y-m-d', strtotime('monday this week'));
         $ahad = date('Y-m-d', strtotime('sunday this week'));
-        $labelBulan = ($namaBulan[$bulan] ?? '').' '.$tahun;
+        $labelBulan = $namaBulan[$bulan].' '.$tahun;
         $labelMinggu = $this->labelRentangMinggu($senin, $ahad, $namaBulan);
         $kosong = [
             'bulan' => [], 'minggu' => [],
@@ -1266,9 +1266,9 @@ class PiketModel extends Model
                 if ($sid <= 0) {
                     continue;
                 }
-                $alphaBulan = (int) ($r['alpha'] ?? 0);
+                $alphaBulan = (int) $r['alpha'];
                 $tglMinggu = [];
-                foreach ((array) ($r['tanggal_alpha'] ?? []) as $t) {
+                foreach ((array) $r['tanggal_alpha'] as $t) {
                     $t = substr((string) $t, 0, 10);
                     if ($t >= $senin && $t <= $ahad) {
                         $tglMinggu[] = $t;
@@ -1280,7 +1280,7 @@ class PiketModel extends Model
                     $kandidat[$sid] = [
                         'alpha_bulan' => $alphaBulan,
                         'alpha_minggu' => $alphaMinggu,
-                        'tanggal_bulan' => array_values(array_slice((array) ($r['tanggal_alpha'] ?? []), 0, 15)),
+                        'tanggal_bulan' => array_slice((array) $r['tanggal_alpha'], 0, 15),
                         'tanggal_minggu' => $tglMinggu,
                     ];
                 }
@@ -1343,8 +1343,8 @@ class PiketModel extends Model
             }
             usort($listBulan, static fn ($a, $b) => $b['alpha'] <=> $a['alpha'] ?: strcasecmp((string) $a['nama'], (string) $b['nama']));
             usort($listMinggu, static fn ($a, $b) => $b['alpha'] <=> $a['alpha'] ?: strcasecmp((string) $a['nama'], (string) $b['nama']));
-            $kosong['bulan'] = array_values(array_slice($listBulan, 0, max(1, $limit)));
-            $kosong['minggu'] = array_values(array_slice($listMinggu, 0, max(1, $limit)));
+            $kosong['bulan'] = array_slice($listBulan, 0, max(1, $limit));
+            $kosong['minggu'] = array_slice($listMinggu, 0, max(1, $limit));
 
             return $kosong;
         } catch (\Throwable $e) {
@@ -1407,7 +1407,7 @@ class PiketModel extends Model
             if ($idKelas !== null && $idKelas > 0) {
                 $b->where('p.id_kelas', $idKelas);
             }
-            $rows = $b->orderBy('k.nama_kelas', 'ASC')->orderBy('s.nama', 'ASC')
+            $rows = $b->orderBy('k.nama_kelas', 'asc')->orderBy('s.nama', 'asc')
                 ->limit(max($limit * 3, 50))->get()->all();
         } catch (\Throwable $e) {
             Log::error('[PiketModel::getDivergensi] '.$e->getMessage());
@@ -1517,7 +1517,7 @@ class PiketModel extends Model
         if ($tanggal) {
             $builder->where('tanggal', $tanggal);
         }
-        $builder->orderBy('tanggal', 'DESC')->orderBy('jam_masuk', 'DESC');
+        $builder->orderBy('tanggal', 'desc')->orderBy('jam_masuk', 'desc');
 
         return $builder->get()->all();
     }
@@ -1582,7 +1582,7 @@ class PiketModel extends Model
             $builder->where('k.tanggal', $tanggal);
         }
 
-        $builder->orderBy('k.created_at', 'DESC');
+        $builder->orderBy('k.created_at', 'desc');
 
         // Group By is needed to squash duplicates if multiple classes somehow match (e.g. data error),
         // but strict mode hates selecting non-aggregated columns.
@@ -1988,7 +1988,7 @@ class PiketModel extends Model
             ->leftJoin('master_mapel as m', 'm.id_mapel', '=', 'j.id_mapel')
             ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'j.id_kelas')
             ->where('j.tanggal', $tanggal)
-            ->orderBy('j.jam_ke', 'ASC');
+            ->orderBy('j.jam_ke', 'asc');
 
         $q = trim((string) ($filters['q'] ?? ''));
         $idGuru = (int) ($filters['id_guru'] ?? 0);
@@ -2048,7 +2048,7 @@ class PiketModel extends Model
     {
         $guruRows = DB::table('master_guru')
             ->select('id_guru', 'id_user', 'nama_guru', 'nip')
-            ->orderBy('nama_guru', 'ASC')
+            ->orderBy('nama_guru', 'asc')
             ->get()->all();
 
         $absensiRows = DB::table('absensi_harian')
@@ -2262,7 +2262,7 @@ class PiketModel extends Model
         $rows = DB::table('master_siswa')
             ->select('id_siswa', 'nama')
             ->whereIn('id_siswa', $ids)
-            ->orderBy('nama', 'ASC')
+            ->orderBy('nama', 'asc')
             ->get()->all();
 
         $names = [];
@@ -2280,7 +2280,7 @@ class PiketModel extends Model
             ->join('master_guru as g', 'g.id_guru', '=', 'j.id_guru')
             ->where('j.tanggal', $tanggal)
             ->groupBy('g.id_guru', 'g.nama_guru')
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get()->all();
 
         $kelas = DB::table('guru_jurnal as j')
@@ -2288,7 +2288,7 @@ class PiketModel extends Model
             ->join('master_kelas as k', 'k.id_kelas', '=', 'j.id_kelas')
             ->where('j.tanggal', $tanggal)
             ->groupBy('k.id_kelas', 'k.nama_kelas')
-            ->orderBy('k.nama_kelas', 'ASC')
+            ->orderBy('k.nama_kelas', 'asc')
             ->get()->all();
 
         $mapel = DB::table('guru_jurnal as j')
@@ -2296,7 +2296,7 @@ class PiketModel extends Model
             ->join('master_mapel as m', 'm.id_mapel', '=', 'j.id_mapel')
             ->where('j.tanggal', $tanggal)
             ->groupBy('m.id_mapel', 'm.nama_mapel')
-            ->orderBy('m.nama_mapel', 'ASC')
+            ->orderBy('m.nama_mapel', 'asc')
             ->get()->all();
 
         return [

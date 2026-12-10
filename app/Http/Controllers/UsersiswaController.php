@@ -44,13 +44,33 @@ class UsersiswaController extends BaseController
             'profile' => null,
             'setting' => $this->getSettingRow(),
             'is_admin' => $this->isAdmin(),
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
         ];
 
         return view('users.siswa.data', $data);
+    }
+
+    /**
+     * Kolom password tidak boleh dikirim ke browser selain admin.
+     * (Endpoint ini admin-only, jadi normalnya no-op; dipertahankan sebagai
+     * pengaman bila query mulai memilih kolom password lagi.)
+     */
+    private function redactPasswords(array $rows): void
+    {
+        if ($this->isAdmin()) {
+            return;
+        }
+        foreach ($rows as &$row) {
+            if (is_object($row) && property_exists($row, 'password')) {
+                $row->password = '********';
+            } elseif (is_array($row) && array_key_exists('password', $row)) {
+                $row['password'] = '********';
+            }
+        }
+        unset($row);
     }
 
     // JSON Data endpoint for Datatables
@@ -260,11 +280,10 @@ class UsersiswaController extends BaseController
         // QB update() tidak mendukung JOIN (JOIN dibuang → "unknown column").
         // Pakai subquery agar hanya grup siswa (group_id 3) yang tersentuh.
         try {
-            $db->select(
+            $affected = $db->statement(
                 'UPDATE users SET active = ? WHERE id IN (SELECT user_id FROM users_groups WHERE group_id = 3)',
                 [(int) $status]
             );
-            $affected = 1;
         } catch (\Throwable $e) {
             Log::error('[Usersiswa::aktifkansemua] UPDATE users gagal: '.$e->getMessage());
 

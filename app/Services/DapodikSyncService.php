@@ -258,7 +258,7 @@ class DapodikSyncService
                 return ['status' => false, 'message' => $pesan, 'processed' => count($mapping), 'added' => 0, 'updated' => 0];
             }
 
-            $row = (array) DB::table('setting')->orderBy('id_setting', 'ASC')->first();
+            $row = (array) DB::table('setting')->orderBy('id_setting', 'asc')->first();
             try {
                 if ($row) {
                     DB::table('setting')->where('id_setting', $row['id_setting'])->update($clean);

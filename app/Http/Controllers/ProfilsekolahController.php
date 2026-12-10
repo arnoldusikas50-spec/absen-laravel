@@ -68,7 +68,7 @@ class ProfilsekolahController extends BaseController
             'subjudul' => 'Pengaturan Data Sekolah',
             'profile' => null,
             'setting' => $setting,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => $tp,
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => $smt,
@@ -113,7 +113,7 @@ class ProfilsekolahController extends BaseController
             return $this->respond(false, 'File bukan gambar yang valid');
         }
 
-        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) (auth()->user()?->company ?? 'default')) ?: 'default';
+        $school_uuid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) (optional(auth()->user())->company ?? 'default')) ?: 'default';
         // $logo datang dari segmen URL (:segment) yang masih boleh berisi
         // backslash; di Windows '\' menyelesaikan path, jadi nama field dibersihkan
         // agar file tidak pernah bisa ditulis di luar uploads/settings/.
@@ -125,7 +125,9 @@ class ProfilsekolahController extends BaseController
             mkdir($uploadPath, 0755, true);
         }
 
-        if ($file->move($uploadPath, $newName, true)) {
+        try {
+            $file->move($uploadPath, $newName);
+
             return $this->respond(true, 'File berhasil diupload', [
                 'src' => url('uploads/settings/'.$newName),
                 'filename' => pathinfo($newName, PATHINFO_FILENAME),
@@ -133,9 +135,9 @@ class ProfilsekolahController extends BaseController
                 'type' => $file->getMimeType(),
                 'size' => $file->getSize(),
             ]);
+        } catch (\Throwable $e) {
+            return $this->respond(false, 'Gagal mengupload file');
         }
-
-        return $this->respond(false, 'Gagal mengupload file');
     }
 
     /**
@@ -243,7 +245,7 @@ class ProfilsekolahController extends BaseController
             }
             $nilai = $this->bersihkanNilai((string) $raw, $jenis, $maks);
             if ($nilai === null) {
-                $salah[] = $labelWps[$kolom] ?? $kolom;
+                $salah[] = $labelWps[$kolom];
 
                 continue;
             }

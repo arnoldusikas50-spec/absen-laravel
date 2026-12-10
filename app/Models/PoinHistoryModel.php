@@ -179,7 +179,7 @@ class PoinHistoryModel extends Model
         return $this->safeQuery(function () use ($userId, $limit) {
             return DB::table('poin_history')
                 ->where('user_id', $userId)
-                ->orderBy('created_at', 'DESC')
+                ->orderBy('created_at', 'desc')
                 ->limit($limit)
                 ->get()->all();
         }, []);
@@ -195,7 +195,7 @@ class PoinHistoryModel extends Model
                 ->where('user_id', $userId)
                 ->where('created_at', '>=', $tglAwal)
                 ->where('created_at', '<=', $tglAkhir.' 23:59:59')
-                ->orderBy('created_at', 'DESC')
+                ->orderBy('created_at', 'desc')
                 ->get()->all();
         }, []);
     }
@@ -235,7 +235,7 @@ class PoinHistoryModel extends Model
     public function getLeaderboard($bulan, $tahun, $limit = 20)
     {
         return $this->safeQuery(function () use ($bulan, $tahun, $limit) {
-            $monthStr = str_pad((int) $bulan, 2, '0', STR_PAD_LEFT);
+            $monthStr = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
             $monthPrefix = "{$tahun}-{$monthStr}";
 
             if (! Schema::hasTable('absensi_harian') || ! Schema::hasTable('users')) {
@@ -274,7 +274,7 @@ class PoinHistoryModel extends Model
                 ->where('ug.group_id', 2)
                 ->where('a.tgl', 'like', $monthPrefix.'%')
                 ->groupBy(['a.user_id', 'u.first_name', 'u.last_name', 'u.username', 'u.foto', 'mg.nama_guru', 'mg.foto'])
-                ->orderBy('score', 'DESC')
+                ->orderBy('score', 'desc')
                 ->limit($limit)
                 ->get()->all();
 

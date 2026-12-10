@@ -39,6 +39,10 @@ return [
         'api_key' => env('NFC_API_KEY'),
     ],
 
+    'cron' => [
+        'secret_key' => env('CRON_SECRET_KEY'),
+    ],
+
     'notifications' => [
         // true = notifikasi telat check-in dikirim via antrean (NotifyLateCheckinJob).
         // Wajib menjalankan `php artisan queue:work` di server bila diaktifkan.

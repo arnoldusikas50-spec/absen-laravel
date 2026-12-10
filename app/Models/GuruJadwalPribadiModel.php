@@ -63,8 +63,8 @@ class GuruJadwalPribadiModel extends Model
             ->where('j.id_guru', $idGuru)
             ->where('j.id_tp', $idTp)
             ->where('j.id_smt', $idSmt)
-            ->orderBy('j.hari', 'ASC')
-            ->orderBy('j.jam_mulai', 'ASC')
+            ->orderBy('j.hari', 'asc')
+            ->orderBy('j.jam_mulai', 'asc')
             ->get()->all();
     }
 
@@ -80,7 +80,7 @@ class GuruJadwalPribadiModel extends Model
             ->where('j.id_tp', $idTp)
             ->where('j.id_smt', $idSmt)
             ->where('j.hari', $hari)
-            ->orderBy('j.jam_mulai', 'ASC')
+            ->orderBy('j.jam_mulai', 'asc')
             ->get()->all();
     }
 

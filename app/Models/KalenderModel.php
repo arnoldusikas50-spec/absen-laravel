@@ -58,8 +58,8 @@ class KalenderModel extends Model
                         ->where('tgl_mulai', '>=', $tglAwal);
                 });
             })
-            ->orderBy('tgl_mulai', 'ASC')
-            ->orderBy('tgl_selesai', 'ASC')
+            ->orderBy('tgl_mulai', 'asc')
+            ->orderBy('tgl_selesai', 'asc')
             ->get()->all();
     }
 
@@ -71,7 +71,7 @@ class KalenderModel extends Model
         return DB::table('absensi_hari_libur')
             ->where('tanggal', '>=', $tglAwal)
             ->where('tanggal', '<=', $tglAkhir)
-            ->orderBy('tanggal', 'ASC')
+            ->orderBy('tanggal', 'asc')
             ->get()->all();
     }
 
@@ -79,7 +79,7 @@ class KalenderModel extends Model
     {
         return DB::table('kalender_akademik')
             ->where('tgl_mulai', '>=', date('Y-m-d'))
-            ->orderBy('tgl_mulai', 'ASC')
+            ->orderBy('tgl_mulai', 'asc')
             ->limit($limit)
             ->get()->all();
     }

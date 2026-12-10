@@ -45,7 +45,7 @@ class UseradminController extends BaseController
             'subjudul' => 'Data Admin',
             'profile' => null,
             'setting' => $this->getSettingRow(),
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
@@ -82,7 +82,7 @@ class UseradminController extends BaseController
         if (! $this->validate($rules)) {
             return $this->response->json([
                 'status' => false,
-                'errors' => $this->validator->getErrors(),
+                'errors' => $this->validation()->getErrors(),
             ]);
         } else {
             $username = trim((string) $this->request->input('username'));
@@ -146,7 +146,7 @@ class UseradminController extends BaseController
             'groups' => $this->authGroups(),
             'level' => $this->isAdmin() ? '1' : '2',
             'setting' => $this->getSettingRow(),
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
@@ -164,7 +164,7 @@ class UseradminController extends BaseController
         if (! $this->validate(['first_name' => 'required|string|max:50'])) {
             return $this->response->json([
                 'status' => false,
-                'errors' => $this->validator->getErrors(),
+                'errors' => $this->validation()->getErrors(),
             ]);
         } else {
             $id = (int) $this->request->input('id');
@@ -189,7 +189,7 @@ class UseradminController extends BaseController
             return $this->response->statusCode(403)->json(['status' => false, 'msg' => 'Akses ditolak']);
         }
         if (! $this->validate(['status' => 'required|in:0,1'])) {
-            return $this->response->json(['status' => false, 'errors' => $this->validator->getErrors()]);
+            return $this->response->json(['status' => false, 'errors' => $this->validation()->getErrors()]);
         }
         $id = (int) $this->request->input('id');
         $status = (int) $this->request->input('status');
@@ -254,16 +254,13 @@ class UseradminController extends BaseController
         if (! $this->validate($rules)) {
             return $this->response->json([
                 'status' => false,
-                'message' => implode(' ', $this->validator->getErrors()),
+                'message' => implode(' ', $this->validation()->getErrors()),
             ]);
         }
 
         $file = $this->request->file('foto');
         if (! $file || ! $file->isValid()) {
             return $this->response->json(['status' => false, 'message' => 'Tidak ada file yang diunggah.']);
-        }
-        if (false /* was: $file->hasMoved() */) {
-            return $this->response->json(['status' => false, 'message' => 'File sudah pernah diproses — muat ulang halaman lalu unggah lagi.']);
         }
 
         // Ekstensi simpan diturunkan dari MIME asli (sudah disaring mime_in),
@@ -295,8 +292,10 @@ class UseradminController extends BaseController
         }
 
         $newName = 'foto_'.$id_user.'.'.$ext;
-        if (! $file->move($targetDir, $newName, true)) {
-            Log::error('[Useradmin::uploadFile] move gagal untuk user#'.$id_user.': '.$file->getError());
+        try {
+            $file->move($targetDir, $newName);
+        } catch (\Throwable $e) {
+            Log::error('[Useradmin::uploadFile] move gagal untuk user#'.$id_user.': '.$e->getMessage());
 
             return $this->response->json([
                 'status' => false,
@@ -423,7 +422,7 @@ class UseradminController extends BaseController
         if (! $this->validate($rules)) {
             return $this->response->json([
                 'status' => false,
-                'errors' => $this->validator->getErrors(),
+                'errors' => $this->validation()->getErrors(),
             ]);
         }
 

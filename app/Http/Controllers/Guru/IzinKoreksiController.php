@@ -244,13 +244,13 @@ class IzinKoreksiController extends BaseController
             // surat dokter padahal tidak menyentuh kuota.
             $errorLampiran = 'Untuk sakit lebih dari 3 hari kerja, wajib melampirkan surat keterangan dokter.';
         }
-        if ($errorLampiran !== '' && (! $fileBukti || ! $fileBukti->isValid() || false /* was: $fileBukti->hasMoved() */)) {
+        if ($errorLampiran !== '' && (! $fileBukti || ! $fileBukti->isValid())) {
             return $this->respond(false, $errorLampiran);
         }
 
         // Validasi mime + ukuran sebelum file dipindahkan, supaya file
         // tidak pernah menyentuh disk hanya untuk ditolak.
-        if ($fileBukti && $fileBukti->isValid() && ! false /* was: $fileBukti->hasMoved() */) {
+        if ($fileBukti && $fileBukti->isValid()) {
             // Tipe dibaca dari ISI file (guessExtension), bukan dari header
             // Content-Type kiriman browser: berkas skrip yang mengaku image/jpeg
             // dulu lolos whitelist klien, lalu getRandomName() memakai MIME asli
@@ -322,7 +322,7 @@ class IzinKoreksiController extends BaseController
             }
 
             $buktiPath = null;
-            if ($fileBukti && $fileBukti->isValid() && ! false /* was: $fileBukti->hasMoved() */) {
+            if ($fileBukti && $fileBukti->isValid()) {
                 $uploadDir = public_path().'/'.'uploads/izin/';
                 if (! is_dir($uploadDir)) {
                     @mkdir($uploadDir, 0755, true);
@@ -372,7 +372,7 @@ class IzinKoreksiController extends BaseController
                 $end->format('d/m/Y'),
                 // Hari kerja efektif, bukan hari kalender: inilah angka
                 // yang akan memotong kuota dan menghasilkan baris absensi.
-                (int) ($cek['hari'] ?? $diff),
+                (int) $cek['hari'],
                 // Kategori disertakan ke jalur notifikasi agar verifikator
                 // tahu hak mana yang dipakai tanpa membuka DB.
                 trim(($kategoriCuti !== null && CutiKategoriService::valid($kategoriCuti)
@@ -656,7 +656,7 @@ class IzinKoreksiController extends BaseController
             ->select('absensi_koreksi.*', 'a.tgl', 'a.jam_masuk', 'a.jam_pulang', 'a.status_masuk')
             ->leftJoin('absensi_harian as a', 'a.id', '=', 'absensi_koreksi.attendance_id')
             ->where('absensi_koreksi.user_id', auth()->id())
-            ->orderBy('absensi_koreksi.created_at', 'DESC')
+            ->orderBy('absensi_koreksi.created_at', 'desc')
             ->get();
 
         return $this->respond(true, 'Data koreksi', $corrections);
@@ -693,7 +693,7 @@ class IzinKoreksiController extends BaseController
 
         $records = $this->attendanceModel
             ->where('user_id', auth()->id())
-            ->orderBy('tgl', 'DESC')
+            ->orderBy('tgl', 'desc')
             ->limit(30)
             ->get();
 

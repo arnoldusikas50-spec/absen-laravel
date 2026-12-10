@@ -61,7 +61,7 @@ class RiwayatController extends BaseController
             ->where('user_id', $userId)
             ->where('tgl', '>=', $start)
             ->where('tgl', '<=', $end)
-            ->orderBy('tgl', 'ASC')
+            ->orderBy('tgl', 'asc')
             ->get();
 
         $dompdf = new Dompdf;

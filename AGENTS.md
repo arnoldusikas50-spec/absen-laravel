@@ -146,3 +146,44 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+# Project Notes
+
+## Autentikasi (satu-satunya alur resmi)
+
+Guard `web` Laravel murni — tidak ada session kustom atau guard sinkronisasi manual.
+
+- **Login**: `auth()->login($user, $remember)` di `AuthController::login()`;
+  `auth()->loginUsingId($id, $remember)` untuk login guru via `SesiGuruController`
+  dan Google OAuth di `Guru\GoogleFaceController`.
+- **Remember-me**: recaller bawaan Laravel (`remember_web_*`), 30 hari absolut
+  (`config/auth.php` → `AUTH_REMEMBER_MINUTES`, `remember_issued_at` di `users`).
+- **Middleware**: `App\Http\Middleware\RevalidateAuthenticatedUser` (grup `web`)
+  menegakkan kebijakan remember — hanya guru/siswa, maks 30 hari, admin ditolak;
+  pelanggaran → logout + rotasi `remember_token`.
+- **Throttle**: `RateLimiter` per-IP (`throttle:login`) + per-username
+  (`login_user_{md5}`, 3x/5 menit). Tabel `login_attempts` hanya jejak audit
+  untuk kolom "reset" di admin — jangan dipakai untuk lockout.
+- **Jangan** menulis `session(['user_id' => ...])` atau payload auth lain secara
+  manual — cukup `auth()`.
+- Logout selalu `auth()->logout()` + `session()->invalidate()` +
+  `session()->token()` regenerate.
+
+## Helper pengganti (helpers global sudah dihapus)
+
+| Dulu (helper global) | Sekarang |
+|---|---|
+| `attendance_helper.php` | `App\Support\Attendance\{Badge,Rekap,Workday,IndonesianDate}`, `App\Support\Geo` |
+| `init_helper.php` | `App\Models\SettingsModel::{current,tpAktif,smtAktif}`, `App\Services\KepsekService::check`, `App\Support\{SerializedData,ByteSize}` |
+| `json_script()` | `Illuminate\Support\Js::from()` |
+
+## Data biometrik (`face_descriptor`)
+
+- Selalu lewat `App\Services\FaceDescriptorService`: `encrypt()` saat tulis,
+  `descriptor()`/`decrypt()` saat baca (fallback plaintext untuk data lama).
+- Ditulis hanya di `Guru\GoogleFaceController::registerFace()`; disalin
+  ciphertext-verbatim oleh `Admin\WajahController::approveWajah()`.
+- Didekripsi hanya di `Guru\AttendanceController` untuk pencocokan wajah.
+- Retensi: `php artisan face:prune-descriptors` (harian 03:45 WITA) —
+  mengosongkan payload pengajuan terproses >90 hari dan descriptor akun
+  nonaktif >90 hari. Migrasi data lama: `php artisan face:encrypt-descriptors`.

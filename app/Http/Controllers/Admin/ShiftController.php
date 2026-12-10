@@ -41,7 +41,7 @@ class ShiftController extends BaseController
         $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
-        $shifts = $db->table('absensi_shift')->orderBy('jam_masuk', 'ASC')->get();
+        $shifts = $db->table('absensi_shift')->orderBy('jam_masuk', 'asc')->get();
         $anggota = [];
         $counts = [];
         if (Schema::hasTable('absensi_shift_anggota')) {
@@ -50,8 +50,8 @@ class ShiftController extends BaseController
                 ->join('absensi_shift as s', 's.id', '=', 'a.shift_id')
                 ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
                 ->leftJoin('master_guru as g', 'g.id_user', '=', 'u.id')
-                ->orderBy('s.jam_masuk', 'ASC')
-                ->orderBy('nama_guru', 'ASC')
+                ->orderBy('s.jam_masuk', 'asc')
+                ->orderBy('nama_guru', 'asc')
                 ->get();
             foreach ($rows as $r) {
                 $anggota[$r->shift_id][] = $r;
@@ -67,7 +67,7 @@ class ShiftController extends BaseController
                 ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
                 ->where('ug.group_id', 2)
                 ->where('u.active', 1)
-                ->orderBy('nama', 'ASC')
+                ->orderBy('nama', 'asc')
                 ->get();
         }
 
@@ -241,7 +241,7 @@ class ShiftController extends BaseController
         )[0] ?? null;
         if ($conflict) {
             $namaHari = [0 => 'semua hari', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
-            $hariTxt = $namaHari[$hari] ?? ('hari '.$hari);
+            $hariTxt = $namaHari[$hari];
 
             return $this->respond(false, "Bentrok dengan shift \"{$conflict->nama}\" untuk {$hariTxt}. Lepaskan dulu penugasan lama.");
         }

@@ -396,14 +396,14 @@ class RewardController extends BaseController
         try {
             // Klaim atomik dulu: hanya APPROVED yang bisa jadi CLAIMED.
             // Cegah double-apply dua request paralel untuk redemption sama.
-            $db->table('reward_redemptions')
+            $affected = $db->table('reward_redemptions')
                 ->where('id', $redemptionId)->where('status', 'APPROVED')
                 ->update([
                     'status' => 'CLAIMED',
                     'keterangan' => 'Diterapkan untuk pembayaran denda',
                     'claimed_at' => date('Y-m-d H:i:s'),
                 ]);
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \DomainException('Voucher sudah dipakai / belum disetujui. Muat ulang halaman.');
             }
 
@@ -512,7 +512,7 @@ class RewardController extends BaseController
             ->where('created_at', '>=', $tglAwal)
             ->where('created_at', '<=', $tglAkhir.' 23:59:59')
             ->groupBy('tipe')
-            ->orderBy('total', 'DESC')
+            ->orderBy('total', 'desc')
             ->get();
 
         // Attendance breakdown
@@ -558,7 +558,7 @@ class RewardController extends BaseController
             $prevBulan = 12;
             $prevTahun--;
         }
-        $prevBulanStr = str_pad($prevBulan, 2, '0', STR_PAD_LEFT);
+        $prevBulanStr = str_pad((string) $prevBulan, 2, '0', STR_PAD_LEFT);
         $prevTglAwal = "{$prevTahun}-{$prevBulanStr}-01";
         $prevTglAkhir = date('Y-m-t', strtotime($prevTglAwal));
 
@@ -668,7 +668,7 @@ class RewardController extends BaseController
             return $fallback;
         }
         foreach ($perBulan as $b) { // sudah terurut tertua → terbaru
-            if ((float) ($b['sisa'] ?? 0) >= $nominal) {
+            if ((float) $b['sisa'] >= $nominal) {
                 return ['bulan' => (int) $b['bulan'], 'tahun' => (int) $b['tahun']];
             }
         }
@@ -712,7 +712,7 @@ class RewardController extends BaseController
         if ($alphaFine > 0 && Schema::hasTable('absensi_harian')) {
             $penaltySvc = new AttendancePenaltyService;
             $miss = $penaltySvc->missingAlphaFines((int) $userId, $startDate, $endDate, $setting, false);
-            $totalYtd += (float) ($miss['total'] ?? 0);
+            $totalYtd += (float) $miss['total'];
         }
 
         // Total Paid

@@ -23,7 +23,7 @@ class PresensiSiswaSyncService
     /**
      * Hitung ulang poin dan denda untuk satu baris presensi.
      *
-     * @return array{status:bool, message:string, poin:array, denda:array}
+     * @return array{status:bool, message:string, poin:array<string, mixed>, denda:array<string, mixed>}
      */
     public static function sinkron(int $presensiId): array
     {
@@ -60,12 +60,12 @@ class PresensiSiswaSyncService
             ];
         }
 
-        $status = (bool) ($poin['status'] ?? false) && (bool) ($denda['status'] ?? false);
+        $status = (bool) $poin['status'] && (bool) $denda['status'];
         if (! $status) {
             // Bukan exception: mis. tabel/kolom opsional belum dimigrasi.
             // Tidak ada yang perlu di-rollback, tapi jangan diam saja.
             Log::warning('[PresensiSiswaSyncService#'.$presensiId.'] poin: '
-                .($poin['message'] ?? '-').' | denda: '.($denda['message'] ?? '-'));
+                .$poin['message'].' | denda: '.$denda['message']);
         }
 
         return [

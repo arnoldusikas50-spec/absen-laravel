@@ -8,6 +8,12 @@ use Illuminate\Support\Facades\File;
 
 /**
  * Tabel: setting
+ *
+ * @property string|null $nama_sekolah Alias kompatibilitas dari `sekolah` (di-set getSetting()).
+ * @property string|null $logo Alias kompatibilitas dari `logo_kiri` (di-set getSetting()).
+ * @property string|null $website Alias kompatibilitas dari `web` (di-set getSetting()).
+ * @property int|string|null $tp_aktif Kolom aktif di DB produksi (di luar migration awal).
+ * @property int|string|null $smt_aktif Kolom aktif di DB produksi (di luar migration awal).
  */
 class SettingsModel extends Model
 {

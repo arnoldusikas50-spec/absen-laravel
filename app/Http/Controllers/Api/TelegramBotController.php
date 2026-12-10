@@ -91,7 +91,7 @@ class TelegramBotController extends BaseController
         return $key;
     }
 
-    private function json(bool $status, string $message, $data, int $code)
+    private function json(bool $status, string $message, $data, int $code = 200)
     {
         $body = ['status' => $status, 'message' => $message];
         if ($data !== null) {
@@ -126,7 +126,7 @@ class TelegramBotController extends BaseController
         }
 
         try {
-            $update = $this->request->json()->all() ?? [];
+            $update = $this->request->json()->all();
         } catch (\Throwable $e) {
             return $this->response->statusCode(200);
         }
@@ -315,7 +315,7 @@ class TelegramBotController extends BaseController
             $total = (float) ($row->total ?? 0);
 
             $miss = (new AttendancePenaltyService)->missingAlphaFines($userId, $start, $end, $setting, false);
-            $total += (float) ($miss['total'] ?? 0);
+            $total += (float) $miss['total'];
 
             $bayar = 0.0;
             if (Schema::hasTable('absensi_pembayaran_denda')) {

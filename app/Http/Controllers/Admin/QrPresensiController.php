@@ -44,8 +44,8 @@ class QrPresensiController extends BaseController
         $this->patchAbsensiQrLogTable();
 
         $events = $db->table('absensi_qr')
-            ->orderBy('tanggal', 'DESC')
-            ->orderBy('jam_mulai', 'DESC')
+            ->orderBy('tanggal', 'desc')
+            ->orderBy('jam_mulai', 'desc')
             ->get();
 
         // Hitung peserta (scan masuk) per event dalam 1 query (hindari N+1)
@@ -282,7 +282,7 @@ class QrPresensiController extends BaseController
             ->select('l.*', 'mg.nama_guru', 'mg.nip')
             ->leftJoin('master_guru as mg', 'mg.id_guru', '=', 'l.id_guru')
             ->where('l.qr_id', $qrId)
-            ->orderBy('l.scanned_at', 'ASC')
+            ->orderBy('l.scanned_at', 'asc')
             ->get();
 
         $pesertaIds = [];

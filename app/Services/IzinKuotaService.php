@@ -95,14 +95,15 @@ class IzinKuotaService
         'dinas' => 30,
     ];
 
-    private $setting;
+    private ?object $setting;
 
+    /** @var array{hariLibur: list<string>, jadwal: array<int, object>, adaNasional: bool}|null */
     private ?array $konteksLibur = null;
 
-    /** Cache hari libur nasional per rentang tanggal. */
+    /** @var array<string, array<string, bool>> Cache hari libur nasional per rentang tanggal. */
     private array $cacheNasional = [];
 
-    public function __construct($setting = null)
+    public function __construct(?object $setting = null)
     {
         $this->setting = $setting;
     }
@@ -132,6 +133,8 @@ class IzinKuotaService
      * — pola lama — MELoloskan baris 'izin' dari akumulasi kuota.
      * Dawalkan sudah ternormalisasi ke 'ijin', jadi di sini cukup
      * varian itu saja.
+     *
+     * @return list<string>
      */
     public static function varianJenis(string $canon): array
     {
@@ -152,6 +155,8 @@ class IzinKuotaService
     /**
      * Sumber libur yang sama dengan yang dipakai saat menulis absensi:
      * jadwal kerja GTK (kanonik) + hari libur mingguan turunan + nasional.
+     *
+     * @return array{hariLibur: list<string>, jadwal: array<int, object>, adaNasional: bool}
      */
     public function konteksLibur(): array
     {
@@ -184,6 +189,8 @@ class IzinKuotaService
      * setiap baris izin yang sudah ada memanggil tabel hari libur
      * dengan rentangnya sendiri, jadi satu pengecekan kuota bisa menembak
      * puluhan query sia-sia.
+     *
+     * @return array<string, bool>
      */
     public function nasionalDalam(string $start, string $end): array
     {
@@ -558,7 +565,7 @@ class IzinKuotaService
         return (int) ($this->getSetting()->kuota_hari_kerja ?? 1) === 0 ? 'hari kalender' : 'hari kerja';
     }
 
-    private function getSetting()
+    private function getSetting(): object
     {
         if ($this->setting === null) {
             $this->setting = (new AttendanceSettingModel)->first() ?? (object) [];

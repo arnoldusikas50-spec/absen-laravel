@@ -78,7 +78,7 @@ class SiswaDendaService
         if ($this->setting === null) {
             try {
                 $row = DB::table('absensi_setting')
-                    ->orderBy('id', 'ASC')
+                    ->orderBy('id', 'asc')
                     ->first();
             } catch (\Throwable $e) {
                 Log::error('[SiswaDendaService::setting] '.$e->getMessage());
@@ -565,8 +565,8 @@ class SiswaDendaService
         $totalRekap = 0.0;
         $tanpaBaris = 0;
         foreach ($ringkas as $r) {
-            $totalRekap += (float) ($r['netto'] ?? 0);
-            $tanpaBaris += (int) ($r['tanpa_baris'] ?? 0);
+            $totalRekap += (float) $r['netto'];
+            $tanpaBaris += (int) $r['tanpa_baris'];
         }
 
         return $hasil + [
@@ -660,7 +660,7 @@ class SiswaDendaService
      * bisa dilihat per hari). Alpha tanpa baris memakai tarif yang berlaku
      * sekarang, sebab tidak ada baris tempat menyimpannya.
      *
-     * @param  array{bulan?:int, tahun?:int, students?:iterable, mapBySiswa?:array, bdrByKelas?:array}  $ctx
+     * @param  array{bulan?:int, tahun?:int, students?:iterable, mapBySiswa?:array, bdrByKelas?:array, tercatatByKelas?:array}  $ctx
      * @return array<int, array{brutto:float, netto:float, perBulan:array<string,float>, cap:?float, alpha:int, bolos:int, tanpa_baris:int}>
      */
     public function ringkasBulan(array $ctx): array

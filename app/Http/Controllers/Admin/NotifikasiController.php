@@ -229,13 +229,7 @@ class NotifikasiController extends BaseController
     private function auditTautanNotifikasi(string $aksi, int $userId, string $nomor): void
     {
         try {
-            if (! class_exists(AuditLogModel::class)) {
-                return;
-            }
             $model = new AuditLogModel;
-            if (! method_exists($model, 'log')) {
-                return;
-            }
             $model->log(
                 'user_notifikasi',
                 $userId,
@@ -277,7 +271,7 @@ class NotifikasiController extends BaseController
         $cronGagal = 0;
         if (Schema::hasTable('cron_notifikasi_log')) {
             $cron = $db->table('cron_notifikasi_log')
-                ->orderBy('updated_at', 'DESC')
+                ->orderBy('updated_at', 'desc')
                 ->limit(30)
                 ->get();
             $cronGagal = (int) $db->table('cron_notifikasi_log')
@@ -290,7 +284,7 @@ class NotifikasiController extends BaseController
             $dmGagal = $db->table('absensi_pengumuman_harian')
                 ->select('tgl', 'nama_guru', 'dm_terkirim', 'grup_terkirim', 'catatan')
                 ->where('dm_terkirim', 0)
-                ->orderBy('tgl', 'DESC')
+                ->orderBy('tgl', 'desc')
                 ->limit(15)
                 ->get();
         }

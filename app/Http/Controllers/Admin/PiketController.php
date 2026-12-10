@@ -508,7 +508,7 @@ class PiketController extends BaseController
         $totalNew = 0;
 
         foreach ($selectedHari as $hari) {
-            $alreadyOnDay = $assignedPerDay[$hari] ?? [];
+            $alreadyOnDay = $assignedPerDay[$hari];
             $needed = $jumlahPerHari - count($alreadyOnDay);
 
             if ($needed <= 0) {
@@ -615,20 +615,5 @@ class PiketController extends BaseController
         }
 
         return array_values(array_unique(array_filter($kepsekIds)));
-    }
-
-    private function getHariIndo($day)
-    {
-        $days = [
-            'Sunday' => 'Minggu',
-            'Monday' => 'Senin',
-            'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu',
-            'Thursday' => 'Kamis',
-            'Friday' => 'Jumat',
-            'Saturday' => 'Sabtu',
-        ];
-
-        return $days[$day] ?? $day;
     }
 }

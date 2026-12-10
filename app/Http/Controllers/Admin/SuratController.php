@@ -80,7 +80,7 @@ class SuratController extends BaseController
                 ->join('master_guru as g', 'g.id_guru', '=', 'a.id_guru')
                 ->where('a.bulan', $bulan)
                 ->where('a.tahun', $tahun)
-                ->orderBy('a.nomor_urut', 'DESC')
+                ->orderBy('a.nomor_urut', 'desc')
                 ->get();
 
             $kandidat = $this->kandidatSuratTeguran($db, $letters, $bulan, $tahun);
@@ -427,7 +427,7 @@ class SuratController extends BaseController
             }
             // View memproses daftar ini dengan array_filter/foreach, jadi
             // collection dari query harus diubah menjadi array biasa.
-            $letters = $lq->orderBy('p.nomor_urut', 'DESC')
+            $letters = $lq->orderBy('p.nomor_urut', 'desc')
                 ->get()->all();
 
             // Deteksi siswa yang wali kelasnya sudah punya surat teguran aktif
@@ -535,7 +535,7 @@ class SuratController extends BaseController
             // penanda drift: snapshot surat yang beda dari angka ini
             // berarti perlu Hitung Ulang.
             'alpha_live' => array_map(
-                static fn ($r) => ['alpha' => (int) ($r['alpha'] ?? 0), 'terlambat' => (int) ($r['terlambat'] ?? 0)],
+                static fn ($r) => ['alpha' => (int) $r['alpha'], 'terlambat' => (int) $r['terlambat']],
                 $rekap
             ),
             'bulan' => $bulan,
@@ -900,7 +900,7 @@ class SuratController extends BaseController
 
             return $this->respond(false, 'PDF gagal dikirim ke personal — periksa log aplikasi.');
         } finally {
-            if ($tmpFile !== '' && is_file($tmpFile)) {
+            if (is_file($tmpFile)) {
                 @unlink($tmpFile);
             }
         }
@@ -922,8 +922,8 @@ class SuratController extends BaseController
             // lastChannel = hasil kaki personal: whatsapp/telegram (DM sampai),
             // grup (DM gagal, sudah diumumkan di grup), preferensi-mati,
             // tidak-terkirim, '' (kanal personal mati — hanya kaki grup jalan).
-            $via = (string) ($notif->lastChannel ?? '');
-            $err = trim((string) ($notif->lastError ?? ''));
+            $via = (string) $notif->lastChannel;
+            $err = trim((string) $notif->lastError);
             if (in_array($via, ['whatsapp', 'telegram'], true)) {
                 return [
                     'ok' => true,

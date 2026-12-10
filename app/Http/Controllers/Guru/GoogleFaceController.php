@@ -41,7 +41,7 @@ class GoogleFaceController extends BaseController
     {
         $db = DB::connection();
         if (Schema::hasTable('absensi_setting') && Schema::hasColumn('absensi_setting', 'google_client_id')) {
-            $row = $db->table('absensi_setting')->select('google_client_id')->orderBy('id', 'ASC')->limit(1)->first();
+            $row = $db->table('absensi_setting')->select('google_client_id')->orderBy('id', 'asc')->limit(1)->first();
             if (! empty($row->google_client_id)) {
                 return trim($row->google_client_id);
             }
@@ -55,7 +55,7 @@ class GoogleFaceController extends BaseController
     {
         $db = DB::connection();
         if (Schema::hasTable('absensi_setting') && Schema::hasColumn('absensi_setting', 'google_client_secret')) {
-            $row = $db->table('absensi_setting')->select('google_client_secret')->orderBy('id', 'ASC')->limit(1)->first();
+            $row = $db->table('absensi_setting')->select('google_client_secret')->orderBy('id', 'asc')->limit(1)->first();
             if (! empty($row->google_client_secret)) {
                 return trim($row->google_client_secret);
             }
@@ -279,14 +279,13 @@ class GoogleFaceController extends BaseController
                 // Descriptor biometrik disimpan terenkripsi.
                 $encrypted = FaceDescriptorService::encrypt($descriptor);
                 DB::beginTransaction();
-                $db->table('users')
+                $okUpdate = $db->table('users')
                     ->where('id', $userId)
-                    ->update(['face_descriptor' => $encrypted]);
-                $okUpdate = 1 > 0;
+                    ->update(['face_descriptor' => $encrypted]) > 0;
 
                 $okLog = true;
                 if ($okUpdate && Schema::hasTable('face_registration_requests')) {
-                    $db->table('face_registration_requests')->insert([
+                    $okLog = $db->table('face_registration_requests')->insert([
                         'user_id' => $userId,
                         'face_descriptor' => $encrypted,
                         'status' => 'approved',
@@ -294,7 +293,6 @@ class GoogleFaceController extends BaseController
                         'created_at' => date('Y-m-d H:i:s'),
                         'updated_at' => date('Y-m-d H:i:s'),
                     ]);
-                    $okLog = true;
                 }
 
                 if (! $okUpdate || ! $okLog) {
@@ -322,7 +320,7 @@ class GoogleFaceController extends BaseController
                 $lastApproved = $db->table('face_registration_requests')
                     ->where('user_id', $userId)
                     ->where('status', 'approved')
-                    ->orderBy('updated_at', 'DESC')
+                    ->orderBy('updated_at', 'desc')
                     ->first();
                 if ($lastApproved && ! empty($lastApproved->updated_at)
                     && (time() - strtotime($lastApproved->updated_at)) < 30 * 86400) {
@@ -372,7 +370,7 @@ class GoogleFaceController extends BaseController
                 $pending = $db->table('face_registration_requests')
                     ->select('id', 'status', 'keterangan', 'created_at', 'updated_at')
                     ->where('user_id', $userId)
-                    ->orderBy('created_at', 'DESC')
+                    ->orderBy('created_at', 'desc')
                     ->limit(1)
                     ->first();
             }

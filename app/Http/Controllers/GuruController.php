@@ -47,7 +47,7 @@ class GuruController extends BaseController
         $smt = DB::table('master_smt')->where('active', 1)->first();
         $user = $this->getUser();
 
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, $tp->id_tp, $smt->id_smt);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
         if (! $guru) {
             return redirect()->to('dashboard')->with('error', 'Data guru tidak ditemukan');
@@ -111,7 +111,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $existingGuru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $existingGuru = $this->dashboardModel->getDataGuruByUserId($user->id);
 
         if (! $existingGuru) {
             return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
@@ -160,11 +160,11 @@ class GuruController extends BaseController
 
             $ditolak = [];
             foreach ($semuaFile as [$key, $file]) {
-                if (! $file->isValid() || false /* was: $file->hasMoved() */) {
+                if (! $file->isValid()) {
                     continue;
                 }
                 $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
-                $mime = (string) $file->guessMimeType();
+                $mime = (string) $file->getMimeType();
                 if (! in_array($ext, $ekstensiBoleh, true) || ! in_array($mime, $mimeBoleh, true) || $file->getSize() > $maksByte) {
                     $ditolak[] = $key;
                 }
@@ -180,7 +180,7 @@ class GuruController extends BaseController
             $terunggah = 0;
             $gagalMove = [];
             foreach ($semuaFile as [$key, $file]) {
-                if (! $file->isValid() || false /* was: $file->hasMoved() */) {
+                if (! $file->isValid()) {
                     continue;
                 }
                 $newName = $file->hashName();
@@ -273,7 +273,7 @@ class GuruController extends BaseController
         }
 
         if (! $this->validate($rules)) {
-            return $this->response->json(['status' => false, 'errors' => $this->validator->getErrors()]);
+            return $this->response->json(['status' => false, 'errors' => $this->validation()->getErrors()]);
         }
 
         $db = DB::connection();
@@ -335,7 +335,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -349,13 +349,10 @@ class GuruController extends BaseController
         ];
 
         if (! $this->validate($validationRule)) {
-            return $this->response->json(['status' => false, 'error' => $this->validator->getErrors()]);
+            return $this->response->json(['status' => false, 'error' => $this->validation()->getErrors()]);
         }
 
         $img = $this->request->file('foto');
-        if (false /* was: $img->hasMoved() */) {
-            return $this->response->json(['status' => false, 'message' => 'File sudah pernah diproses — muat ulang halaman lalu unggah lagi.']);
-        }
 
         $newName = $img->hashName();
         $path = 'uploads/users/'.$user->id.'/profile/';
@@ -368,8 +365,10 @@ class GuruController extends BaseController
         // sebelum move dijalankan, jadi bila move gagal (disk penuh / izin
         // tertulis) guru kehilangan fotonya dan path yang tidak pernah ada
         // ikut tersimpan di database.
-        if (! $img->move(public_path().'/'.$path, $newName)) {
-            Log::error('[Guru::uploadFoto] move gagal: '.$img->getError());
+        try {
+            $img->move(public_path().'/'.$path, $newName);
+        } catch (\Throwable $e) {
+            Log::error('[Guru::uploadFoto] move gagal: '.$e->getMessage());
 
             return $this->response->json([
                 'status' => false,
@@ -413,7 +412,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -443,7 +442,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -490,7 +489,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }
@@ -523,7 +522,7 @@ class GuruController extends BaseController
         }
 
         $user = $this->getUser();
-        $guru = $this->dashboardModel->getDataGuruByUserId($user->id, null, null);
+        $guru = $this->dashboardModel->getDataGuruByUserId($user->id);
         if (! $guru) {
             return $this->response->json(['status' => false]);
         }

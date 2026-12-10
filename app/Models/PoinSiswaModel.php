@@ -202,8 +202,8 @@ class PoinSiswaModel extends Model
                 ->select('h.*', 'k.nama as kategori_nama', 'k.jenis as kategori_jenis')
                 ->leftJoin('disiplin_kategori as k', 'k.id', '=', 'h.kategori_id')
                 ->where('h.id_siswa', $idSiswa)
-                ->orderBy('h.created_at', 'DESC')
-                ->orderBy('h.id', 'DESC')
+                ->orderBy('h.created_at', 'desc')
+                ->orderBy('h.id', 'desc')
                 ->limit($limit)
                 ->get()->all();
         } catch (\Throwable $e) {
@@ -269,7 +269,7 @@ class PoinSiswaModel extends Model
                     .' ORDER BY ks2.id_kelas_siswa DESC LIMIT 1) = '.(int) $idKelas);
             }
 
-            $hasil = $b->orderBy('akumulasi', 'DESC')->orderBy('s.nama', 'ASC')
+            $hasil = $b->orderBy('akumulasi', 'desc')->orderBy('s.nama', 'asc')
                 ->limit(max(1, min($limit, 500)))
                 ->get();
             $rows = $hasil->all();
@@ -334,7 +334,7 @@ class PoinSiswaModel extends Model
     public function getKategori(bool $activeOnly = true): array
     {
         try {
-            $b = DB::table('disiplin_kategori')->orderBy('jenis', 'ASC')->orderBy('bobot', 'DESC')->orderBy('nama', 'ASC');
+            $b = DB::table('disiplin_kategori')->orderBy('jenis', 'asc')->orderBy('bobot', 'desc')->orderBy('nama', 'asc');
             if ($activeOnly) {
                 $b->where('is_active', 1);
             }

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Tabel: logs
@@ -25,27 +24,6 @@ class LogModel extends Model
     ];
 
     public $timestamps = false;
-
-    /**
-     * Ensure logs table exists, create if not
-     */
-    private function _ensureTableExists(): void
-    {
-        if (! Schema::hasTable('logs')) {
-            Schema::create('logs', function ($table) {
-                $table->increments('id_log');
-                $table->integer('id_user')->nullable();
-                // 1=Login, 2=Logout, 3=Create, 4=Read, 5=Update, 6=Delete
-                $table->integer('aktivitas')->default(0);
-                $table->string('keterangan', 255)->nullable();
-                $table->string('ip_address', 45)->nullable();
-                $table->text('user_agent')->nullable();
-                $table->dateTime('waktu')->nullable();
-                $table->index('id_user');
-                $table->index('waktu');
-            });
-        }
-    }
 
     /**
      * Save activity log
@@ -84,7 +62,7 @@ class LogModel extends Model
      */
     public function getRecentLogs(int $limit = 50): array
     {
-        return static::query()->orderBy('waktu', 'DESC')
+        return static::query()->orderBy('waktu', 'desc')
             ->limit($limit)
             ->get()->all();
     }
@@ -95,7 +73,7 @@ class LogModel extends Model
     public function getLogsByUser(int $userId, int $limit = 50): array
     {
         return static::query()->where('id_user', $userId)
-            ->orderBy('waktu', 'DESC')
+            ->orderBy('waktu', 'desc')
             ->limit($limit)
             ->get()->all();
     }
@@ -129,7 +107,7 @@ class LogModel extends Model
             });
         }
 
-        $builder->orderBy('a.waktu', 'DESC');
+        $builder->orderBy('a.waktu', 'desc');
         $builder->offset($offset)->limit($limit);
 
         return $builder->get()->all();

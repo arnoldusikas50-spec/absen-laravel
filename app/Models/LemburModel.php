@@ -43,8 +43,8 @@ class LemburModel extends Model
     {
         return DB::table('presensi_lembur')
             ->where('user_id', $userId)
-            ->orderBy('tgl', 'DESC')
-            ->orderBy('created_at', 'DESC')
+            ->orderBy('tgl', 'desc')
+            ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get()->all();
     }
@@ -56,14 +56,14 @@ class LemburModel extends Model
             ->leftJoin('master_guru as mg', 'mg.id_guru', '=', 'pl.id_guru')
             ->leftJoin('users as u', 'u.id', '=', 'pl.user_id')
             ->where('pl.status', 'PENDING')
-            ->orderBy('pl.tgl', 'DESC')
-            ->orderBy('pl.created_at', 'DESC')
+            ->orderBy('pl.tgl', 'desc')
+            ->orderBy('pl.created_at', 'desc')
             ->get()->all();
     }
 
     public function getRekap($bulan, $tahun)
     {
-        $bulan = str_pad((int) $bulan, 2, '0', STR_PAD_LEFT);
+        $bulan = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
         $tahun = (int) $tahun;
         $tglAwal = "{$tahun}-{$bulan}-01";
         $tglAkhir = date('Y-m-t', strtotime($tglAwal));
@@ -84,14 +84,14 @@ class LemburModel extends Model
             ->where('pl.tgl', '>=', $tglAwal)
             ->where('pl.tgl', '<=', $tglAkhir)
             ->groupByRaw('pl.user_id, mg.nama_guru, mg.nip, u.first_name, u.last_name, u.username')
-            ->orderBy('jam_disetujui', 'DESC')
-            ->orderBy('total_jam', 'DESC')
+            ->orderBy('jam_disetujui', 'desc')
+            ->orderBy('total_jam', 'desc')
             ->get()->all();
     }
 
     public function getRiwayat($bulan, $tahun, $limit = 200)
     {
-        $bulan = str_pad((int) $bulan, 2, '0', STR_PAD_LEFT);
+        $bulan = str_pad((string) (int) $bulan, 2, '0', STR_PAD_LEFT);
         $tahun = (int) $tahun;
         $tglAwal = "{$tahun}-{$bulan}-01";
         $tglAkhir = date('Y-m-t', strtotime($tglAwal));
@@ -102,8 +102,8 @@ class LemburModel extends Model
             ->leftJoin('users as u', 'u.id', '=', 'pl.user_id')
             ->where('pl.tgl', '>=', $tglAwal)
             ->where('pl.tgl', '<=', $tglAkhir)
-            ->orderBy('pl.tgl', 'DESC')
-            ->orderBy('pl.created_at', 'DESC')
+            ->orderBy('pl.tgl', 'desc')
+            ->orderBy('pl.created_at', 'desc')
             ->limit($limit)
             ->get()->all();
     }

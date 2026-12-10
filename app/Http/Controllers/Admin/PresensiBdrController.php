@@ -201,7 +201,7 @@ class PresensiBdrController extends BaseController
         $ditandai = 0;
         for ($ts = $dari; $ts <= $sampai; $ts = strtotime('+1 day', $ts)) {
             $sync = $piket->terapkanBdr(date('Y-m-d', $ts));
-            $ditandai += (int) ($sync['ditandai'] ?? 0);
+            $ditandai += (int) $sync['ditandai'];
         }
 
         PresensiBdrService::resetCache();

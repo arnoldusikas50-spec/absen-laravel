@@ -105,7 +105,7 @@ class ManualController extends BaseController
             });
         }
         $guru = $guruBuilder
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         // Get holidays & jadwal for frontend validation (tanggal => keterangan)
@@ -189,7 +189,7 @@ class ManualController extends BaseController
         } catch (\Throwable $e) {
             Log::error('[batchManualAbsen] whitelist: '.$e->getMessage());
         }
-        $setting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+        $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
         $saved = 0;
         $errors = [];
         $touchedUserIds = [];
@@ -248,9 +248,6 @@ class ManualController extends BaseController
                     continue;
                 }
 
-                if (! $userId) {
-                    continue;
-                }
                 // HADIR butuh minimal salah satu jam: kosong dua-duanya = baris tidak diisi → lewati.
                 // (Dulu: HADIR tanpa jam masuk selalu dilewati sehingga "pulang saja" mustahil.)
                 if ($status === 'HADIR' && $jamMasuk === '' && $jamPulang === '') {
@@ -296,7 +293,7 @@ class ManualController extends BaseController
                         }
                         $db->table('absensi_harian')->where('id', $existing->id)->update($update);
                         (new PoinHistoryModel)->syncAttendancePoint($existing->id);
-                    } elseif ($status === 'HADIR' && $jamMasuk === '' && $jamPulang !== '') {
+                    } elseif ($jamMasuk === '' && $jamPulang !== '') {
                         // Pulang saja: lengkapi checkout pada record yang sudah punya jam masuk.
                         if (empty($existing->jam_masuk)) {
                             $errors[] = "Baris {$idx}: pulang saja membutuhkan data jam masuk terlebih dahulu";
@@ -409,7 +406,7 @@ class ManualController extends BaseController
         // notifikasi "guru tercepat hari ini" karena jamnya diisi ulang admin.
         if ($tanggal === date('Y-m-d')) {
             try {
-                GuruTerawalService::afterCheckIn($db, $tanggal, 0);
+                GuruTerawalService::afterCheckIn($tanggal, 0);
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -555,7 +552,7 @@ class ManualController extends BaseController
      * jelas bukan kehadiran di kantor sehingga tidak boleh dikaitkan ke lokasi
      * sekolah. Jarak diisi 0 karena titik acuan adalah lokasi itu sendiri.
      *
-     * @param string $ sisi 'masuk' atau 'pulang'
+     * @param  string  $sisi  'masuk' atau 'pulang'
      */
     private function applyLokasiUtama($db, array &$data, string $sisi = 'masuk'): void
     {
@@ -671,7 +668,7 @@ class ManualController extends BaseController
         }
 
         // Get setting for late calculation
-        $setting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+        $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
 
         // Calculate late with grace period
         $telatMenit = 0;
@@ -876,7 +873,7 @@ class ManualController extends BaseController
         // admin — bukan rekaman scan/kedatangan nyata.
         if ($tanggal === date('Y-m-d') && $status === 'HADIR') {
             try {
-                GuruTerawalService::afterCheckIn($db, $tanggal, (int) $userId);
+                GuruTerawalService::afterCheckIn($tanggal, (int) $userId);
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -1004,7 +1001,7 @@ class ManualController extends BaseController
         }
 
         // Get setting for checkout calculation
-        $setting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+        $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
 
         // Jadwal efektif: shift per guru → jadwal harian → setting
         $shiftModel = new ShiftModel;
@@ -1208,7 +1205,7 @@ class ManualController extends BaseController
         // Sertakan jadwal efektif (shift → global) untuk user+tanggal ini
         $sched = null;
         try {
-            $setting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
             $dayOfWeek = date('N', strtotime($tanggal));
             $jadwalGlobal = Schema::hasTable('absensi_jadwal_kerja')
                 ? $db->table('absensi_jadwal_kerja')->where('hari', $dayOfWeek)->first()
@@ -1314,7 +1311,7 @@ class ManualController extends BaseController
 
         // Jadwal efektif per user (shift → global) agar halaman manual menampilkan
         // batas jam yang benar untuk tiap guru.
-        $setting = $db->table('absensi_setting')->orderBy('id', 'ASC')->first();
+        $setting = $db->table('absensi_setting')->orderBy('id', 'asc')->first();
         $dayOfWeek = date('N', strtotime($tanggal));
         $jadwalGlobal = null;
         if (Schema::hasTable('absensi_jadwal_kerja')) {

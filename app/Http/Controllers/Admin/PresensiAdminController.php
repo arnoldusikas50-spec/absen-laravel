@@ -73,7 +73,7 @@ class PresensiAdminController extends BaseController
             ->leftJoin('master_guru as g', 'g.id_user', '=', 'u.id')
             ->where('ug.group_id', 2)
             ->where('u.active', 1)
-            ->orderBy('nama_guru', 'ASC')
+            ->orderBy('nama_guru', 'asc')
             ->get();
 
         // Get attendance for the date
@@ -294,9 +294,9 @@ class PresensiAdminController extends BaseController
         try {
             $alphaFilteredMap = $this->filteredAlphaMonthMap($monthStart, $monthEnd, $absenSetting);
             foreach ($alphaFilteredMap as $uId => $aInfo) {
-                $alphaMap[$uId] = (int) ($aInfo['count'] ?? 0);
-                $alphaMissingMap[$uId] = (int) ($aInfo['missing_count'] ?? 0);
-                $alphaDendaMap[$uId] = (float) ($aInfo['total_denda'] ?? 0);
+                $alphaMap[$uId] = (int) $aInfo['count'];
+                $alphaMissingMap[$uId] = (int) $aInfo['missing_count'];
+                $alphaDendaMap[$uId] = (float) $aInfo['total_denda'];
             }
         } catch (\Throwable $e) {
         }
@@ -466,7 +466,7 @@ class PresensiAdminController extends BaseController
                 })
                 ->where('a.tgl', 'like', $bulanIni.'%')
                 ->groupBy('a.user_id')
-                ->orderBy('total_hadir', 'DESC')
+                ->orderBy('total_hadir', 'desc')
                 ->get();
         } catch (\Throwable $e) {
             $comparison = [];
@@ -604,87 +604,5 @@ class PresensiAdminController extends BaseController
             'summary' => $summary,
             'tahun' => $tahun,
         ]);
-    }
-
-    private function getAlphaCounts($bulan, $tahun, $userId = null)
-    {
-        $db = DB::connection();
-
-        // Handle input format
-        if (strpos($bulan, '-') !== false) {
-            // Already YYYY-MM
-            $period = $bulan;
-        } else {
-            $bulanStr = str_pad($bulan, 2, '0', STR_PAD_LEFT);
-            $period = "{$tahun}-{$bulanStr}";
-        }
-
-        $userFilter = '';
-        if ($userId) {
-            $userFilter = 'AND u.id = '.(int) $userId;
-        }
-
-        // Hari libur mingguan dari AttendancePolicy (absensi_setting, nama hari
-        // ternormalisasi) — bukan dari tabel `setting` yang tidak punya kolom itu.
-        $dayMap = ['Sun' => 1, 'Mon' => 2, 'Tue' => 3, 'Wed' => 4, 'Thu' => 5, 'Fri' => 6, 'Sat' => 7];
-        $liburDays = [];
-        foreach (AttendancePolicy::hariLiburMingguan() as $dName) {
-            if (isset($dayMap[$dName])) {
-                $liburDays[] = $dayMap[$dName];
-            }
-        }
-        // 1 = "tidak pernah libur mingguan", supaya NOT (...) selalu benar.
-        $liburQuery = $liburDays ? 'DAYOFWEEK(d.date) IN ('.implode(',', $liburDays).')' : '1 = 0';
-
-        // Exclude jadwal libur & approved leave (isi_libur & izin sah tidak dihitung alpha)
-        $hasJadwalTable = Schema::hasTable('absensi_jadwal_kerja');
-        $hasIzinTable = Schema::hasTable('absensi_izin');
-        $jadwalJoin = $hasJadwalTable ? 'LEFT JOIN absensi_jadwal_kerja jk ON jk.hari = CASE WHEN DAYOFWEEK(calendar.date)=1 THEN 7 ELSE DAYOFWEEK(calendar.date)-1 END' : '';
-        $jadwalWhere = $hasJadwalTable ? 'AND (jk.is_libur IS NULL OR jk.is_libur = 0)' : '';
-        $izinWhere = $hasIzinTable ? "AND NOT EXISTS (SELECT 1 FROM absensi_izin iz WHERE iz.user_id = calendar.user_id AND iz.status='approved' AND iz.tgl_mulai <= calendar.date AND iz.tgl_selesai >= calendar.date)" : '';
-
-        $sql = "
-            SELECT calendar.user_id, COUNT(*) as count 
-            FROM (
-                SELECT u.id as user_id, d.date
-                FROM users u
-                CROSS JOIN (
-                    SELECT ADDDATE('{$period}-01', t4.i*10000 + t3.i*1000 + t2.i*100 + t1.i*10 + t0.i) AS date
-                    FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t0,
-                         (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-                         (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
-                         (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t3,
-                         (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t4
-                ) d
-                JOIN users_groups ug ON ug.user_id = u.id AND ug.group_id = 2
-                WHERE d.date BETWEEN '{$period}-01' AND LAST_DAY('{$period}-01')
-                AND u.active = 1
-                AND d.date <= '".AttendancePolicy::hariIniWita()."'
-                AND NOT ({$liburQuery})
-                {$userFilter}
-            ) calendar
-            LEFT JOIN absensi_harian h ON h.user_id = calendar.user_id AND h.tgl = calendar.date
-            LEFT JOIN absensi_hari_libur hl ON hl.tanggal = calendar.date
-            {$jadwalJoin}
-            WHERE h.id IS NULL AND hl.id IS NULL {$jadwalWhere} {$izinWhere}
-            GROUP BY calendar.user_id
-        ";
-
-        try {
-            $alphaRaw = $db->select($sql);
-        } catch (\Throwable $e) {
-            $alphaRaw = [];
-        }
-
-        $alphaMap = [];
-        foreach ($alphaRaw as $a) {
-            $alphaMap[$a->user_id] = $a->count;
-        }
-
-        if ($userId) {
-            return $alphaMap[$userId] ?? 0;
-        }
-
-        return $alphaMap;
     }
 }

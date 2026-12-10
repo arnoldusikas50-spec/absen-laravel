@@ -160,7 +160,11 @@ class CutiKategoriService
         return self::KATEGORI[$kategori]['label'] ?? '';
     }
 
-    /** Profil pegawai untuk eligibilitas kategori. */
+    /**
+     * Profil pegawai untuk eligibilitas kategori.
+     *
+     * @return array{jenis_ptk: string, jenis_kelamin: string, tmt: string}|null
+     */
     public static function profil(int $userId): ?array
     {
         if ($userId <= 0) {
@@ -170,7 +174,7 @@ class CutiKategoriService
             $row = DB::table('master_guru')
                 ->select('status_pegawai', 'jenis_ptk', 'jenis_kelamin', 'tmt', 'nip')
                 ->where('id_user', $userId)
-                ->orderBy('deleted_at', 'ASC')
+                ->orderBy('deleted_at', 'asc')
                 ->first();
         } catch (\Throwable $e) {
             Log::error('CutiKategoriService: gagal membaca profil guru: '.$e->getMessage());
@@ -209,7 +213,7 @@ class CutiKategoriService
      */
     public static function tmtEfektif(?string $tmt, string $nip): string
     {
-        $tmt = trim((string) $tmt ?? '');
+        $tmt = trim((string) $tmt);
         if ($tmt !== '' && $tmt !== '0000-00-00') {
             return substr($tmt, 0, 10);
         }
@@ -246,6 +250,9 @@ class CutiKategoriService
     /**
      * Kategori yang boleh ditampilkan pada form untuk profil tertentu.
      * Dipakai untuk merespons opsi dropdown form pengajuan.
+     *
+     * @param  array{jenis_ptk: string, jenis_kelamin: string, tmt: string}|null  $profil
+     * @return list<array{kode: string, label: string, ketentuan: string, maks_hari: int}>
      */
     public static function kategoriDiizinkan(?array $profil): array
     {
@@ -278,7 +285,7 @@ class CutiKategoriService
             if (! $ptkOk) {
                 continue;
             }
-            if ($r['gender'] !== null && $r['gender'] !== ($profil['jenis_kelamin'] ?? '')) {
+            if ($r['gender'] !== null && $r['gender'] !== $profil['jenis_kelamin']) {
                 continue;
             }
             $out[] = [
@@ -304,7 +311,11 @@ class CutiKategoriService
             : ' Dikecualikan dari batas '.self::HARI_MAJU_PENGAJUAN.' hari — boleh dimulai hari ini.';
     }
 
-    /** Opsi dropdown form untuk seorang user (shortcut profil+filter). */
+    /**
+     * Opsi dropdown form untuk seorang user (shortcut profil+filter).
+     *
+     * @return list<array{kode: string, label: string, ketentuan: string, maks_hari: int}>
+     */
     public static function opsiUntukUser(int $userId): array
     {
         return self::kategoriDiizinkan(self::profil($userId));
@@ -316,7 +327,7 @@ class CutiKategoriService
      */
     public static function masaKerjaTahun(?string $tmt, string $tgl): ?float
     {
-        $tmt = trim((string) $tmt ?? '');
+        $tmt = trim((string) $tmt);
         if ($tmt === '' || $tgl === '') {
             return null;
         }
@@ -347,6 +358,7 @@ class CutiKategoriService
      * Periksa eligibilitas SATU kategori untuk seorang profil pada
      * tgl mulai pengajuan.
      *
+     * @param  array{jenis_ptk: string, jenis_kelamin: string, tmt: string}|null  $profil
      * @return array{ok:bool, pesan:string}
      */
     public static function cekEligibilitas(string $kategori, ?array $profil, string $tglMulai): array
@@ -386,7 +398,7 @@ class CutiKategoriService
             ];
         }
 
-        if ($r['gender'] !== null && $r['gender'] !== ($profil['jenis_kelamin'] ?? '')) {
+        if ($r['gender'] !== null && $r['gender'] !== $profil['jenis_kelamin']) {
             if ($kategori === 'melahirkan') {
                 return [
                     'ok' => false,
@@ -398,7 +410,7 @@ class CutiKategoriService
         }
 
         if ($r['min_masa_kerja'] > 0) {
-            $masa = self::masaKerjaTahun($profil['tmt'] ?? '', $tglMulai);
+            $masa = self::masaKerjaTahun($profil['tmt'], $tglMulai);
             if ($masa === null) {
                 return [
                     'ok' => false,

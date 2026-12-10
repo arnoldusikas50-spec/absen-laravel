@@ -70,7 +70,7 @@ class PersetujuanController extends BaseController
             ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
             ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->where('a.status_masuk', 'DINAS_PENDING')
-            ->orderBy('a.created_at', 'DESC')
+            ->orderBy('a.created_at', 'desc')
             ->limit(200)
             ->get();
 
@@ -82,7 +82,7 @@ class PersetujuanController extends BaseController
             ->whereIn('a.status_masuk', ['DINAS_APPROVED', 'DINAS_REJECTED', 'DINAS'])
             ->whereRaw('MONTH(a.tgl) = ?', [$bulanIni])
             ->whereRaw('YEAR(a.tgl) = ?', [$tahunIni])
-            ->orderBy('a.updated_at', 'DESC')
+            ->orderBy('a.updated_at', 'desc')
             ->limit(100)
             ->get();
 
@@ -146,7 +146,7 @@ class PersetujuanController extends BaseController
             ->join('users as u', 'u.id', '=', 'a.user_id')
             ->join('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->where('a.status', 'pending') // fixed: was `0` (integer), now proper VARCHAR
-            ->orderBy('a.created_at', 'DESC')
+            ->orderBy('a.created_at', 'desc')
             ->get();
 
         // Get setting & active year/semester
@@ -212,11 +212,11 @@ class PersetujuanController extends BaseController
                 'verified_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ];
-            $db->table('absensi_izin')
+            $affected = $db->table('absensi_izin')
                 ->where('id', $id)->where('status', 'pending')
                 ->update($updateData);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 DB::rollBack();
 
                 return $this->respond(false, 'Status sudah diproses admin lain. Muat ulang halaman.');
@@ -405,7 +405,7 @@ class PersetujuanController extends BaseController
             }
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('Approve permit gagal: '.$e->getMessage().' @ '.$e->file().':'.$e->getLine()."\n".$e->getTraceAsString());
+            Log::error('Approve permit gagal: '.$e->getMessage().' @ '.$e->getFile().':'.$e->getLine()."\n".$e->getTraceAsString());
 
             return $this->respond(false, 'Gagal menyetujui pengajuan — periksa log aplikasi.', null, null, 500);
         }
@@ -468,10 +468,10 @@ class PersetujuanController extends BaseController
         try {
             // Atomik: hanya baris pending/approved yang bisa ditolak.
             // Cegah double-reject dua admin paralel (keduanya menulis ALPHA).
-            $db->table('absensi_izin')
+            $affected = $db->table('absensi_izin')
                 ->where('id', $id)->whereIn('status', ['pending', 'approved'])
                 ->update($updateData);
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 DB::rollBack();
 
                 return $this->respond(false, 'Status sudah diproses admin lain. Muat ulang halaman.');
@@ -675,11 +675,11 @@ class PersetujuanController extends BaseController
 
         DB::beginTransaction();
         try {
-            $db->table('absensi_harian')
+            $affected = $db->table('absensi_harian')
                 ->where('id', $id)->where('status_masuk', 'DINAS_PENDING')
                 ->update($updateData);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -791,11 +791,11 @@ class PersetujuanController extends BaseController
 
         DB::beginTransaction();
         try {
-            $db->table('absensi_harian')
+            $affected = $db->table('absensi_harian')
                 ->where('id', $id)->where('status_masuk', 'DINAS_PENDING')
                 ->update($updateData);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -947,7 +947,7 @@ class PersetujuanController extends BaseController
         $datePart = null;
         if (strlen((string) $timeOnly) > 8) {
             $parts = explode(' ', (string) $timeOnly);
-            $datePart = $parts[0] ?? null;
+            $datePart = $parts[0];
             $timeOnly = end($parts);
         }
         if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', (string) $timeOnly)) {
@@ -1079,7 +1079,7 @@ class PersetujuanController extends BaseController
             if ($correctionParamsTime < $thresholdPulang) {
                 $updateData['status_pulang'] = 'EARLY';
                 $diff = $thresholdPulang - $correctionParamsTime;
-                $updateData['pulang_cepat_menit'] = ceil($diff / 60);
+                $updateData['pulang_cepat_menit'] = (int) ceil($diff / 60);
                 $updateData['pulang_akhir_menit'] = 0;
                 // Izin pulang awal pending/approved menahan penalti.
                 if (! $this->izinPulangMenahanPenalti($att)) {
@@ -1176,13 +1176,13 @@ class PersetujuanController extends BaseController
             (new PoinHistoryModel)->syncAttendancePoint($correction->attendance_id);
 
             // Transisi status atomik: gagal bila admin lain sudah memproses duluan
-            $correctionModel->where('id', $id)->where('status', 'pending')->update([
+            $affected = $correctionModel->where('id', $id)->where('status', 'pending')->update([
                 'status' => 'approved',
                 'processed_by' => $this->getUserId(),
                 'processed_at' => date('Y-m-d H:i:s'),
             ]);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Koreksi sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -1198,13 +1198,13 @@ class PersetujuanController extends BaseController
                     ->where('id', '!=', $id)
                     ->get();
                 foreach ($siblings as $sib) {
-                    $db->table('absensi_koreksi')->where('id', $sib->id)->where('status', 'pending')->update([
+                    $affected = $db->table('absensi_koreksi')->where('id', $sib->id)->where('status', 'pending')->update([
                         'status' => 'rejected',
                         'processed_by' => $this->getUserId(),
                         'processed_at' => date('Y-m-d H:i:s'),
                         'admin_note' => 'Otomatis ditolak: sudah digantikan koreksi lain yang disetujui',
                     ]);
-                    if (1 === 1) {
+                    if ($affected === 1) {
                         $staleCount++;
                     }
                 }
@@ -1309,14 +1309,14 @@ class PersetujuanController extends BaseController
         DB::beginTransaction();
 
         try {
-            $correctionModel->where('id', $id)->where('status', 'pending')->update([
+            $affected = $correctionModel->where('id', $id)->where('status', 'pending')->update([
                 'status' => 'rejected',
                 'processed_by' => $this->getUserId(),
                 'processed_at' => date('Y-m-d H:i:s'),
                 'admin_note' => $note,
             ]);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Koreksi sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -1389,7 +1389,7 @@ class PersetujuanController extends BaseController
                 ->select('ah.*', 'mg.nama_guru', 'mg.nip')
                 ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'ah.user_id')
                 ->where('ah.status_masuk', 'PENDING_VERIFICATION')
-                ->orderBy('ah.tgl', 'ASC')
+                ->orderBy('ah.tgl', 'asc')
                 ->get();
         } catch (\Throwable $e) {
             Log::error('pendingVerifikasi gagal: '.$e->getMessage());
@@ -1498,10 +1498,10 @@ class PersetujuanController extends BaseController
             }
             $update['updated_at'] = date('Y-m-d H:i:s');
 
-            $db->table('absensi_harian')
+            $affected = $db->table('absensi_harian')
                 ->where('id', $id)->where('status_masuk', 'PENDING_VERIFICATION')
                 ->update($update);
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -1616,10 +1616,10 @@ class PersetujuanController extends BaseController
                 $updateTolak['verified_at'] = date('Y-m-d H:i:s');
             }
 
-            $db->table('absensi_harian')
+            $affected = $db->table('absensi_harian')
                 ->where('id', $id)->where('status_masuk', 'PENDING_VERIFICATION')
                 ->update($updateTolak);
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Status sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -1718,7 +1718,7 @@ class PersetujuanController extends BaseController
             $builder->where('i.jenis', strtolower($filterJenis));
         }
 
-        $permits = $builder->orderBy('i.created_at', 'DESC')->get();
+        $permits = $builder->orderBy('i.created_at', 'desc')->get();
 
         // Get all active teachers for manual input modal
         $teachers = $db->table('users as u')
@@ -1727,7 +1727,7 @@ class PersetujuanController extends BaseController
             ->join('users_groups as ug', 'ug.user_id', '=', 'u.id')
             ->where('ug.group_id', 2)
             ->where('u.active', 1)
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get();
 
         // Compute Statistics
@@ -1978,7 +1978,7 @@ class PersetujuanController extends BaseController
         // Handle File Upload if provided (validasi mime + ukuran)
         $fileBukti = $this->request->file('bukti');
         $buktiName = null;
-        if ($fileBukti && $fileBukti->isValid() && ! false /* was: $fileBukti->hasMoved() */) {
+        if ($fileBukti && $fileBukti->isValid()) {
             // Tipe dari ISI file (guessExtension), bukan header Content-Type
             // kiriman browser — dulu berkas skrip yang mengaku image/jpeg lolos,
             // lalu getRandomName() memakai MIME asli sehingga unggahannya bisa
@@ -2486,9 +2486,9 @@ class PersetujuanController extends BaseController
                 foreach (Schema::getColumns('absensi_izin') as $f) {
                     if ($f['name'] === 'status') {
                         $perluNormalisasi = $sisaLama > 0
-                            || strtolower((string) ($f['type_name'] ?? '')) !== 'varchar';
+                            || strtolower((string) $f['type_name']) !== 'varchar';
                     }
-                    if ($f['name'] === 'verifikasi' && ! ($f['nullable'] ?? false)) {
+                    if ($f['name'] === 'verifikasi' && ! $f['nullable']) {
                         $verifikasiPerluNullable = true;
                     }
                 }

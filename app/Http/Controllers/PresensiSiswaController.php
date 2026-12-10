@@ -211,7 +211,7 @@ class PresensiSiswaController extends BaseController
                     $jb->where('id_smt', $smt->id_smt);
                 }
                 $rows = $jb->get();
-                if (! empty($rows)) {
+                if ($rows->isNotEmpty()) {
                     $adaPenugasan = true;
                 }
                 foreach ($rows as $r) {
@@ -234,7 +234,7 @@ class PresensiSiswaController extends BaseController
                         $mk->where('id_smt', $smt->id_smt);
                     }
                     $walis = $mk->get();
-                    if (! empty($walis)) {
+                    if ($walis->isNotEmpty()) {
                         $adaPenugasan = true;
                     }
                     foreach ($walis as $r) {
@@ -643,7 +643,7 @@ class PresensiSiswaController extends BaseController
                             if (empty($existing->jam_masuk)) {
                                 $rowData['jam_masuk'] = $status === 'HADIR'
                                     ? ($jamMasukItem !== '' ? $jamMasukItem : $jamMasuk)
-                                    : ($jamMasukItem !== '' && $status !== 'TANPA_KETERANGAN' ? $jamMasukItem : null);
+                                    : ($jamMasukItem !== '' ? $jamMasukItem : null);
                             }
                             if (empty($existing->jam_keluar) && $jamKeluarItem !== '' && $status === 'HADIR') {
                                 $rowData['jam_keluar'] = $jamKeluarItem;
@@ -1120,7 +1120,7 @@ class PresensiSiswaController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Periode tidak valid']);
         }
 
-        $rekap = $this->presensiModel->getRekapBulanan($idKelas, $bulan, $tahun);
+        $rekap = $this->presensiModel->getRekapBulanan($idKelas, (string) $bulan, (string) $tahun);
 
         return $this->response->json(['status' => true, 'data' => $rekap]);
     }
@@ -1524,7 +1524,7 @@ class PresensiSiswaController extends BaseController
                 })
                 ->leftJoin('buku_induk as bi', 'bi.id_siswa', '=', 'ks.id_siswa')
                 ->groupBy('mk.id_kelas', 'mk.nama_kelas', 'mk.kode_kelas')
-                ->orderBy('mk.nama_kelas', 'ASC')
+                ->orderBy('mk.nama_kelas', 'asc')
                 ->get()
                 ->all();
         } else {
@@ -1537,7 +1537,7 @@ class PresensiSiswaController extends BaseController
                         ->where('ks.id_smt', '=', $idSmt);
                 })
                 ->groupBy('mk.id_kelas', 'mk.nama_kelas', 'mk.kode_kelas')
-                ->orderBy('mk.nama_kelas', 'ASC')
+                ->orderBy('mk.nama_kelas', 'asc')
                 ->get()
                 ->all();
         }
@@ -1691,7 +1691,7 @@ class PresensiSiswaController extends BaseController
                     $q->where('bi.status', '1')->orWhereNull('bi.id_siswa');
                 });
         }
-        $students = $siswaBuilder->orderBy('mk.nama_kelas', 'ASC')->orderBy('ms.nama', 'ASC')->get();
+        $students = $siswaBuilder->orderBy('mk.nama_kelas', 'asc')->orderBy('ms.nama', 'asc')->get();
 
         // Ambil presensi siswa selama 1 bulan
         $daysInMonth = (int) date('t', mktime(0, 0, 0, (int) $bulan, 1, (int) $tahun));

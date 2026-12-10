@@ -266,6 +266,14 @@ class BackupController extends BaseController
 
                 $kolomSah = Schema::getColumnListing($tableName);
 
+                $pkColumns = ['id'];
+                foreach (Schema::getIndexes($tableName) as $index) {
+                    if (! empty($index['primary'])) {
+                        $pkColumns = $index['columns'];
+                        break;
+                    }
+                }
+
                 $builder = $db->table($tableName);
                 foreach ($rows as $nomor => $row) {
                     if (! is_array($row) || $row === []) {
@@ -297,12 +305,11 @@ class BackupController extends BaseController
                         continue;
                     }
 
-                    if ($builder->replace($bersih) === false) {
-                        Log::error('[restoreDataJson] '.$tableName.' #'.$nomor.' gagal: '.json_encode(['code' => 0, 'message' => '']));
-                        $alasan[] = $tableName.' baris #'.$nomor.': penulisan ditolak database';
-
-                        continue;
-                    }
+                    // Query Builder tidak punya replace(); upsert dengan
+                    // kunci unik PK memberi semantik yang sama (insert atau
+                    // timpa baris dengan PK yang sama). Kegagalan melempar
+                    // QueryException ke catch luar (rollback all-or-nothing).
+                    $builder->upsert([$bersih], $pkColumns);
                     $ditulis++;
                 }
             }
@@ -345,7 +352,7 @@ class BackupController extends BaseController
             if (isset($db)) {
                 DB::rollBack();
             }
-            Log::error('[restoreDataJson] '.$e->getMessage().' @ '.$e->file().':'.$e->getLine());
+            Log::error('[restoreDataJson] '.$e->getMessage().' @ '.$e->getFile().':'.$e->getLine());
 
             // Pesan exception memuat nama kolom/SQL — jangan diteruskan ke browser.
             return $tolak('Restore gagal karena struktur file backup tidak cocok dengan database. Detail ada di log aplikasi.');
@@ -436,12 +443,7 @@ class BackupController extends BaseController
         }
 
         // Log this action
-        if (class_exists('App\Models\AuditLogModel')) {
-            $logModel = new AuditLogModel;
-            if (method_exists($logModel, 'saveLog')) {
-                $this->saveAuditLog(3, "Membersihkan {$deletedCount} foto absensi lama");
-            }
-        }
+        $this->saveAuditLog(3, "Membersihkan {$deletedCount} foto absensi lama");
 
         $pesan = 'Berhasil menghapus '.$deletedCount.' file foto absensi lama dari server.';
         if ($lewatPath > 0) {

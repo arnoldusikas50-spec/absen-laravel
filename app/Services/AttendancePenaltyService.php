@@ -406,11 +406,11 @@ class AttendancePenaltyService
      * sebagian dipertahankan dengan nominal yang disesuaikan.
      *
      * @param  int  $userId  ID user guru
-     * @param  array  $items  Estimasi alpha [['tgl' => Y-m-d, 'denda' => float, ...]]
+     * @param  list<array<string, mixed>>  $items  Estimasi alpha [['tgl' => Y-m-d, 'denda' => float, ...]]
      * @param  object|null  $setting  Setting absensi (null = ambil dari DB)
-     * @param  array|null  $recordedMonthTotals  Total denda tercatat per 'YYYY-MM'
+     * @param  array<string, float>|null  $recordedMonthTotals  Total denda tercatat per 'YYYY-MM'
      *                                           (null = ambil dari DB; array kosong = tidak ada denda tercatat)
-     * @return array{items: array, total: float, count: int}
+     * @return array{items: list<array<string, mixed>>, total: float, count: int}
      */
     public function capMissingAlphaEstimates(int $userId, array $items, ?object $setting = null, ?array $recordedMonthTotals = null): array
     {
@@ -420,7 +420,7 @@ class AttendancePenaltyService
 
         if (! $setting) {
             try {
-                $setting = DB::table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $setting = DB::table('absensi_setting')->orderBy('id', 'asc')->first();
             } catch (\Throwable $e) {
                 $setting = null;
             }
@@ -438,7 +438,7 @@ class AttendancePenaltyService
                 $total += (float) ($it['denda'] ?? 0);
             }
 
-            return ['items' => array_values($items), 'total' => $total, 'count' => count($items)];
+            return ['items' => $items, 'total' => $total, 'count' => count($items)];
         }
 
         $firstMonth = substr((string) ($items[0]['tgl'] ?? ''), 0, 7);
@@ -566,8 +566,8 @@ class AttendancePenaltyService
         // Kredit FIFO ke tunggakan tertua.
         if ($kredit > 0) {
             foreach ($bulan as &$b) {
-                if ($b['sisa'] <= 0 || $kredit <= 0) {
-                    continue;
+                if ($kredit <= 0) {
+                    break;
                 }
                 $potong = min($b['sisa'], $kredit);
                 $b['sudah_dibayar'] += $potong;
@@ -669,7 +669,7 @@ class AttendancePenaltyService
      *
      * @return array<int,array{bulan:int,tahun:int,total_denda:float,sudah_dibayar:float,sisa:float}>
      */
-    public function sisaDendaPerBulan(int $userId, $tahun = null): array
+    public function sisaDendaPerBulan(int $userId, ?int $tahun = null): array
     {
         $tahuns = $tahun ? [(int) $tahun] : $this->tahunLedger($userId);
 
@@ -697,7 +697,7 @@ class AttendancePenaltyService
             }
 
             try {
-                $setting = DB::table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $setting = DB::table('absensi_setting')->orderBy('id', 'asc')->first();
             } catch (\Throwable $e) {
                 $setting = null;
             }
@@ -712,7 +712,7 @@ class AttendancePenaltyService
                     $setting,
                     false
                 );
-                foreach (($miss['items'] ?? []) as $mi) {
+                foreach ($miss['items'] as $mi) {
                     $kunci = substr((string) ($mi['tgl'] ?? ''), 0, 7);
                     if (! preg_match('/^\d{4}-\d{2}$/', $kunci)) {
                         continue;
@@ -813,7 +813,7 @@ class AttendancePenaltyService
 
         $alpha = [];
         try {
-            $setting = DB::table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $setting = DB::table('absensi_setting')->orderBy('id', 'asc')->first();
         } catch (\Throwable $e) {
             $setting = null;
         }
@@ -823,7 +823,7 @@ class AttendancePenaltyService
         try {
             $semua = $this->missingAlphaFinesBatch($userIds, $awalGlobal, date('Y-m-d'), $setting, false);
             foreach ($semua as $uid => $ringkas) {
-                foreach (($ringkas['items'] ?? []) as $mi) {
+                foreach ($ringkas['items'] as $mi) {
                     $kunci = substr((string) ($mi['tgl'] ?? ''), 0, 7);
                     if (! preg_match('/^\d{4}-\d{2}$/', $kunci)) {
                         continue;
@@ -1011,7 +1011,7 @@ class AttendancePenaltyService
      * @param  string  $endDate  Akhir periode (Y-m-d)
      * @param  object|null  $setting  Setting absensi (null = ambil dari DB)
      * @param  bool  $includeToday  true = sertakan hari ini
-     * @return array{items: array, total: float, count: int}
+     * @return array{items: list<array<string, mixed>>, total: float, count: int}
      */
     public function missingAlphaFines(int $userId, string $startDate, string $endDate, ?object $setting = null, bool $includeToday = false): array
     {
@@ -1028,7 +1028,7 @@ class AttendancePenaltyService
      * Aturan per user identik dengan missingAlphaFines().
      *
      * @param  int[]  $userIds
-     * @return array<int, array{items: array, total: float, count: int}>
+     * @return array<int, array{items: list<array<string, mixed>>, total: float, count: int}>
      */
     public function missingAlphaFinesBatch(array $userIds, string $startDate, string $endDate, ?object $setting = null, bool $includeToday = false): array
     {
@@ -1039,7 +1039,7 @@ class AttendancePenaltyService
         }
         if (! $setting) {
             try {
-                $setting = DB::table('absensi_setting')->orderBy('id', 'ASC')->first();
+                $setting = DB::table('absensi_setting')->orderBy('id', 'asc')->first();
             } catch (\Throwable $e) {
                 $setting = null;
             }
@@ -1123,12 +1123,12 @@ class AttendancePenaltyService
      * @param  string  $startDate  Tanggal mulai (Y-m-d)
      * @param  string  $endDate  Tanggal selesai (Y-m-d)
      * @param  object|null  $setting  Setting absensi
-     * @return array<int, array{count: int, total_denda: float, items: array}>
+     * @return array<int, array{count: int, total_denda: float, items: list<array<string, mixed>>}>
      */
     public function calculateAllUsersPeriodAlphaSummary(string $startDate, string $endDate, ?object $setting = null): array
     {
         if (! $setting) {
-            $setting = DB::table('absensi_setting')->orderBy('id', 'ASC')->first();
+            $setting = DB::table('absensi_setting')->orderBy('id', 'asc')->first();
         }
 
         $today = date('Y-m-d');
@@ -1212,12 +1212,11 @@ class AttendancePenaltyService
 
                 // Cek presensi
                 $rec = $attMap[$uid][$dateStr] ?? null;
-                $isAlpha = false;
 
                 if ($rec) {
                     $st = strtoupper(trim((string) ($rec->status_masuk ?? '')));
                     if (in_array($st, ['ALPHA', 'ALPA'], true)) {
-                        $isAlpha = true;
+                        // alpha
                     } elseif ($st === 'PENDING_VERIFICATION') {
                         // Satu aturan dengan teacherMonthlyAlphaDates() di bawah:
                         // pending baru menjadi alpha setelah jendela tinjau lewat.
@@ -1227,29 +1226,21 @@ class AttendancePenaltyService
                         if (! AttendancePolicy::pendingLewatBatas($dateStr)) {
                             continue;
                         }
-                        $isAlpha = true;
                     } elseif (! empty($rec->jam_masuk) || in_array($st, ['ONTIME', 'LATE', 'WFH', 'IJIN', 'IZIN', 'SAKIT', 'CUTI', 'DINAS', 'DINAS_APPROVED', 'DINAS_PENDING', 'DINAS_OUT'], true)) {
                         continue;
-                    } else {
-                        $isAlpha = true;
                     }
-                } else {
-                    // Tidak ada record sama sekali di hari kerja
-                    $isAlpha = true;
                 }
 
-                if ($isAlpha) {
-                    $alphaCount++;
-                    $alphaDates[] = $dateStr;
-                    $totalDenda += $baseFlat;
-                    $items[] = [
-                        'tgl' => $dateStr,
-                        'consecutive_day' => 1,
-                        'multiplier' => 1.0,
-                        'denda' => $baseFlat,
-                        'keterangan' => $ketFlat,
-                    ];
-                }
+                $alphaCount++;
+                $alphaDates[] = $dateStr;
+                $totalDenda += $baseFlat;
+                $items[] = [
+                    'tgl' => $dateStr,
+                    'consecutive_day' => 1,
+                    'multiplier' => 1.0,
+                    'denda' => $baseFlat,
+                    'keterangan' => $ketFlat,
+                ];
             }
 
             $result[$uid] = [

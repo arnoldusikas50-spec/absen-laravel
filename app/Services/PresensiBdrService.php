@@ -4,12 +4,13 @@ namespace App\Services;
 
 use App\Models\DashboardModel;
 use App\Models\PresensiBdrModel;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Parameter $db dipertahankan demi kompatibilitas pemanggil lama namun tidak lagi dipakai.
+ * Parameter $db lama pada helper privat internal telah dihapus; semua akses memakai facade DB.
  *
  * PresensiBdrService — menjawab "kelas ini hari ini BDR (belajar dari rumah)?"
  *
@@ -33,7 +34,7 @@ class PresensiBdrService
     /** @var array<string, array<int, object>> tanggal => baris jadwal yang berlaku */
     private static array $cacheRows = [];
 
-    /** @var array<string, array<int, int>> tanggal => id_kelas => index baris */
+    /** @var array<string, array<int, object>> tanggal => id_kelas => baris jadwal */
     private static array $cacheKelas = [];
 
     /**
@@ -74,10 +75,10 @@ class PresensiBdrService
         $rows = $this->rowsUntukTanggal($tanggal);
         if ($rows !== []) {
             foreach ($rows as $idx => $row) {
-                $ids = $this->resolveKelasIds($row, null);
+                $ids = $this->resolveKelasIds($row);
                 if ($ids === null) {
                     // Lingkup SEMUA → seluruh kelas aktif.
-                    foreach ($this->semuaKelasAktif(null) as $idKelas) {
+                    foreach ($this->semuaKelasAktif() as $idKelas) {
                         $peta[$idKelas] ??= $row;
                     }
 
@@ -141,7 +142,7 @@ class PresensiBdrService
         }
 
         foreach ($rows as $row) {
-            $ids = $this->resolveKelasIds($row, null);
+            $ids = $this->resolveKelasIds($row);
             if ($ids !== null && ! in_array($idKelas, $ids, true)) {
                 continue;
             }
@@ -161,7 +162,7 @@ class PresensiBdrService
      *
      * @return array<int, int>|null
      */
-    private function resolveKelasIds(object $row, $db = null): ?array
+    private function resolveKelasIds(object $row): ?array
     {
         $lingkup = strtoupper(trim((string) ($row->lingkup ?? 'KELAS')));
 
@@ -185,7 +186,7 @@ class PresensiBdrService
                 return [];
             }
             $q = DB::table('master_kelas')->select('id_kelas')->where('level_id', $level);
-            $this->batasiAktif($q, null);
+            $this->batasiAktif($q);
             $ids = [];
             foreach ($q->get()->all() as $k) {
                 $ids[] = (int) $k->id_kelas;
@@ -202,7 +203,7 @@ class PresensiBdrService
     /**
      * @return array<int, int>
      */
-    private function semuaKelasAktif($db = null): array
+    private function semuaKelasAktif(): array
     {
         static $ids = null;
         if ($ids !== null) {
@@ -214,7 +215,7 @@ class PresensiBdrService
                 return $ids;
             }
             $q = DB::table('master_kelas')->select('id_kelas');
-            $this->batasiAktif($q, null);
+            $this->batasiAktif($q);
             foreach ($q->get()->all() as $k) {
                 $ids[] = (int) $k->id_kelas;
             }
@@ -228,7 +229,7 @@ class PresensiBdrService
     /**
      * Batasi ke tahun pelajaran/semester aktif dan kelas yang belum terhapus.
      */
-    private function batasiAktif($q, $db = null): void
+    private function batasiAktif(Builder $q): void
     {
         try {
             $dashboard = new DashboardModel;

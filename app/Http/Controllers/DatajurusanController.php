@@ -249,7 +249,7 @@ class DatajurusanController extends BaseController
         }
 
         try {
-            $result = $db->table('master_jurusan')->where('id_jurusan', $id)->update($data);
+            $db->table('master_jurusan')->where('id_jurusan', $id)->update($data);
         } catch (\Throwable $e) {
             Log::error('[Datajurusan::update] '.$e->getMessage());
 
@@ -257,8 +257,8 @@ class DatajurusanController extends BaseController
         }
 
         return $this->response->json([
-            'status' => $result !== false,
-            'message' => $result !== false ? 'Data jurusan berhasil diperbarui' : 'Gagal memperbarui data',
+            'status' => true,
+            'message' => 'Data jurusan berhasil diperbarui',
         ]);
     }
 
@@ -297,10 +297,10 @@ class DatajurusanController extends BaseController
             }
         }
 
-        $result = $db->table('master_jurusan')->where('id_jurusan', $id)->delete();
-
-        if ($result === false) {
-            Log::error('[Datajurusan::delete] '.$id.' gagal: '.json_encode(['code' => 0, 'message' => '']));
+        try {
+            $db->table('master_jurusan')->where('id_jurusan', $id)->delete();
+        } catch (\Throwable $e) {
+            Log::error('[Datajurusan::delete] '.$id.' gagal: '.$e->getMessage());
 
             return $this->response->json(['status' => false, 'message' => 'Jurusan gagal dihapus. Data belum berubah — coba lagi.']);
         }

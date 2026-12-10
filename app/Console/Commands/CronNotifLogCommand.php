@@ -43,7 +43,7 @@ class CronNotifLogCommand extends Command
 
         $builder = DB::table('cron_notifikasi_log')
             ->select('jenis', 'periode', 'terkirim', 'percobaan', 'catatan', 'updated_at')
-            ->orderBy('updated_at', 'DESC')
+            ->orderBy('updated_at', 'desc')
             ->limit($limit);
 
         if ($terkirim !== null) {

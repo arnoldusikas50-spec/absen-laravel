@@ -609,8 +609,8 @@ class QrGuruController extends BaseController
             if (Schema::hasColumn('absensi_harian', 'datang_awal_menit')) {
                 $data['datang_awal_menit'] = $datangAwalMenit;
             }
-            $reqIp = $this->request ? $this->request->ip() : '127.0.0.1';
-            $reqUa = $this->request ? (string) $this->request->userAgent() : 'CLI';
+            $reqIp = $this->request->ip();
+            $reqUa = (string) $this->request->userAgent();
             if (Schema::hasColumn('absensi_harian', 'ip_address')) {
                 $data['ip_address'] = $reqIp;
             }
@@ -655,7 +655,7 @@ class QrGuruController extends BaseController
             DB::commit();
 
             try {
-                GuruTerawalService::afterCheckIn($db, $today, $userId);
+                GuruTerawalService::afterCheckIn($today, $userId);
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -740,7 +740,7 @@ class QrGuruController extends BaseController
         $events = $db->table('absensi_qr')
             ->where('active', 1)
             ->where('tanggal', date('Y-m-d'))
-            ->orderBy('jam_mulai', 'ASC')
+            ->orderBy('jam_mulai', 'asc')
             ->get();
 
         // Sertakan token kini per event (secret tidak ikut). Untuk rotating,

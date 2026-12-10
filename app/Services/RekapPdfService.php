@@ -48,7 +48,7 @@ class RekapPdfService
                     ->orWhereNull('g.status_aktif')
                     ->orWhere('g.status_aktif', '');
             })
-            ->orderBy('g.nama_guru', 'ASC')
+            ->orderBy('g.nama_guru', 'asc')
             ->get()->all();
 
         $attendances = DB::table('absensi_harian')
@@ -144,7 +144,7 @@ class RekapPdfService
             ->setOption('isRemoteEnabled', true)
             ->setPaper('A4', 'portrait')
             ->output();
-        if ($pdf === null || $pdf === '') {
+        if ($pdf === '') {
             throw new \RuntimeException('Dompdf tidak menghasilkan output untuk rekap denda.');
         }
 
@@ -320,7 +320,7 @@ class RekapPdfService
             ->setOption('isRemoteEnabled', true)
             ->setPaper('A4', 'landscape')
             ->output();
-        if ($pdf === null || $pdf === '') {
+        if ($pdf === '') {
             throw new \RuntimeException('Dompdf tidak menghasilkan output untuk rekap bulanan.');
         }
 
@@ -333,7 +333,8 @@ class RekapPdfService
         ];
     }
 
-    public function filteredAlphaMonthMap(string $startDate, string $endDate, $setting): array
+    /** @return array<int, array{count: int, missing_count: int, total_denda: float, items: list<array<string, mixed>>}> */
+    public function filteredAlphaMonthMap(string $startDate, string $endDate, ?object $setting): array
     {
         $startDate = substr($startDate, 0, 10);
         $endDate = substr($endDate, 0, 10);
@@ -373,7 +374,7 @@ class RekapPdfService
             $uid = (int) $uid;
             $items = [];
             $allCount = 0;
-            foreach (($info['items'] ?? []) as $it) {
+            foreach ($info['items'] as $it) {
                 $t = substr($it['tgl'] ?? '', 0, 10);
                 if ($t === '' || $t < $startDate || $t > $endDate || $t >= $today) {
                     continue;
@@ -398,7 +399,8 @@ class RekapPdfService
         return $map;
     }
 
-    public function getYTDDendaStats($tahun)
+    /** @return array<array-key, array{total_denda: float|int, dibayar_tunai: float|int, potongan_poin: float|int, potongan_saldo: float|int, total_dibayar: float|int, sisa: float|int}> */
+    public function getYTDDendaStats(mixed $tahun): array
     {
         // Hardening: tahun dipakai interpolasi literal di query di bawah.
         // Cast di sini agar aman walau pemanggil lalai memvalidasi.
@@ -474,8 +476,8 @@ class RekapPdfService
         foreach ($usersListYtd as $uRow) {
             $uId = (int) $uRow->id;
             $miss = $missBatchYtd[$uId] ?? ['count' => 0, 'total' => 0.0];
-            $alphaCountMapYtd[$uId] = (int) ($miss['count'] ?? 0);
-            $alphaDendaMapYtd[$uId] = (float) ($miss['total'] ?? 0);
+            $alphaCountMapYtd[$uId] = (int) $miss['count'];
+            $alphaDendaMapYtd[$uId] = (float) $miss['total'];
         }
 
         // Settings for alpha fine (fallback)

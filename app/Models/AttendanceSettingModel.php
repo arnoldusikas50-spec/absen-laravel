@@ -149,6 +149,6 @@ class AttendanceSettingModel extends Model
     // untuk itu pakai static::query()->orderBy(...)->first($columns).
     public function first()
     {
-        return static::query()->orderBy('id', 'ASC')->first();
+        return static::query()->orderBy('id', 'asc')->first();
     }
 }

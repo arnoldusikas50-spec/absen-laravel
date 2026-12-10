@@ -100,7 +100,7 @@ class LemburController extends BaseController
     {
         try {
             $jadwal = AttendancePolicy::jadwalGuru($userId, date('Y-m-d'));
-            $pulang = substr(trim((string) ($jadwal['jam_pulang'] ?? '')), 0, 5);
+            $pulang = substr(trim((string) $jadwal['jam_pulang']), 0, 5);
 
             return ($pulang === '' || $pulang === '00:00') ? '16:00' : $pulang;
         } catch (\Throwable $e) {

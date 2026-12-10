@@ -49,7 +49,7 @@ class AttendanceLocationModel extends Model
                 return null;
             }
 
-            return static::query()->where('is_utama', 1)->orderBy('id', 'ASC')->first();
+            return static::query()->where('is_utama', 1)->orderBy('id', 'asc')->first();
         } catch (\Throwable $e) {
             return null;
         }
@@ -98,7 +98,7 @@ class AttendanceLocationModel extends Model
             return;
         }
         try {
-            $first = static::query()->orderBy('id', 'ASC')->first();
+            $first = static::query()->orderBy('id', 'asc')->first();
             if ($first) {
                 $this->setUtama((int) $first->id);
             }

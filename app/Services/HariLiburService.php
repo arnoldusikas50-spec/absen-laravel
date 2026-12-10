@@ -201,7 +201,7 @@ class HariLiburService
             }
         }
 
-        if (empty($json) || ! is_array($json)) {
+        if (empty($json)) {
             return $failed("Gagal mengambil data hari libur nasional untuk tahun {$year}. Pastikan koneksi internet server aktif.");
         }
 
@@ -249,12 +249,7 @@ class HariLiburService
                     if ($existing->keterangan === $label) {
                         continue;
                     }
-                    $tertulis = $db->table('absensi_hari_libur')->where('id', $existing->id)->update(['keterangan' => $label]);
-                    if ($tertulis === false) {
-                        $dilewati++;
-
-                        continue;
-                    }
+                    $db->table('absensi_hari_libur')->where('id', $existing->id)->update(['keterangan' => $label]);
                     $updatedCount++;
                 } else {
                     $tertulis = $db->table('absensi_hari_libur')->insert(['tanggal' => $tanggal, 'keterangan' => $label]);
@@ -277,7 +272,7 @@ class HariLiburService
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('[HariLiburService] sync '.$e->getMessage().' @ '.$e->file().':'.$e->getLine());
+            Log::error('[HariLiburService] sync '.$e->getMessage().' @ '.$e->getFile().':'.$e->getLine());
 
             return $failed('Terjadi kesalahan saat menyimpan data hari libur. Detail ada di log aplikasi.');
         }

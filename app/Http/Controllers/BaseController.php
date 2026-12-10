@@ -86,12 +86,12 @@ class BaseController extends Controller
 
     protected function getUserRole(): ?string
     {
-        return auth()->user()?->role_name;
+        return optional(auth()->user())->role_name;
     }
 
     protected function inGroup(string|array $group): bool
     {
-        $role = strtolower((string) (auth()->user()?->role_name ?? ''));
+        $role = strtolower((string) (optional(auth()->user())->role_name ?? ''));
         $norm = static function (string|int $value): string {
             return strtolower((string) $value);
         };
@@ -107,25 +107,25 @@ class BaseController extends Controller
     protected function isAdmin(): bool
     {
         $user = auth()->user();
-        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'admin';
         }
 
-        return (int) ($user?->role ?? 0) === 1;
+        return (int) (optional($user)->role ?? 0) === 1;
     }
 
     protected function isGuru(): bool
     {
         $user = auth()->user();
-        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'guru';
         }
 
-        return (int) ($user?->role ?? 0) === 2;
+        return (int) (optional($user)->role ?? 0) === 2;
     }
 
     protected function isKepsek(): bool
@@ -136,13 +136,13 @@ class BaseController extends Controller
     protected function isSiswa(): bool
     {
         $user = auth()->user();
-        $roleName = strtolower(trim((string) ($user?->role_name ?? '')));
+        $roleName = strtolower(trim((string) (optional($user)->role_name ?? '')));
 
         if ($roleName !== '') {
             return $roleName === 'siswa';
         }
 
-        return (int) ($user?->role ?? 0) === 3;
+        return (int) (optional($user)->role ?? 0) === 3;
     }
 
     protected function requireLogin()
@@ -172,7 +172,7 @@ class BaseController extends Controller
         // Nama grup yang diketahui tetapi tidak cocok = langsung ditolak.
         // Fallback id numerik di bawah hanya untuk user tanpa nama grup,
         // agar group_id=1 milik grup bernama lain tidak lolos sebagai admin.
-        if (trim((string) (auth()->user()?->role_name ?? '')) !== '') {
+        if (trim((string) (optional(auth()->user())->role_name ?? '')) !== '') {
             if ($this->request->ajax() || $this->request->expectsJson()) {
                 return response()->json([
                     'status' => false,
@@ -183,7 +183,7 @@ class BaseController extends Controller
             return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
         }
         $idMap = ['admin' => 1, 'guru' => 2, 'siswa' => 3];
-        $roleId = (int) (auth()->user()?->role ?? 0);
+        $roleId = (int) (optional(auth()->user())->role ?? 0);
         foreach ($roles as $r) {
             $key = strtolower((string) $r);
             if (isset($idMap[$key]) && $roleId === $idMap[$key]) {
@@ -429,7 +429,7 @@ class BaseController extends Controller
                 break;
             case 'DECIMAL':
                 $bits = is_string($constraint) ? explode(',', $constraint) : [10, 2];
-                $col = $table->decimal($name, (int) ($bits[0] ?? 10), (int) ($bits[1] ?? 2));
+                $col = $table->decimal($name, (int) $bits[0], (int) ($bits[1] ?? 2));
                 break;
             case 'BOOLEAN':
             case 'BOOL':
@@ -609,13 +609,11 @@ class BaseController extends Controller
     protected function updateMasterData(string $table, array $data, string $pk, $id)
     {
         try {
-            // DB::update() returns the number of affected rows (int).
-            // 0 means no rows changed (data identical) — that is still a
-            // success, so we cast to bool only after ruling out false itself.
-            $result = DB::table($table)->where($pk, $id)->update($data);
+            // Query Builder update() returns affected row count (int);
+            // 0 = identical data, still success. Failures throw.
+            DB::table($table)->where($pk, $id)->update($data);
 
-            // false = exception path (never reached here), 0 or more = ok.
-            return $result !== false;
+            return true;
         } catch (\Throwable $e) {
             Log::error('[BaseController::updateMasterData] '.$e->getMessage());
 

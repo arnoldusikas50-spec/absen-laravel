@@ -58,23 +58,6 @@ class AttendanceController extends BaseController
         $this->authModel = new AuthModel;
     }
 
-    private function syncPoinHistory($userId, $tipe, $poin, $keterangan, $refId = null)
-    {
-        try {
-            $model = new PoinHistoryModel;
-            $model->insert([
-                'user_id' => $userId,
-                'poin' => $poin,
-                'tipe' => $tipe,
-                'keterangan' => $keterangan,
-                'ref_id' => $refId,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('syncPoinHistory failed: '.$e->getMessage());
-        }
-    }
-
     private function countConsecutiveAlphaDays($userId, $todayDate)
     {
         try {
@@ -518,7 +501,7 @@ class AttendanceController extends BaseController
                 'lat_masuk' => $lat,
                 'lng_masuk' => $lng,
                 'lokasi_masuk_id' => $lokasiId,
-                'jarak_masuk' => (int) round($validDistance === null ? 0 : $validDistance),
+                'jarak_masuk' => (int) round($validDistance),
                 'foto_masuk' => $fotoPath,
                 'status_masuk' => $statusMasuk,
                 'points' => $points,
@@ -578,21 +561,13 @@ class AttendanceController extends BaseController
                 }
                 throw $e;
             }
-            if (! $insertedId) {
-                DB::rollBack();
-                if ($this->attendanceModel->where('user_id', $userId)->where('tgl', $today)->first()) {
-                    return $this->respond(false, 'Anda sudah absen masuk hari ini (Tgl: '.$today.')');
-                }
-
-                return $this->respond(false, 'Gagal menyimpan absensi, silakan coba lagi.');
-            }
             DB::commit();
 
             // Pengumuman "guru paling awal hari ini" — dikirim tepat di saat
             // absensi tercatat, bukan lewat cron terpisah. Idempoten per hari,
             // jadi aman dipanggil dari semua jalur check-in.
             try {
-                GuruTerawalService::afterCheckIn($db, $today, $userId);
+                GuruTerawalService::afterCheckIn($today, $userId);
             } catch (\Throwable $e) {
                 Log::error('Pengumuman guru terawal gagal: '.$e->getMessage());
             }
@@ -683,7 +658,7 @@ class AttendanceController extends BaseController
             $namaWords = array_values(array_filter(explode(' ', $namaBersih), static function ($w) {
                 return strlen(rtrim($w, '.')) > 1;
             }));
-            $namaDepan = $namaWords[0] ?? (explode(' ', $namaBersih)[0] ?? '');
+            $namaDepan = array_shift($namaWords) ?? (explode(' ', $namaBersih)[0]);
             if ($namaDepan !== '') {
                 $namaDepan = mb_convert_case($namaDepan, MB_CASE_TITLE, 'UTF-8');
             }
@@ -1060,7 +1035,7 @@ class AttendanceController extends BaseController
             $namaWords = array_values(array_filter(explode(' ', $namaBersih), static function ($w) {
                 return strlen(rtrim($w, '.')) > 1;
             }));
-            $namaDepan = $namaWords[0] ?? (explode(' ', $namaBersih)[0] ?? '');
+            $namaDepan = array_shift($namaWords) ?? (explode(' ', $namaBersih)[0]);
             if ($namaDepan !== '') {
                 $namaDepan = mb_convert_case($namaDepan, MB_CASE_TITLE, 'UTF-8');
             }
@@ -1261,7 +1236,7 @@ class AttendanceController extends BaseController
                     ->where('user_id', auth()->id())
                     ->where('status', 'approved')
                     ->whereRaw("'$todayDate' BETWEEN tgl_mulai AND tgl_selesai")
-                    ->orderBy('id', 'DESC')
+                    ->orderBy('id', 'desc')
                     ->first();
 
                 if (! $todayPermit) {
@@ -1269,7 +1244,7 @@ class AttendanceController extends BaseController
                         ->where('user_id', auth()->id())
                         ->whereIn('status', LeaveModel::STATUS_PENDING)
                         ->whereRaw("'$todayDate' BETWEEN tgl_mulai AND tgl_selesai")
-                        ->orderBy('id', 'DESC')
+                        ->orderBy('id', 'desc')
                         ->first();
                 }
             }
@@ -1286,24 +1261,22 @@ class AttendanceController extends BaseController
             return redirect()->to('auth')->with('error', 'Sesi tidak valid');
         }
 
-        if ($user) {
-            $this->resolveIdGuru((int) $user->id);
-            if ($db && Schema::hasTable('master_guru')) {
-                $guruRow = $db->table('master_guru')->where('id_user', $user->id)->first();
-                if ($guruRow) {
-                    if (! empty($guruRow->nama_guru)) {
-                        $user->nama_guru = $guruRow->nama_guru;
-                    }
-                    if (! empty($guruRow->foto)) {
-                        $user->foto = $guruRow->foto;
-                    }
-                    $user->nip = $guruRow->nip ?? '';
-                    $user->kode_guru = $guruRow->kode_guru ?? '';
-                    $user->nuptk = $guruRow->nuptk ?? '';
-                    $user->id_guru = (int) ($guruRow->id_guru ?? 0);
-                    $user->jenis_ptk = $guruRow->jenis_ptk ?? '';
-                    $user->tgs_tambahan = $guruRow->tgs_tambahan ?? '';
+        $this->resolveIdGuru((int) $user->id);
+        if ($db && Schema::hasTable('master_guru')) {
+            $guruRow = $db->table('master_guru')->where('id_user', $user->id)->first();
+            if ($guruRow) {
+                if (! empty($guruRow->nama_guru)) {
+                    $user->nama_guru = $guruRow->nama_guru;
                 }
+                if (! empty($guruRow->foto)) {
+                    $user->foto = $guruRow->foto;
+                }
+                $user->nip = $guruRow->nip ?? '';
+                $user->kode_guru = $guruRow->kode_guru ?? '';
+                $user->nuptk = $guruRow->nuptk ?? '';
+                $user->id_guru = (int) ($guruRow->id_guru ?? 0);
+                $user->jenis_ptk = $guruRow->jenis_ptk ?? '';
+                $user->tgs_tambahan = $guruRow->tgs_tambahan ?? '';
             }
         }
 
@@ -1359,7 +1332,7 @@ class AttendanceController extends BaseController
                         })
                         ->where('ah.tgl', date('Y-m-d'))
                         ->where('ah.user_id', '!=', $user->id)
-                        ->orderBy('ah.updated_at', 'DESC')
+                        ->orderBy('ah.updated_at', 'desc')
                         ->limit(10);
                     $others = $builder->get()->all();
                     $others = $this->unikkanKartuActivity($others);
@@ -1413,7 +1386,7 @@ class AttendanceController extends BaseController
                         })
                         ->where('absensi_harian.tgl', date('Y-m-d'))
                         ->where('absensi_harian.user_id', '!=', $user->id)
-                        ->orderBy('absensi_harian.updated_at', 'DESC')
+                        ->orderBy('absensi_harian.updated_at', 'desc')
                         ->limit(10)
                         ->get();
                     $others = $this->unikkanKartuActivity($others);
@@ -1463,7 +1436,7 @@ class AttendanceController extends BaseController
                     ->groupBy('a.user_id', 'u.first_name', 'u.last_name', 'u.username', 'u.foto', 'mg.nama_guru', 'mg.foto');
 
                 // 3 Guru Paling Disiplin (Top Skor)
-                $disciplineRanking = (clone $builder)->orderBy('score', 'DESC')->limit(3)->get();
+                $disciplineRanking = (clone $builder)->orderBy('score', 'desc')->limit(3)->get();
 
                 // Kriteria Guru Perlu Perhatian: diutamakan jumlah alpha terbanyak, lalu jumlah terlambat terbanyak (ambil 3 teratas)
                 try {
@@ -1656,7 +1629,7 @@ class AttendanceController extends BaseController
             if ($db && Schema::hasTable('kalender_akademik')) {
                 $upcomingEvents = $db->table('kalender_akademik')
                     ->where('tgl_mulai', '>=', date('Y-m-d'))
-                    ->orderBy('tgl_mulai', 'ASC')
+                    ->orderBy('tgl_mulai', 'asc')
                     ->limit(3)
                     ->get();
             }
@@ -1670,7 +1643,7 @@ class AttendanceController extends BaseController
             'pulang' => substr((string) ($setting->jam_pulang ?? '15:00:00'), 0, 5),
         ];
         try {
-            if ($db && $user) {
+            if ($db) {
                 $dayIso = (int) date('N');
                 $jadwalHarian = Schema::hasTable('absensi_jadwal_kerja')
                     ? $db->table('absensi_jadwal_kerja')->where('hari', $dayIso)->first()
@@ -1704,37 +1677,6 @@ class AttendanceController extends BaseController
             'upcomingEvents' => $upcomingEvents,
             'face_registered' => $faceRegistered,
         ]);
-    }
-
-    private function saveBase64Image(string $base64, string $folder): ?string
-    {
-        if (preg_match('/^data:image\/(\w+);base64,/', $base64, $type)) {
-            $base64 = substr($base64, strpos($base64, ',') + 1);
-            $type = strtolower($type[1]);
-            if (! in_array($type, ['jpg', 'jpeg', 'gif', 'png'])) {
-                return null;
-            }
-            $decoded = base64_decode($base64, true);
-            if ($decoded === false) {
-                return null;
-            }
-            if (strlen($decoded) > 2 * 1024 * 1024) {
-                return null;
-            }
-            $folderPath = public_path().'/'.$folder;
-            if (! is_dir($folderPath)) {
-                mkdir($folderPath, 0755, true);
-            }
-            $fileName = uniqid('absen_', true).'.'.$type;
-            $filePath = $folderPath.'/'.$fileName;
-            if (file_put_contents($filePath, $decoded, LOCK_EX) === false) {
-                return null;
-            }
-
-            return $folder.'/'.$fileName;
-        }
-
-        return null;
     }
 
     /**
@@ -1814,35 +1756,6 @@ class AttendanceController extends BaseController
         return null;
     }
 
-    /**
-     * @deprecated Tidak lagi dipakai sejak foto memakai nama unik per hari.
-     * Dibiarkan sebagai no-op agar riwayat foto hari lama tetap utuh.
-     */
-    private function clearOldAbsenPhotos(int $userId, string $today): void {}
-
-    private function getAlphaDatesForUserMonth(int $userId, string $monthPrefix, $db, $setting): array
-    {
-        if (! preg_match('/^\d{4}-\d{2}$/', $monthPrefix)) {
-            $monthPrefix = date('Y-m');
-        }
-
-        $startDate = $monthPrefix.'-01';
-        $endDate = date('Y-m-t', strtotime($startDate));
-
-        try {
-            $penaltyService = new AttendancePenaltyService;
-            $absenSetting = Schema::hasTable('absensi_setting') ? $db->table('absensi_setting')->orderBy('id', 'ASC')->first() : $setting;
-            $summary = $penaltyService->calculateAllUsersPeriodAlphaSummary($startDate, $endDate, $absenSetting);
-            $items = $summary[$userId]['items'] ?? [];
-
-            return array_values(array_filter(array_column($items, 'tgl')));
-        } catch (\Throwable $e) {
-            Log::error('[getAlphaDatesForUserMonth] '.$e->getMessage());
-
-            return [];
-        }
-    }
-
     private function getAlphaCountMapForUsersMonth(array $userIds, string $monthPrefix, $db, $setting): array
     {
         if (empty($userIds)) {
@@ -1857,7 +1770,7 @@ class AttendanceController extends BaseController
 
         try {
             $penaltyService = new AttendancePenaltyService;
-            $absenSetting = Schema::hasTable('absensi_setting') ? $db->table('absensi_setting')->orderBy('id', 'ASC')->first() : $setting;
+            $absenSetting = Schema::hasTable('absensi_setting') ? $db->table('absensi_setting')->orderBy('id', 'asc')->first() : $setting;
             $summary = $penaltyService->calculateAllUsersPeriodAlphaSummary($startDate, $endDate, $absenSetting);
 
             $alphaMap = [];

@@ -579,7 +579,7 @@ class SyncService
         $this->ensureJobTable();
 
         return DB::table($this->jobTable)
-            ->orderBy('id', 'DESC')
+            ->orderBy('id', 'desc')
             ->limit($limit)
             ->get()->all();
     }
@@ -593,7 +593,7 @@ class SyncService
                 $q->whereNull('available_at')
                     ->orWhere('available_at', '<=', date('Y-m-d H:i:s'));
             })
-            ->orderBy('id', 'ASC')
+            ->orderBy('id', 'asc')
             ->first();
 
         if ($job) {
@@ -682,7 +682,7 @@ class SyncService
     {
         try {
             return DB::table('sync_log')
-                ->orderBy('created_at', 'DESC')
+                ->orderBy('created_at', 'desc')
                 ->limit($limit)
                 ->get()->all();
         } catch (\Exception $e) {

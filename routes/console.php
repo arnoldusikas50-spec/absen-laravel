@@ -22,6 +22,11 @@ Schedule::command('db:backup')->dailyAt('02:00')->timezone('Asia/Makassar');
 // 03:30, setelah backup 02:00. (Tidak ada di crontab, hanya jadwal saran.)
 Schedule::command('logs:prune')->dailyAt('03:30')->timezone('Asia/Makassar');
 
+// 03:45 — retensi biometrik: kosongkan face_descriptor pada pengajuan wajah
+// yang sudah diproses > FACE_DESCRIPTOR_RETENTION_DAYS hari (default 90),
+// dan hapus descriptor milik akun nonaktif yang sudah > 90 hari tak dipakai.
+Schedule::command('face:prune-descriptors')->dailyAt('03:45')->timezone('Asia/Makassar');
+
 // Ucapan Selamat Ulang Tahun Guru — tiap hari 06:30 WITA
 Schedule::command('cron:ulang-tahun')->dailyAt('06:30')->timezone('Asia/Makassar');
 
@@ -72,4 +77,6 @@ Schedule::command('cron:run apel-kesadaran')->monthlyOn(16, '19:00')->timezone('
 //    jalan, tanpa jadwal cron.
 //  - mark-alpha dan ulang-tahun tetap tersedia lewat /cron/* (mark-alpha
 //    sudah tercakup `daily`; ulang-tahun memakai `cron:ulang-tahun` 06:30).
+//  - face:encrypt-descriptors — sekali jalan untuk mengenkripsi data lama,
+//    tanpa jadwal cron.
 // ---------------------------------------------------------------------------

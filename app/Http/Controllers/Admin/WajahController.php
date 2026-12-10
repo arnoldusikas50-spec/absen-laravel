@@ -71,7 +71,7 @@ class WajahController extends BaseController
                 ->leftJoin('users as u', 'u.id', '=', 'f.user_id')
                 ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'f.user_id')
                 ->where('f.status', 'pending')
-                ->orderBy('f.created_at', 'DESC')
+                ->orderBy('f.created_at', 'desc')
                 ->get();
 
             $stats['pending'] = count($pending);
@@ -88,7 +88,7 @@ class WajahController extends BaseController
                 ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'f.user_id')
                 ->leftJoin('users as adm', 'adm.id', '=', 'f.admin_id')
                 ->where('f.status', '!=', 'pending')
-                ->orderBy('f.updated_at', 'DESC')
+                ->orderBy('f.updated_at', 'desc')
                 ->limit(15)
                 ->get();
         }
@@ -146,7 +146,7 @@ class WajahController extends BaseController
         DB::beginTransaction();
 
         try {
-            $db->table('face_registration_requests')
+            $affected = $db->table('face_registration_requests')
                 ->where('id', $id)
                 ->where('status', 'pending')
                 ->update([
@@ -156,7 +156,7 @@ class WajahController extends BaseController
                 ]);
 
             // Proteksi race: hanya 1 admin yang berhasil mengubah pending → approved
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Pengajuan sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -220,7 +220,7 @@ class WajahController extends BaseController
         DB::beginTransaction();
 
         try {
-            $db->table('face_registration_requests')
+            $affected = $db->table('face_registration_requests')
                 ->where('id', $id)
                 ->where('status', 'pending')
                 ->update([
@@ -230,7 +230,7 @@ class WajahController extends BaseController
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);
 
-            if (1 !== 1) {
+            if ($affected !== 1) {
                 throw new \RuntimeException('Pengajuan sudah diproses admin lain. Muat ulang halaman.');
             }
 
@@ -290,9 +290,9 @@ class WajahController extends BaseController
         }
 
         try {
-            $db->table('face_registration_requests')->where('id', $id)->delete();
+            $terhapus = $db->table('face_registration_requests')->where('id', $id)->delete();
 
-            if (1 < 1) {
+            if ($terhapus < 1) {
                 return $this->respond(false, 'Data gagal dihapus');
             }
 

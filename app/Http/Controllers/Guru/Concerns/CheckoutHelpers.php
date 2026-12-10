@@ -115,7 +115,7 @@ trait CheckoutHelpers
      * Hitung status/poin/denda lalu tulis jam_pulang secara idempoten.
      * Dipakai jalur face dan QR agar aturan pulang tidak bercabang.
      *
-     * @return array{ok:bool,message?:string,status_pulang?:string,pulang_cepat_menit?:int,total_denda?:float,existing_denda?:float}
+     * @return array{ok:bool,message?:string,status_pulang?:string,pulang_cepat_menit?:int,total_denda?:float,existing_denda?:float,izin_pulang_pending?:bool}
      */
     private function storeCheckout(
         int $userId,
@@ -200,7 +200,7 @@ trait CheckoutHelpers
 
         // Update keterangan denda
         $existingKeterangan = $isDinas ? null : ($todayAttendance->keterangan_denda ?? null);
-        if ($keteranganDendaUpdate && ! $isDinas) {
+        if ($keteranganDendaUpdate) {
             if ($existingKeterangan) {
                 $existingKeterangan .= '; '.$keteranganDendaUpdate;
             } else {

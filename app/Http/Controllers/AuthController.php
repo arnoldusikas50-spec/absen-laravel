@@ -266,15 +266,6 @@ class AuthController extends BaseController
         }
     }
 
-    private function findUserById(int $id): ?object
-    {
-        try {
-            return DB::table('users')->where('id', $id)->first();
-        } catch (\Throwable $e) {
-            return null;
-        }
-    }
-
     private function findSiswaAktif(string $username): ?object
     {
         try {

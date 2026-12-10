@@ -41,7 +41,7 @@ class RewardRedemptionModel extends Model
             ->select('rr.*', 'r.nama as reward_nama', 'r.poin_dibutuhkan', 'r.nominal')
             ->join('rewards as r', 'r.id', '=', 'rr.reward_id')
             ->where('rr.user_id', $userId)
-            ->orderBy('rr.created_at', 'DESC')
+            ->orderBy('rr.created_at', 'desc')
             ->limit($limit)
             ->get()->all();
     }
@@ -53,7 +53,7 @@ class RewardRedemptionModel extends Model
             ->leftJoin('rewards as r', 'r.id', '=', 'rr.reward_id')
             ->leftJoin('users as u', 'u.id', '=', 'rr.user_id')
             ->where('rr.status', 'PENDING')
-            ->orderBy('rr.created_at', 'ASC')
+            ->orderBy('rr.created_at', 'asc')
             ->get()->all();
     }
 }

@@ -192,7 +192,7 @@ class TeguranController extends BaseController
                     ->where('id_guru', $guru->id_guru)
                     ->where('bulan', $currentMonth)
                     ->where('tahun', $currentYear)
-                    ->orderBy('level', 'DESC')
+                    ->orderBy('level', 'desc')
                     ->first();
 
             if ($baris === null) {

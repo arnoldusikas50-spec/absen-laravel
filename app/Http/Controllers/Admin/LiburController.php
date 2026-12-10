@@ -41,7 +41,7 @@ class LiburController extends BaseController
         $this->patchAbsensiLiburTable();
 
         $db = DB::connection();
-        $holidays = $db->table('absensi_hari_libur')->orderBy('tanggal', 'DESC')->get();
+        $holidays = $db->table('absensi_hari_libur')->orderBy('tanggal', 'desc')->get();
 
         // Get setting & active year/semester
         $setting = $this->getSettingRow();

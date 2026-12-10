@@ -47,7 +47,7 @@ class UserguruController extends BaseController
             'subjudul' => 'Data User Guru',
             'profile' => null,
             'setting' => $this->getSettingRow(),
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => DB::table('master_tp')->where('active', 1)->first(),
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => DB::table('master_smt')->where('active', 1)->first(),
@@ -111,7 +111,7 @@ class UserguruController extends BaseController
             'setting' => $this->getSettingRow(),
             'users' => $users,
             'guru' => $guru,
-            'tp' => DB::table('master_tp')->orderBy('id_tp', 'DESC')->get(),
+            'tp' => DB::table('master_tp')->orderBy('id_tp', 'desc')->get(),
             'tp_active' => $tp,
             'smt' => DB::table('master_smt')->get(),
             'smt_active' => $smt,
@@ -327,7 +327,7 @@ class UserguruController extends BaseController
                     if ($guru->id == null) {
                         // Register
                         $nama = explode(' ', $guru->nama_guru ?? '');
-                        $firstName = $nama[0] ?? 'Guru';
+                        $firstName = $nama[0];
 
                         // Handler for Last Name (Safe)
                         $lastName = '';
@@ -417,17 +417,17 @@ class UserguruController extends BaseController
         }
 
         try {
-            $belum = (int) $db->select(
+            $belum = (int) ($db->select(
                 'SELECT COUNT(*) AS jumlah FROM master_guru
                  WHERE (id_user IS NULL OR id_user = 0) AND deleted_at IS NULL'
-            )[0] ?? null->jumlah;
+            )[0]->jumlah ?? 0);
 
             // id_user yang menunjuk baris users yang sudah hilang
-            $yatim = (int) $db->select(
+            $yatim = (int) ($db->select(
                 'SELECT COUNT(*) AS jumlah FROM master_guru mg
                  LEFT JOIN users u ON u.id = mg.id_user
                  WHERE mg.id_user IS NOT NULL AND mg.id_user <> 0 AND u.id IS NULL AND mg.deleted_at IS NULL'
-            )[0] ?? null->jumlah;
+            )[0]->jumlah ?? 0);
         } catch (\Throwable $e) {
             Log::error('[Userguru::update_iduser] '.$e->getMessage());
 

@@ -379,7 +379,7 @@ class CronJobController extends BaseController
             }
         }
 
-        $raw = env('CRON_SECRET_KEY');
+        $raw = config('services.cron.secret_key');
         $raw = is_string($raw) ? trim($raw) : '';
 
         if ($raw === '') {
@@ -624,8 +624,8 @@ class CronJobController extends BaseController
                         $this->notification->notifyWarningLetter(
                             $guru->nama_guru,
                             $terbit['level'],
-                            (int) date('m'),
-                            (int) date('Y'),
+                            (string) date('m'),
+                            (string) date('Y'),
                             (int) $guru->id
                         );
                     } catch (\Throwable $e) {
@@ -798,11 +798,11 @@ class CronJobController extends BaseController
                     'updated_at' => date('Y-m-d H:i:s'),
                 ];
 
-                $db->table('absensi_harian')
+                $affected = $db->table('absensi_harian')
                     ->where('id', $id)
                     ->where('status_masuk', $row['status_masuk'])
                     ->update($update);
-                if (1 !== 1) {
+                if ($affected !== 1) {
                     throw new \RuntimeException('baris sudah diproses jalur lain');
                 }
 
@@ -907,7 +907,7 @@ class CronJobController extends BaseController
             }
             $this->catatAudit('Cron: Menandai '.$sync['ditandai'].' siswa ALPHA/BDR pada '.$today, $sync['ditandai']);
 
-            return 'Alpha siswa: '.($sync['ditandai'] - (int) ($sync['bdr'] ?? 0)).' siswa, BDR: '.(int) ($sync['bdr'] ?? 0).' siswa';
+            return 'Alpha siswa: '.($sync['ditandai'] - (int) $sync['bdr']).' siswa, BDR: '.(int) $sync['bdr'].' siswa';
         } catch (\Throwable $e) {
             Log::error('[Cron] markAbsentStudents: '.$e->getMessage());
 
@@ -1116,11 +1116,11 @@ class CronJobController extends BaseController
 
             // Selaraskan dulu: surat yang gugur dibatalkan, surat yang
             // kembali sah dihidupkan — baru terbitkan yang baru.
-            $sinkron = $svc->sinkronkan($idGuru, $alpha, $bulan, $tahun);
+            $sinkron = $svc->sinkronkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
             $canceled += count($sinkron['batal']);
             $revived += count($sinkron['hidup']);
 
-            $terbit = $svc->terbitkan($idGuru, $alpha, $bulan, $tahun);
+            $terbit = $svc->terbitkan($idGuru, $alpha, (string) $bulan, (string) $tahun);
             if ($terbit === null) {
                 continue;
             }
@@ -1129,8 +1129,8 @@ class CronJobController extends BaseController
                 $this->notification->notifyWarningLetter(
                     $guru->nama_guru,
                     $terbit['level'],
-                    $bulan,
-                    $tahun,
+                    (string) $bulan,
+                    (string) $tahun,
                     (int) $guru->id
                 );
             } catch (\Throwable $e) {
@@ -1464,7 +1464,7 @@ class CronJobController extends BaseController
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         $ts = strtotime($tanggal);
         $labelTgl = $this->hariIndo(date('l', $ts)).', '.date('j', $ts).' '
-            .($bulanList[(int) date('n', $ts)] ?? '').' '.date('Y', $ts);
+            .$bulanList[(int) date('n', $ts)].' '.date('Y', $ts);
 
         // Petugas piket tanggal tersebut (roster hari, TP/SMT aktif).
         $petugas = [];
@@ -1486,7 +1486,7 @@ class CronJobController extends BaseController
             Log::error('[Cron] rekap piket siswa: '.$e->getMessage());
         }
         $siswaRows = [];
-        foreach (($siswaRekap['kelas'] ?? []) as $rk) {
+        foreach ($siswaRekap['kelas'] as $rk) {
             $siswaRows[] = [
                 'nama_kelas' => (string) ($rk->nama_kelas ?? '-'),
                 'total' => (int) ($rk->total ?? 0),
@@ -1508,7 +1508,7 @@ class CronJobController extends BaseController
             'tanpa_pulang' => 'r_tanpa_pulang', 'belum' => 'r_belum',
         ];
         foreach ($siswaMap as $keluar => $asal) {
-            $siswaTotal[$keluar] = (int) (($siswaRekap['total'] ?? [])[$asal] ?? 0);
+            $siswaTotal[$keluar] = (int) ($siswaRekap['total'][$asal] ?? 0);
         }
 
         // Guru hadir + tidak hadir (+alasan).
@@ -1917,7 +1917,7 @@ class CronJobController extends BaseController
                 ->where('pulang_tidak_tercatat', 0)
                 ->whereRaw(AttendancePolicy::sqlBebasPulangStatus('status_masuk'))
                 ->whereRaw(AttendancePolicy::sqlBebasPulangStatus('status_pulang'))
-                ->orderBy('tgl', 'ASC')
+                ->orderBy('tgl', 'asc')
                 ->get();
 
             $dipotong = 0;
@@ -2391,14 +2391,14 @@ class CronJobController extends BaseController
             return "PDF {$namaJenis} {$label} GAGAL: ".$e->getMessage();
         } finally {
             // PDF memuat data tiap guru — hapus segera, di semua jalur.
-            if (isset($path) && is_file($path)) {
+            if (is_file($path)) {
                 @unlink($path);
             }
         }
 
         if (! ($kirim['telegram'] || $kirim['whatsapp'])) {
-            $alasan = 'Telegram: '.($kirim['telegram_error'] ?? '?')
-                .' | WhatsApp: '.($kirim['whatsapp_error'] ?? '?');
+            $alasan = 'Telegram: '.$kirim['telegram_error']
+                .' | WhatsApp: '.$kirim['whatsapp_error'];
             $this->logCronFailure('PDF '.$namaJenis.' '.$label, $alasan);
             $this->catatNotifikasiCron($jenisLog, $periode, false, $alasan);
 
@@ -2456,17 +2456,7 @@ class CronJobController extends BaseController
     private function catatAudit(string $action, ?int $recordId = null): void
     {
         try {
-            if (! class_exists(AuditLogModel::class)) {
-                return;
-            }
             $model = new AuditLogModel;
-            if (! method_exists($model, 'log')) {
-                // Nama method pernah beda antar versi; jangan diam-diam
-                // hilang jejak tanpa memberi tahu.
-                Log::debug('[Cron] AuditLogModel tidak punya method log(); audit dilewati.');
-
-                return;
-            }
             $model->log('cron', $recordId ?? 0, $action, null, null, null, null, 'cron otomatis');
         } catch (\Throwable $e) {
             Log::error('[Cron] gagal menulis audit log: '.$e->getMessage());
@@ -2572,10 +2562,10 @@ class CronJobController extends BaseController
         // Sumber status yang SAMA dengan ucapan pagi (mingguan → jadwal →
         // kalender). Bukan hari kerja = tidak ada yang perlu dipulangkan.
         $statusHari = $svc->status($tanggal);
-        if (($statusHari['status'] ?? HariSekolahService::AKTIF) !== HariSekolahService::AKTIF) {
+        if ($statusHari['status'] !== HariSekolahService::AKTIF) {
             return $this->response->body(
                 'Ucapan sore dilewati: '.$info['tanggal_panjang']
-                .' bukan hari kerja sekolah ('.($statusHari['keterangan'] ?? $statusHari['status']).').'
+                .' bukan hari kerja sekolah ('.$statusHari['keterangan'].').'
             );
         }
 
@@ -2899,7 +2889,7 @@ class CronJobController extends BaseController
             ->where('u.active', 1)
             ->get();
 
-        if (empty($guruList)) {
+        if ($guruList->isEmpty()) {
             return 'GAGAL: tidak ada guru aktif di akun ini — cek filter group pengguna.';
         }
 
@@ -2921,11 +2911,11 @@ class CronJobController extends BaseController
 
         $estimasiMingguMap = [];
         try {
-            $uidsEstimasi = array_map(static fn ($g) => (int) $g->id, $guruList);
+            $uidsEstimasi = array_map(static fn ($g) => (int) $g->id, $guruList->all());
             $estimasiBatch = (new AttendancePenaltyService)
                 ->missingAlphaFinesBatch($uidsEstimasi, $startDate, $endDate, $setting, false);
             foreach ($estimasiBatch as $uidEstimasi => $ringkasEstimasi) {
-                $estimasiMingguMap[(int) $uidEstimasi] = (float) ($ringkasEstimasi['total'] ?? 0);
+                $estimasiMingguMap[(int) $uidEstimasi] = (float) $ringkasEstimasi['total'];
             }
         } catch (\Throwable $e) {
             Log::error('[RekapDendaMingguan] estimasi alpha gagal: '.$e->getMessage());
@@ -2992,7 +2982,7 @@ class CronJobController extends BaseController
         //    semua guru, bukan N× pindai penuh.
         $sisaKanonikMap = [];
         try {
-            $uidsSisa = array_map(static fn ($g) => (int) $g->id, $guruList);
+            $uidsSisa = array_map(static fn ($g) => (int) $g->id, $guruList->all());
             $sisaKanonikMap = (new AttendancePenaltyService)->sisaDendaBatch($uidsSisa);
         } catch (\Throwable $e) {
             Log::error('[RekapDendaMingguan] sisa kanonik gagal: '.$e->getMessage());
