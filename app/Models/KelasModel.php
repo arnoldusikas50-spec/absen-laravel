@@ -224,31 +224,6 @@ class KelasModel extends Model
         return $ret;
     }
 
-    /** @return array<int, \stdClass> */
-    public function getCatatanMapelBySiswa(int $id_kelas, int $id_tp, int $id_smt): array
-    {
-        return DB::table('kelas_catatan_mapel as a')
-            ->select('a.*', 'b.nama_guru', 'b.nip', 'b.foto')
-            ->join('master_guru as b', 'b.id_guru', '=', 'a.id_guru')
-            ->where('a.id_tp', $id_tp)
-            ->where('a.id_smt', $id_smt)
-            ->orderBy('tgl', 'desc')
-            ->get()->all();
-    }
-
-    /** @return array<int, \stdClass> */
-    public function getCatatanSiswaBySiswa(int $id_kelas, int $id_tp, int $id_smt): array
-    {
-        return DB::table('kelas_catatan_wali as a')
-            ->select('a.*', 'c.nama_guru', 'c.nip', 'c.foto')
-            ->join('jabatan_guru as b', 'b.id_kelas', '=', 'a.id_kelas')
-            ->join('master_guru as c', 'c.id_guru', '=', 'b.id_guru')
-            ->where('a.id_tp', $id_tp)
-            ->where('a.id_smt', $id_smt)
-            ->orderBy('tgl', 'desc')
-            ->get()->all();
-    }
-
     public function getCatatanMapelSiswaDetail(int $id_catatan): ?\stdClass
     {
         return DB::table('kelas_catatan_mapel as a')

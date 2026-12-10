@@ -49,6 +49,7 @@ return new class extends Migration
         $this->addForeignKeyGuarded(
             'presensi_siswa', 'id_kelas', 'master_kelas', 'id_kelas', 'fk_presensi_kelas',
             'restrictOnDelete',
+            'ALTER TABLE `presensi_siswa` MODIFY `id_kelas` INT UNSIGNED NOT NULL',
         );
 
         $this->addForeignKeyGuarded(
@@ -121,19 +122,29 @@ return new class extends Migration
             return;
         }
 
-        if ($preAlterUnsigned !== null) {
-            DB::statement($preAlterUnsigned);
+        try {
+            if ($preAlterUnsigned !== null) {
+                DB::statement($preAlterUnsigned);
+            }
+        } catch (Throwable $e) {
+            Log::warning("[migration fk presensi] {$table}.{$column}: ALTER kolom gagal ({$e->getMessage()}), FK {$name} dilewati.");
+
+            return;
         }
 
-        Schema::table($table, function (Blueprint $blueprint) use ($column, $refTable, $refColumn, $name, $onDelete): void {
-            $foreign = $blueprint->foreign($column, $name)->references($refColumn)->on($refTable);
+        try {
+            Schema::table($table, function (Blueprint $blueprint) use ($column, $refTable, $refColumn, $name, $onDelete): void {
+                $foreign = $blueprint->foreign($column, $name)->references($refColumn)->on($refTable);
 
-            if ($onDelete === 'nullOnDelete') {
-                $foreign->nullOnDelete();
-            } elseif ($onDelete === 'cascadeOnDelete') {
-                $foreign->cascadeOnDelete();
-            }
-            // restrictOnDelete = default (NO ACTION), tidak perlu dipanggil.
-        });
+                if ($onDelete === 'nullOnDelete') {
+                    $foreign->nullOnDelete();
+                } elseif ($onDelete === 'cascadeOnDelete') {
+                    $foreign->cascadeOnDelete();
+                }
+                // restrictOnDelete = default (NO ACTION), tidak perlu dipanggil.
+            });
+        } catch (Throwable $e) {
+            Log::warning("[migration fk presensi] {$table}.{$column}: tambah FK {$name} gagal ({$e->getMessage()}), dilewati.");
+        }
     }
 };
