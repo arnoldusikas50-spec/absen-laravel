@@ -275,6 +275,9 @@ class DataguruController extends BaseController
                 'first_name' => $nama[0],
                 'last_name' => count($nama) > 1 ? end($nama) : '',
                 'active' => 1,
+                // NOT NULL tanpa default pada skema users hasil dump produksi.
+                'ip_address' => (string) ($this->request->ip() ?? ''),
+                'created_on' => time(),
             ];
 
             $db = DB::connection();
@@ -1138,6 +1141,8 @@ class DataguruController extends BaseController
                     'first_name' => $namaArr[0] ?? $v['username'],
                     'last_name' => count($namaArr) > 1 ? end($namaArr) : '',
                     'active' => 1,
+                    'ip_address' => (string) ($this->request->ip() ?? ''),
+                    'created_on' => time(),
                 ]);
                 $id_user = DB::getPdo()->lastInsertId();
                 // Wajib: masukkan ke grup guru (id=2) agar bisa login sebagai guru

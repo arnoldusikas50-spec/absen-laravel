@@ -326,16 +326,23 @@ class DatasiswaController extends BaseController
         $nis = trim(static::strVal($this->request->input('nis')));
         $jk = strtoupper(trim(static::strVal($this->request->input('jenis_kelamin'))));
         $plainPassword = static::strVal($this->request->input('password'));
+        $kelasAwalRaw = trim(static::strVal($this->request->input('kelas_awal')));
         $insert = [
             'nama' => strtoupper(static::strVal($nama_siswa)),
             'nis' => $nis,
             'nisn' => trim(static::strVal($this->request->input('nisn'))),
             'jenis_kelamin' => in_array($jk, ['L', 'P'], true) ? $jk : null,
             'agama' => mb_substr(trim(static::strVal($this->request->input('agama'))), 0, 30),
-            'kelas_awal' => mb_substr(trim(static::strVal($this->request->input('kelas_awal'))), 0, 50),
+            // Kolom integer — nilai kosong / bukan angka harus jadi NULL,
+            // bukan string, supaya MySQL strict tidak menolak insert.
+            'kelas_awal' => ctype_digit($kelasAwalRaw) ? static::intVal($kelasAwalRaw) : null,
             'tahun_masuk' => $tanggalMasuk,
             'username' => trim(static::strVal($this->request->input('username'))),
             'foto' => null,
+            // Kolom NOT NULL tanpa default di tabel produksi. Form tambah siswa
+            // tidak memintanya, jadi diisi nilai netral seperti sync Dapodik.
+            'nik' => '0',
+            'warga_negara' => 'Indonesia',
         ];
 
         $insert['uid'] = bin2hex(random_bytes(16));
@@ -369,6 +376,9 @@ class DatasiswaController extends BaseController
                 'first_name' => $first_name,
                 'last_name' => $last_name,
                 'active' => 1,
+                // Not null tanpa default pada skema users hasil dump produksi.
+                'ip_address' => (string) ($this->request->ip() ?? ''),
+                'created_on' => time(),
             ];
 
             $db->table('users')->insert($userData);
@@ -983,9 +993,14 @@ class DatasiswaController extends BaseController
                 'jenis_kelamin' => in_array($jk, ['L', 'P'], true) ? $jk : null,
                 'username' => $username,
                 'password' => mb_substr($password !== '' ? $password : $nis, 0, 72),
-                'kelas_awal' => $kelas_awal,
+                // Kolom integer: teks seperti "Kelas 10" dari Excel tidak boleh
+                // langsung masuk (MySQL strict menolak), jadi simpan NULL.
+                'kelas_awal' => ctype_digit($kelas_awal) ? static::intVal($kelas_awal) : null,
                 'tahun_masuk' => self::normalisasiTanggalTerima(static::strVal($value['tahun_masuk'] ?? '')),
                 'foto' => null,
+                // NOT NULL tanpa default: nik & warga_negara wajib ada.
+                'nik' => '0',
+                'warga_negara' => 'Indonesia',
                 'target_kelas' => $kelas_awal, // Simpan untuk mapping kelas
             ];
         }
@@ -1072,6 +1087,8 @@ class DatasiswaController extends BaseController
                         'first_name' => $parts[0] ?? $src['nama'],
                         'last_name' => count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : '',
                         'active' => 1,
+                        'ip_address' => (string) ($this->request->ip() ?? ''),
+                        'created_on' => time(),
                     ];
                 }
             }
