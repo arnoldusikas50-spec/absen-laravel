@@ -647,6 +647,8 @@ class NotificationService
     public function sendTelegramTo(string $chatId, string $message): bool
     {
         $this->lastError = '';
+        // Pelindung terakhir terhadap teks harfiah \n dari pemanggil.
+        $message = WhatsAppFormatter::benerinLiteral($message);
         $token = trim((string) ($this->setting->telegram_bot_token ?? ''));
 
         if ($token === '' || $chatId === '') {
@@ -1185,7 +1187,7 @@ class NotificationService
              ."Terdapat pengajuan <b>{$jenisLabel}</b> baru atas nama <b>{$this->plain($namaGuru)}</b> untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> ({$hari} hari).\n";
 
         if ($ket !== '') {
-            $msg .= '\nKeterangan: '.$this->plain($ket)."\n";
+            $msg .= "\nKeterangan: ".$this->plain($ket)."\n";
         }
 
         $msg .= "\nPengajuan ini menunggu persetujuan di aplikasi. Mohon berkenan menindaklanjuti.\n\n"
@@ -1199,7 +1201,7 @@ class NotificationService
                  ."Pengajuan <b>{$jenisLabel}</b> Bapak/Ibu telah kami terima untuk periode <b>{$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)}</b> ({$hari} hari).\n";
 
             if ($ket !== '') {
-                $msgPribadi .= '\nKeterangan: '.$this->plain($ket)."\n";
+                $msgPribadi .= "\nKeterangan: ".$this->plain($ket)."\n";
             }
 
             $msgPribadi .= "\nPengajuan ini sedang menunggu persetujuan pimpinan. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
@@ -1228,7 +1230,7 @@ class NotificationService
     ): int {
         $judul = $validasiUlang ? '🔁 <b>JURNAL PERLU DIVALIDASI ULANG</b>' : '📕 <b>JURNAL MENUNGGU VALIDASI</b>';
         $msg = $judul."\n\n"
-             .'Yth. Bapak/Ibu Guru Piket,\n\n'
+             ."Yth. Bapak/Ibu Guru Piket,\n\n"
              ."Jurnal mengajar atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> menunggu validasi.\n\n"
              ."Jumlah sesi yang menunggu: <b>{$jumlahSesi} sesi</b>.\n\n"
              ."Mohon berkenan melakukan validasi melalui aplikasi pada menu <b>Piket → Laporan Harian</b>.\n\n"
@@ -1658,7 +1660,7 @@ class NotificationService
 
         foreach ($perWali as $idUser => $items) {
             $msg = "📋 <b>SURAT PANGGILAN ORANG TUA/WALI SISWA — Wali Kelas</b>\n\n"
-                 .'Yth. Bapak/Ibu Wali Kelas,\n\n'
+                 ."Yth. Bapak/Ibu Wali Kelas,\n\n"
                  ."Berikut siswa di kelas Bapak/Ibu yang mendapat surat panggilan orang tua/wali untuk periode <b>{$periode}</b>:\n";
 
             foreach ($items as $it) {
@@ -1889,7 +1891,7 @@ class NotificationService
              ."Terdapat pengajuan tugas dinas atas nama <b>{$this->plain($namaGuru)}</b> pada tanggal <b>{$this->tglLabel($tanggal)}</b> yang memerlukan verifikasi.\n";
 
         if ($ket !== '') {
-            $msg .= '\nKeterangan: '.$this->plain($ket)."\n";
+            $msg .= "\nKeterangan: ".$this->plain($ket)."\n";
         }
 
         $msg .= "\nPengajuan ini menunggu verifikasi di aplikasi. Mohon berkenan menindaklanjuti.\n\n"
@@ -1902,7 +1904,7 @@ class NotificationService
                  ."Pengajuan tugas dinas Bapak/Ibu pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah kami terima.\n";
 
             if ($ket !== '') {
-                $msgPribadi .= '\nKeterangan: '.$this->plain($ket)."\n";
+                $msgPribadi .= "\nKeterangan: ".$this->plain($ket)."\n";
             }
 
             $msgPribadi .= "\nPengajuan ini sedang menunggu verifikasi administrator. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
@@ -2099,7 +2101,7 @@ class NotificationService
 
         $kepala = "🌅 <b>SELAMAT PAGI</b>\n\n"
             .$this->plain($tanggal)."\n\n"
-            .'Yth. Bapak/Ibu Guru,\n\n';
+            ."Yth. Bapak/Ibu Guru,\n\n";
 
         if ($status === HariSekolahService::AKHIR_PEKAN) {
             $isi = 'Selamat beristirahat. Semoga akhir pekan Bapak/Ibu menyenangkan, sehat, dan penuh berkah bersama keluarga. 🤲';
@@ -2128,7 +2130,7 @@ class NotificationService
 
         $msg = "🌇 <b>SELAMAT JALAN</b>\n\n"
              .$this->plain($tanggal)."\n\n"
-             .'Yth. Bapak/Ibu Guru,\n\n'
+             ."Yth. Bapak/Ibu Guru,\n\n"
              .'Kegiatan sekolah hari ini telah selesai. Kami ucapkan terima kasih atas dedikasi Bapak/Ibu. Hati-hati di perjalanan pulang, dan semoga Bapak/Ibu tiba di rumah dengan selamat serta bertemu keluarga dalam keadaan sehat dan bahagia. 🤲';
 
         return $this->notifyGrup('ucapan_sore', $msg);
@@ -2147,7 +2149,7 @@ class NotificationService
         $jam = trim(is_scalar($info['jam'] ?? null) ? (string) $info['jam'] : '07.15 WITA');
 
         $msg = "🇮🇩 <b>PENGINGAT APEL KESADARAN KORPRI</b>\n\n"
-             .'Yth. Bapak/Ibu Guru,\n\n'
+             ."Yth. Bapak/Ibu Guru,\n\n"
              .'Kami sampaikan bahwa Apel Kesadaran KORPRI akan dilaksanakan besok pagi, tanggal '.$this->plain($tgl17).', pukul '.$this->plain($jam).".\n\n"
              .'Mohon kehadiran Bapak/Ibu tepat waktu dengan mengenakan seragam KORPRI lengkap. Atas perhatiannya kami ucapkan terima kasih. 🙏';
 
@@ -2277,7 +2279,7 @@ class NotificationService
              .($wfh > 0 ? "• Bekerja dari rumah (WFH): <b>{$wfh}</b>\n" : '')
              .($pending > 0 ? "• Menunggu verifikasi: <b>{$pending}</b>\n" : '')
              ."• Tidak hadir tanpa keterangan: <b>{$alpha}</b>\n\n"
-             .'Demikian rekap presensi kami sampaikan. Terima kasih.\n\n'
+             ."Demikian rekap presensi kami sampaikan. Terima kasih.\n\n"
              .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('rekap_harian', $msg);
@@ -2309,7 +2311,7 @@ class NotificationService
              ."   - Tunai: <b>Rp {$totalCash}</b>\n"
              ."   - Pemotongan poin: <b>Rp {$totalPoin}</b>\n"
              ."• Sisa denda akumulasi: <b>Rp {$sisa}</b>\n\n"
-             .'Demikian rekap denda presensi kami sampaikan untuk menjadi perhatian Bapak/Ibu. Terima kasih.\n\n'
+             ."Demikian rekap denda presensi kami sampaikan untuk menjadi perhatian Bapak/Ibu. Terima kasih.\n\n"
              .'Dikirim pada '.date('d/m/Y H:i');
 
         return $this->notifyGrup('rekap_denda_mingguan', $msg);

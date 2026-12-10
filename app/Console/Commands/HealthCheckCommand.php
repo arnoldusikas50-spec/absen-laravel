@@ -43,10 +43,10 @@ class HealthCheckCommand extends Command
         }
 
         $msg = "🚨 <b>PEMERIKSAAN KESEHATAN SISTEM</b>\n\n"
-            .'Yth. Administrator,\n\n'
-            .'Kami sampaikan bahwa pemeriksaan kesehatan sistem menemukan gangguan pada komponen berikut:\n\n'
+            ."Yth. Administrator,\n\n"
+            ."Kami sampaikan bahwa pemeriksaan kesehatan sistem menemukan gangguan pada komponen berikut:\n\n"
             .'• Komponen: '.implode(', ', $failed)."\n\n"
-            .'Mohon segera melakukan pemeriksaan pada server absensi. Atas perhatiannya kami ucapkan terima kasih.\n\n'
+            ."Mohon segera melakukan pemeriksaan pada server absensi. Atas perhatiannya kami ucapkan terima kasih.\n\n"
             .'Dikirim pada '.date('d/m/Y H:i:s');
 
         try {

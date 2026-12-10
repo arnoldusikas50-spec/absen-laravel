@@ -263,7 +263,7 @@ class NotifikasiGuruController extends BaseController
 
             $msg = "✅ <b>UJI COBA NOTIFIKASI TELEGRAM</b>\n\n"
                  .'Yth. Bapak/Ibu <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
-                 .'Tautan Telegram Bapak/Ibu telah aktif. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui chat ini.\n\n'
+                 ."Tautan Telegram Bapak/Ibu telah aktif. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui chat ini.\n\n"
                  .'• ID percakapan: <code>'.htmlspecialchars($chatId, ENT_QUOTES, 'UTF-8')."</code>\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
 
@@ -412,7 +412,7 @@ class NotifikasiGuruController extends BaseController
             $nama = trim((string) (auth()->user()->nama ?? '')) ?: 'Guru';
             $msg = "✅ <b>UJI COBA NOTIFIKASI WHATSAPP</b>\n\n"
                  .'Yth. Bapak/Ibu <b>'.htmlspecialchars($nama, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
-                 .'Nomor WhatsApp Bapak/Ibu telah benar dan siap menerima notifikasi. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui nomor ini.\n\n'
+                 ."Nomor WhatsApp Bapak/Ibu telah benar dan siap menerima notifikasi. Notifikasi denda presensi, surat teguran, dan peringatan tidak hadir akan dikirim melalui nomor ini.\n\n"
                  .'• Nomor WhatsApp: <code>'.htmlspecialchars($number, ENT_QUOTES, 'UTF-8')."</code>\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
 

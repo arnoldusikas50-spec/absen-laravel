@@ -59,6 +59,9 @@ class WhatsAppFormatter
     public static function toWhatsApp(string $html, bool $chunk = true)
     {
         $text = self::convert($html);
+        // Pelindung terakhir: teks \n yang masih harfiah (mis. dari string
+        // petik tunggal di pemanggil) diubah menjadi baris baru asli.
+        $text = self::benerinLiteral($text);
 
         if (! $chunk) {
             return self::hardClip($text);
@@ -106,6 +109,23 @@ class WhatsAppFormatter
         $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
 
         return trim($text);
+    }
+
+    /**
+     * Ubah urutan harfiah \n \r \t menjadi karakter asli bila masih ada.
+     *
+     * Urutan ini hanya muncul dari string petik tunggal di pemanggil
+     * (di PHP, '\n' adalah dua karakter). Pesan yang sudah benar tidak
+     * mengandung urutan ini, kecuali data pengguna yang memang menulis
+     * teks "\n" — risiko itu jauh lebih kecil daripada pesan rusak.
+     */
+    public static function benerinLiteral(string $text): string
+    {
+        if (! str_contains($text, '\\n') && ! str_contains($text, '\\r') && ! str_contains($text, '\\t')) {
+            return $text;
+        }
+
+        return str_replace(['\\r\\n', '\\n', '\\r', '\\t'], ["\n", "\n", "\n", "\t"], $text);
     }
 
     /**

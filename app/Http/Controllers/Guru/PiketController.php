@@ -2539,8 +2539,12 @@ class PiketController extends BaseController
                 $idUserGuru = $this->idUserGuru($idGuruPemilik);
                 if ($idUserGuru > 0) {
                     $pengesah = $this->pengesahValidasi();
+                    $namaPenerima = trim(static::strVal($jurnal->nama_guru ?? ''));
+                    $sapaan = $namaPenerima !== ''
+                        ? 'Yth. Bapak/Ibu <b>'.htmlspecialchars($namaPenerima, ENT_QUOTES, 'UTF-8').'</b>,'
+                        : 'Yth. Bapak/Ibu Guru,';
                     $pesan = "<b>VALIDASI JURNAL MENGAJAR</b>\n\n"
-                        .'Yth. Bapak/Ibu Guru,\n\n'
+                        .$sapaan."\n\n"
                         .'Jurnal mengajar Bapak/Ibu pada tanggal <b>'.date('d/m/Y', (strtotime(static::strVal($tanggal)) ?: time())).'</b>, jam ke-<b>'.$jurnal->jam_ke.'</b> ('.$labelKelasMapel.') telah '
                         .($aksi === 'setujui' ? '<b>divalidasi dan dinyatakan valid</b>' : '<b>dikembalikan untuk diperbaiki</b>')
                         .' oleh '.$pengesah.'.';

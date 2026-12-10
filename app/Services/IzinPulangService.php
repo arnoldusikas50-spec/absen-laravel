@@ -148,10 +148,11 @@ class IzinPulangService
             // $bolehGrup wajib false. Pesan ini memakai sapaan pribadi untuk guru
             // yang bersangkutan. Pesan tidak boleh jatuh ke grup sekolah apabila
             // kanal pribadi guru tidak tertaut atau gagal terkirim.
+            $namaPenerima = $this->namaGuru((int) $row->user_id);
             (new NotificationService)->notifyUser(
                 (int) $row->user_id,
                 "✅ <b>IZIN PULANG AWAL DISETUJUI</b>\n\n"
-                    .'Yth. Bapak/Ibu,\n\n'
+                    .'Yth. Bapak/Ibu <b>'.htmlspecialchars($namaPenerima, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
                     .'Izin pulang awal pada tanggal <b>'.date('d/m/Y', (strtotime((string) $row->tgl) ?: time()))."</b> telah disetujui. Denda atas kepulangan awal tersebut dibebaskan.\n\n"
                     .'Dikirim pada '.date('d/m/Y H:i'),
                 '',
@@ -315,10 +316,11 @@ class IzinPulangService
             // $bolehGrup wajib false. Penolakan dan jumlah denda bersifat pribadi.
             // Pesan tidak boleh jatuh ke grup sekolah apabila kanal pribadi guru
             // tidak tertaut atau gagal terkirim.
+            $namaPenerima = $this->namaGuru($userId);
             (new NotificationService)->notifyUser(
                 $userId,
                 "❌ <b>IZIN PULANG AWAL DITOLAK</b>\n\n"
-                    .'Yth. Bapak/Ibu,\n\n'
+                    .'Yth. Bapak/Ibu <b>'.htmlspecialchars($namaPenerima, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
                     .'Izin pulang awal pada tanggal <b>'.date('d/m/Y', (strtotime($tanggal) ?: time())).'</b> dengan menyesal belum dapat disetujui. Denda atas kepulangan awal sebesar <b>Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.').'</b> dikenakan.'
                     .($alasan !== '' ? "\n\nAlasan: ".htmlspecialchars($alasan, ENT_QUOTES, 'UTF-8') : '')
                     ."\n\nMohon maaf atas ketidaknyamanan ini. Terima kasih atas perhatiannya.\n\n"
@@ -335,6 +337,30 @@ class IzinPulangService
             'message' => 'Izin pulang awal ditolak. Denda & poin pulang awal diterapkan.',
             'code' => 200,
         ];
+    }
+
+    /** Nama tampil guru penerima untuk sapaan pribadi. Kosong bila tidak ditemukan. */
+    private function namaGuru(int $userId): string
+    {
+        if ($userId <= 0) {
+            return '';
+        }
+        try {
+            $guru = DB::table('master_guru')->select('nama_guru')->where('id_user', $userId)->first();
+            $nama = trim((string) ($guru->nama_guru ?? ''));
+            if ($nama !== '') {
+                return $nama;
+            }
+            $user = DB::table('users')->select('first_name', 'last_name', 'username')->where('id', $userId)->first();
+            $nama = trim(trim((string) ($user->first_name ?? '')).' '.trim((string) ($user->last_name ?? '')));
+            if ($nama !== '') {
+                return $nama;
+            }
+
+            return trim((string) ($user->username ?? ''));
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     /**

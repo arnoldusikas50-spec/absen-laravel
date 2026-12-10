@@ -344,6 +344,11 @@ class IzinKoreksiController extends BaseController
                 'keterangan' => $this->request->input('keterangan'),
                 'status' => 'pending',
                 'bukti' => $buktiPath,
+                // newQuery()->insert() melewati timestamp Eloquent, jadi
+                // tanggal pengajuan wajib diisi manual. Tanpa ini baris baru
+                // punya created_at NULL dan tenggelam di urutan DESC.
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
             DB::commit();

@@ -175,8 +175,8 @@ class WhatsappWebhookController extends BaseController
 
         if ($event === 'session.restriction' || ! empty($restriction)) {
             $msg = "🚫 <b>PEMBATASAN LAYANAN WHATSAPP</b>\n\n"
-                .'Yth. Administrator,\n\n'
-                .'Kami sampaikan bahwa sesi WhatsApp berikut mengalami pembatasan layanan:\n\n'
+                ."Yth. Administrator,\n\n"
+                ."Kami sampaikan bahwa sesi WhatsApp berikut mengalami pembatasan layanan:\n\n"
                 .'• Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
                 .'• Jenis pembatasan: '.htmlspecialchars(
                     static::strVal($restriction['kind'] ?? 'tidak diketahui'),
@@ -195,8 +195,8 @@ class WhatsappWebhookController extends BaseController
             // reconnect adalah hal biasa, bukan kejadian.
             $lastError = $this->teks($data['lastError'] ?? null);
             $msg = "⚠️ <b>GANGGUAN LAYANAN WHATSAPP</b>\n\n"
-                .'Yth. Administrator,\n\n'
-                .'Kami sampaikan bahwa sesi WhatsApp berikut mengalami gangguan:\n\n'
+                ."Yth. Administrator,\n\n"
+                ."Kami sampaikan bahwa sesi WhatsApp berikut mengalami gangguan:\n\n"
                 .'• Sesi: '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8')."\n"
                 .'• Status: '.htmlspecialchars($status, ENT_QUOTES, 'UTF-8')."\n";
             if ($lastError !== '') {

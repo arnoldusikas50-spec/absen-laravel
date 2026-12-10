@@ -57,6 +57,14 @@ Tambahkan satu baris crontab berikut agar scheduler Laravel berjalan:
 
 Semua jadwal cron didefinisikan di `routes/console.php` dengan timezone `Asia/Makassar`.
 
+Untuk memeriksa apakah scheduler sudah terhubung ke cron di server produksi, jalankan:
+
+```bash
+bash scripts/cek-scheduler.sh
+```
+
+Skrip itu hanya membaca crontab, jadwal Laravel, dan catatan pengiriman `apel_kesadaran`. Skrip itu tidak mengubah apa pun.
+
 Endpoint HTTP `/cron/*` hanya untuk pemanggil eksternal dengan header `Authorization: Bearer <CRON_SECRET_KEY>` (bukan `?key=` di URL). Bila `CRON_SECRET_KEY` kosong, semua endpoint HTTP tersebut menolak request.
 
 ## Antrian notifikasi

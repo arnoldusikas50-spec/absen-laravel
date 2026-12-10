@@ -84,7 +84,8 @@ class LeaveModel extends Model
             ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
             ->leftJoin('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->whereIn('a.status', self::STATUS_PENDING)
-            ->orderBy('a.created_at', 'desc')
+            ->orderByDesc(DB::raw('COALESCE(a.created_at, a.updated_at, a.tgl_mulai)'))
+            ->orderByDesc('a.id')
             ->get()->all();
     }
 
@@ -133,7 +134,10 @@ class LeaveModel extends Model
             }
         }
 
-        return $builder->orderBy('i.created_at', 'desc')->get()->all();
+        return $builder
+            ->orderByDesc(DB::raw('COALESCE(i.created_at, i.updated_at, i.tgl_mulai)'))
+            ->orderByDesc('i.id')
+            ->get()->all();
     }
 
     /**

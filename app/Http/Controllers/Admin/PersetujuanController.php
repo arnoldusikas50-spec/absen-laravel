@@ -146,7 +146,8 @@ class PersetujuanController extends BaseController
             ->join('users as u', 'u.id', '=', 'a.user_id')
             ->join('master_guru as mg', 'mg.id_user', '=', 'u.id')
             ->where('a.status', 'pending') // fixed: was `0` (integer), now proper VARCHAR
-            ->orderBy('a.created_at', 'desc')
+            ->orderByDesc(DB::raw('COALESCE(a.created_at, a.updated_at, a.tgl_mulai)'))
+            ->orderByDesc('a.id')
             ->get();
 
         // Get setting & active year/semester
@@ -1718,7 +1719,13 @@ class PersetujuanController extends BaseController
             $builder->where('i.jenis', strtolower(static::strVal($filterJenis)));
         }
 
-        $permits = $builder->orderBy('i.created_at', 'desc')->get();
+        // Baris lama bisa punya created_at NULL (insert guru sebelum ada
+        // timestamp manual). Urutan memakai COALESCE supaya baris seperti
+        // itu tidak tenggelam di bawah, lalu id DESC sebagai tie-break.
+        $permits = $builder
+            ->orderByDesc(DB::raw('COALESCE(i.created_at, i.updated_at, i.tgl_mulai)'))
+            ->orderByDesc('i.id')
+            ->get();
 
         // Get all active teachers for manual input modal
         $teachers = $db->table('users as u')
