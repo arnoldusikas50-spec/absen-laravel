@@ -1,9 +1,9 @@
 <?php
 // Partial sisi BELAKANG kartu anggota OSIS portrait (CR80 54×85.6mm).
 // Satu tema dengan sisi depan "referensi": latar biru kusut dengan tepi
-// sobek di kanan (strip putih dan teks vertikal), panel putih untuk data
-// dan hak & kewajiban, pengesahan Pembina OSIS, serta kartu putih di dasar
-// berisi QR absen (kiri) dan barcode No. Anggota (kanan).
+// sobek di kanan (strip putih dan teks vertikal), panel putih untuk data,
+// pengesahan Pembina OSIS, serta kartu putih di dasar berisi QR absen
+// besar (kiri, mudah dipindai) dan barcode No. Anggota (kanan).
 /** @var object $k */
 $siswa = $k->siswa;
 $tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
@@ -56,29 +56,6 @@ $barcodeVal = trim((string) ($siswa->barcode_value ?? ($k->no_anggota ?? $qrAbse
         </table>
     </div>
 
-    <!-- Panel hak & kewajiban -->
-    <div class="osis-back-panel">
-        <div class="osis-back-panel-title">HAK &amp; KEWAJIBAN ANGGOTA</div>
-        <div class="osis-back-rules">
-            <div class="osis-back-rule">
-                <span class="osis-back-rule-num">1</span>
-                <span class="osis-back-rule-text">Mematuhi AD/ART OSIS dan tata tertib sekolah.</span>
-            </div>
-            <div class="osis-back-rule">
-                <span class="osis-back-rule-num">2</span>
-                <span class="osis-back-rule-text">Aktif mengikuti kegiatan OSIS dan rapat pengurus.</span>
-            </div>
-            <div class="osis-back-rule">
-                <span class="osis-back-rule-num">3</span>
-                <span class="osis-back-rule-text">Menjaga nama baik OSIS dan sekolah.</span>
-            </div>
-            <div class="osis-back-rule">
-                <span class="osis-back-rule-num">4</span>
-                <span class="osis-back-rule-text">Wajib membawa kartu saat kegiatan OSIS.</span>
-            </div>
-        </div>
-    </div>
-
     <!-- Pengesahan Pembina OSIS -->
     <div class="osis-back-sign">
         <div class="osis-back-sign-meta">{{ $setting->kota ?? 'Kupang' }}, {{ $tglPengesahan }}</div>
@@ -92,7 +69,6 @@ $barcodeVal = trim((string) ($siswa->barcode_value ?? ($k->no_anggota ?? $qrAbse
         <div class="osis-back-qr">
             <div class="qr-print-box osis-back-qr-box" data-code="{{ $qrAbsenVal }}" data-size="256" role="img" aria-label="QR absen {{ $siswa->nama }}"></div>
             <span class="osis-back-qr-label">SCAN UNTUK ABSEN</span>
-            <span class="osis-back-qr-code">{{ $qrAbsenVal !== '' ? $qrAbsenVal : '-' }}</span>
         </div>
         <div class="osis-back-scan-divider"></div>
         <div class="osis-back-barcode">

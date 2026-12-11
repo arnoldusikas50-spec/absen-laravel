@@ -58,6 +58,11 @@ class OsisCetakQrTest extends TestCase
         $this->assertStringContainsString('SCAN UNTUK ABSEN', $html);
         $this->assertStringContainsString('data-barcode="OSIS-2026-002"', $html);
         $this->assertStringContainsString('NO. ANGGOTA', $html);
+        // Nomor di bawah QR tidak lagi dicetak.
+        $this->assertStringNotContainsString('osis-back-qr-code', $html);
+        // Panel hak & kewajiban sudah dihapus; ruangnya untuk QR yang besar.
+        $this->assertStringNotContainsString('HAK &amp; KEWAJIBAN ANGGOTA', $html);
+        $this->assertStringNotContainsString('Mematuhi AD/ART OSIS', $html);
     }
 
     public function test_nama_sekolah_di_kartu_depan_dibagi_dua_baris_seimbang(): void
