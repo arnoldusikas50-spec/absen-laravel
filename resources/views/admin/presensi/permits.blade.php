@@ -365,10 +365,11 @@
             </div>
         </x-slot:footer>
     </x-ui.card>
-</div>
 
-
-{{-- ══════════ MODAL: INPUT IZIN MANUAL ══════════ --}}
+{{-- ══════════ MODAL: INPUT IZIN MANUAL ══════════
+     Modal harus tetap di dalam root x-data="permitsPage(...)": Alpine hanya
+     mengevaluasi ekspresi di dalam subpohon komponennya, modal di luar root
+     melempar "manual/bukti/tolak is not defined". --}}
 <x-ui.modal id="manualPermitModal" title="Input Izin / Cuti Manual" icon="bi-file-earmark-plus-fill" tone="blue" size="max-w-xl">
     <form x-ref="manualForm" @submit.prevent="simpanManual()" class="flex min-h-0 flex-col">
         @csrf
@@ -560,6 +561,7 @@
         </button>
     </div>
 </x-ui.modal>
+</div>{{-- /x-data permitsPage --}}
 @endsection
 
 @section('scripts')

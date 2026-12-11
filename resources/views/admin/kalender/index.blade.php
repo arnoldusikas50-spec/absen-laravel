@@ -401,7 +401,7 @@
 
                 <x-ui.card title="Libur" icon="bi-calendar-x" tone="rose" bodyClass="p-0">
                     <x-slot:meta>
-                        <span class="text-[11px] font-semibold text-slate-400" x-text="bulanNama[viewMonth - 1]"></span>
+                        <span class="text-[11px] font-semibold text-slate-400" x-text="config.bulanNama[viewMonth - 1]"></span>
                     </x-slot:meta>
                     <x-slot:actions>
                         <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-red-100 bg-red-50 px-1.5 text-[10px] font-bold text-red-600" x-text="liburRows.length"></span>
@@ -481,7 +481,7 @@
                     <i class="bi bi-calendar2-day"></i>
                 </div>
                 <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Libur <span x-text="bulanNama[viewMonth - 1]"></span></p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Libur <span x-text="config.bulanNama[viewMonth - 1]"></span></p>
                     <p class="mt-0.5 text-2xl font-extrabold leading-none text-red-500">
                         <span x-text="kpi.liburBulan"></span> <span class="text-sm font-normal text-slate-400">hari</span>
                     </p>

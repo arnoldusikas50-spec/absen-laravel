@@ -91,6 +91,8 @@ class IzinKoreksiController extends BaseController
                 'already_checked_in_non_wfh' => $alreadyCheckedInNonWfh,
             ]);
         } catch (\Throwable $e) {
+            Log::error('Gagal mendapatkan kuota WFH: '.$e->getMessage());
+
             return $this->respond(false, 'Gagal mendapatkan kuota WFH', null, null, 500);
         }
     }

@@ -1752,7 +1752,12 @@ class PersetujuanController extends BaseController
             })->count();
         $pendingCount = max(0, $totalAll - $approvedCount - $rejectedCount);
 
-        $jenisRow = (clone $builder)->selectRaw(
+        // selectRaw() hanya MENAMBAH kolom ke select bawaan builder
+        // (i.*, u.*, ...). Agregat SUM di samping kolom non-agregat tanpa
+        // GROUP BY ditolak MySQL (error 1140) — kosongkan kolom bawaan
+        // khusus query statistik ini. SQLite menoleransinya sehingga test
+        // berbasis sqlite tidak menangkap regresi ini.
+        $jenisRow = (clone $builder)->select([])->selectRaw(
             "SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'sakit' THEN 1 ELSE 0 END) as sakit,"
             ." SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'cuti' THEN 1 ELSE 0 END) as cuti,"
             ." SUM(CASE WHEN LOWER(COALESCE(i.jenis, '')) = 'dinas' THEN 1 ELSE 0 END) as dinas,"
