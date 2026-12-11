@@ -64,10 +64,13 @@ $barcodeVal = trim((string) ($siswa->barcode_value ?? ($k->no_anggota ?? $qrAbse
         <div class="osis-back-sign-nip">NIP. {{ $nipPembina }}</div>
     </div>
 
-    <!-- QR absen + barcode No. Anggota (dibedakan dengan label masing-masing) -->
+    <!-- QR absen (logo OSIS di tengah) + barcode No. Anggota -->
     <div class="osis-back-scanbar">
         <div class="osis-back-qr">
-            <div class="qr-print-box osis-back-qr-box" data-code="{{ $qrAbsenVal }}" data-size="256" role="img" aria-label="QR absen {{ $siswa->nama }}"></div>
+            <div class="osis-back-qr-wrap">
+                <div class="qr-print-box osis-back-qr-box" data-code="{{ $qrAbsenVal }}" data-size="256" role="img" aria-label="QR absen {{ $siswa->nama }}"></div>
+                <img class="osis-back-qr-logo" src="{{ asset('assets/img/osis.png') }}" alt="Logo OSIS" onerror="this.style.display='none'">
+            </div>
             <span class="osis-back-qr-label">SCAN UNTUK ABSEN</span>
         </div>
         <div class="osis-back-scan-divider"></div>

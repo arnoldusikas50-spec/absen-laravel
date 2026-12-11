@@ -213,11 +213,12 @@
         .osis-back-lbl { width: 14.8mm !important; }
         .osis-back-sep { width: 2.2mm !important; }
         .osis-back-sign-meta { font-size: 5.5pt !important; }
-        .osis-back-sign-role { font-size: 5.5pt !important; margin-bottom: 1.2mm !important; }
+        .osis-back-sign-role { font-size: 5.5pt !important; margin-bottom: 2.8mm !important; }
         .osis-back-sign-name { font-size: 6.8pt !important; }
         .osis-back-sign-nip { font-size: 5pt !important; }
         .osis-back-scanbar { border-radius: 1.8mm !important; padding: 1.9mm 2.6mm !important; gap: 2mm !important; }
         .osis-back-qr-box { width: 19mm !important; height: 19mm !important; }
+        .osis-back-qr-logo { width: 6.3mm !important; height: 6.3mm !important; padding: 0.5mm !important; border-radius: 1.2mm !important; }
         .osis-back-qr-label { font-size: 4.8pt !important; margin-top: 0.5mm !important; letter-spacing: 0.1mm !important; }
         .osis-back-scan-divider { width: 0.4mm !important; }
         .osis-back-barcode-label { font-size: 4pt !important; margin-bottom: 0.3mm !important; letter-spacing: 0.2mm !important; }

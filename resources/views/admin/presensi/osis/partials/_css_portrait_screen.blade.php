@@ -740,10 +740,13 @@
         position: relative;
         z-index: 2;
         flex-shrink: 0;
-        background: rgba(255,255,255,0.96);
+        /* Agak transparan: tekstur biru kartu terlihat lembut di belakang
+           teks, border tipis menjaga tepi kartu tetap jelas. */
+        background: rgba(255,255,255,0.65);
+        border: 1px solid rgba(255,255,255,0.45);
         border-radius: 8px;
         padding: 6px 9px;
-        box-shadow: 0 3px 10px rgba(4,32,84,0.22);
+        box-shadow: 0 3px 10px rgba(4,32,84,0.18);
     }
     .osis-back-panel-title {
         font-size: 7.5px;
@@ -801,7 +804,8 @@
         font-weight: 700;
         color: #ffffff;
         line-height: 1.3;
-        margin-bottom: 4px;
+        /* Ruang tanda tangan antara jabatan dan nama pembina */
+        margin-bottom: 10px;
     }
     .osis-back-sign-name {
         font-size: 9px;
@@ -851,6 +855,28 @@
         width: 100% !important;
         height: 100% !important;
         display: block;
+    }
+    .osis-back-qr-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    /* Logo OSIS di tengah QR: badge putih kecil, pola pojok QR tetap utuh
+       dan koreksi kesalahan QR level H menoleransi oklusi di tengah. */
+    .osis-back-qr-logo {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 24px;
+        height: 24px;
+        padding: 2px;
+        background: #ffffff;
+        border-radius: 5px;
+        object-fit: contain;
+        pointer-events: none;
+        z-index: 2;
     }
     .osis-back-qr-label {
         margin-top: 2px;

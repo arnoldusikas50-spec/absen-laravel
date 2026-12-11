@@ -56,6 +56,8 @@ class OsisCetakQrTest extends TestCase
         $this->assertStringContainsString('qr-print-box', $html);
         $this->assertStringContainsString('data-code="04A1B2C3"', $html);
         $this->assertStringContainsString('SCAN UNTUK ABSEN', $html);
+        $this->assertStringContainsString('osis-back-qr-logo', $html);
+        $this->assertStringContainsString('assets/img/osis.png', $html);
         $this->assertStringContainsString('data-barcode="OSIS-2026-002"', $html);
         $this->assertStringContainsString('NO. ANGGOTA', $html);
         // Nomor di bawah QR tidak lagi dicetak.
