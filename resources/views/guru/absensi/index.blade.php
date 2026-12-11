@@ -169,8 +169,8 @@ $adaTier = ($d1 > 0 || $d2 > 0 || $d3 > 0);
                                 @else
                                     <tr>
                                         <td class="px-4 py-2 text-slate-600">Telat (per menit)</td>
-                                        <td class="px-2 py-2 text-center font-bold text-rose-600">-{{ $attendance_setting->point_telat ?? 1 }}</td>
-                                        <td class="px-4 py-2 text-right text-slate-700">0</td>
+                                        <td class="px-2 py-2 text-center font-bold text-rose-600">-{{ $p1 ?? 1 }}/mnt</td>
+                                        <td class="px-4 py-2 text-right text-slate-700">{{ number_format($d1 ?? 100, 0, ',', '.') }}/mnt</td>
                                     </tr>
                                 @endif
                                 <tr>

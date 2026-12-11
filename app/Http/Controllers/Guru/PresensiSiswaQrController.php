@@ -11,6 +11,7 @@ use App\Models\SiswaPresensiModel;
 use App\Models\User;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
+use App\Services\AttendanceRecorder;
 use App\Services\AvatarService;
 use App\Services\GuruTerawalService;
 use App\Services\PresensiSiswaSyncService;
@@ -3127,40 +3128,20 @@ class PresensiSiswaQrController extends BaseController
         $jamMasukLimit = $workSchedule['jam_masuk'];
         $graceMins = (int) ($workSchedule['grace_menit'] ?? ($attSetting->grace_period ?? 15));
 
-        // Status masuk via rumus baku yang sama dengan absen wajah guru, scan
-        // siswa, poin, dan rekap (AttendancePolicy::telat).
-        $hit = AttendancePolicy::telat($tanggal, $recordedTime, [
+        // Status masuk & poin/denda lewat AttendanceRecorder — rumus yang
+        // sama dengan absen wajah guru, scan NFC, dan rekap.
+        $computedIn = (new AttendanceRecorder)->computeCheckin($userId, $tanggal, $recordedTime, $attSetting, [
             'jam_masuk' => $jamMasukLimit,
             'grace_menit' => $graceMins,
         ]);
-        $statusMasuk = $hit['status'];
-        $telatMenit = $hit['telat_menit'];
-        $datangAwalMenit = $hit['datang_awal_menit'];
-
-        $points = 0;
-        $denda = 0.0;
-        $keteranganDenda = null;
+        $statusMasuk = $computedIn['status_masuk'];
+        $telatMenit = $computedIn['telat_menit'];
+        $datangAwalMenit = $computedIn['datang_awal_menit'];
+        $points = $computedIn['points'];
+        $denda = static::floatVal($computedIn['denda']);
+        $keteranganDenda = $computedIn['keterangan_denda'];
 
         $penaltyService = new AttendancePenaltyService;
-
-        if ($datangAwalMenit > 0) {
-            $points += $penaltyService->calculateReward($datangAwalMenit, $attSetting);
-        }
-        if ($statusMasuk === 'LATE') {
-            $calc = $penaltyService->calculatePenalty($telatMenit, $attSetting, 'Telat Masuk');
-            $points = -1 * $calc['points'];
-            $denda = static::floatVal($calc['denda']);
-            $keteranganDenda = $calc['keterangan'];
-        }
-
-        if ($denda > 0) {
-            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $denda, $attSetting);
-            $denda = static::floatVal($capped['total']);
-            if ($capped['capped']) {
-                $capRp = number_format(static::floatVal($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
-                $keteranganDenda = trim(($keteranganDenda ?? '')." (dibatasi cap bulanan Rp{$capRp})");
-            }
-        }
 
         $fields = Schema::getColumnListing('absensi_harian');
         $fieldSet = array_flip($fields);
@@ -3195,6 +3176,24 @@ class PresensiSiswaQrController extends BaseController
 
         DB::beginTransaction();
         try {
+            // Cap dihitung ulang DI DALAM transaksi dengan lock, tepat sebelum
+            // tulis — sama seperti jalur face/QR guru — agar dua scan paralel
+            // tidak sama-sama lolos cap. Baris existing dikecualikan agar
+            // dendanya sendiri tidak ikut terhitung.
+            if ($denda > 0) {
+                $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $denda, $attSetting, $existing ? static::intVal($existing->id) : null, true);
+                $denda = static::floatVal($capped['total']);
+                if ($capped['capped']) {
+                    $keteranganDenda = trim(($keteranganDenda ?? '').' '.AttendancePenaltyService::catatanCap(static::floatVal($attSetting->max_denda_bulan ?? 0)));
+                }
+                if (array_key_exists('denda', $insertData)) {
+                    $insertData['denda'] = $denda;
+                }
+                if (array_key_exists('keterangan_denda', $insertData)) {
+                    $insertData['keterangan_denda'] = $keteranganDenda;
+                }
+            }
+
             if ($existing) {
                 $db->table('absensi_harian')->where('id', $existing->id)->update($insertData);
                 $insertedId = static::intVal($existing->id);
@@ -3348,39 +3347,32 @@ class PresensiSiswaQrController extends BaseController
         $workSchedule = $shiftModel->getScheduleForUser($userId, $dayIso, $jadwalHarian, $attSetting);
         $jamPulangLimit = $workSchedule['jam_pulang'];
 
-        $threshold = strtotime($tanggal.' '.$jamPulangLimit);
-        $checkTime = strtotime(static::strVal($recordedTime));
-
-        $pulangCepatMenit = 0;
-        $pulangAkhirMenit = 0;
         $penaltyService = new AttendancePenaltyService;
 
         $curPoints = static::intVal($existing->points ?? 0);
         $curDenda = static::floatVal($existing->denda ?? 0.0);
         $curKet = static::strVal($existing->keterangan_denda ?? '');
 
-        // Jadwal/jam yang tidak terbaca membuat strtotime() false (0); selisihnya
-        // lalu menjadi epoch dan lembur ~29 juta menit. Perlakukan sebagai tepat
-        // waktu tanpa lembur agar poin tidak meledak.
-        if ($threshold === false || $checkTime === false) {
-            $statusPulang = 'ONTIME';
-        } elseif ($checkTime >= $threshold) {
-            $statusPulang = 'ONTIME';
-            $diffVal = $checkTime - $threshold;
-            $diffMins = (int) floor($diffVal / 60);
-            if ($diffMins >= 60) {
-                $pulangAkhirMenit = max(0, min($diffMins - 60, AttendancePolicy::MAKS_LEMBUR_MENIT));
-                $rewardOut = $penaltyService->calculateReward($pulangAkhirMenit, $attSetting);
-                $curPoints += $rewardOut;
-            }
-        } else {
-            $statusPulang = 'EARLY';
-            $diffVal = $threshold - $checkTime;
-            $pulangCepatMenit = (int) ceil($diffVal / 60);
-            $calc = $penaltyService->calculatePenalty($pulangCepatMenit, $attSetting, 'Pulang Awal');
-            $curPoints -= $calc['points'];
-            $curDenda += static::floatVal($calc['denda']);
-            $curKet = trim($curKet.' '.$calc['keterangan']);
+        // Porsi pulang lewat AttendanceRecorder — proteksi DINAS/WFH dan
+        // penahanan izin pulang awal ditegakkan di satu tempat (sama
+        // seperti jalur face/QR dan NFC).
+        $computedOut = (new AttendanceRecorder)->computeCheckout(
+            $existing,
+            $tanggal,
+            static::strVal($recordedTime),
+            $attSetting,
+            $jamPulangLimit
+        );
+        $statusPulang = $computedOut['status_pulang'];
+        $pulangCepatMenit = $computedOut['pulang_cepat_menit'];
+        $pulangAkhirMenit = $computedOut['pulang_akhir_menit'];
+        $isDinasRow = $computedOut['is_dinas'];
+        if (! $computedOut['is_dinas']) {
+            $curPoints += $computedOut['points_delta'];
+            $curDenda += static::floatVal($computedOut['denda_delta']);
+        }
+        if (! empty($computedOut['keterangan_baru'])) {
+            $curKet = trim($curKet.'; '.$computedOut['keterangan_baru']);
         }
 
         $fields = Schema::getColumnListing('absensi_harian');
@@ -3391,12 +3383,15 @@ class PresensiSiswaQrController extends BaseController
         // max_denda_bulan dan angka tagihan tidak cocok lagi dengan yang
         // diterima bendahara. excludeId = baris ini sendiri, karena $curDenda
         // sudah memuat denda check-in yang tersimpan di baris yang sama.
-        if ($curDenda > 0) {
-            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, static::intVal($existing->id));
+        // Cap + tulis dalam satu transaksi dengan lock (sama seperti jalur
+        // face/QR guru): baca-cap dan update atomik terhadap request lain.
+        DB::beginTransaction();
+
+        if ($curDenda > 0 && ! $isDinasRow) {
+            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, static::intVal($existing->id), true);
             $curDenda = static::floatVal($capped['total']);
             if ($capped['capped']) {
-                $capRp = number_format(static::floatVal($attSetting->max_denda_bulan ?? 0), 0, ',', '.');
-                $curKet = trim($curKet." (dibatasi cap bulanan Rp{$capRp})");
+                $curKet = trim($curKet.' '.AttendancePenaltyService::catatanCap(static::floatVal($attSetting->max_denda_bulan ?? 0)));
             }
         }
 
@@ -3426,6 +3421,7 @@ class PresensiSiswaQrController extends BaseController
         // sudah menulis pulang lebih dulu. Tanpa dicek, responsnya tetap
         // "berhasil" padahal denda/poin yang barusan dihitung tidak tersimpan.
         if ($terupdate === 0) {
+            DB::rollBack();
             $setelah = $db->table('absensi_harian')->where('id', $existing->id)->first();
             $pulangTersimpan = $setelah && ! empty($setelah->jam_pulang)
                 ? (strlen(static::strVal($setelah->jam_pulang)) >= 16
@@ -3444,6 +3440,8 @@ class PresensiSiswaQrController extends BaseController
                 'guru' => $this->formatGuruInfo($guru, $setelah ?: $existing),
             ]);
         }
+
+        DB::commit();
 
         // Sinkron poin
         if (class_exists('\App\Models\PoinHistoryModel')) {

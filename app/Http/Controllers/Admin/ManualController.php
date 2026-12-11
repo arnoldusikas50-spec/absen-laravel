@@ -14,6 +14,7 @@ use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
+use App\Services\AttendanceRecorder;
 use App\Services\GuruTerawalService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -540,22 +541,16 @@ class ManualController extends BaseController
             $jamMasukBatas = $sched['jam_masuk'];
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hit = AttendancePolicy::telat($tanggal, static::strVal($jamMasuk), [
+            $computedIn = (new AttendanceRecorder)->computeCheckin(static::intVal($userId), $tanggal, static::strVal($jamMasuk), $setting, [
                 'jam_masuk' => $jamMasukBatas,
                 'grace_menit' => $graceMins,
             ]);
-            $statusMasuk = $hit['status'];
-            $telatMenit = $hit['telat_menit'];
-            $datangAwalMenit = $hit['datang_awal_menit'];
-
-            if ($statusMasuk === 'LATE') {
-                $calc = $this->calculateProgressivePenalty($telatMenit, $setting, 'Telat Masuk');
-                $points = -1 * $calc['points'];
-                $denda = $calc['denda'];
-                $keteranganDenda = $calc['keterangan'];
-            } elseif ($datangAwalMenit > 0) {
-                $points = $this->calculateProgressiveRewardPoints($datangAwalMenit, $setting);
-            }
+            $statusMasuk = $computedIn['status_masuk'];
+            $telatMenit = $computedIn['telat_menit'];
+            $datangAwalMenit = $computedIn['datang_awal_menit'];
+            $points = $computedIn['points'];
+            $denda = $computedIn['denda'];
+            $keteranganDenda = $computedIn['keterangan_denda'];
         }
 
         $guru = $db->table('master_guru')->where('id_user', $userId)->first();
@@ -739,48 +734,34 @@ class ManualController extends BaseController
             $sched = $shiftModel->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hit = AttendancePolicy::telat($tanggal, static::strVal($jamMasuk), [
+            $computedIn = (new AttendanceRecorder)->computeCheckin(static::intVal($userId), $tanggal, static::strVal($jamMasuk), $setting, [
                 'jam_masuk' => $sched['jam_masuk'],
                 'grace_menit' => $graceMins,
             ]);
-            $statusMasuk = $hit['status'];
-            $telatMenit = $hit['telat_menit'];
-            $datangAwalMenit = $hit['datang_awal_menit'];
-
-            if ($statusMasuk === 'LATE') {
-                $calc = $this->calculateProgressivePenalty($telatMenit, $setting, 'Telat Masuk');
-                $points = -1 * $calc['points'];
-                $denda = $calc['denda'];
-                $keteranganDenda = $calc['keterangan'];
-            } elseif ($datangAwalMenit > 0) {
-                $points = $this->calculateProgressiveRewardPoints($datangAwalMenit, $setting);
-            }
+            $statusMasuk = $computedIn['status_masuk'];
+            $telatMenit = $computedIn['telat_menit'];
+            $datangAwalMenit = $computedIn['datang_awal_menit'];
+            $points = $computedIn['points'];
+            $denda = $computedIn['denda'];
+            $keteranganDenda = $computedIn['keterangan_denda'];
 
             // Bila record sudah punya jam_pulang, denda/points hari ini adalah
             // gabungan porsi masuk + pulang. Tanpa blok ini, check-in manual
             // menimpa denda dengan porsi masuk saja sehingga denda "pulang
             // cepat" (EARLY) hilang senyap. Selaras prosesManualCheckout.
             if ($existing && ! empty($existing->jam_pulang) && ! empty($setting)) {
-                $schedP = (new ShiftModel)->getScheduleForUser(static::intVal($userId), static::intVal($dayOfWeek), $jadwal, $setting);
-                $thPulang = strtotime($tanggal.' '.$schedP['jam_pulang']);
-                $pulangTs = strtotime(static::strVal($existing->jam_pulang));
-                $earlyKet = null;
-                if ($pulangTs < $thPulang) {
-                    $pulangCepat = (int) ceil(($thPulang - $pulangTs) / 60);
-                    // Izin pulang awal pending/approved menahan penalti.
-                    if (! $this->izinPulangMenahanPenalti($existing)) {
-                        $calcP = $this->calculateProgressivePenalty($pulangCepat, $setting, 'Pulang Awal');
-                        $points += -1 * $calcP['points'];
-                        $denda += static::floatVal($calcP['denda']);
-                        $earlyKet = $calcP['keterangan'];
-                    }
-                } elseif ($pulangTs > $thPulang) {
-                    $akhirMenit = (int) floor(($pulangTs - $thPulang) / 60);
-                    if ($akhirMenit >= 60) {
-                        $points += $this->calculateProgressiveRewardPoints($akhirMenit - 60, $setting);
-                    }
-                }
-                $kets = array_values(array_filter([static::strVal($keteranganDenda ?? ''), static::strVal($earlyKet ?? '')]));
+                // Porsi pulang dari jam_pulang tersimpan lewat recorder
+                // (penahanan izin pulang & proteksi DINAS/WFH di sana).
+                $computedOut = (new AttendanceRecorder)->computeCheckout(
+                    $existing,
+                    $tanggal,
+                    static::strVal($existing->jam_pulang),
+                    $setting,
+                    $sched['jam_pulang']
+                );
+                $points += $computedOut['points_delta'];
+                $denda += static::floatVal($computedOut['denda_delta']);
+                $kets = array_values(array_filter([static::strVal($keteranganDenda ?? ''), static::strVal($computedOut['keterangan_baru'] ?? '')]));
                 $keteranganDenda = $kets ? implode('; ', $kets) : null;
             }
         }
@@ -1064,42 +1045,22 @@ class ManualController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Baris '.$exStatusMasuk.' tidak bisa di-checkout manual']);
         }
 
-        // Calculate Early
+        // Porsi pulang lewat AttendanceRecorder (penahanan izin pulang
+        // pending/approved & proteksi DINAS ditegakkan di sana).
         $isDinas = in_array($existing->status_masuk ?? '', ['DINAS', 'DINAS_APPROVED', 'DINAS_PENDING']) || (strpos($existing->status_masuk ?? '', 'DINAS') === 0);
-        $statusPulang = 'ONTIME';
-        $pulangCepatMenit = 0;
-        $threshold = strtotime($tanggal.' '.$jamPulangLimit);
-        $pulangTime = strtotime($tanggal.' '.$jamPulang);
-
-        $pulangAkhirMenit = 0;
-        $earlyPoints = 0;
-        $earlyDenda = 0;
-        $keteranganDendaUpdate = null;
-
-        if ($isDinas) {
-            $statusPulang = ($existing->status_masuk === 'DINAS_APPROVED') ? 'DINAS_APPROVED' : 'DINAS_OUT';
-            $pulangCepatMenit = 0;
-            $pulangAkhirMenit = 0;
-            $earlyPoints = 0;
-            $earlyDenda = 0;
-            $keteranganDendaUpdate = null;
-        } elseif ($pulangTime < $threshold) {
-            $statusPulang = 'EARLY';
-            $diff = $threshold - $pulangTime;
-            $pulangCepatMenit = (int) ceil($diff / 60);
-            // Izin pulang awal pending/approved menahan penalti.
-            if (! $this->izinPulangMenahanPenalti($existing)) {
-                $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-                $earlyPoints = -1 * $calc['points'];
-                $earlyDenda = $calc['denda'];
-                $keteranganDendaUpdate = $calc['keterangan'];
-            }
-        } elseif ($pulangTime > $threshold) {
-            // Kanonik: reward lembur hanya untuk kelebihan >= 60 menit, dikurangi 60.
-            $diffMenit = (int) floor(($pulangTime - $threshold) / 60);
-            $pulangAkhirMenit = ($diffMenit >= 60) ? ($diffMenit - 60) : 0;
-            $earlyPoints = $this->calculateProgressiveRewardPoints($pulangAkhirMenit, $setting);
-        }
+        $computedOut = (new AttendanceRecorder)->computeCheckout(
+            $existing,
+            $tanggal,
+            static::strVal($jamPulang),
+            $setting,
+            $jamPulangLimit
+        );
+        $statusPulang = $computedOut['status_pulang'];
+        $pulangCepatMenit = $computedOut['pulang_cepat_menit'];
+        $pulangAkhirMenit = $computedOut['pulang_akhir_menit'];
+        $earlyPoints = $computedOut['points_delta'];
+        $earlyDenda = $computedOut['denda_delta'];
+        $keteranganDendaUpdate = $computedOut['keterangan_baru'];
 
         // Hitung ulang dari NOL (bukan existing + delta) agar koreksi jam pulang
         // tidak menumpuk denda/poin lama. Porsi masuk dihitung ulang dari jam_masuk tersimpan.
@@ -1109,19 +1070,13 @@ class ManualController extends BaseController
         if (! empty($existing->jam_masuk)) {
             $graceMins = (int) ($sched['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-            $hitMasuk = AttendancePolicy::telat($tanggal, static::strVal($existing->jam_masuk), [
+            $computedInManual = (new AttendanceRecorder)->computeCheckin(static::intVal($userId), $tanggal, static::strVal($existing->jam_masuk), $setting, [
                 'jam_masuk' => $sched['jam_masuk'],
                 'grace_menit' => $graceMins,
             ]);
-
-            if ($hitMasuk['status'] === 'LATE') {
-                $calcMasuk = $this->calculateProgressivePenalty($hitMasuk['telat_menit'], $setting, 'Telat Masuk');
-                $masukPoints = -1 * $calcMasuk['points'];
-                $masukDenda = $calcMasuk['denda'];
-                $masukKetDenda = $calcMasuk['keterangan'];
-            } elseif ($hitMasuk['datang_awal_menit'] > 0) {
-                $masukPoints = $this->calculateProgressiveRewardPoints($hitMasuk['datang_awal_menit'], $setting);
-            }
+            $masukPoints = $computedInManual['points'];
+            $masukDenda = $computedInManual['denda'];
+            $masukKetDenda = $computedInManual['keterangan_denda'];
         }
 
         $totalPoints = $isDinas ? static::intVal($existing->points ?? 0) : ($masukPoints + $earlyPoints);

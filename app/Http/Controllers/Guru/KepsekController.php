@@ -413,7 +413,7 @@ class KepsekController extends BaseController
             $globalSetting = $this->settingModel->first();
             $point = 0;
             if ($statusMasuk === 'DINAS_APPROVED') {
-                $point = (int) ($globalSetting->point_hadir_ontime ?? $globalSetting->point_hadir ?? 10);
+                $point = (int) ($globalSetting->point_hadir ?? 10);
             } elseif ($statusMasuk === 'SAKIT') {
                 $point = static::intVal($globalSetting->point_sakit ?? 0);
             } elseif ($statusMasuk === 'IJIN') {

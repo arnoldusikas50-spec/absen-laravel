@@ -6,6 +6,7 @@ use App\Models\AttendanceModel;
 use App\Models\AuditLogModel;
 use App\Models\PoinHistoryModel;
 use App\Services\AttendancePenaltyService;
+use App\Services\AttendanceRecorder;
 use App\Services\NotificationService;
 use App\Services\WajibJurnalPulangService;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Helper checkout bersama jalur check-out manual/face dan QR. Memakai AttendancePenaltyHelpers untuk kalkulasi.
+ * Helper checkout bersama jalur check-out manual/face dan QR. Kalkulasi
+ * porsi pulang lewat AttendanceRecorder (satu sumber dengan kiosk & NFC).
  */
 trait CheckoutHelpers
 {
@@ -138,56 +140,31 @@ trait CheckoutHelpers
     ): array {
         $db = DB::connection();
 
-        $threshold = strtotime($checkOutDate.' '.$jamPulangLimit);
-        $checkTime = strtotime(static::strVal($recordedTime));
-
-        $earlyPoints = 0;
-        $earlyDenda = 0;
-        $rewardPointsOut = 0;
-        $pulangAkhirMenit = 0;
-        $pulangCepatMenit = 0;
-        $keteranganDendaUpdate = null;
-        $izinPulangPending = false;
-
-        if ($isDinas) {
-            // Dinas: tidak dinilai cepat/lamban, status mengikuti check-in.
-            $statusPulang = ($todayAttendance->status_masuk === 'DINAS_APPROVED') ? 'DINAS_APPROVED' : 'DINAS_OUT';
-        } elseif ($checkTime < $threshold) {
-            // Pulang cepat kini dihitung terhadap batas pulang yang berlaku
-            // termasuk WFH (wfh_selesai). Sebelumnya WFH dipaksa
-            // pulangCepatMenit=0 berapa pun waktunya sehingga kepulangan
-            // sebelum jadwal tak pernah tercatat. Status 'WFH' dipertahankan
-            // agar laporan tidak berubah, dan denda tetap hanya untuk
-            // kepulangan cepat non-WFH (kebijakan lama tidak diubah).
-            $pulangCepatMenit = (int) ceil(($threshold - $checkTime) / 60);
-            if ($isWfh) {
-                $statusPulang = 'WFH';
-            } else {
-                $statusPulang = 'EARLY';
-                if ($izinPulangAwal) {
-                    // Izin pulang awal (sakit/berhalangan): alasan self-declared
-                    // belum tentu sah, jadi penalti TIDAK langsung dibebaskan —
-                    // dicatat 'pending' dan baru diputuskan admin
-                    // (approveIzinPulang / rejectIzinPulang). Sampai diputuskan,
-                    // semua jalur hitung ulang juga menahan denda untuk status
-                    // pending/approved (lihat guard izin_pulang_status).
-                    $izinPulangPending = true;
-                } else {
-                    $calc = $this->calculateProgressivePenalty($pulangCepatMenit, $setting, 'Pulang Awal');
-                    $earlyPoints = -1 * $calc['points'];
-                    $earlyDenda = $calc['denda'];
-                    $keteranganDendaUpdate = $calc['keterangan'];
-                }
-            }
-        } else {
-            $statusPulang = $isWfh ? 'WFH' : 'ONTIME';
-            // Lembur dihitung 1 jam (60 menit) setelah jam batas kepulangan
-            $diffMinutes = (int) floor(($checkTime - $threshold) / 60);
-            if ($diffMinutes >= 60) {
-                $pulangAkhirMenit = $diffMinutes - 60;
-                $rewardPointsOut = $this->calculateProgressiveRewardPoints($pulangAkhirMenit, $setting);
-            }
-        }
+        // Porsi pulang lewat AttendanceRecorder — proteksi DINAS/WFH,
+        // penahanan klaim izin pulang awal, dan WFH netral poin ditegakkan
+        // di sana. $isDinas/$isWfh dari pemanggil diteruskan sebagai
+        // override agar semantik jalur face/QR tidak berubah; batas pulang
+        // tetap $jamPulangLimit pemanggil (termasuk wfh_selesai untuk WFH).
+        // Klaim izin pulang awal baru dicatat 'pending' di recorder dan di
+        // sini ditulis ke kolom izin_pulang_* di bawah.
+        $computedOut = (new AttendanceRecorder)->computeCheckout(
+            $todayAttendance,
+            $checkOutDate,
+            static::strVal($recordedTime),
+            $setting,
+            $jamPulangLimit,
+            $izinPulangAwal,
+            $isWfh,
+            $isDinas
+        );
+        $statusPulang = $computedOut['status_pulang'];
+        $pulangCepatMenit = $computedOut['pulang_cepat_menit'];
+        $pulangAkhirMenit = $computedOut['pulang_akhir_menit'];
+        $earlyPoints = $computedOut['points_delta'] < 0 ? $computedOut['points_delta'] : 0;
+        $rewardPointsOut = $computedOut['points_delta'] > 0 ? $computedOut['points_delta'] : 0;
+        $earlyDenda = $computedOut['denda_delta'];
+        $keteranganDendaUpdate = $computedOut['keterangan_baru'];
+        $izinPulangPending = $computedOut['izin_pulang_pending'];
 
         // Accumulate with existing check-in points
         $existingPoints = static::intVal($todayAttendance->points ?? 0);

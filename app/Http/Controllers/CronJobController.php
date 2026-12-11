@@ -491,7 +491,9 @@ class CronJobController extends BaseController
         $shiftModel = new ShiftModel;
 
         $dendaAlpha = (int) ($setting->denda_alpha_per_hari ?? 5000);
-        $pointAlpha = (int) ($setting->point_alpa ?? 5);
+        // abs(): setting point_alpa negatif (kolom integer bebas) tidak boleh
+        // membuat poin alpha cron ini positif — jalur lain sudah memakai abs().
+        $pointAlpha = abs((int) ($setting->point_alpa ?? 5));
         $alphaCount = 0;
         $gagalAlpha = 0;
         $skipCutoff = 0;

@@ -572,7 +572,7 @@ class PoinHistoryModel extends Model
     }
 
     /** @return array{bonus: float|int, action: string, score?: float|int} */
-    public function syncMonthlyScoreBonus(int $userId, int|string $bulan, int|string $tahun): array
+    public function syncMonthlyScoreBonus(int $userId, int|string $bulan, int|string $tahun, ?string $createdAt = null): array
     {
         $this->ensureTable();
 
@@ -598,7 +598,7 @@ class PoinHistoryModel extends Model
             'tipe' => 'BONUS',
             'keterangan' => "Bonus skor bulanan {$tahun}-{$bulan}: {$result['score']} skor = {$bonus} poin",
             'ref_id' => $refId,
-            'created_at' => date('Y-m-d H:i:s'),
+            'created_at' => $createdAt ?? date('Y-m-d H:i:s'),
         ]);
 
         return ['bonus' => $bonus, 'action' => 'created', 'score' => $result['score']];

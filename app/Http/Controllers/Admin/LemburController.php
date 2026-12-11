@@ -205,61 +205,66 @@ class LemburController extends BaseController
             $poinDitambah = 0;
 
             if ($poinLembur > 0) {
-                // 1) Akumulasi ke kolom points absensi_harian (sumber rekap semester)
+                $absensi = null;
                 if (Schema::hasColumn('absensi_harian', 'points')) {
                     $absensi = $this->db->table('absensi_harian')
                         ->where('user_id', $lembur->user_id)
                         ->where('tgl', $lembur->tgl)
                         ->first();
-
-                    if ($absensi) {
-                        // points bisa NULL: samakan dulu ke 0, lalu increment
-                        // atomik dengan binding (DB::raw tidak bisa binding).
-                        $this->db->table('absensi_harian')
-                            ->where('id', $absensi->id)
-                            ->whereNull('points')
-                            ->update(['points' => DB::raw('COALESCE(points, 0)')]);
-                        $tertulis = $this->db->table('absensi_harian')
-                            ->where('id', $absensi->id)
-                            ->increment('points', $poinLembur);
-                        if ($tertulis < 1) {
-                            // Poin harian gagal: lebih baik seluruh persetujuan
-                            // dibatalkan daripada status APPROVED tanpa poin.
-                            Log::error('[approveLembur] gagal menambah points absensi '.$absensi->id
-                                .': '.json_encode(['code' => 0, 'message' => '']));
-                            DB::rollBack();
-
-                            return $this->respond(false, 'Poin lembur gagal dibukukan. Persetujuan dibatalkan, silakan coba lagi.');
-                        }
-                    }
                 }
 
-                // 2) Ledger poin_history (sumber SALDO guru) — ref unik per lembur agar idempotent.
-                //    Tidak memakai syncAttendancePoint agar tidak menimpa rincian harian yang sudah ada.
-                $exists = $this->db->table('poin_history')
-                    ->where('ref_id', 'lembur-'.$lembur->id)
-                    ->where('user_id', $lembur->user_id)
-                    ->first();
-                if (! $exists) {
-                    try {
-                        $this->db->table('poin_history')->insert([
-                            'user_id' => $lembur->user_id,
-                            'poin' => $poinLembur,
-                            'tipe' => 'BONUS',
-                            'keterangan' => 'Lembur '.$lembur->tgl.' ('.rtrim(rtrim(number_format(static::floatVal($lembur->total_jam), 2), '0'), '.').' jam)',
-                            'ref_id' => 'lembur-'.$lembur->id,
-                            'created_at' => date('Y-m-d H:i:s'),
-                        ]);
-                    } catch (\Throwable $e) {
-                        Log::error('[approveLembur] gagal menulis poin_history lembur '.$lembur->id.': '.$e->getMessage());
+                if ($absensi) {
+                    // Sumber tunggal: increment points absensi_harian lalu
+                    // sinkronkan ledger harian. Dulu poin lembur juga ditulis
+                    // sebagai mutasi poin_history terpisah (ref lembur-{id}),
+                    // sehingga syncAttendancePoint berikutnya — yang menulis
+                    // ulang total points harian (sudah termasuk lembur) —
+                    // menggandakan poin lembur di saldo guru.
+                    $this->db->table('absensi_harian')
+                        ->where('id', $absensi->id)
+                        ->whereNull('points')
+                        ->update(['points' => DB::raw('COALESCE(points, 0)')]);
+                    $tertulis = $this->db->table('absensi_harian')
+                        ->where('id', $absensi->id)
+                        ->increment('points', $poinLembur);
+                    if ($tertulis < 1
+                        || ! (new PoinHistoryModel)->syncAttendancePoint((int) $absensi->id)) {
+                        // Poin harian/ledger gagal: lebih baik seluruh persetujuan
+                        // dibatalkan daripada status APPROVED tanpa poin.
+                        Log::error('[approveLembur] gagal membukukan poin lembur absensi '.$absensi->id);
                         DB::rollBack();
 
                         return $this->respond(false, 'Poin lembur gagal dibukukan. Persetujuan dibatalkan, silakan coba lagi.');
                     }
                     $poinDitambah = $poinLembur;
-                    (new PoinHistoryModel)->updateTotalPoin($lembur->user_id);
                 } else {
-                    $poinDitambah = static::intVal($exists->poin);
+                    // Tidak ada baris absensi pada tanggal lembur: mutasi
+                    // lembur terpisah tetap satu-satunya catatan poinnya.
+                    $exists = $this->db->table('poin_history')
+                        ->where('ref_id', 'lembur-'.$lembur->id)
+                        ->where('user_id', $lembur->user_id)
+                        ->first();
+                    if (! $exists) {
+                        try {
+                            $this->db->table('poin_history')->insert([
+                                'user_id' => $lembur->user_id,
+                                'poin' => $poinLembur,
+                                'tipe' => 'BONUS',
+                                'keterangan' => 'Lembur '.$lembur->tgl.' ('.rtrim(rtrim(number_format(static::floatVal($lembur->total_jam), 2), '0'), '.').' jam)',
+                                'ref_id' => 'lembur-'.$lembur->id,
+                                'created_at' => date('Y-m-d H:i:s'),
+                            ]);
+                        } catch (\Throwable $e) {
+                            Log::error('[approveLembur] gagal menulis poin_history lembur '.$lembur->id.': '.$e->getMessage());
+                            DB::rollBack();
+
+                            return $this->respond(false, 'Poin lembur gagal dibukukan. Persetujuan dibatalkan, silakan coba lagi.');
+                        }
+                        $poinDitambah = $poinLembur;
+                        (new PoinHistoryModel)->updateTotalPoin($lembur->user_id);
+                    } else {
+                        $poinDitambah = static::intVal($exists->poin);
+                    }
                 }
             }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Concerns;
 
 use App\Models\AttendanceSettingModel;
 use App\Models\AuditLogModel;
+use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
@@ -338,6 +339,9 @@ trait RecalculatePresensiHelpers
 
                 $update = $this->clearIzinPulangPendingYatim($update, $r, $punyaIzinPulang);
                 $db->table('absensi_harian')->where('id', $r->id)->update($update);
+                // Ledger poin mengikuti points baris yang baru ditulis ulang —
+                // tanpa sync ini saldo guru basi sampai ada edit manual.
+                (new PoinHistoryModel)->syncAttendancePoint(static::intVal($r->id));
                 $updatedCount++;
             }
             DB::commit();

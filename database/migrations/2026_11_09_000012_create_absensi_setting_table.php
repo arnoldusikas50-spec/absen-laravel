@@ -53,9 +53,9 @@ return new class extends Migration
             $table->boolean('libur_kalender')->nullable()->default(1);
             $table->integer('max_izin_hari')->nullable()->default(3);
             $table->integer('max_cuti_hari')->nullable()->default(12);
-            $table->integer('denda_tier_1')->nullable()->default(1000);
-            $table->integer('denda_tier_2')->nullable()->default(2000);
-            $table->integer('denda_tier_3')->nullable()->default(5000);
+            $table->integer('denda_tier_1')->nullable()->default(100);
+            $table->integer('denda_tier_2')->nullable()->default(200);
+            $table->integer('denda_tier_3')->nullable()->default(500);
             $table->integer('point_tier_1')->nullable()->default(1);
             $table->integer('point_tier_2')->nullable()->default(2);
             $table->integer('point_tier_3')->nullable()->default(5);

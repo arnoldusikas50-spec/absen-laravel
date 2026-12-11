@@ -34,13 +34,12 @@ class RewardController extends BaseController
         $rewardModel = new RewardModel;
         $redemptionModel = new RewardRedemptionModel;
 
-        // Sync monthly discipline score → bonus points
+        // Bonus skor bulanan difinalkan cron tanggal 1 untuk bulan lalu
+        // (points:finalize-monthly-bonus). Halaman ini hanya menampilkan
+        // skor berjalan — dulu bonus ditulis saat halaman pertama dibuka
+        // pada bulan itu, sehingga membeku pada nilai parsial.
         $bulan = date('m');
         $tahun = date('Y');
-        $scoreResult = $poinHistory->syncMonthlyScoreBonus($user->id, $bulan, $tahun);
-        if ($scoreResult['action'] === 'created') {
-            $poinHistory->updateTotalPoin($user->id);
-        }
         $monthlyScore = $poinHistory->calculateMonthlyScore($user->id, $bulan, $tahun);
 
         $saldo = $poinHistory->getSaldo($user->id);
@@ -174,6 +173,7 @@ class RewardController extends BaseController
                     'total_denda' => $nominal,
                     'nominal_bayar' => $nominal,
                     'metode_bayar' => 'POIN',
+                    'poin_digunakan' => static::intVal($reward->poin_dibutuhkan),
                     'tanggal_bayar' => date('Y-m-d'),
                     'status' => 'lunas',
                     'keterangan' => 'Pemotongan denda via voucher: '.$reward->nama,
@@ -311,6 +311,7 @@ class RewardController extends BaseController
                 'total_denda' => $nominal,
                 'nominal_bayar' => $nominal,
                 'metode_bayar' => 'POIN',
+                'poin_digunakan' => static::intVal($reward->poin_dibutuhkan),
                 'tanggal_bayar' => date('Y-m-d'),
                 'status' => 'lunas',
                 'keterangan' => 'Pemotongan denda via voucher: '.$reward->nama,
@@ -383,7 +384,9 @@ class RewardController extends BaseController
         }
 
         // Guard sisa tunggakan (fail-fast): voucher hanya untuk tunggakan nyata.
-        $cek = $this->cekSisaUntukVoucher($user->id, $nominal);
+        // Voucher ini sendiri termasuk voucher tersedia, jadi dikecualikan
+        // dari hitungan voucher lain di dalam guard.
+        $cek = $this->cekSisaUntukVoucher($user->id, $nominal, $nominal);
         if ($cek !== null) {
             return $this->respond(false, $cek);
         }
@@ -416,6 +419,9 @@ class RewardController extends BaseController
                 'total_denda' => $nominal,
                 'nominal_bayar' => $nominal,
                 'metode_bayar' => 'POIN',
+                'poin_digunakan' => static::intVal($redemption->poin_digunakan) > 0
+                    ? static::intVal($redemption->poin_digunakan)
+                    : static::intVal($reward->poin_dibutuhkan),
                 'tanggal_bayar' => date('Y-m-d'),
                 'status' => 'lunas',
                 'keterangan' => 'Pembayaran via voucher: '.$reward->nama,
@@ -614,7 +620,7 @@ class RewardController extends BaseController
      * penolakan bila tidak ada sisa tunggakan / nominal melebihi sisa.
      * Mencegah voucher hangus dan tumpukan klaim detik-berurutan.
      */
-    protected function cekSisaUntukVoucher(int $userId, float $nominal): ?string
+    protected function cekSisaUntukVoucher(int $userId, float $nominal, float $voucherYangSudahTermasuk = 0.0): ?string
     {
         try {
             $info = $this->getUserDendaInfo($userId);
@@ -629,10 +635,16 @@ class RewardController extends BaseController
         if ($sisa <= 0) {
             return 'Tidak ada tunggakan denda tahun ini. Voucher tidak bisa dipakai.';
         }
-        if ($nominal > $sisa) {
+        // Voucher APPROVED lain yang belum dipakai tidak mengurangi sisa
+        // kanonik, tetapi akumulasinya tidak boleh melampaui sisa — voucher
+        // yang sedang diterapkan sendiri dikecualikan dari hitungan ini.
+        $voucherLain = max(0.0, static::floatVal($info['potongan_voucher'] ?? 0) - $voucherYangSudahTermasuk);
+        $tersedia = max(0.0, $sisa - $voucherLain);
+        if ($nominal > $tersedia) {
             return 'Sisa denda Rp '.number_format($sisa, 0, ',', '.')
+                .($voucherLain > 0 ? ' (voucher tersedia Rp '.number_format($voucherLain, 0, ',', '.').' belum dipakai)' : '')
                 .', voucher Rp '.number_format($nominal, 0, ',', '.')
-                .' melebihi sisa. Gunakan voucher senilai sisa atau bayar tunai selisihnya via admin.';
+                .' melebihi sisa yang masih bisa ditutup (Rp '.number_format($tersedia, 0, ',', '.').'). Gunakan voucher senilai sisa atau bayar tunai selisihnya via admin.';
         }
 
         return null;
@@ -726,9 +738,11 @@ class RewardController extends BaseController
             $totalDibayar = static::floatVal($payRow->total ?? 0);
         }
 
-        // Approved Unclaimed Vouchers — hanya yang BELUM masuk pembayaran
-        // (sudah tercatat sebagai POIN tidak dihitung ulang agar sama dengan
-        // rekap-denda, denda-ytd, dan tabel admin).
+        // Approved Unclaimed Vouchers — hanya yang BELUM masuk pembayaran.
+        // Nilainya hanya informasi "voucher tersedia": tidak mengurangi sisa
+        // kanonik (yang hanya dikurangi pembayaran tercatat), agar angka
+        // guru sama dengan ledger sisa admin. voucherYangSudahTermasuk pada
+        // cekSisaUntukVoucher() yang memperhitungkan akumulasinya.
         $potonganReward = 0.0;
         if (Schema::hasTable('reward_redemptions')) {
             $hasRedemptionLink = Schema::hasTable('absensi_pembayaran_denda') && Schema::hasColumn('absensi_pembayaran_denda', 'reward_redemption_id');
@@ -747,12 +761,13 @@ class RewardController extends BaseController
             }
         }
 
-        $sisaDenda = max(0, $totalYtd - $totalDibayar - $potonganReward);
+        $sisaDenda = max(0, $totalYtd - $totalDibayar);
 
         return [
             'total_denda' => $totalYtd,
             'total_dibayar' => $totalDibayar,
             'potongan_voucher' => $potonganReward,
+            'voucher_tersedia' => $potonganReward,
             'sisa_denda' => $sisaDenda,
         ];
     }

@@ -19,6 +19,7 @@ use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
+use App\Services\AttendanceRecorder;
 use App\Services\AvatarService;
 use App\Services\FaceDescriptorService;
 use App\Services\GuruTerawalService;
@@ -408,30 +409,18 @@ class AttendanceController extends BaseController
                 $jamMasukLimit = $workSchedule['jam_masuk'];
                 $graceMins = (int) ($workSchedule['grace_menit'] ?? ($setting->grace_period ?? 15));
 
-                // Status masuk dari rumus baku AttendancePolicy (sama dengan
-                // scan QR, poin siswa, rekap, dan koreksi admin).
-                $hit = AttendancePolicy::telat($today, $recordedTime, [
+                // Status masuk, poin & denda progresif lewat
+                // AttendanceRecorder (rumus baku yang sama untuk semua kanal).
+                $computedIn = (new AttendanceRecorder)->computeCheckin(static::intVal($userId), $today, $recordedTime, $setting, [
                     'jam_masuk' => $jamMasukLimit,
                     'grace_menit' => $graceMins,
                 ]);
-                $statusMasuk = $hit['status'];
-                $telatMenit = $hit['telat_menit'];
-                $datangAwalMenit = $hit['datang_awal_menit'];
-
-                $points = 0;
-                $denda = 0;
-                $keteranganDenda = null;
-
-                if ($datangAwalMenit > 0) {
-                    $points += $this->calculateProgressiveRewardPoints($datangAwalMenit, $setting);
-                }
-                if ($statusMasuk === 'LATE') {
-                    // Points & Fine Calculation (Progressive)
-                    $calc = $this->calculateProgressivePenalty($telatMenit, $setting, 'Telat Masuk');
-                    $points = -1 * $calc['points'];
-                    $denda = $calc['denda'];
-                    $keteranganDenda = $calc['keterangan'];
-                }
+                $statusMasuk = $computedIn['status_masuk'];
+                $telatMenit = $computedIn['telat_menit'];
+                $datangAwalMenit = $computedIn['datang_awal_menit'];
+                $points = $computedIn['points'];
+                $denda = $computedIn['denda'];
+                $keteranganDenda = $computedIn['keterangan_denda'];
 
                 // --- WARNING SYSTEM FOR ABSENCES (3, 7, 10 Days) ---
                 // Cap denda dihitung ulang DI DALAM transaksi (dengan kunci) tepat

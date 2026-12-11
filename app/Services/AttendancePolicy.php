@@ -521,12 +521,18 @@ final class AttendancePolicy
     {
         $alias = preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias) ? $alias : 'a';
 
+        // Penalti skor mengikuti tarif poin lupa pulang dari pengaturan,
+        // sama seperti yang dipotong cron ke absensi_harian.points —
+        // sebelumnya hardcoded 5 sehingga skor dan poin bisa berbeda
+        // hanya karena setting diubah.
+        $poin = max(0, (int) (self::setting()->point_lupa_pulang ?? 5));
+
         return "SUM(CASE WHEN ({$alias}.jam_masuk IS NOT NULL AND {$alias}.jam_masuk <> '0000-00-00 00:00:00')"
             ." AND ({$alias}.jam_pulang IS NULL OR {$alias}.jam_pulang = '0000-00-00 00:00:00')"
             ." AND {$alias}.tgl < ?"
             .' AND '.self::sqlBebasPulangStatus($alias.'.status_masuk')
             .' AND '.self::sqlBebasPulangStatus($alias.'.status_pulang')
-            .' THEN 5 ELSE 0 END)';
+            ." THEN {$poin} ELSE 0 END)";
     }
 
     /**
@@ -571,7 +577,7 @@ final class AttendancePolicy
      * menyesuaikan kolom menit yang belum ada di instalasi tertentu.
      *
      * Angka 10 / 5 / 0.1 / 0.05 di sini sengaja di-hardcode seperti sebelumnya:
-     * nilai ini BUKAN point_hadir_ontime dari absensi_setting. Bila nanti skor
+     * nilai ini BUKAN point_hadir dari absensi_setting. Bila nanti skor
      * harus ikut pengaturan poin, itu perubahan kebijakan dan harus diputuskan
      * terpisah karena mengubah peringkat seluruh guru sekaligus.
      *
@@ -608,8 +614,11 @@ final class AttendancePolicy
             ? "COALESCE(SUM(CASE WHEN {$dinas} OR {$dinasPulang} THEN 0 ELSE {$alias}.pulang_cepat_menit END), 0) * 0.1" : '0';
         $termAwal = $ada('datang_awal_menit')
             ? "COALESCE(SUM({$alias}.datang_awal_menit), 0) * 0.05" : '0';
+        // CASE portabel (MySQL + SQLite) menggantikan LEAST/GREATEST yang
+        // tidak ada di SQLite — dulu query skor gagal total di test suite
+        // dan skor jatuh ke 0 lewat catch di pemanggil.
         $termAkhir = $ada('pulang_akhir_menit')
-            ? "COALESCE(SUM(LEAST(GREATEST({$alias}.pulang_akhir_menit, 0), ".self::MAKS_LEMBUR_MENIT.')), 0) * 0.05' : '0';
+            ? "COALESCE(SUM(CASE WHEN {$alias}.pulang_akhir_menit < 0 THEN 0 WHEN {$alias}.pulang_akhir_menit > ".self::MAKS_LEMBUR_MENIT.' THEN '.self::MAKS_LEMBUR_MENIT." ELSE {$alias}.pulang_akhir_menit END), 0) * 0.05" : '0';
         $termPulang = self::sqlTermBelumPulang($alias);
 
         return "({$termOntime} - {$termLate} - {$termTelat} - {$termCepat}"

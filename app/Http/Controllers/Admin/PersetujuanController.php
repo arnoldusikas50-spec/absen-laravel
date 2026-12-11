@@ -238,10 +238,10 @@ class PersetujuanController extends BaseController
                 $point = $pointSakit;
                 $statusMasuk = 'SAKIT';
             } elseif ($jenisUpper === 'CUTI') {
-                $point = 0;
+                $point = (int) ($setting->point_cuti ?? 0);
                 $statusMasuk = 'CUTI';
             } elseif ($jenisUpper === 'DINAS' || strpos($jenisUpper, 'DINAS') !== false) {
-                $point = (int) ($setting->point_hadir_ontime ?? $setting->point_hadir ?? 10);
+                $point = (int) ($setting->point_hadir ?? 10);
                 $statusMasuk = 'DINAS_APPROVED';
             } else {
                 $point = $pointIzin;
@@ -1062,9 +1062,20 @@ class PersetujuanController extends BaseController
                 $pulangPoints = -1 * $calcOut['points'];
                 $pulangDenda = $calcOut['denda'];
                 $pulangKeteranganDenda = $calcOut['keterangan'];
+            } elseif ($statusPulang === 'ONTIME' && static::intVal($att->pulang_akhir_menit ?? 0) > 0) {
+                // Porsi pulang akhir ikut dipertahankan: dulu koreksi jam
+                // masuk menghapus reward pulang akhir karena $pulangPoints
+                // hanya diisi untuk status EARLY.
+                $pulangPoints = $this->calculateProgressiveRewardPoints(static::intVal($att->pulang_akhir_menit), $absenSet);
             }
 
-            $updateData['points'] = $masukPoints + $pulangPoints;
+            $updateData['points'] = $this->terapkanPenaltiLupaPulang(
+                $masukPoints + $pulangPoints,
+                $att,
+                AttendancePolicy::pickTime($att->jam_pulang ?? null),
+                Schema::hasColumn('absensi_harian', 'pulang_tidak_tercatat'),
+                $updateData
+            );
             $updateData['denda'] = $masukDenda + $pulangDenda;
             $kets = array_values(array_filter([$masukKeteranganDenda, $pulangKeteranganDenda]));
             $updateData['keterangan_denda'] = $kets ? implode('; ', $kets) : null;
@@ -1128,9 +1139,19 @@ class PersetujuanController extends BaseController
                 $masukPoints = -1 * $calcIn['points'];
                 $masukDenda = $calcIn['denda'];
                 $masukKeteranganDenda = $calcIn['keterangan'];
+            } elseif ($statusMasuk === 'ONTIME' && static::intVal($att->datang_awal_menit ?? 0) > 0) {
+                // Porsi datang awal ikut dipertahankan: dulu koreksi jam
+                // pulang menghapus reward datang awal guru.
+                $masukPoints = $this->calculateProgressiveRewardPoints(static::intVal($att->datang_awal_menit), $absenSet);
             }
 
-            $updateData['points'] = $masukPoints + $pulangPoints;
+            $updateData['points'] = $this->terapkanPenaltiLupaPulang(
+                $masukPoints + $pulangPoints,
+                $att,
+                AttendancePolicy::pickTime($updateData['jam_pulang'] ?? ($att->jam_pulang ?? null)),
+                Schema::hasColumn('absensi_harian', 'pulang_tidak_tercatat'),
+                $updateData
+            );
             $updateData['denda'] = $masukDenda + $pulangDenda;
             $kets = array_values(array_filter([$masukKeteranganDenda, $pulangKeteranganDenda]));
             $updateData['keterangan_denda'] = $kets ? implode('; ', $kets) : null;
@@ -2125,10 +2146,10 @@ class PersetujuanController extends BaseController
                 $point = $pointSakit;
                 $statusMasuk = 'SAKIT';
             } elseif ($jenisUpper === 'CUTI') {
-                $point = 0;
+                $point = (int) ($setting->point_cuti ?? 0);
                 $statusMasuk = 'CUTI';
             } elseif ($jenisUpper === 'DINAS' || strpos($jenisUpper, 'DINAS') !== false) {
-                $point = (int) ($setting->point_hadir_ontime ?? $setting->point_hadir ?? 10);
+                $point = (int) ($setting->point_hadir ?? 10);
                 // Samakan enum dengan approvePermit ('DINAS_APPROVED', bukan 'DINAS')
                 $statusMasuk = 'DINAS_APPROVED';
             } else {

@@ -767,14 +767,6 @@
                             <x-ui.card title="3. Poin Pelanggaran Dasar (Penalty Points)" icon="bi-dash-circle-fill" tone="rose" subtitle="Pengurangan poin kedisiplinan per kejadian pelanggaran" bodyClass="p-6">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
-                                        <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Terlambat Masuk (LATE)</label>
-                                        <div class="flex items-center gap-2">
-                                            <input type="number" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-bold text-amber-600" name="point_telat" 
-                                                value="{{ $absenSetting->point_telat ?? 1 }}" min="0">
-                                            <span class="text-xs font-semibold text-slate-500">pt / kejadian</span>
-                                        </div>
-                                    </div>
-                                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
                                         <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Alpha (Tanpa Keterangan)</label>
                                         <div class="flex items-center gap-2">
                                             <input type="number" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-bold text-red-600" name="point_alpa" 
@@ -792,7 +784,7 @@
                                     </div>
                                 </div>
                                 <p class="text-[11px] text-slate-400 mt-3 mb-0">
-                                    Poin pulang lebih awal mengikuti tier pada tabel "Tarif Progresif" di bawah, bukan tarif terpisah.
+                                    Poin terlambat dan pulang lebih awal mengikuti tier pada tabel "Tarif Progresif" di bawah, bukan tarif terpisah per kejadian.
                                 </p>
                                 <p class="text-[11px] text-slate-400 mt-1.5 mb-0">
                                     "Tidak absen pulang" dipotong cron harian untuk hari yang <b>sudah lewat</b> dan jam

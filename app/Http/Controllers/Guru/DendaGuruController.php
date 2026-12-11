@@ -195,6 +195,10 @@ class DendaGuruController extends BaseController
                     }
                 }
 
+                // Voucher APPROVED belum dipakai: informasi saja, tidak
+                // mengurangi sisa kanonik (hanya pembayaran tercatat yang
+                // mengurangi sisa).
+                $voucherTersediaMap = [];
                 if (Schema::hasTable('reward_redemptions') && Schema::hasTable('rewards')) {
                     try {
                         $hasRedemptionLink = Schema::hasTable('absensi_pembayaran_denda') && Schema::hasColumn('absensi_pembayaran_denda', 'reward_redemption_id');
@@ -208,59 +212,29 @@ class DendaGuruController extends BaseController
                         $rws = $db->select($sql);
                         foreach ($rws as $rw) {
                             $uid = static::intVal($rw->user_id);
-                            $poinPayments[$uid] = ($poinPayments[$uid] ?? 0.0) + static::floatVal($rw->nominal);
+                            $voucherTersediaMap[$uid] = ($voucherTersediaMap[$uid] ?? 0.0) + static::floatVal($rw->nominal);
                         }
                     } catch (\Throwable $e) {
                     }
                 }
 
-                // Progressive alpha YTD — SATU rentang penuh agar streak kontinu
-                // + filter recorded agar tidak double-count denda yang sudah ada di absensi_harian.
+                // Alpha YTD kanonik: estimasi tanggal bolong yang sudah
+                // dibatasi cap bulanan, identik dengan halaman denda.
+                // (Loop lama menjumlah summary mentah tanpa cap sehingga
+                // denda alpha di ranking bisa melebihi max_denda_bulan.)
                 $userAlphaMapYear = [];
                 $userAlphaDendaMapYear = [];
                 if ($alphaFine > 0) {
                     $penaltyRanking = new AttendancePenaltyService;
-                    $scanStartRank = date('Y-m-d', (strtotime($yearStart.' -62 days') ?: time()));
                     try {
-                        $allSummaryRank = $penaltyRanking->calculateAllUsersPeriodAlphaSummary($scanStartRank, $yearEnd, $setting);
+                        $batchRank = $penaltyRanking->missingAlphaFinesBatch($userIds, $yearStart, $yearEnd, $setting, false);
                     } catch (\Throwable $e) {
-                        $allSummaryRank = [];
+                        $batchRank = [];
                     }
-
-                    // Recorded: tanggal yang sudah ada denda di absensi_harian — skip agar tidak double-count
-                    $recordedRank = [];
-                    try {
-                        $recRowsRank = $db->table('absensi_harian')
-                            ->select('user_id', 'tgl')
-                            ->where('tgl', '>=', $yearStart)
-                            ->where('tgl', '<=', $yearEnd)
-                            ->where('denda', '>', 0)
-                            ->get();
-                        foreach ($recRowsRank as $rr) {
-                            $recordedRank[static::intVal($rr->user_id)][substr(static::strVal($rr->tgl), 0, 10)] = true;
-                        }
-                    } catch (\Throwable $e) {
-                    }
-
-                    $todayRank = date('Y-m-d');
-                    foreach ($allSummaryRank as $uidTmp => $infoTmp) {
-                        $uidTmp = static::intVal($uidTmp);
-                        $missDenda = 0.0;
-                        $missCount = 0;
-                        foreach ($infoTmp['items'] as $it) {
-                            $t = substr(static::strVal($it['tgl'] ?? ''), 0, 10);
-                            if ($t < $yearStart || $t > $yearEnd || $t >= $todayRank) {
-                                continue;
-                            }
-                            if (isset($recordedRank[$uidTmp][$t])) {
-                                continue;
-                            }
-                            $missDenda += static::floatVal($it['denda'] ?? 0);
-                            $missCount++;
-                        }
-                        if ($missCount > 0) {
-                            $userAlphaMapYear[$uidTmp] = $missCount;
-                            $userAlphaDendaMapYear[$uidTmp] = $missDenda;
+                    foreach ($batchRank as $uidTmp => $missRank) {
+                        if (static::intVal($missRank['count'] ?? 0) > 0) {
+                            $userAlphaMapYear[(int) $uidTmp] = static::intVal($missRank['count']);
+                            $userAlphaDendaMapYear[(int) $uidTmp] = static::floatVal($missRank['total'] ?? 0);
                         }
                     }
                 }
@@ -283,6 +257,7 @@ class DendaGuruController extends BaseController
                     $r->dibayar_poin_ytd = $poin;
                     $r->dibayar_saldo_ytd = $saldo;
                     $r->sisa_denda_ytd = $sisa;
+                    $r->voucher_tersedia_ytd = static::floatVal($voucherTersediaMap[$uid] ?? 0);
                 }
             }
         } catch (\Throwable $e) {
@@ -601,19 +576,17 @@ class DendaGuruController extends BaseController
                 ");
 
                 foreach ($rewardRedemptions as $rr) {
+                    // Voucher tersedia (belum diterapkan): dicatat sebagai
+                    // informasi voucherTersedia untuk view, BUKAN item
+                    // pembayaran — sisa kanonik hanya berkurang saat voucher
+                    // benar-benar diterapkan menjadi baris pembayaran.
                     $potonganReward += static::floatVal($rr->nominal);
-                    $items[] = [
-                        'tgl' => substr(static::strVal($rr->created_at), 0, 10),
-                        'jenis' => 'Potongan Reward',
-                        'nominal' => (-1) * abs(static::floatVal($rr->nominal)),
-                        'keterangan' => 'Reward: '.$rr->keterangan,
-                    ];
                 }
             } catch (\Throwable $e) {
             }
         }
 
-        $sisaDenda = $totalYtd - $totalDibayar - $potonganReward;
+        $sisaDenda = $totalYtd - $totalDibayar;
         if ($sisaDenda < 0) {
             $sisaDenda = 0;
         }
@@ -626,6 +599,7 @@ class DendaGuruController extends BaseController
             'totalYtd' => $totalYtd,
             'totalDibayar' => $totalDibayar,
             'sisaDenda' => $sisaDenda,
+            'voucherTersedia' => $potonganReward,
             'items' => $items,
             'year' => $yearPrefix,
         ]);
@@ -735,7 +709,9 @@ class DendaGuruController extends BaseController
             } catch (\Throwable $e) {
             }
         }
-        $dibayarPoin += $potonganReward;
+        // Voucher tersedia TIDAK ditambahkan ke dibayarPoin: sisa kanonik
+        // hanya berkurang oleh pembayaran tercatat (lihat voucher_tersedia
+        // pada respons sebagai informasi terpisah).
         $totalDibayar = $dibayarCash + $dibayarPoin + $dibayarSaldo;
 
         // Klamp sama seperti RekapPdfService::getYTDDendaStats(). Bayar lebih
@@ -765,6 +741,8 @@ class DendaGuruController extends BaseController
             'dibayar_cash' => $dibayarCash,
             'dibayar_poin' => $dibayarPoin,
             'dibayar_saldo' => $dibayarSaldo,
+            'voucher_tersedia' => $potonganReward,
+            'potongan_voucher' => $potonganReward,
             'sisa_denda' => $sisaDenda,
         ]);
     }

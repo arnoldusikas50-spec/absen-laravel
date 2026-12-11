@@ -646,6 +646,8 @@ class DendaController extends BaseController
                 continue;
             }
             $db->table('absensi_harian')->where('id', $r->id)->update($update);
+            // Ledger poin mengikuti points yang baru ditulis ulang.
+            (new PoinHistoryModel)->syncAttendancePoint(static::intVal($r->id));
             $updatedAttendanceCount++;
             $userTersentuhRecalc[$uid] = true;
         }
@@ -729,6 +731,7 @@ class DendaController extends BaseController
                         'denda' => $dendaAlpha,
                         'keterangan_denda' => $ketAlpha,
                     ]);
+                    (new PoinHistoryModel)->syncAttendancePoint(static::intVal($recId));
                     $userMonthlyDenda[$uid] += $dendaAlpha;
                     $updatedAlphaCount++;
                     $userTersentuhRecalc[$uid] = true;
@@ -745,6 +748,7 @@ class DendaController extends BaseController
                             'keterangan_denda' => $ketAlpha,
                             'created_at' => date('Y-m-d H:i:s'),
                         ]);
+                        (new PoinHistoryModel)->syncAttendancePoint((int) DB::getPdo()->lastInsertId());
                         $userMonthlyDenda[$uid] += $dendaAlpha;
                         $updatedAlphaCount++;
                         $userTersentuhRecalc[$uid] = true;
@@ -759,6 +763,7 @@ class DendaController extends BaseController
                             'denda' => $dendaAlpha,
                             'keterangan_denda' => $ketAlpha,
                         ]);
+                        (new PoinHistoryModel)->syncAttendancePoint(static::intVal($existingRow->id));
                         $userMonthlyDenda[$uid] += $dendaAlpha;
                         $updatedAlphaCount++;
                         $userTersentuhRecalc[$uid] = true;
@@ -1007,8 +1012,28 @@ class DendaController extends BaseController
             try {
                 $poinModel = new PoinHistoryModel;
                 foreach ($existingRows as $existing) {
-                    // If payment was made with POIN and points were deducted, refund them
-                    if (($existing->metode_bayar === 'POIN' || ! empty($existing->poin_digunakan)) && static::intVal($existing->poin_digunakan) > 0) {
+                    $redemptionId = static::intVal($existing->reward_redemption_id ?? 0);
+                    if ($redemptionId > 0 && Schema::hasTable('reward_redemptions')) {
+                        // Pembayaran voucher: poin sudah ditukar menjadi voucher saat
+                        // redeem — baris ini hanya penerapan voucher ke denda.
+                        // Pembatalan mengembalikan redemption CLAIMED → APPROVED
+                        // (voucher bisa dipakai lagi), BUKAN refund poin. Refund poin
+                        // di sini akan menggandakan nilai voucher (poin kembali DAN
+                        // voucher hidup lagi), dan untuk baris lama yang
+                        // poin_digunakan-nya 0 refund memang tidak pernah tercatat.
+                        $updateRedemption = ['status' => 'APPROVED'];
+                        if (Schema::hasColumn('reward_redemptions', 'claimed_at')) {
+                            $updateRedemption['claimed_at'] = null;
+                        }
+                        if (Schema::hasColumn('reward_redemptions', 'updated_at')) {
+                            $updateRedemption['updated_at'] = date('Y-m-d H:i:s');
+                        }
+                        $db->table('reward_redemptions')
+                            ->where('id', $redemptionId)
+                            ->where('status', 'CLAIMED')
+                            ->update($updateRedemption);
+                    } elseif (($existing->metode_bayar === 'POIN' || ! empty($existing->poin_digunakan)) && static::intVal($existing->poin_digunakan) > 0) {
+                        // Pembayaran POIN langsung (tanpa voucher): refund poin yang dipotong.
                         $tercatatRefund = $poinModel->newQuery()->insertGetId([
                             'user_id' => $userId,
                             'poin' => abs(static::intVal($existing->poin_digunakan)),

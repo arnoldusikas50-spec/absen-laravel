@@ -486,7 +486,7 @@ class RekapPdfService
         // dendaAlphaPerHari kept for fallback but nominal is progressive map
 
         // 3b. Redemption APPROVED yang belum masuk pembayaran (voucher ngambang) —
-        // wajib dihitung agar sama dengan rekap guru & denda-ytd.
+        // hanya informasi voucher_tersedia, tidak mengurangi sisa kanonik.
         $unlinkedRewardMap = [];
         if (Schema::hasTable('reward_redemptions') && Schema::hasTable('rewards')) {
             try {
@@ -528,7 +528,9 @@ class RekapPdfService
 
             $totalDendaYTD = $harian + $alphaDenda;
             $dibayarTunaiYTD = $dibayarTunaiMap[$userId] ?? 0;
-            $potonganPoinYTD = ($potonganPoinMap[$userId] ?? 0) + ($unlinkedRewardMap[$userId] ?? 0);
+            // Voucher approved-belum-dipakai tidak mengurangi sisa kanonik;
+            // ia dilaporkan terpisah sebagai voucher_tersedia.
+            $potonganPoinYTD = $potonganPoinMap[$userId] ?? 0;
             $potonganSaldoYTD = $potonganSaldoMap[$userId] ?? 0;
             $totalDibayarYTD = $dibayarTunaiYTD + $potonganPoinYTD + $potonganSaldoYTD;
 
@@ -542,6 +544,7 @@ class RekapPdfService
                 'dibayar_tunai' => $dibayarTunaiYTD,
                 'potongan_poin' => $potonganPoinYTD,
                 'potongan_saldo' => $potonganSaldoYTD,
+                'voucher_tersedia' => $unlinkedRewardMap[$userId] ?? 0,
                 'total_dibayar' => $totalDibayarYTD,
                 'sisa' => $sisa,
             ];

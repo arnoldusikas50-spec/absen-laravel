@@ -158,6 +158,32 @@ class IzinPulangAwalTest extends TestCase
         $this->assertSame('pending', DB::table('absensi_harian')->where('id', $id)->value('izin_pulang_status'));
     }
 
+    public function test_hitung_ulang_menyinkronkan_poin_ke_ledger(): void
+    {
+        // Points tersimpan sengaja dibuat basi (999); hitung ulang menimpa
+        // absensi_harian.points DAN harus menulis ulang mutasi harian di
+        // poin_history agar saldo guru tidak basi.
+        $id = $this->buatBarisPending([
+            'points' => 999,
+            'jam_pulang' => '2026-01-15 16:00:00',
+            'izin_pulang_status' => null,
+            'izin_pulang_keterangan' => null,
+        ]);
+
+        $this->actingAs(User::find($this->adminId))
+            ->postJson(route('admin.presensi.recalculate-day.recalculate_day_attendance'), [
+                'date' => '2026-01-15',
+            ])
+            ->assertOk()->assertJson(['status' => true]);
+
+        $row = DB::table('absensi_harian')->where('id', $id)->first();
+        $this->assertNotSame(999, (int) $row->points);
+
+        $ledger = DB::table('poin_history')->where('ref_id', 'att-'.$id.'-daily')->first();
+        $this->assertNotNull($ledger);
+        $this->assertSame((int) $row->points, (int) $ledger->poin);
+    }
+
     public function test_guru_tidak_bisa_memproses_izin_pulang_awal(): void
     {
         $id = $this->buatBarisPending();

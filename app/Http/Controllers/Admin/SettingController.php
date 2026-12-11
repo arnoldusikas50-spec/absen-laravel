@@ -185,15 +185,16 @@ class SettingController extends BaseController
             'max_cuti_per_pengajuan' => static::intVal($this->request->input('max_cuti_per_pengajuan')),
             'max_sakit_per_pengajuan' => static::intVal($this->request->input('max_sakit_per_pengajuan')),
             'max_dinas_per_pengajuan' => static::intVal($this->request->input('max_dinas_per_pengajuan')),
-            'point_telat' => static::intVal($this->request->input('point_telat')),
-            'point_alpa' => static::intVal($this->request->input('point_alpa')),
-            'point_pulang_awal' => static::intVal($this->request->input('point_pulang_awal')),
+            // point_telat & point_pulang_awal adalah setting mati dan tidak
+            // lagi ditulis: poin telat/pulang awal mengikuti tier progresif
+            // (denda_tier_*/point_tier_*). Kolomnya dipertahankan di database.
+            'point_alpa' => max(0, static::intVal($this->request->input('point_alpa'))),
             // Pengurang poin guru yang masuk tapi tidak absen pulang. 0 = sekolah
             // tidak menerapkan aturan ini; cron membaca nilai ini dan melewat
             // seluruh langkahnya bila 0. Batas atas 100 cuma penjaga salah ketik
             // (satu digit_extra membuat poin setahun guru anjlok drastis).
             'point_lupa_pulang' => max(0, min(100, static::intVal($this->request->input('point_lupa_pulang')))),
-            'denda_alpha_per_hari' => static::intVal($this->request->input('denda_alpha_per_hari')),
+            'denda_alpha_per_hari' => max(0, static::intVal($this->request->input('denda_alpha_per_hari'))),
             // Denda siswa: alpha (tidak masuk tanpa keterangan) dan bolos (masuk
             // tanpa absen pulang). 0 = tidak ditagih. Nominal negatif akan membuat
             // total bulanan siswa berkurang, jadi dipangkas di sisi server.
@@ -207,19 +208,19 @@ class SettingController extends BaseController
             'point_sakit' => static::intVal($this->request->input('point_sakit')),
             'point_cuti' => static::intVal($this->request->input('point_cuti')),
 
-            'grace_period' => static::intVal($this->request->input('grace_period')),
-            'denda_per_point' => static::floatVal($this->request->input('denda_per_point')),
-            'max_denda_bulan' => static::floatVal($this->request->input('max_denda_bulan')),
-            'denda_tier_1' => static::intVal($this->request->input('denda_tier_1')),
-            'denda_tier_2' => static::intVal($this->request->input('denda_tier_2')),
-            'denda_tier_3' => static::intVal($this->request->input('denda_tier_3')),
-            'point_tier_1' => static::intVal($this->request->input('point_tier_1') ?: 1),
-            'point_tier_2' => static::intVal($this->request->input('point_tier_2') ?: 2),
-            'point_tier_3' => static::intVal($this->request->input('point_tier_3') ?: 5),
-            'reward_point_tier_1' => static::intVal($this->request->input('reward_point_tier_1') ?: 1),
-            'reward_point_tier_2' => static::intVal($this->request->input('reward_point_tier_2') ?: 1),
-            'reward_point_tier_3' => static::intVal($this->request->input('reward_point_tier_3') ?: 2),
-            'reward_cap_menit' => static::intVal($this->request->input('reward_cap_menit') ?: 30),
+            'grace_period' => max(0, static::intVal($this->request->input('grace_period'))),
+            'denda_per_point' => max(0.0, static::floatVal($this->request->input('denda_per_point'))),
+            'max_denda_bulan' => max(0.0, static::floatVal($this->request->input('max_denda_bulan'))),
+            'denda_tier_1' => max(0, static::intVal($this->request->input('denda_tier_1'))),
+            'denda_tier_2' => max(0, static::intVal($this->request->input('denda_tier_2'))),
+            'denda_tier_3' => max(0, static::intVal($this->request->input('denda_tier_3'))),
+            'point_tier_1' => max(0, static::intVal($this->request->input('point_tier_1') ?: 1)),
+            'point_tier_2' => max(0, static::intVal($this->request->input('point_tier_2') ?: 2)),
+            'point_tier_3' => max(0, static::intVal($this->request->input('point_tier_3') ?: 5)),
+            'reward_point_tier_1' => max(0, static::intVal($this->request->input('reward_point_tier_1') ?: 1)),
+            'reward_point_tier_2' => max(0, static::intVal($this->request->input('reward_point_tier_2') ?: 1)),
+            'reward_point_tier_3' => max(0, static::intVal($this->request->input('reward_point_tier_3') ?: 2)),
+            'reward_cap_menit' => max(0, static::intVal($this->request->input('reward_cap_menit') ?: 30)),
             // denda_per_menit & denda_pulang_awal SENGAJA tidak ikut ditulis lagi.
             // Keduanya tidak punya input di /settings dan tidak pernah dipakai
             // perhitungan mana pun — tarif yang berlaku adalah denda_tier_1/2/3
@@ -259,7 +260,7 @@ class SettingController extends BaseController
             // Jurnal harus tervalidasi (hanya berlaku bila syarat jurnal di atas aktif)
             'wajib_jurnal_tervalidasi_sebelum_pulang' => $this->request->input('wajib_jurnal_tervalidasi_sebelum_pulang') ? 1 : 0,
             // Lembur
-            'point_lembur_per_jam' => static::intVal($this->request->input('point_lembur_per_jam') ?: 5),
+            'point_lembur_per_jam' => max(0, static::intVal($this->request->input('point_lembur_per_jam') ?: 5)),
             // Jam operasional scanner QR siswa (scan masuk di luar jendela ditolak)
             'qr_scan_aktif' => $this->request->input('qr_scan_aktif') ? 1 : 0,
             'qr_scan_mulai' => $this->normalizeScanTime($this->request->input('qr_scan_mulai'), '05:30:00'),
@@ -334,7 +335,7 @@ class SettingController extends BaseController
             'radius_meter', 'max_izin_hari', 'max_cuti_hari', 'max_sakit_hari',
             'max_izin_per_pengajuan', 'max_cuti_per_pengajuan',
             'max_sakit_per_pengajuan', 'max_dinas_per_pengajuan',
-            'point_telat', 'point_alpa', 'point_pulang_awal', 'point_lupa_pulang',
+            'point_alpa', 'point_lupa_pulang',
             'point_hadir', 'point_izin', 'point_sakit', 'point_cuti',
             'denda_alpha_per_hari', 'grace_period', 'denda_per_point', 'max_denda_bulan',
             'denda_alpha_siswa_per_hari', 'denda_bolos_siswa_per_hari', 'max_denda_siswa_bulan',

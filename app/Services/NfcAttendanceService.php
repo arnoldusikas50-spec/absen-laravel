@@ -425,23 +425,15 @@ class NfcAttendanceService
                 ];
             }
 
-            $hit = AttendancePolicy::telat($tanggal, $jam, $jadwal);
-            $telatMenit = (int) $hit['telat_menit'];
-            $statusMasuk = $hit['status'];
-
-            // Hitung denda
-            $denda = 0;
-            $keteranganDenda = null;
-            if ($telatMenit > 0) {
-                $penalty = (new AttendancePenaltyService)->calculatePenalty($telatMenit, $setting, 'Telat');
-                $denda = $penalty['denda'];
-                $keteranganDenda = $penalty['keterangan'];
-            }
-
-            // Hitung poin
-            $poin = $telatMenit > 0
-                ? (int) ($setting->point_telat ?? 1)
-                : (int) ($setting->point_hadir ?? 1);
+            // Hitung lewat AttendanceRecorder — rumus yang sama dengan
+            // check-in face/QR guru (sebelumnya NFC memakai tarif flat
+            // point_telat/point_hadir yang bernilai berbeda per kanal).
+            $recorder = new AttendanceRecorder;
+            $computedIn = $recorder->computeCheckin($userId, $tanggal, $jam, $setting, [
+                'jam_masuk' => $jadwal['jam_masuk'] ?? null,
+                'grace_menit' => $jadwal['grace_menit'] ?? null,
+            ]);
+            $telatMenit = $computedIn['telat_menit'];
 
             // Validasi lokasi
             $lokasiId = null;
@@ -454,38 +446,32 @@ class NfcAttendanceService
                 }
             }
 
-            $data = [
+            $recorded = $recorder->recordCheckin([
                 'user_id' => $userId,
                 'id_guru' => $idGuru,
                 'tgl' => $tanggal,
                 'jam_masuk' => $tanggal.' '.$jam,
-                'lat_masuk' => $lat,
-                'lng_masuk' => $lng,
-                'lokasi_masuk_id' => $lokasiId,
-                'jarak_masuk' => $jarak,
-                'status_masuk' => $statusMasuk,
-                'telat_menit' => $telatMenit,
-                'datang_awal_menit' => (int) $hit['datang_awal_menit'],
-                'points' => $poin,
-                'denda' => $denda,
-                'keterangan_denda' => $keteranganDenda,
-                'gps_accuracy' => $accuracy,
-                'device_info' => $deviceId ? substr('NFC: '.$deviceId, 0, 255) : 'NFC Android',
-                'ip_address' => $ip,
-                'updated_at' => now(),
-            ];
-
-            if ($existing) {
-                $db->table('absensi_harian')->where('id', $existing->id)->update($data);
-                $presensiId = $existing->id;
-            } else {
-                $data['created_at'] = now();
-                $db->table('absensi_harian')->insert($data);
-                $presensiId = DB::getPdo()->lastInsertId();
-            }
-
-            // Sync poin history
-            $this->syncPoinHistory($userId, $telatMenit > 0 ? 'TELAT' : 'HADIR', $poin, "Absen NFC - $statusMasuk");
+                'status_masuk' => $computedIn['status_masuk'],
+                'telat_menit' => $computedIn['telat_menit'],
+                'datang_awal_menit' => $computedIn['datang_awal_menit'],
+                'points' => $computedIn['points'],
+                'denda' => $computedIn['denda'],
+                'keterangan_denda' => $computedIn['keterangan_denda'],
+                'existing_id' => $existing ? (int) $existing->id : 0,
+                'setting' => $setting,
+                'fields' => [
+                    'lat_masuk' => $lat,
+                    'lng_masuk' => $lng,
+                    'lokasi_masuk_id' => $lokasiId,
+                    'jarak_masuk' => $jarak,
+                    'gps_accuracy' => $accuracy,
+                    'device_info' => $deviceId ? substr('NFC: '.$deviceId, 0, 255) : 'NFC Android',
+                    'ip_address' => $ip,
+                    'updated_at' => now(),
+                ],
+            ]);
+            $presensiId = $recorded['id'];
+            $denda = $recorded['denda'];
 
             return [
                 'status' => 'SUCCESS',
@@ -520,9 +506,6 @@ class NfcAttendanceService
 
         $jamPulangBatas = AttendancePolicy::pickTime($jadwal['jam_pulang'])
             ?? AttendancePolicy::DEFAULT_JAM_PULANG;
-        $pulang = (new AttendancePenaltyService)->calcStatusPulang($tanggal.' '.$jam, $tanggal, $jamPulangBatas);
-        $pulangCepat = (int) $pulang['pulang_cepat_menit'];
-        $statusPulang = $pulang['status'];
 
         // Validasi lokasi
         $lokasiId = null;
@@ -535,27 +518,44 @@ class NfcAttendanceService
             }
         }
 
-        $data = [
+        // Hitung + tulis lewat AttendanceRecorder (DINAS/WFH/izin pulang,
+        // cap terkunci, idempoten, ledger harian — sama seperti kanal lain).
+        $hasilCheckout = (new AttendanceRecorder)->recordCheckout([
+            'existing' => $existing,
+            'user_id' => $userId,
+            'tgl' => $tanggal,
+            'jam' => $jam,
             'jam_pulang' => $tanggal.' '.$jam,
-            'lat_pulang' => $lat,
-            'lng_pulang' => $lng,
-            'lokasi_pulang_id' => $lokasiId,
-            'jarak_pulang' => $jarak,
-            'status_pulang' => $statusPulang,
-            'pulang_cepat_menit' => $pulangCepat,
-            'pulang_akhir_menit' => (int) $pulang['pulang_akhir_menit'],
-            'device_info' => $deviceId ? substr('NFC: '.$deviceId, 0, 255) : 'NFC Android',
-            'ip_address' => $ip,
-            'updated_at' => now(),
-        ];
+            'setting' => $setting,
+            'jam_pulang_limit' => $jamPulangBatas,
+            'fields' => [
+                'lat_pulang' => $lat,
+                'lng_pulang' => $lng,
+                'lokasi_pulang_id' => $lokasiId,
+                'jarak_pulang' => $jarak,
+                'device_info' => $deviceId ? substr('NFC: '.$deviceId, 0, 255) : 'NFC Android',
+                'ip_address' => $ip,
+                'updated_at' => now(),
+            ],
+        ]);
 
-        $db->table('absensi_harian')->where('id', $existing->id)->update($data);
+        if (! $hasilCheckout['ok']) {
+            return [
+                'status' => 'ALREADY_CHECKED',
+                'message' => 'Sudah absen pulang hari ini',
+                'presensi_id' => (string) $existing->id,
+            ];
+        }
+
+        $computedOut = $hasilCheckout['computed'];
+        $pulangCepat = (int) ($computedOut['pulang_cepat_menit'] ?? 0);
 
         return [
             'status' => 'SUCCESS',
-            'message' => $pulangCepat > 0
+            'message' => $pulangCepat > 0 && ! $computedOut['is_dinas'] && ! $computedOut['is_wfh']
                 ? "Absen pulang berhasil (Pulang cepat {$pulangCepat} menit)"
                 : 'Absen pulang berhasil',
+            'denda' => $hasilCheckout['denda'],
             'presensi_id' => (string) $existing->id,
         ];
     }
@@ -877,34 +877,10 @@ class NfcAttendanceService
                 'jam_pulang' => '15:00:00',
                 'radius_meter' => 100,
                 'grace_period' => 0,
-                'point_telat' => 1,
-                'point_hadir' => 1,
             ];
         }
 
         return $setting;
-    }
-
-    /**
-     * Catat ke poin history.
-     */
-    private function syncPoinHistory(int $userId, string $tipe, int $poin, string $keterangan): void
-    {
-        try {
-            if (! Schema::hasTable('poin_history')) {
-                return;
-            }
-
-            DB::table('poin_history')->insert([
-                'user_id' => $userId,
-                'poin' => $poin,
-                'tipe' => $tipe,
-                'keterangan' => $keterangan,
-                'created_at' => now(),
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[NfcAttendanceService] syncPoinHistory error: '.$e->getMessage());
-        }
     }
 
     /**

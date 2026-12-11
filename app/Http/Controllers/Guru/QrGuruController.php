@@ -18,7 +18,7 @@ use App\Models\LeaveModel;
 use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
-use App\Services\AttendancePolicy;
+use App\Services\AttendanceRecorder;
 use App\Services\GuruTerawalService;
 use App\Services\WajibJurnalPulangService;
 use App\Support\Geo;
@@ -563,30 +563,19 @@ class QrGuruController extends BaseController
                 return ['bridged' => false, 'status_masuk' => null, 'telat_menit' => null, 'reason' => 'Di luar area absensi. Hanya tercatat sebagai peserta acara.'];
             }
 
-            // ONTIME / LATE + denda progresif (rumus baku AttendancePolicy,
-            // identik dengan checkIn wajah).
+            // ONTIME / LATE + denda progresif lewat AttendanceRecorder
+            // (rumus yang sama dengan check-in wajah dan NFC).
             $graceMins = (int) ($workSchedule['grace_menit'] ?? ($setting->grace_period ?? 15));
-            $hit = AttendancePolicy::telat($today, $recordedTime, [
+            $computedIn = (new AttendanceRecorder)->computeCheckin($userId, $today, $recordedTime, $setting, [
                 'jam_masuk' => $jamMasukLimit,
                 'grace_menit' => $graceMins,
             ]);
-            $statusMasuk = $hit['status'];
-            $telatMenit = $hit['telat_menit'];
-            $datangAwalMenit = $hit['datang_awal_menit'];
-
-            $points = 0;
-            $denda = 0;
-            $keteranganDenda = null;
-
-            if ($datangAwalMenit > 0) {
-                $points += $this->calculateProgressiveRewardPoints($datangAwalMenit, $setting);
-            }
-            if ($statusMasuk === 'LATE') {
-                $calc = $this->calculateProgressivePenalty($telatMenit, $setting, 'Telat Masuk');
-                $points = -1 * $calc['points'];
-                $denda = $calc['denda'];
-                $keteranganDenda = $calc['keterangan'];
-            }
+            $statusMasuk = $computedIn['status_masuk'];
+            $telatMenit = $computedIn['telat_menit'];
+            $datangAwalMenit = $computedIn['datang_awal_menit'];
+            $points = $computedIn['points'];
+            $denda = $computedIn['denda'];
+            $keteranganDenda = $computedIn['keterangan_denda'];
             // Cap dihitung ulang DI DALAM transaksi (terkunci) tepat sebelum insert.
 
             $data = [

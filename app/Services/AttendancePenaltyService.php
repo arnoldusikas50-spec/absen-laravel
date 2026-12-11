@@ -398,6 +398,19 @@ class AttendancePenaltyService
     }
 
     /**
+     * Catatan keterangan untuk denda yang dibatasi cap bulanan.
+     *
+     * Satu format untuk semua jalur: yang ditulis adalah nilai cap-nya
+     * (max_denda_bulan), bukan total efektif baris — beberapa jalur lama
+     * menulis total efektif sehingga teks keterangan antar-kanal berbeda
+     * untuk kejadian yang sama.
+     */
+    public static function catatanCap(float $maxDendaBulan): string
+    {
+        return '(dibatasi cap bulanan Rp '.number_format($maxDendaBulan, 0, ',', '.').')';
+    }
+
+    /**
      * Batasi estimasi alpha yang belum tercatat oleh max_denda_bulan.
      *
      * Estimasi diproses kronologis per bulan kalender. Sisa cap dihitung dari
@@ -855,7 +868,7 @@ class AttendancePenaltyService
             'IJIN', 'IZIN' => (int) ($setting->point_izin ?? 0),
             'SAKIT' => (int) ($setting->point_sakit ?? 0),
             'CUTI' => (int) ($setting->point_cuti ?? 0),
-            'DINAS', 'DINAS_APPROVED' => (int) ($setting->point_hadir ?? $setting->point_hadir_ontime ?? 10),
+            'DINAS', 'DINAS_APPROVED' => (int) ($setting->point_hadir ?? 10),
             default => 0,
         };
     }

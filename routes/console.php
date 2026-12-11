@@ -57,6 +57,9 @@ Schedule::command('cron:run weekly-denda')->weeklyOn(6, '18:05')->withoutOverlap
 // CRONTAB #5 — PDF presensi + denda bulan lalu (tgl 1).
 Schedule::command('cron:run monthly-pdf')->monthlyOn(1, '07:10')->withoutOverlapping()->timezone('Asia/Makassar');
 
+// CRONTAB #5b — Bonus skor bulanan bulan lalu ke poin_history (tgl 1).
+Schedule::command('points:finalize-monthly-bonus')->monthlyOn(1, '00:05')->withoutOverlapping()->timezone('Asia/Makassar');
+
 // CRONTAB #6 — Rekap semester ganjil (1 Juli).
 Schedule::command('cron:run semester-recap --semester=1 --tahun='.date('Y'))
     ->yearlyOn(7, 1, '19:00')->withoutOverlapping()->timezone('Asia/Makassar');
