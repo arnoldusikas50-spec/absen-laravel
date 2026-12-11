@@ -523,7 +523,13 @@ class OsisController extends BaseController
                 'alamat' => $a->alamat,
                 'foto' => $a->foto,
                 'foto_url' => OsisModel::resolveFotoProfilUrl($a),
-                'qr_value' => $a->no_anggota ?? ($a->nis ?? $a->nisn ?? static::strVal($a->id_siswa)),
+                // QR absen di sisi belakang: nomor yang sama dengan kartu
+                // siswa (RFID → NIS → NISN → id_siswa) supaya pemindaian di
+                // scanner presensi mengenali siswa yang sama.
+                'qr_value' => KartuSiswaController::nomorKartuSiswa($a),
+                // Barcode di samping QR tetap No. Anggota OSIS (identitas
+                // keanggotaan), bukan nomor absen.
+                'barcode_value' => $a->no_anggota ?? ($a->nis ?? $a->nisn ?? static::strVal($a->id_siswa)),
             ];
 
             $kartuList[] = (object) [

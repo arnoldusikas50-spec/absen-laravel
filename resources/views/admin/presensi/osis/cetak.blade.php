@@ -192,7 +192,7 @@
 
 
         /* Back OSIS satu tema dengan front (print) */
-        .osis-back { padding: 3mm 8.5mm 2mm 3mm !important; gap: 1.6mm !important; background: #eef2f7 !important; }
+        .osis-back { padding: 2.6mm 8.5mm 1.8mm 3mm !important; gap: 1.1mm !important; background: #eef2f7 !important; }
         .osis-back-bg {
             background:
                 radial-gradient(at 18% 10%, rgba(255,255,255,0.28), rgba(255,255,255,0) 42%),
@@ -205,22 +205,27 @@
         }
         .osis-back-period { right: 1.8mm !important; font-size: 8pt !important; letter-spacing: 0.5mm !important; }
         .osis-back-title { font-size: 13pt !important; }
-        .osis-back-title-bar { width: 9mm !important; height: 0.8mm !important; margin-top: 1mm !important; }
-        .osis-back-panel { border-radius: 2mm !important; padding: 1.8mm 2.2mm !important; }
-        .osis-back-panel-title { font-size: 5pt !important; margin-bottom: 1.1mm !important; }
+        .osis-back-title-bar { width: 9mm !important; height: 0.8mm !important; margin-top: 0.7mm !important; }
+        .osis-back-panel { border-radius: 2mm !important; padding: 1.3mm 2.2mm !important; }
+        .osis-back-panel-title { font-size: 5pt !important; margin-bottom: 0.8mm !important; }
         .osis-back-table { font-size: 5.2pt !important; line-height: 1.25 !important; }
         .osis-back-table td { padding: 0.2mm 0 !important; }
         .osis-back-lbl { width: 14mm !important; }
         .osis-back-sep { width: 2mm !important; }
-        .osis-back-rule { font-size: 4.8pt !important; line-height: 1.25 !important; }
+        .osis-back-rule { font-size: 4.8pt !important; line-height: 1.2 !important; }
         .osis-back-rule-num { width: 3.2mm !important; height: 3.2mm !important; margin-right: 1.3mm !important; font-size: 4.5pt !important; }
-        .osis-back-rules { gap: 0.5mm !important; }
+        .osis-back-rules { gap: 0.4mm !important; }
         .osis-back-sign-meta { font-size: 4.8pt !important; }
-        .osis-back-sign-role { font-size: 4.8pt !important; margin-bottom: 1.8mm !important; }
+        .osis-back-sign-role { font-size: 4.8pt !important; margin-bottom: 0.8mm !important; }
         .osis-back-sign-name { font-size: 6pt !important; }
         .osis-back-sign-nip { font-size: 4.5pt !important; }
-        .osis-back-barcode { border-radius: 1.5mm !important; padding: 0.8mm 1.8mm !important; }
-        .osis-back-barcode-svg { width: 24mm !important; height: 3mm !important; }
+        .osis-back-scanbar { border-radius: 1.8mm !important; padding: 1.4mm 2.2mm !important; gap: 1.8mm !important; }
+        .osis-back-qr-box { width: 12.2mm !important; height: 12.2mm !important; }
+        .osis-back-qr-label { font-size: 4.2pt !important; margin-top: 0.4mm !important; letter-spacing: 0.1mm !important; }
+        .osis-back-qr-code { font-size: 3.8pt !important; }
+        .osis-back-scan-divider { width: 0.4mm !important; }
+        .osis-back-barcode-label { font-size: 3.8pt !important; margin-bottom: 0.3mm !important; letter-spacing: 0.2mm !important; }
+        .osis-back-barcode-svg { width: 18mm !important; height: 2.4mm !important; }
         .osis-back-barcode-text { font-size: 4pt !important; }
     }
 

@@ -378,8 +378,8 @@ class AttendancePenaltyService
             $builder = DB::table('absensi_harian')
                 ->selectRaw('SUM(denda) as denda')
                 ->where('user_id', $userId)
-                ->where('tgl >=', $monthStart)
-                ->where('tgl <=', $monthEnd);
+                ->where('tgl', '>=', $monthStart)
+                ->where('tgl', '<=', $monthEnd);
             if ($excludeId) {
                 $builder->where('id', '!=', $excludeId);
             }

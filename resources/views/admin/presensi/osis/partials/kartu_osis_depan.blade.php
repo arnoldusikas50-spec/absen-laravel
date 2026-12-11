@@ -27,6 +27,34 @@ if ($sisaNama === '') {
 }
 $panjangTotal = mb_strlen(trim($namaDepan . ' ' . $namaBelakang));
 $ukuranBelakang = $panjangTotal <= 16 ? '17px' : ($panjangTotal <= 22 ? '15px' : ($panjangTotal <= 28 ? '12.5px' : '11px'));
+
+// Nama sekolah di kanan atas dibagi dua baris yang seimbang panjangnya
+// (mis. "SMA NEGERI 1" / "AMFOANG TIMUR"), bukan terpotong asal di batas
+// lebar. Nama pendek atau satu kata tetap satu baris.
+$namaSekolah = trim((string) ($setting->sekolah ?? ''));
+if ($namaSekolah === '') {
+    $namaSekolah = 'SEKOLAH';
+}
+$barisSekolah = [$namaSekolah];
+$kataSekolah = preg_split('/\s+/', $namaSekolah) ?: [];
+if (count($kataSekolah) >= 2 && mb_strlen($namaSekolah) > 13) {
+    $totalKata = array_sum(array_map(static fn (string $w): int => mb_strlen($w), $kataSekolah));
+    $splitDi = 1;
+    $selisihTerkecil = PHP_INT_MAX;
+    $terkumpul = 0;
+    for ($i = 0; $i < count($kataSekolah) - 1; $i++) {
+        $terkumpul += mb_strlen($kataSekolah[$i]);
+        $selisih = abs(($totalKata - $terkumpul) - $terkumpul);
+        if ($selisih < $selisihTerkecil) {
+            $selisihTerkecil = $selisih;
+            $splitDi = $i + 1;
+        }
+    }
+    $barisSekolah = [
+        implode(' ', array_slice($kataSekolah, 0, $splitDi)),
+        implode(' ', array_slice($kataSekolah, $splitDi)),
+    ];
+}
 ?>
 <div class="card-dp card-dp-front card-osis osis-front">
     <!-- Latar biru dengan tepi sobek -->
@@ -37,10 +65,10 @@ $ukuranBelakang = $panjangTotal <= 16 ? '17px' : ($panjangTotal <= 22 ? '15px' :
         <div class="osis-front-period">PERIODE {{ $periodeVertikal }}</div>
     @endif
 
-    <!-- Logo + nama sekolah kecil di kanan atas -->
+    <!-- Logo + nama sekolah kecil di kanan atas (dua baris seimbang) -->
     <div class="osis-front-school">
         <img src="{{ $logo_url }}" alt="Logo" onerror="this.src='{{ asset('assets/img/logo.png') }}'">
-        <span class="osis-front-school-name">{{ $setting->sekolah ?? 'SEKOLAH' }}</span>
+        <span class="osis-front-school-name" title="{{ $namaSekolah }}">@foreach ($barisSekolah as $baris)<span class="osis-front-school-line">{{ $baris }}</span>@endforeach</span>
     </div>
 
     <!-- Judul ANGGOTA OSIS -->

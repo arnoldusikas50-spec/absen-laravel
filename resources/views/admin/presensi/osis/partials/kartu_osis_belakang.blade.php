@@ -2,15 +2,16 @@
 // Partial sisi BELAKANG kartu anggota OSIS portrait (CR80 54×85.6mm).
 // Satu tema dengan sisi depan "referensi": latar biru kusut dengan tepi
 // sobek di kanan (strip putih dan teks vertikal), panel putih untuk data
-// dan hak & kewajiban, pengesahan Pembina OSIS dengan cap di kirinya,
-// barcode di dasar kartu.
+// dan hak & kewajiban, pengesahan Pembina OSIS, serta kartu putih di dasar
+// berisi QR absen (kiri) dan barcode No. Anggota (kanan).
 /** @var object $k */
 $siswa = $k->siswa;
 $tglPengesahan = \Carbon\Carbon::now()->locale('id')->isoFormat('D MMMM Y');
 $periode = $k->anggota->nama_periode ?? ($k->periode_nama ?? '');
 $pembina = $periode_aktif->pembina ?? $setting->kepsek ?? 'Pembina OSIS';
 $nipPembina = $periode_aktif->nip_pembina ?? $setting->nip ?? '-';
-$barcodeVal = $siswa->qr_value;
+$qrAbsenVal = trim((string) ($siswa->qr_value ?? ''));
+$barcodeVal = trim((string) ($siswa->barcode_value ?? ($k->no_anggota ?? $qrAbsenVal)));
 ?>
 <div class="card-dp card-dp-back card-osis osis-back">
     <!-- Latar biru dengan tepi sobek di sisi kanan -->
@@ -86,9 +87,18 @@ $barcodeVal = $siswa->qr_value;
         <div class="osis-back-sign-nip">NIP. {{ $nipPembina }}</div>
     </div>
 
-    <!-- Barcode -->
-    <div class="osis-back-barcode">
-        <svg class="barcode-svg osis-back-barcode-svg" data-barcode="{{ $barcodeVal }}"></svg>
-        <span class="osis-back-barcode-text">{{ $barcodeVal }}</span>
+    <!-- QR absen + barcode No. Anggota (dibedakan dengan label masing-masing) -->
+    <div class="osis-back-scanbar">
+        <div class="osis-back-qr">
+            <div class="qr-print-box osis-back-qr-box" data-code="{{ $qrAbsenVal }}" data-size="256" role="img" aria-label="QR absen {{ $siswa->nama }}"></div>
+            <span class="osis-back-qr-label">SCAN UNTUK ABSEN</span>
+            <span class="osis-back-qr-code">{{ $qrAbsenVal !== '' ? $qrAbsenVal : '-' }}</span>
+        </div>
+        <div class="osis-back-scan-divider"></div>
+        <div class="osis-back-barcode">
+            <span class="osis-back-barcode-label">NO. ANGGOTA</span>
+            <svg class="barcode-svg osis-back-barcode-svg" data-barcode="{{ $barcodeVal }}"></svg>
+            <span class="osis-back-barcode-text">{{ $barcodeVal }}</span>
+        </div>
     </div>
 </div>

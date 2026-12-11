@@ -560,6 +560,10 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
+    .osis-front-school-line {
+        display: block;
+        white-space: nowrap;
+    }
     .osis-front-head {
         position: absolute;
         top: 32px;
@@ -682,8 +686,8 @@
     .osis-back {
         background: #eef2f7;
         box-sizing: border-box;
-        padding: 10px 32px 8px 10px;
-        gap: 5px;
+        padding: 8px 32px 6px 10px;
+        gap: 3px;
     }
     .osis-back-bg {
         position: absolute;
@@ -728,7 +732,7 @@
     .osis-back-title-bar {
         width: 34px;
         height: 3px;
-        margin-top: 4px;
+        margin-top: 2px;
         border-radius: 2px;
         background: #fbbf24;
     }
@@ -738,7 +742,7 @@
         flex-shrink: 0;
         background: rgba(255,255,255,0.96);
         border-radius: 8px;
-        padding: 7px 9px;
+        padding: 5px 8px;
         box-shadow: 0 3px 10px rgba(4,32,84,0.22);
     }
     .osis-back-panel-title {
@@ -746,7 +750,7 @@
         font-weight: 900;
         color: #b45309;
         letter-spacing: 1px;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
     }
     .osis-back-table {
         width: 100%;
@@ -773,17 +777,22 @@
         font-weight: 800;
         color: #0f172a;
         overflow-wrap: anywhere;
+        /* Batasi 2 baris: nama panjang tidak boleh mendorong QR keluar kartu */
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
     .osis-back-rules {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 1px;
     }
     .osis-back-rule {
         display: flex;
         align-items: flex-start;
-        font-size: 6.8px;
-        line-height: 1.25;
+        font-size: 6.5px;
+        line-height: 1.2;
         font-weight: 600;
         color: #334155;
     }
@@ -819,7 +828,7 @@
         font-weight: 700;
         color: #ffffff;
         line-height: 1.3;
-        margin-bottom: 6px;
+        margin-bottom: 2px;
     }
     .osis-back-sign-name {
         font-size: 8px;
@@ -836,23 +845,87 @@
         color: #dbeafe;
         margin-top: 1px;
     }
-    .osis-back-barcode {
+    /* Kartu putih dasar: QR absen di kiri, barcode No. Anggota di kanan.
+       Label di bawah/di atas tiap kode mencegah tertukarnya fungsi scan. */
+    .osis-back-scanbar {
         position: relative;
         z-index: 2;
         flex-shrink: 0;
-        align-self: center;
         margin-top: auto;
         background: #ffffff;
-        border-radius: 6px;
-        padding: 3px 7px;
+        border-radius: 7px;
+        padding: 6px 8px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        box-shadow: 0 3px 8px rgba(4,32,84,0.2);
+    }
+    .osis-back-qr {
         display: flex;
         flex-direction: column;
         align-items: center;
-        box-shadow: 0 3px 8px rgba(4,32,84,0.2);
+        flex-shrink: 0;
+    }
+    .osis-back-qr-box {
+        width: 46px;
+        height: 46px;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .osis-back-qr-box canvas, .osis-back-qr-box img {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+    }
+    .osis-back-qr-label {
+        margin-top: 1px;
+        font-size: 5.5px;
+        font-weight: 900;
+        color: #0b3d91;
+        letter-spacing: 0.3px;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-align: center;
+    }
+    /* Nomor di dalam QR, untuk pencocokan manual bila QR gagal dipindai */
+    .osis-back-qr-code {
+        font-family: monospace;
+        font-size: 5px;
+        font-weight: 700;
+        color: #475569;
+        letter-spacing: 0.4px;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-align: center;
+    }
+    .osis-back-scan-divider {
+        width: 1.5px;
+        align-self: stretch;
+        background: #dbeafe;
+        border-radius: 1px;
+        flex-shrink: 0;
+    }
+    .osis-back-barcode {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .osis-back-barcode-label {
+        font-size: 5px;
+        font-weight: 900;
+        color: #b45309;
+        letter-spacing: 0.8px;
+        line-height: 1.2;
+        margin-bottom: 1px;
     }
     .osis-back-barcode-svg {
-        width: 92px;
-        height: 10px;
+        width: 68px;
+        height: 9px;
     }
     .osis-back-barcode-text {
         font-family: monospace;
@@ -861,5 +934,6 @@
         color: #0f172a;
         margin-top: 1px;
         letter-spacing: 0.5px;
+        white-space: nowrap;
     }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Http\Controllers\Admin\KartuSiswaController;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Model untuk modul OSIS — menangani anggota, jabatan, dan periode bakti.
@@ -67,6 +68,12 @@ class OsisModel extends Model
             ->orderByRaw('COALESCE(j.urutan, 999)')
             ->orderBy('s.nama');
 
+        // Nomor RFID ikut dibaca (bila kolomnya ada) karena QR absen pada
+        // kartu OSIS memakai nomor yang sama dengan kartu siswa.
+        if (Schema::hasColumn('master_siswa', 'nomor_rfid')) {
+            $q->addSelect('s.nomor_rfid');
+        }
+
         if ($idPeriode > 0) {
             $q->where('a.id_periode', $idPeriode);
         }
@@ -79,13 +86,19 @@ class OsisModel extends Model
 
     public static function getAnggotaById(int $id): ?\stdClass
     {
-        return DB::table('osis_anggota as a')
+        $q = DB::table('osis_anggota as a')
             ->leftJoin('master_siswa as s', 's.id_siswa', '=', 'a.id_siswa')
             ->leftJoin('osis_jabatan as j', 'j.id_jabatan', '=', 'a.id_jabatan')
             ->leftJoin('osis_periode as p', 'p.id_periode', '=', 'a.id_periode')
             ->select('a.*', 's.nama', 's.nis', 's.nisn', 's.jenis_kelamin', 's.tempat_lahir', 's.tanggal_lahir', 's.alamat', 's.foto', 'j.nama_jabatan', 'j.singkatan', 'p.nama_periode', 'p.tahun_mulai', 'p.tahun_selesai')
-            ->where('a.id_anggota', $id)
-            ->first();
+            ->where('a.id_anggota', $id);
+
+        // Sama seperti getAnggotaList(): nomor RFID untuk QR absen kartu.
+        if (Schema::hasColumn('master_siswa', 'nomor_rfid')) {
+            $q->addSelect('s.nomor_rfid');
+        }
+
+        return $q->first();
     }
 
     /** @param array<string, mixed> $data */
