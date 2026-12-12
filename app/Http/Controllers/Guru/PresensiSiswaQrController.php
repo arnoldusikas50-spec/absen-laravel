@@ -3386,62 +3386,66 @@ class PresensiSiswaQrController extends BaseController
         // Cap + tulis dalam satu transaksi dengan lock (sama seperti jalur
         // face/QR guru): baca-cap dan update atomik terhadap request lain.
         DB::beginTransaction();
-
-        if ($curDenda > 0 && ! $isDinasRow) {
-            $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, static::intVal($existing->id), true);
-            $curDenda = static::floatVal($capped['total']);
-            if ($capped['capped']) {
-                $curKet = trim($curKet.' '.AttendancePenaltyService::catatanCap(static::floatVal($attSetting->max_denda_bulan ?? 0)));
+        try {
+            if ($curDenda > 0 && ! $isDinasRow) {
+                $capped = $penaltyService->applyMonthlyCap($userId, $tanggal, $curDenda, $attSetting, static::intVal($existing->id), true);
+                $curDenda = static::floatVal($capped['total']);
+                if ($capped['capped']) {
+                    $curKet = trim($curKet.' '.AttendancePenaltyService::catatanCap(static::floatVal($attSetting->max_denda_bulan ?? 0)));
+                }
             }
-        }
 
-        $rawUpdate = [
-            'jam_pulang' => $recordedTime,
-            'lat_pulang' => $scanLoc['lat'] ?? null,
-            'lng_pulang' => $scanLoc['lng'] ?? null,
-            'lokasi_pulang_id' => $scanLoc['lokasi_id'] ?? null,
-            'jarak_pulang' => 0,
-            'status_pulang' => $statusPulang,
-            'pulang_cepat_menit' => $pulangCepatMenit,
-            'pulang_akhir_menit' => $pulangAkhirMenit,
-            'points' => $curPoints,
-            'denda' => $curDenda,
-            'keterangan_denda' => $curKet ?: null,
-            'updated_at' => date('Y-m-d H:i:s'),
-        ];
-        $updateData = array_intersect_key($rawUpdate, $fieldSet);
+            $rawUpdate = [
+                'jam_pulang' => $recordedTime,
+                'lat_pulang' => $scanLoc['lat'] ?? null,
+                'lng_pulang' => $scanLoc['lng'] ?? null,
+                'lokasi_pulang_id' => $scanLoc['lokasi_id'] ?? null,
+                'jarak_pulang' => 0,
+                'status_pulang' => $statusPulang,
+                'pulang_cepat_menit' => $pulangCepatMenit,
+                'pulang_akhir_menit' => $pulangAkhirMenit,
+                'points' => $curPoints,
+                'denda' => $curDenda,
+                'keterangan_denda' => $curKet ?: null,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            $updateData = array_intersect_key($rawUpdate, $fieldSet);
 
-        $terupdate = $db->table('absensi_harian')
-            ->where('id', $existing->id)
-            ->whereNull('jam_pulang')
-            ->update($updateData);
+            $terupdate = $db->table('absensi_harian')
+                ->where('id', $existing->id)
+                ->whereNull('jam_pulang')
+                ->update($updateData);
 
-        // Guard 'jam_pulang IS NULL' berarti update bisa tidak mengenai apa pun
-        // kalau scan paralel (dua perangkat, atau retry dari antrean offline)
-        // sudah menulis pulang lebih dulu. Tanpa dicek, responsnya tetap
-        // "berhasil" padahal denda/poin yang barusan dihitung tidak tersimpan.
-        if ($terupdate === 0) {
+            // Guard 'jam_pulang IS NULL' berarti update bisa tidak mengenai apa pun
+            // kalau scan paralel (dua perangkat, atau retry dari antrean offline)
+            // sudah menulis pulang lebih dulu. Tanpa dicek, responsnya tetap
+            // "berhasil" padahal denda/poin yang barusan dihitung tidak tersimpan.
+            if ($terupdate === 0) {
+                DB::rollBack();
+                $setelah = $db->table('absensi_harian')->where('id', $existing->id)->first();
+                $pulangTersimpan = $setelah && ! empty($setelah->jam_pulang)
+                    ? (strlen(static::strVal($setelah->jam_pulang)) >= 16
+                        ? substr(static::strVal($setelah->jam_pulang), 11, 5)
+                        : substr(static::strVal($setelah->jam_pulang), 0, 5))
+                    : null;
+
+                return $this->response->json([
+                    'status' => false,
+                    'type' => 'already_out',
+                    'role' => 'guru',
+                    'message' => $pulangTersimpan
+                        ? "{$guru->nama_guru} sudah absen keluar pukul {$pulangTersimpan}."
+                        : "Absen keluar {$guru->nama_guru} tidak tersimpan; silakan ulangi.",
+                    'jam_keluar' => $pulangTersimpan,
+                    'guru' => $this->formatGuruInfo($guru, $setelah ?: $existing),
+                ]);
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
             DB::rollBack();
-            $setelah = $db->table('absensi_harian')->where('id', $existing->id)->first();
-            $pulangTersimpan = $setelah && ! empty($setelah->jam_pulang)
-                ? (strlen(static::strVal($setelah->jam_pulang)) >= 16
-                    ? substr(static::strVal($setelah->jam_pulang), 11, 5)
-                    : substr(static::strVal($setelah->jam_pulang), 0, 5))
-                : null;
-
-            return $this->response->json([
-                'status' => false,
-                'type' => 'already_out',
-                'role' => 'guru',
-                'message' => $pulangTersimpan
-                    ? "{$guru->nama_guru} sudah absen keluar pukul {$pulangTersimpan}."
-                    : "Absen keluar {$guru->nama_guru} tidak tersimpan; silakan ulangi.",
-                'jam_keluar' => $pulangTersimpan,
-                'guru' => $this->formatGuruInfo($guru, $setelah ?: $existing),
-            ]);
+            throw $e;
         }
-
-        DB::commit();
 
         // Sinkron poin
         if (class_exists('\App\Models\PoinHistoryModel')) {
