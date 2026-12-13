@@ -136,14 +136,8 @@ class RewardController extends BaseController
 
             // If it is a fine deduction voucher and auto_apply is requested
             if ($nominal > 0 && $autoApply === 1) {
-                // Guard sisa tunggakan: tolak bila tidak ada sisa atau nominal
-                // melebihi sisa (mencegah voucher 20K hangus untuk sisa 10K,
-                // dan mencegah tumpukan voucher detik-berurutan seperti temuan
-                // audit 2026-10-09: 3x10K dalam 11 detik untuk denda 10K).
-                $cek = $this->cekSisaUntukVoucher($user->id, $nominal);
-                if ($cek !== null) {
-                    throw new \DomainException($cek);
-                }
+                $voucher = $this->siapkanPembayaranVoucher(static::intVal($user->id), $nominal);
+
                 // Create redemption record as CLAIMED.
                 // insertGetId (bukan insert) — insert() hanya mengembalikan
                 // bool, sehingga reward_redemption_id pembayaran dulu tertulis
@@ -162,35 +156,22 @@ class RewardController extends BaseController
                     $this->tulisGagal('klaim voucher user#'.$user->id.' reward#'.$rewardId);
                 }
 
-                // Insert into absensi_pembayaran_denda — distempel ke bulan
-                // yang berutang, bukan bulan berjalan (lihat helper).
-                $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
-
-                $tercatatBayar = $this->db->table('absensi_pembayaran_denda')->insert([
-                    'user_id' => $user->id,
-                    'bulan' => $periodeVoucher['bulan'],
-                    'tahun' => $periodeVoucher['tahun'],
-                    'total_denda' => $nominal,
-                    'nominal_bayar' => $nominal,
-                    'metode_bayar' => 'POIN',
-                    'poin_digunakan' => static::intVal($reward->poin_dibutuhkan),
-                    'tanggal_bayar' => date('Y-m-d'),
-                    'status' => 'lunas',
-                    'keterangan' => 'Pemotongan denda via voucher: '.$reward->nama,
-                    'reward_redemption_id' => $redemptionId,
-                    'paid_at' => date('Y-m-d H:i:s'),
-                    'paid_by' => $user->id,
-                    'created_at' => date('Y-m-d H:i:s'),
-                    'updated_at' => date('Y-m-d H:i:s'),
-                ]);
-                if ($tercatatBayar === false) {
-                    $this->tulisGagal('pembayaran denda voucher user#'.$user->id);
-                }
+                // Baris pembayaran distempel ke bulan yang berutang, bukan
+                // bulan berjalan (lihat siapkanPembayaranVoucher).
+                $this->catatPembayaranVoucher(
+                    static::intVal($user->id),
+                    $redemptionId,
+                    (string) $reward->nama,
+                    $nominal,
+                    $voucher['dipakai'],
+                    $voucher,
+                    static::intVal($reward->poin_dibutuhkan)
+                );
 
                 $poinHistory->updateTotalPoin($user->id);
                 DB::commit();
 
-                return $this->respond(true, 'Voucher berhasil ditukarkan dan denda periode '.$periodeVoucher['bulan'].'/'.$periodeVoucher['tahun'].' sebesar Rp '.number_format($nominal, 0, ',', '.').' langsung dipotong!');
+                return $this->respond(true, 'Voucher berhasil ditukarkan dan denda periode '.$voucher['bulan'].'/'.$voucher['tahun'].' sebesar Rp '.number_format($voucher['dipakai'], 0, ',', '.').' langsung dipotong!'.$this->catatanHangus($nominal, $voucher['dipakai']));
             } else {
                 // Standard redemption (PENDING)
                 $klaimBaru = (new RewardRedemptionModel)->insert([
@@ -255,15 +236,14 @@ class RewardController extends BaseController
             return $this->respond(false, 'Poin Anda ('.number_format($saldo).' pts) tidak mencukupi untuk voucher ini ('.number_format($reward->poin_dibutuhkan).' pts)');
         }
 
-        // Guard sisa tunggakan sebelum poin dipotong (fail-fast di luar transaksi).
-        $cek = $this->cekSisaUntukVoucher($user->id, $nominal);
-        if ($cek !== null) {
-            return $this->respond(false, $cek);
-        }
-
         DB::beginTransaction();
 
         try {
+            // Kunci baris user + hitung sisa + tentukan periode dalam satu
+            // langkah, di dalam transaksi, agar dua voucher paralel tidak
+            // memotong sisa yang sama.
+            $voucher = $this->siapkanPembayaranVoucher(static::intVal($user->id), $nominal);
+
             // Deduct points
             $tercatat = $poinHistory->insert([
                 'user_id' => $user->id,
@@ -300,41 +280,23 @@ class RewardController extends BaseController
                 $this->tulisGagal('klaim voucher user#'.$user->id.' reward#'.$rewardId);
             }
 
-            // Insert into absensi_pembayaran_denda — bulan yang berutang,
-            // bukan bulan berjalan.
-            $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
-
-            $tercatatBayar = $this->db->table('absensi_pembayaran_denda')->insert([
-                'user_id' => $user->id,
-                'bulan' => $periodeVoucher['bulan'],
-                'tahun' => $periodeVoucher['tahun'],
-                'total_denda' => $nominal,
-                'nominal_bayar' => $nominal,
-                'metode_bayar' => 'POIN',
-                'poin_digunakan' => static::intVal($reward->poin_dibutuhkan),
-                'tanggal_bayar' => date('Y-m-d'),
-                'status' => 'lunas',
-                'keterangan' => 'Pemotongan denda via voucher: '.$reward->nama,
-                'reward_redemption_id' => $redemptionId,
-                'paid_at' => date('Y-m-d H:i:s'),
-                'paid_by' => $user->id,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-            if ($tercatatBayar === false) {
-                $this->tulisGagal('pembayaran denda voucher user#'.$user->id);
-            }
+            $this->catatPembayaranVoucher(
+                static::intVal($user->id),
+                $redemptionId,
+                (string) $reward->nama,
+                $nominal,
+                $voucher['dipakai'],
+                $voucher,
+                static::intVal($reward->poin_dibutuhkan)
+            );
 
             $poinHistory->updateTotalPoin($user->id);
             DB::commit();
 
-            $newDendaInfo = $this->getUserDendaInfo($user->id, (int) date('Y'));
-            $newSaldo = $poinHistory->getSaldo($user->id);
-
-            return $this->respond(true, 'Sukses! Denda periode '.$periodeVoucher['bulan'].'/'.$periodeVoucher['tahun'].' sebesar Rp '.number_format($nominal, 0, ',', '.').' berhasil dipotong.', [
-                'saldo' => $newSaldo,
-                'denda' => $newDendaInfo,
-            ]);
+            // Halaman guru memuat ulang setelah sukses (lihat reward_mobile),
+            // jadi saldo/sisa terbaru tidak perlu dihitung ulang di sini —
+            // dulu itu berarti satu pemindaian ledger tambahan per voucher.
+            return $this->respond(true, 'Sukses! Denda periode '.$voucher['bulan'].'/'.$voucher['tahun'].' sebesar Rp '.number_format($voucher['dipakai'], 0, ',', '.').' berhasil dipotong.'.$this->catatanHangus($nominal, $voucher['dipakai']));
         } catch (\DomainException $e) {
             DB::rollBack();
 
@@ -383,18 +345,15 @@ class RewardController extends BaseController
             return $this->respond(false, 'Voucher ini tidak memiliki nominal pembayaran/pemotongan denda');
         }
 
-        // Guard sisa tunggakan (fail-fast): voucher hanya untuk tunggakan nyata.
-        // Voucher ini sendiri termasuk voucher tersedia, jadi dikecualikan
-        // dari hitungan voucher lain di dalam guard.
-        $cek = $this->cekSisaUntukVoucher($user->id, $nominal, $nominal);
-        if ($cek !== null) {
-            return $this->respond(false, $cek);
-        }
-
         $db = DB::connection();
         DB::beginTransaction();
 
         try {
+            // Kunci baris user + hitung sisa + tentukan periode dalam satu
+            // langkah, di dalam transaksi, agar dua voucher paralel tidak
+            // memotong sisa yang sama.
+            $voucher = $this->siapkanPembayaranVoucher(static::intVal($user->id), $nominal);
+
             // Klaim atomik dulu: hanya APPROVED yang bisa jadi CLAIMED.
             // Cegah double-apply dua request paralel untuk redemption sama.
             $affected = $db->table('reward_redemptions')
@@ -408,38 +367,30 @@ class RewardController extends BaseController
                 throw new \DomainException('Voucher sudah dipakai / belum disetujui. Muat ulang halaman.');
             }
 
-            // Create pembayaran_denda record (kolom lengkap agar laporan
-            // by tanggal_bayar + rekap YTD konsisten, seperti redeem()).
-            // Periode = bulan yang berutang, bukan bulan berjalan.
-            $periodeVoucher = $this->periodePembayaranVoucher(static::intVal($user->id), $nominal, (int) date('Y'));
-            $tercatatBayar = $db->table('absensi_pembayaran_denda')->insert([
-                'user_id' => $user->id,
-                'bulan' => $periodeVoucher['bulan'],
-                'tahun' => $periodeVoucher['tahun'],
-                'total_denda' => $nominal,
-                'nominal_bayar' => $nominal,
-                'metode_bayar' => 'POIN',
-                'poin_digunakan' => static::intVal($redemption->poin_digunakan) > 0
-                    ? static::intVal($redemption->poin_digunakan)
-                    : static::intVal($reward->poin_dibutuhkan),
-                'tanggal_bayar' => date('Y-m-d'),
-                'status' => 'lunas',
-                'keterangan' => 'Pembayaran via voucher: '.$reward->nama,
-                'reward_redemption_id' => $redemptionId,
-                'paid_at' => date('Y-m-d H:i:s'),
-                'paid_by' => $user->id,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-            if ($tercatatBayar === false) {
-                // Tanpa ini voucher tertandai CLAIMED sementara potongannya tidak
-                // pernah masuk pembukuan denda.
-                $this->tulisGagal('pembayaran denda voucher redemption#'.$redemptionId);
-            }
+            // Baris batal lama bisa masih memegang tautan unik ke redemption
+            // ini (pembatalan sebelum tautan dilepas). UNIQUE(reward_redemption_id)
+            // akan menolak INSERT berikutnya, jadi lepaskan dulu.
+            $db->table('absensi_pembayaran_denda')
+                ->where('reward_redemption_id', $redemptionId)
+                ->where('status', 'batal')
+                ->update(['reward_redemption_id' => null]);
+
+            $poinDipakai = static::intVal($redemption->poin_digunakan) > 0
+                ? static::intVal($redemption->poin_digunakan)
+                : static::intVal($reward->poin_dibutuhkan);
+            $this->catatPembayaranVoucher(
+                static::intVal($user->id),
+                $redemptionId,
+                (string) $reward->nama,
+                $nominal,
+                $voucher['dipakai'],
+                $voucher,
+                $poinDipakai
+            );
 
             DB::commit();
 
-            return $this->respond(true, 'Voucher berhasil diterapkan untuk memotong denda periode '.$periodeVoucher['bulan'].'/'.$periodeVoucher['tahun'].' Rp '.number_format($nominal, 0, ',', '.'));
+            return $this->respond(true, 'Voucher berhasil diterapkan untuk memotong denda periode '.$voucher['bulan'].'/'.$voucher['tahun'].' Rp '.number_format($voucher['dipakai'], 0, ',', '.').'.'.$this->catatanHangus($nominal, $voucher['dipakai']));
         } catch (\DomainException $e) {
             DB::rollBack();
 
@@ -616,77 +567,123 @@ class RewardController extends BaseController
     }
 
     /**
-     * Guard voucher denda: kembalikan null bila boleh lanjut, atau pesan
-     * penolakan bila tidak ada sisa tunggakan / nominal melebihi sisa.
-     * Mencegah voucher hangus dan tumpukan klaim detik-berurutan.
+     * Siapkan pembayaran voucher di dalam transaksi yang sudah berjalan.
+     *
+     * Kunci baris users dulu supaya dua voucher paralel tidak membaca sisa
+     * yang sama (temuan audit 2026-10-09: 3x10K dalam 11 detik untuk denda
+     * 10K). Sisa diambil dari ledger kanonik — bukan selisih YTD — agar sama
+     * dengan rekap dan tabel admin, dan hanya SATU kali: nominal yang dicatat
+     * dan bulan tujuan dihitung dari hasil yang sama.
+     *
+     * Voucher tetap terpakai penuh walau nilainya melebihi sisa denda. Yang
+     * dicatat sebagai pembayaran hanya sebesar sisa; kelebihannya hangus.
+     * Voucher APPROVED lain yang belum dipakai tidak mengurangi sisa: voucher
+     * itu tetap sah untuk tunggakan berikutnya.
+     *
+     * Cakupan sengaja tahun berjalan saja. Tunggakan tahun lalu tidak dibayar
+     * voucher karena baris pembayaran dan tampilan guru dihitung per tahun.
+     *
+     * @return array{bulan:int,tahun:int,dipakai:float}
+     *
+     * @throws \DomainException bila tidak ada tunggakan atau sisa gagal dibaca
      */
-    protected function cekSisaUntukVoucher(int $userId, float $nominal, float $voucherYangSudahTermasuk = 0.0): ?string
+    private function siapkanPembayaranVoucher(int $userId, float $nominal): array
     {
-        try {
-            $info = $this->getUserDendaInfo($userId);
-        } catch (\Throwable $e) {
-            // Fail-open: bila hitung sisa gagal (DB down), jangan blokir;
-            // duplikat tetap dijaga UNIQUE(reward_redemption_id).
-            Log::error('cekSisaUntukVoucher gagal: '.$e->getMessage());
+        $this->db->table('users')->where('id', $userId)->lockForUpdate()->value('id');
 
-            return null;
-        }
-        $sisa = static::floatVal($info['sisa_denda'] ?? 0);
-        if ($sisa <= 0) {
-            return 'Tidak ada tunggakan denda tahun ini. Voucher tidak bisa dipakai.';
-        }
-        // Voucher APPROVED lain yang belum dipakai tidak mengurangi sisa
-        // kanonik, tetapi akumulasinya tidak boleh melampaui sisa — voucher
-        // yang sedang diterapkan sendiri dikecualikan dari hitungan ini.
-        $voucherLain = max(0.0, static::floatVal($info['potongan_voucher'] ?? 0) - $voucherYangSudahTermasuk);
-        $tersedia = max(0.0, $sisa - $voucherLain);
-        if ($nominal > $tersedia) {
-            return 'Sisa denda Rp '.number_format($sisa, 0, ',', '.')
-                .($voucherLain > 0 ? ' (voucher tersedia Rp '.number_format($voucherLain, 0, ',', '.').' belum dipakai)' : '')
-                .', voucher Rp '.number_format($nominal, 0, ',', '.')
-                .' melebihi sisa yang masih bisa ditutup (Rp '.number_format($tersedia, 0, ',', '.').'). Gunakan voucher senilai sisa atau bayar tunai selisihnya via admin.';
-        }
-
-        return null;
-    }
-
-    /**
-     * Periode tempat pembayaran voucher ini dicatat.
-     *
-     * Dulu barisnya selalu distempel bulan berjalan, padahal denda yang dibayar
-     * bisa berada di bulan lain (tunggakan Januari dilunasi November). Tabel
-     * denda per bulan membaca baris ini menurut (bulan, tahun), akibatnya bulan
-     * yang berutang tetap "Belum" dan bulan berjalan tampak kelebihan bayar.
-     * Jalur admin sudah mendistribusikan pembayaran FIFO ke bulan tertua; voucher
-     * dibatasi satu baris oleh UNIQUE(reward_redemption_id), jadi dipilih bulan
-     * tertua yang sisanya menutupi nominal — dan tunggakan tertua bila nominalnya
-     * lebih besar dari satu bulan.
-     *
-     * Cakupan sengaja tahun berjalan saja, sama dengan yang baru saja diperiksa
-     * cekSisaUntukVoucher() sebelum baris ini ditulis.
-     *
-     * @return array{bulan:int,tahun:int}
-     */
-    private function periodePembayaranVoucher(int $userId, float $nominal, int $tahun): array
-    {
-        $fallback = ['bulan' => (int) date('m'), 'tahun' => $tahun];
+        $tahun = (int) date('Y');
         try {
             $perBulan = (new AttendancePenaltyService)->sisaDendaPerBulan($userId, $tahun);
         } catch (\Throwable $e) {
-            Log::error('periodePembayaranVoucher gagal: '.$e->getMessage());
+            // Fail-closed: tanpa angka sisa, jangan menulis pembayaran yang
+            // bisa melebihi tunggakan.
+            Log::error('siapkanPembayaranVoucher gagal: '.$e->getMessage());
 
-            return $fallback;
+            throw new \DomainException('Sisa denda tidak dapat dibaca. Coba lagi sebentar lagi.');
         }
+
+        $sisa = 0.0;
+        foreach ($perBulan as $b) {
+            $sisa += static::floatVal($b['sisa'] ?? 0);
+        }
+        if ($sisa <= 0) {
+            throw new \DomainException('Tidak ada tunggakan denda tahun ini. Voucher tidak bisa dipakai.');
+        }
+
+        $dipakai = min($nominal, $sisa);
+
+        // Satu baris pembayaran hanya menempel ke satu bulan. Pilih bulan
+        // tertua yang sisanya menutupi nominal; bila tidak ada (voucher lebih
+        // besar dari tiap bulan), tempel ke tunggakan tertua — kelebihannya
+        // menjadi kredit FIFO di ledger.
+        $periode = $perBulan[0]; // tunggakan tertua
         foreach ($perBulan as $b) { // sudah terurut tertua → terbaru
-            if (static::floatVal($b['sisa']) >= $nominal) {
-                return ['bulan' => static::intVal($b['bulan']), 'tahun' => static::intVal($b['tahun'])];
+            if (static::floatVal($b['sisa']) >= $dipakai) {
+                $periode = $b;
+                break;
             }
         }
-        if ($perBulan !== []) {
-            return ['bulan' => static::intVal($perBulan[0]['bulan']), 'tahun' => static::intVal($perBulan[0]['tahun'])];
+
+        return [
+            'bulan' => static::intVal($periode['bulan']),
+            'tahun' => static::intVal($periode['tahun']),
+            'dipakai' => $dipakai,
+        ];
+    }
+
+    /**
+     * Tulis satu baris pembayaran voucher ke absensi_pembayaran_denda.
+     *
+     * @param  array{bulan:int,tahun:int}  $periode
+     */
+    private function catatPembayaranVoucher(int $userId, int $redemptionId, string $namaReward, float $nominal, float $dipakai, array $periode, int $poin): void
+    {
+        $tercatat = $this->db->table('absensi_pembayaran_denda')->insert([
+            'user_id' => $userId,
+            'bulan' => $periode['bulan'],
+            'tahun' => $periode['tahun'],
+            'total_denda' => $dipakai,
+            'nominal_bayar' => $dipakai,
+            'metode_bayar' => 'POIN',
+            'poin_digunakan' => $poin,
+            'tanggal_bayar' => date('Y-m-d'),
+            'status' => 'lunas',
+            'keterangan' => $this->keteranganVoucher($namaReward, $nominal, $dipakai),
+            'reward_redemption_id' => $redemptionId,
+            'paid_at' => date('Y-m-d H:i:s'),
+            'paid_by' => $userId,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        if ($tercatat === false) {
+            // Tanpa ini voucher tertandai CLAIMED sementara potongannya tidak
+            // pernah masuk pembukuan denda.
+            $this->tulisGagal('pembayaran denda voucher redemption#'.$redemptionId);
+        }
+    }
+
+    /**
+     * Keterangan baris pembayaran voucher. Nilai yang melebihi sisa denda
+     * ditulis eksplisit sebagai hangus agar jejaknya jelas di laporan.
+     */
+    private function keteranganVoucher(string $namaReward, float $nominal, float $nominalDipakai): string
+    {
+        $ket = 'Pemotongan denda via voucher: '.$namaReward;
+        if ($nominalDipakai < $nominal) {
+            $ket .= ' (Rp '.number_format($nominal - $nominalDipakai, 0, ',', '.').' hangus, melebihi sisa denda)';
         }
 
-        return $fallback;
+        return $ket;
+    }
+
+    /** Pesan tambahan untuk sisa nilai voucher yang hangus. */
+    private function catatanHangus(float $nominal, float $nominalDipakai): string
+    {
+        if ($nominalDipakai >= $nominal) {
+            return '';
+        }
+
+        return ' Sisa Rp '.number_format($nominal - $nominalDipakai, 0, ',', '.').' dari nilai voucher hangus.';
     }
 
     /** @return array<string, mixed>|null */
@@ -741,8 +738,7 @@ class RewardController extends BaseController
         // Approved Unclaimed Vouchers — hanya yang BELUM masuk pembayaran.
         // Nilainya hanya informasi "voucher tersedia": tidak mengurangi sisa
         // kanonik (yang hanya dikurangi pembayaran tercatat), agar angka
-        // guru sama dengan ledger sisa admin. voucherYangSudahTermasuk pada
-        // cekSisaUntukVoucher() yang memperhitungkan akumulasinya.
+        // guru sama dengan ledger sisa admin.
         $potonganReward = 0.0;
         if (Schema::hasTable('reward_redemptions')) {
             $hasRedemptionLink = Schema::hasTable('absensi_pembayaran_denda') && Schema::hasColumn('absensi_pembayaran_denda', 'reward_redemption_id');

@@ -1058,10 +1058,16 @@ class DendaController extends BaseController
                         $this->tambahSaldoDenda($userId, $nominalRefund, $existing->id, 'Pengembalian Saldo Denda (Pembatalan Pelunasan Periode '.$bulan.'/'.$tahun.')');
                     }
 
+                    // Lepas tautan ke redemption: vouchernya hidup lagi
+                    // (APPROVED), sedangkan UNIQUE(reward_redemption_id)
+                    // menolak baris pembayaran kedua untuk voucher yang sama.
+                    // Tanpa ini voucher yang dibatalkan tidak bisa diterapkan
+                    // ulang dan hilang dari daftar "voucher tersedia".
                     $db->table('absensi_pembayaran_denda')
                         ->where('id', $existing->id)
                         ->update([
                             'status' => 'batal',
+                            'reward_redemption_id' => null,
                             'updated_at' => date('Y-m-d H:i:s'),
                         ]);
 

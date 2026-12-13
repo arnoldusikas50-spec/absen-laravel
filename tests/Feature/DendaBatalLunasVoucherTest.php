@@ -55,6 +55,10 @@ class DendaBatalLunasVoucherTest extends TestCase
         $this->assertSame('APPROVED', $redemption->status);
         $this->assertNull($redemption->claimed_at);
 
+        // Tautan unik dilepas: tanpa ini penerapan ulang voucher kena
+        // UNIQUE(reward_redemption_id) dan voucher hilang dari daftar tersedia.
+        $this->assertNull(DB::table('absensi_pembayaran_denda')->where('id', $paymentId)->value('reward_redemption_id'));
+
         // Tanpa refund poin: saldo guru tetap 100 (voucher yang hidup lagi,
         // bukan poin kembali + voucher hidup sekaligus).
         $this->assertSame(100, (int) DB::table('poin_history')->where('user_id', $this->guruId)->sum('poin'));

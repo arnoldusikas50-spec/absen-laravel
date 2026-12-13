@@ -592,7 +592,7 @@ function switchPoinTab(tab, btn, opts) {
 function potongDendaLangsung(rewardId, rewardName, points, nominal) {
     Swal.fire({
         title: 'Potong Denda Sekarang?',
-        html: `Anda akan menukarkan <strong>${points.toLocaleString('id-ID')} Poin</strong> untuk memotong denda sebesar <strong>Rp ${nominal.toLocaleString('id-ID')}</strong>.<br><br><span style="font-size:12px;color:#059669;font-weight:700">⚡ Denda langsung terpotong seketika</span>`,
+        html: `Anda akan menukarkan <strong>${points.toLocaleString('id-ID')} Poin</strong> untuk memotong denda sebesar <strong>Rp ${nominal.toLocaleString('id-ID')}</strong>.<br><br><span style="font-size:12px;color:#059669;font-weight:700">⚡ Denda langsung terpotong seketika</span><br><small style="color:#94a3b8">Bila sisa denda lebih kecil dari nilai voucher, sisanya hangus.</small>`,
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: '<i class="bi bi-check-circle mr-1"></i> Ya, Potong Denda',
@@ -619,7 +619,7 @@ function potongDendaLangsung(rewardId, rewardName, points, nominal) {
 // ── Redeem reward biasa ───────────────────────────
 function redeemReward(id, name, points, nominal) {
     let htmlMsg = `Kamu akan menggunakan <strong>${points.toLocaleString('id-ID')} poin</strong> untuk reward ini.`;
-    if (nominal > 0) htmlMsg += `<br><br>Voucher bernilai <strong>Rp ${nominal.toLocaleString('id-ID')}</strong> untuk pemotongan denda.`;
+    if (nominal > 0) htmlMsg += `<br><br>Voucher bernilai <strong>Rp ${nominal.toLocaleString('id-ID')}</strong> untuk pemotongan denda. Bila sisa denda lebih kecil, sisanya hangus.`;
     Swal.fire({
         title: 'Tukarkan ' + escHtml(String(name)) + '?',
         html: htmlMsg,
@@ -650,7 +650,7 @@ function redeemReward(id, name, points, nominal) {
 function applyVoucher(redemptionId, nominal) {
     Swal.fire({
         title: 'Bayar Denda dengan Voucher?',
-        html: 'Voucher ini akan digunakan untuk membayar denda sebesar <strong>Rp ' + nominal.toLocaleString('id-ID') + '</strong>.<br><small style="color:#94a3b8">Proses ini tidak dapat dibatalkan.</small>',
+        html: 'Voucher ini akan digunakan untuk membayar denda sebesar <strong>Rp ' + nominal.toLocaleString('id-ID') + '</strong>.<br><small style="color:#94a3b8">Bila sisa denda lebih kecil dari nilai voucher, sisanya hangus. Proses ini tidak dapat dibatalkan.</small>',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Ya, Bayar Denda',
