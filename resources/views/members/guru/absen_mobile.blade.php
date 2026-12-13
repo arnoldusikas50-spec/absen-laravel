@@ -3900,13 +3900,12 @@
             if (!r || !r.isConfirmed) return;
             const alasan = String(r.value || '').trim().slice(0, 200);
 
-            // Samakan dengan panel opsi: centang Pulang Awal dan isi alasannya,
-            // sehingga bila guru menekan Pindai Ulang, kiriman berikutnya tetap
-            // membawa alasan yang sama.
-            const cb = $('izinPulangAwalCheck'), ket = $('izinPulangKeterangan'), wrap = $('izinPulangKetContainer');
+            // Panel tidak punya sakelar lagi. Status dipasang di sini supaya
+            // bila guru menekan Pindai Ulang, kiriman berikutnya tetap membawa
+            // alasan yang sama.
+            const cb = $('izinPulangAwalCheck'), ket = $('izinPulangKeterangan');
             if (cb) cb.checked = true;
             if (ket) ket.value = alasan;
-            if (wrap) wrap.classList.remove('hidden');
 
             hideError();
             await kirimUlangCheckout();
@@ -4102,8 +4101,6 @@
                     cb.checked = false;
                     const ket = $('izinPulangKeterangan');
                     if (ket) ket.value = '';
-                    const wrap = $('izinPulangKetContainer');
-                    if (wrap) wrap.classList.add('hidden');
                 }
             }
         }
@@ -4527,7 +4524,7 @@
                 throw { code: 'INPUT', msg: 'Mode dinas wajib diisi alasannya. Buka "Opsi dinas / WFH" lalu isi Keterangan.' };
             }
             if (mode.izin_pulang_awal && mode.keterangan === '') {
-                throw { code: 'INPUT', msg: 'Izin pulang awal wajib diisi alasannya (sakit / berhalangan). Buka "Opsi dinas / WFH" lalu isi Alasan.' };
+                throw { code: 'INPUT', msg: 'Izin pulang awal wajib diisi alasannya (sakit / berhalangan). Tekan tombol Pulang Awal lalu isi alasannya.' };
             }
 
             const data = {
