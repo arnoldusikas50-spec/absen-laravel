@@ -2568,22 +2568,15 @@
                     </label>
                 </div>
                 <div class="mt-1.5 pt-1.5 border-t border-slate-200" id="izinPulangContainer">
-                    <label class="{{ $modeRow }}" for="izinPulangAwalCheck">
-                        <input type="checkbox" id="izinPulangAwalCheck" class="peer sr-only">
-                        <span class="{{ $modeSwitch }}" aria-hidden="true"></span>
+                    {{-- Satu jalur saja: tombol Pulang Awal membuka modal alasan, tanpa sakelar ganda di panel. --}}
+                    <input type="checkbox" id="izinPulangAwalCheck" class="hidden" tabindex="-1" aria-hidden="true">
+                    <input type="text" id="izinPulangKeterangan" class="hidden" maxlength="200" autocomplete="off" tabindex="-1" aria-hidden="true">
+                    <div class="flex items-center gap-[11px] rounded-xl bg-slate-100 p-[9px]">
                         <span class="{{ $modeIcon }} bg-rose-100 text-rose-700"><i class="bi bi-box-arrow-right"></i></span>
                         <span class="flex-1 min-w-0 text-left">
                             <span class="{{ $modeTitle }}">Pulang Awal</span>
-                            <span class="{{ $modeSub }}">Sakit / berhalangan — perlu verifikasi admin</span>
+                            <span class="{{ $modeSub }}">Sakit / berhalangan — tekan tombol Pulang Awal, alasan diisi di konfirmasi</span>
                         </span>
-                    </label>
-                    <div id="izinPulangKetContainer" class="hidden px-0.5 pt-2.5 pb-0.5">
-                        <label for="izinPulangKeterangan" class="block mb-1.5 text-[11px] font-extrabold text-slate-700">
-                            Alasan <span class="text-amber-700">(wajib)</span>
-                        </label>
-                        <input type="text" id="izinPulangKeterangan" maxlength="200" autocomplete="off"
-                               placeholder="mis. Sakit, harus meninggalkan sekolah lebih awal"
-                               class="w-full px-3 py-2.5 text-[13px] rounded-xl border border-slate-200 bg-slate-50 text-slate-900">
                     </div>
                 </div>
                 <div id="dinasKetContainer" class="hidden px-0.5 pt-2.5 pb-0.5">
@@ -4501,16 +4494,6 @@
             };
             dinasEl.addEventListener('change', sync);
             wfhEl.addEventListener('change', sync);
-            sync();
-        })();
-
-        (function bindIzinPulang() {
-            const cb = $('izinPulangAwalCheck'), wrap = $('izinPulangKetContainer');
-            if (!cb) return;
-            const sync = function () {
-                if (wrap) wrap.classList.toggle('hidden', !cb.checked);
-            };
-            cb.addEventListener('change', sync);
             sync();
         })();
 
