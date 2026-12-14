@@ -229,6 +229,15 @@
     <?php
         $pdfSrKelas = $siswa_rekap['kelas'] ?? [];
         $pdfSrTot = $siswa_rekap['total'] ?? [];
+        // Kolom BDR hanya muncul bila ada siswa belajar dari rumah, sama
+        // seperti pesan rekap piket (angka 0 disembunyikan).
+        $pdfAdaBdr = (int)($pdfSrTot['r_bdr'] ?? 0) > 0;
+        foreach ($pdfSrKelas as $pdfRk) {
+            if ((int)($pdfRk->r_bdr ?? 0) > 0) {
+                $pdfAdaBdr = true;
+                break;
+            }
+        }
     ?>
     <div class="section-title">Rekap Kehadiran Siswa per Kelas</div>
     <?php if (empty($pdfSrKelas)): ?>
@@ -244,6 +253,9 @@
                     <th style="width: 30px; text-align: center;">S</th>
                     <th style="width: 30px; text-align: center;">I</th>
                     <th style="width: 30px; text-align: center;">A</th>
+                    <?php if ($pdfAdaBdr): ?>
+                        <th style="width: 36px; text-align: center;">BDR</th>
+                    <?php endif; ?>
                     <th style="width: 55px; text-align: center;">Blm Plg</th>
                     <th style="width: 55px; text-align: center;">Blm Scan</th>
                 </tr>
@@ -258,6 +270,9 @@
                     <td class="text-center">{{ (int)$rk->r_sakit }}</td>
                     <td class="text-center">{{ (int)$rk->r_izin }}</td>
                     <td class="text-center">{{ (int)$rk->r_alpha }}</td>
+                    <?php if ($pdfAdaBdr): ?>
+                        <td class="text-center">{{ (int)($rk->r_bdr ?? 0) }}</td>
+                    <?php endif; ?>
                     <td class="text-center">{{ (int)$rk->r_tanpa_pulang }}</td>
                     <td class="text-center">{{ (int)$rk->r_belum }}</td>
                 </tr>
@@ -270,6 +285,9 @@
                     <td class="text-center"><b>{{ (int)($pdfSrTot['r_sakit'] ?? 0) }}</b></td>
                     <td class="text-center"><b>{{ (int)($pdfSrTot['r_izin'] ?? 0) }}</b></td>
                     <td class="text-center"><b>{{ (int)($pdfSrTot['r_alpha'] ?? 0) }}</b></td>
+                    <?php if ($pdfAdaBdr): ?>
+                        <td class="text-center"><b>{{ (int)($pdfSrTot['r_bdr'] ?? 0) }}</b></td>
+                    <?php endif; ?>
                     <td class="text-center"><b>{{ (int)($pdfSrTot['r_tanpa_pulang'] ?? 0) }}</b></td>
                     <td class="text-center"><b>{{ (int)($pdfSrTot['r_belum'] ?? 0) }}</b></td>
                 </tr>

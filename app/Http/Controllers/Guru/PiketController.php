@@ -14,6 +14,7 @@ use App\Services\HariSekolahService;
 use App\Services\IzinPulangService;
 use App\Services\IzinSiswaService;
 use App\Services\NotificationService;
+use App\Services\PresensiBdrService;
 use App\Services\SiswaPoinService;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
@@ -1863,6 +1864,15 @@ class PiketController extends BaseController
                 ? (int) round(static::floatVal($summary['jurnal_isi'] ?? 0) / static::floatVal($summary['total_slot'] ?? 0) * 100)
                 : 0,
         ];
+        // Seluruh sekolah BDR pada tanggal ini: tombol kirim rekap diganti
+        // keterangan, karena rekap piket memang tidak perlu masuk grup.
+        $data['bdr_seluruh'] = null;
+        try {
+            $data['bdr_seluruh'] = (new PresensiBdrService)->seluruhSekolahBdr($tanggal);
+        } catch (\Throwable $e) {
+            Log::error('[Piket::laporan] BDR: '.$e->getMessage());
+        }
+
         // Selisih piket vs presensi formal (pindahan halaman Monitoring yang dilebur).
         $data['divergensi'] = [];
         try {
@@ -1947,6 +1957,23 @@ class PiketController extends BaseController
         }
 
         $tanggal = $this->tanggalLaporanAktif(trim(static::strVal($this->request->input('tanggal'))));
+
+        // Seluruh sekolah BDR (jadwal /admin/bdr): rekap piket tidak perlu
+        // dikirim ke grup WA/Telegram pada tanggal itu.
+        $bdrSeluruh = null;
+        try {
+            $bdrSeluruh = (new PresensiBdrService)->seluruhSekolahBdr($tanggal);
+        } catch (\Throwable $e) {
+            Log::error('[Piket::kirimRekap] BDR: '.$e->getMessage());
+        }
+        if ($bdrSeluruh !== null) {
+            return $this->response->json([
+                'status' => false,
+                'skipped' => true,
+                'message' => 'Rekap tidak perlu dikirim: seluruh sekolah belajar dari rumah ('.$bdrSeluruh.') pada tanggal ini.',
+            ]);
+        }
+
         $isToday = ($tanggal === date('Y-m-d'));
         $tpId = $isToday ? static::intVal($this->tp->id_tp ?? 0) : 0;
         $smtId = $isToday ? static::intVal($this->smt->id_smt ?? 0) : 0;
@@ -1984,6 +2011,7 @@ class PiketController extends BaseController
                 'total' => static::intVal($rk->total ?? 0),
                 'H' => static::intVal($rk->r_hadir ?? 0), 'S' => static::intVal($rk->r_sakit ?? 0),
                 'I' => static::intVal($rk->r_izin ?? 0), 'A' => static::intVal($rk->r_alpha ?? 0),
+                'B' => static::intVal($rk->r_bdr ?? 0),
                 'T' => static::intVal($rk->r_telat ?? 0), 'masuk' => static::intVal($rk->masuk ?? 0),
                 'pulang' => static::intVal($rk->pulang ?? 0),
                 'tanpa_pulang' => static::intVal($rk->r_tanpa_pulang ?? 0),
@@ -1991,9 +2019,9 @@ class PiketController extends BaseController
             ];
         }
         $st = [];
-        foreach (['total', 'H', 'S', 'I', 'A', 'T', 'masuk', 'pulang', 'tanpa_pulang', 'belum'] as $kk) {
-            $map = ['H' => 'r_hadir', 'S' => 'r_sakit', 'I' => 'r_izin', 'A' => 'r_alpha', 'T' => 'r_telat',
-                'masuk' => 'masuk', 'pulang' => 'pulang', 'tanpa_pulang' => 'r_tanpa_pulang',
+        foreach (['total', 'H', 'S', 'I', 'A', 'B', 'T', 'masuk', 'pulang', 'tanpa_pulang', 'belum'] as $kk) {
+            $map = ['H' => 'r_hadir', 'S' => 'r_sakit', 'I' => 'r_izin', 'A' => 'r_alpha', 'B' => 'r_bdr',
+                'T' => 'r_telat', 'masuk' => 'masuk', 'pulang' => 'pulang', 'tanpa_pulang' => 'r_tanpa_pulang',
                 'belum' => 'r_belum', 'total' => 'total'];
             $st[$kk] = (int) (($plus['siswa']['total'][$map[$kk]] ?? 0));
         }

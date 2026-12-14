@@ -120,6 +120,36 @@ class PresensiBdrService
     }
 
     /**
+     * Judul jadwal bila SELURUH kelas aktif BDR pada satu tanggal.
+     *
+     * Null bila tidak ada jadwal, atau masih ada kelas yang KBM di sekolah
+     * (BDR sebagian). Dipakai notifikasi rekap piket: pada hari BDR penuh
+     * tidak ada presensi siswa di sekolah, jadi rekap tidak perlu dikirim.
+     */
+    public function seluruhSekolahBdr(string $tanggal): ?string
+    {
+        $peta = $this->kelasTerdampak($tanggal);
+        if ($peta === []) {
+            return null;
+        }
+
+        $aktif = $this->semuaKelasAktif();
+        if ($aktif === []) {
+            return null;
+        }
+
+        foreach ($aktif as $idKelas) {
+            if (! isset($peta[$idKelas])) {
+                return null;
+            }
+        }
+
+        $judul = trim((string) ($peta[$aktif[0]]->judul ?? ''));
+
+        return $judul !== '' ? $judul : 'Belajar dari rumah';
+    }
+
+    /**
      * Tanggal-tanggal BDR satu kelas dalam satu rentang, untuk rekap bulanan.
      * Dipakai menandai sel kosong sebagai BDR (bukan alpha) bila baris presensi
      * belum terbentuk — mis. jadwal BDR baru dibuat setelah cron berjalan.

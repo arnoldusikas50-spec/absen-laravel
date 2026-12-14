@@ -14,6 +14,7 @@ use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
 use App\Services\NotificationService;
+use App\Services\PresensiBdrService;
 use App\Services\RekapPdfService;
 use App\Services\SiswaDendaService;
 use App\Services\SiswaPoinService;
@@ -1420,6 +1421,19 @@ class CronJobController extends BaseController
             return 'Skip: '.$libur;
         }
 
+        // Seluruh sekolah BDR (jadwal /admin/bdr): tidak ada siswa KBM di
+        // sekolah, jadi rekap piket tidak perlu dikirim ke grup WA/Telegram.
+        try {
+            $bdrSeluruh = (new PresensiBdrService)->seluruhSekolahBdr($tanggal);
+        } catch (\Throwable $e) {
+            Log::error('[Cron] rekap piket BDR: '.$e->getMessage());
+            $bdrSeluruh = null;
+        }
+        if ($bdrSeluruh !== null) {
+            return 'Skip: seluruh sekolah BDR ('.$bdrSeluruh.') pada '.$tanggal
+                .' — rekap piket tidak dikirim.';
+        }
+
         // Idempotensi: satu pengiriman per tanggal, dibagi dengan kirim
         // manual petugas (keduanya menulis jenis 'rekap_piket'). Kirim
         // manual pagi membuat cron sore selewati, bukan dobel.
@@ -1494,6 +1508,7 @@ class CronJobController extends BaseController
                 'S' => static::intVal($rk->r_sakit ?? 0),
                 'I' => static::intVal($rk->r_izin ?? 0),
                 'A' => static::intVal($rk->r_alpha ?? 0),
+                'B' => static::intVal($rk->r_bdr ?? 0),
                 'T' => static::intVal($rk->r_telat ?? 0),
                 'masuk' => static::intVal($rk->masuk ?? 0),
                 'pulang' => static::intVal($rk->pulang ?? 0),
@@ -1504,8 +1519,8 @@ class CronJobController extends BaseController
         $siswaTotal = [];
         $siswaMap = [
             'total' => 'total', 'H' => 'r_hadir', 'S' => 'r_sakit', 'I' => 'r_izin',
-            'A' => 'r_alpha', 'T' => 'r_telat', 'masuk' => 'masuk', 'pulang' => 'pulang',
-            'tanpa_pulang' => 'r_tanpa_pulang', 'belum' => 'r_belum',
+            'A' => 'r_alpha', 'B' => 'r_bdr', 'T' => 'r_telat', 'masuk' => 'masuk',
+            'pulang' => 'pulang', 'tanpa_pulang' => 'r_tanpa_pulang', 'belum' => 'r_belum',
         ];
         foreach ($siswaMap as $keluar => $asal) {
             $siswaTotal[$keluar] = static::intVal($siswaRekap['total'][$asal] ?? 0);

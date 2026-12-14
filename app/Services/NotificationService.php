@@ -2561,7 +2561,7 @@ class NotificationService
      *
      * Kunci $data: tanggal (label tanggal, mis. "Jumat, 9 Oktober 2026"),
      * petugas (nama piket), siswa/siswa_total/siswa_bolos (per kelas,
-     * angka REAL: nama_kelas,total,H,T,S,I,A,masuk,pulang,tanpa_pulang,
+     * angka REAL: nama_kelas,total,H,T,S,I,A,B,masuk,pulang,tanpa_pulang,
      * belum), bolos_resmi (gerbang label bolos), guru_hadir_total,
      * guru_hadir_tepat, guru_hadir_telat, guru_absen ({nama, alasan,
      * alpha}), pengirim (petugas yang menekan tombol).
@@ -2598,13 +2598,17 @@ class NotificationService
             foreach (array_slice($siswa, 0, 20) as $k) {
                 $blmPlg = (is_numeric($k['tanpa_pulang'] ?? null) ? (int) $k['tanpa_pulang'] : 0);
                 $blm = (is_numeric($k['belum'] ?? null) ? (int) $k['belum'] : 0);
+                // BDR (belajar dari rumah) ditampilkan supaya total siswa
+                // tidak terlihat tidak cocok dengan angka hadir.
+                $bdr = (is_numeric($k['B'] ?? null) ? (int) $k['B'] : 0);
                 $msg .= '• <b>'.$this->plain((is_scalar($k['nama_kelas'] ?? null) ? (string) $k['nama_kelas'] : '-')).'</b>'
                      .' ('.(is_numeric($k['total'] ?? null) ? (int) $k['total'] : 0)." siswa)\n"
                      .'   Hadir: '.(is_numeric($k['H'] ?? null) ? (int) $k['H'] : 0)
                      .' • Terlambat: '.(is_numeric($k['T'] ?? null) ? (int) $k['T'] : 0)
                      .' • Sakit: '.(is_numeric($k['S'] ?? null) ? (int) $k['S'] : 0)
                      .' • Izin: '.(is_numeric($k['I'] ?? null) ? (int) $k['I'] : 0)
-                     .' • Alpa: '.(is_numeric($k['A'] ?? null) ? (int) $k['A'] : 0)."\n"
+                     .' • Alpa: '.(is_numeric($k['A'] ?? null) ? (int) $k['A'] : 0)
+                     .($bdr > 0 ? ' • BDR: '.$bdr : '')."\n"
                      .'   Masuk: '.(is_numeric($k['masuk'] ?? null) ? (int) $k['masuk'] : 0)
                      .' • Pulang: '.(is_numeric($k['pulang'] ?? null) ? (int) $k['pulang'] : 0)
                      .($blmPlg > 0 ? " • Belum pulang: {$blmPlg}" : '')
@@ -2617,11 +2621,13 @@ class NotificationService
             if (! empty($t2)) {
                 $sBlmPlg = (is_numeric($t2['tanpa_pulang'] ?? null) ? (int) $t2['tanpa_pulang'] : 0);
                 $sBlm = (is_numeric($t2['belum'] ?? null) ? (int) $t2['belum'] : 0);
+                $sBdr = (is_numeric($t2['B'] ?? null) ? (int) $t2['B'] : 0);
                 $msg .= '<b>Jumlah seluruh siswa:</b> Hadir '.(is_numeric($t2['H'] ?? null) ? (int) $t2['H'] : 0)
                      .' • Terlambat '.(is_numeric($t2['T'] ?? null) ? (int) $t2['T'] : 0)
                      .' • Sakit '.(is_numeric($t2['S'] ?? null) ? (int) $t2['S'] : 0)
                      .' • Izin '.(is_numeric($t2['I'] ?? null) ? (int) $t2['I'] : 0)
-                     .' • Alpa '.(is_numeric($t2['A'] ?? null) ? (int) $t2['A'] : 0)."\n"
+                     .' • Alpa '.(is_numeric($t2['A'] ?? null) ? (int) $t2['A'] : 0)
+                     .($sBdr > 0 ? ' • BDR '.$sBdr : '')."\n"
                      .'Masuk '.(is_numeric($t2['masuk'] ?? null) ? (int) $t2['masuk'] : 0).'/'.(is_numeric($t2['total'] ?? null) ? (int) $t2['total'] : 0)
                      .' • Pulang '.(is_numeric($t2['pulang'] ?? null) ? (int) $t2['pulang'] : 0)
                      .($sBlmPlg > 0 ? " • Belum pulang {$sBlmPlg}" : '')

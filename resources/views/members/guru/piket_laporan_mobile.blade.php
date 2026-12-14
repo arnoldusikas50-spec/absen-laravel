@@ -303,10 +303,17 @@
                class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors no-underline">
                 <i class="bi bi-pencil-square"></i> Input Presensi
             </a>
-            <button type="button" id="btnKirimRekap"
-               class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors border-none cursor-pointer">
-                <i class="bi bi-send-fill"></i> Kirim ke Grup
-            </button>
+            @if (! empty($bdr_seluruh ?? null))
+                <div class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold"
+                     title="Seluruh sekolah belajar dari rumah — rekap piket tidak dikirim ke grup">
+                    <i class="bi bi-house-door"></i> BDR, tidak dikirim
+                </div>
+            @else
+                <button type="button" id="btnKirimRekap"
+                   class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors border-none cursor-pointer">
+                    <i class="bi bi-send-fill"></i> Kirim ke Grup
+                </button>
+            @endif
         </div>
     </div>
 
@@ -435,7 +442,7 @@
                 <span class="section-head-icon bg-emerald-50 text-emerald-600"><i class="bi bi-mortarboard-fill"></i></span>
                 <h2>Rekap Siswa per Kelas</h2>
             </div>
-            <span class="text-[10px] font-bold text-slate-500">Hadir {{ $srHadir }}/{{ $srTotal }} ({{ $srPct }}%)</span>
+            <span class="text-[10px] font-bold text-slate-500">Hadir {{ $srHadir }}/{{ $srTotal }} ({{ $srPct }}%){{ (int)($srTot['r_bdr'] ?? 0) > 0 ? ' • BDR ' . (int)$srTot['r_bdr'] : '' }}</span>
         </div>
         <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
             <?php if (empty($srKelas)): ?>
@@ -463,6 +470,9 @@
                                 <span class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">S {{ (int)$rk->r_sakit }}</span>
                                 <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">I {{ (int)$rk->r_izin }}</span>
                                 <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">A {{ (int)$rk->r_alpha }}</span>
+                                <?php if ((int)$rk->r_bdr > 0): ?>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">BDR {{ (int)$rk->r_bdr }}</span>
+                                <?php endif; ?>
                                 <?php if ((int)$rk->r_tanpa_pulang > 0): ?>
                                     <span class="px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">Blm plg {{ (int)$rk->r_tanpa_pulang }}</span>
                                 <?php endif; ?>
@@ -1129,7 +1139,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 let json = null;
                 try { json = await res.json(); } catch (e) { json = null; }
-                if (res.ok && json && json.status) {
+                if (json && json.skipped) {
+                    if (window.Swal) Swal.fire({ title: 'Tidak Dikirim', text: json.message, icon: 'info' });
+                    else alert(json.message);
+                } else if (res.ok && json && json.status) {
                     if (window.Swal) Swal.fire({ title: 'Terkirim!', text: json.message || 'Rekap terkirim ke grup', icon: 'success', timer: 1800, showConfirmButton: false });
                     else alert(json.message || 'Terkirim');
                 } else {
