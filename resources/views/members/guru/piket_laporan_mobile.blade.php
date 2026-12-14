@@ -19,8 +19,9 @@
     }
 
     /* Section head (selaras dashboard piket) */
+    /* flex-wrap: judul dan ringkasan turun baris sendiri bila tidak muat. */
     .section-head {
-        display: flex; align-items: center; justify-content: space-between;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
         gap: 8px; margin-bottom: 10px;
     }
     .section-head-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -30,12 +31,6 @@
         font-size: 13px; flex-shrink: 0;
     }
     .section-head h2 { font-size: 13px; font-weight: 800; color: #334155; margin: 0; }
-    /* Layar sempit: ringkasan BDR/Hadir pindah ke baris sendiri supaya judul
-       seksi tidak terhimpit dan tetap satu baris. */
-    @media (max-width: 350px) {
-        #seksi-siswa .section-head { flex-wrap: wrap; }
-        #seksi-siswa .section-head > span:last-child { text-align: left; }
-    }
     .section-action {
         font-size: 11px; font-weight: 800; color: #0d9488;
         border: none; background: transparent; cursor: pointer; white-space: nowrap;

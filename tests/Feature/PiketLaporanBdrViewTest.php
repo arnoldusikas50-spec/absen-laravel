@@ -12,11 +12,35 @@ use Tests\TestCase;
 class PiketLaporanBdrViewTest extends TestCase
 {
     /**
-     * @param  array<int, object>  $kelas
-     * @param  array<string, mixed>  $total
+     * Rekap siswa satu kelas (X-1, 30 siswa) beserta totalnya.
+     *
+     * @return array{kelas: array<int, object>, total: array<string, int>}
+     */
+    private function rekapSiswa(int $hadir, int $telat, int $bdr): array
+    {
+        $baris = [
+            'total' => 30,
+            'r_hadir' => $hadir,
+            'r_telat' => $telat,
+            'r_sakit' => 0,
+            'r_izin' => 0,
+            'r_alpha' => 0,
+            'r_bdr' => $bdr,
+            'r_tanpa_pulang' => 0,
+            'r_belum' => 0,
+        ];
+
+        return [
+            'kelas' => [(object) (['id_kelas' => 1, 'nama_kelas' => 'X-1'] + $baris)],
+            'total' => $baris,
+        ];
+    }
+
+    /**
+     * @param  array{kelas: array<int, object>, total: array<string, int>}  $rekap
      * @return array<string, mixed>
      */
-    private function dataView(array $kelas, array $total): array
+    private function dataView(array $rekap): array
     {
         return [
             'title' => 'Rekap Laporan Piket',
@@ -29,29 +53,21 @@ class PiketLaporanBdrViewTest extends TestCase
             'mapel_list' => [],
             'summary' => ['total_slot' => 0, 'jurnal_isi' => 0, 'piket_isi' => 0, 'absen_masuk' => 0, 'kejadian' => 0],
             'monitoring' => ['total_slot' => 0],
-            'siswa_rekap' => ['kelas' => $kelas, 'total' => $total],
+            'siswa_rekap' => $rekap,
             'guru_rekap' => ['list' => [], 'tepat' => 0, 'telat' => 0, 'belum' => 0, 'total' => 0],
             'belajar_rekap' => ['kelas' => [], 'terisi' => 0, 'total_slot' => 0, 'persen' => 0],
             'report' => [],
         ];
     }
 
+    private function renderHalaman(int $hadir, int $telat, int $bdr): string
+    {
+        return view('members.guru.piket_laporan_mobile', $this->dataView($this->rekapSiswa($hadir, $telat, $bdr)))->render();
+    }
+
     public function test_halaman_menampilkan_bdr_per_kelas_dan_di_judul(): void
     {
-        $html = view('members.guru.piket_laporan_mobile', $this->dataView(
-            [
-                (object) [
-                    'id_kelas' => 1, 'nama_kelas' => 'X-1', 'total' => 30,
-                    'r_hadir' => 18, 'r_telat' => 1, 'r_sakit' => 0, 'r_izin' => 0,
-                    'r_alpha' => 0, 'r_bdr' => 11, 'r_tanpa_pulang' => 0, 'r_belum' => 0,
-                ],
-            ],
-            [
-                'total' => 30,
-                'r_hadir' => 18, 'r_telat' => 1, 'r_sakit' => 0, 'r_izin' => 0,
-                'r_alpha' => 0, 'r_bdr' => 11, 'r_tanpa_pulang' => 0, 'r_belum' => 0,
-            ],
-        ))->render();
+        $html = $this->renderHalaman(18, 1, 11);
 
         // Badge BDR di baris kelas.
         $this->assertStringContainsString('>BDR 11</span>', $html);
@@ -61,20 +77,7 @@ class PiketLaporanBdrViewTest extends TestCase
 
     public function test_halaman_tanpa_bdr_tidak_menampilkan_badge_atau_angka_bdr(): void
     {
-        $html = view('members.guru.piket_laporan_mobile', $this->dataView(
-            [
-                (object) [
-                    'id_kelas' => 1, 'nama_kelas' => 'X-1', 'total' => 30,
-                    'r_hadir' => 29, 'r_telat' => 1, 'r_sakit' => 0, 'r_izin' => 0,
-                    'r_alpha' => 0, 'r_bdr' => 0, 'r_tanpa_pulang' => 0, 'r_belum' => 0,
-                ],
-            ],
-            [
-                'total' => 30,
-                'r_hadir' => 29, 'r_telat' => 1, 'r_sakit' => 0, 'r_izin' => 0,
-                'r_alpha' => 0, 'r_bdr' => 0, 'r_tanpa_pulang' => 0, 'r_belum' => 0,
-            ],
-        ))->render();
+        $html = $this->renderHalaman(29, 1, 0);
 
         $this->assertStringNotContainsString('>BDR ', $html);
         $this->assertStringNotContainsString('• BDR', $html);
