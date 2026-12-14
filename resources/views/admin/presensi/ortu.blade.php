@@ -52,45 +52,6 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 gap-3 md:gap-4 sm:grid-cols-3">
-        <x-ui.card body-class="p-4">
-            <div class="flex items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xl text-blue-600">
-                    <i class="bi bi-people-fill"></i>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Akun Orang Tua</p>
-                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format((int) ($stats['akun'] ?? 0), 0, ',', '.') }}</p>
-                    <p class="mt-0.5 text-[11px] text-slate-400">Terdaftar di grup ortu</p>
-                </div>
-            </div>
-        </x-ui.card>
-        <x-ui.card body-class="p-4">
-            <div class="flex items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-xl text-violet-600">
-                    <i class="bi bi-mortarboard-fill"></i>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Anak Tertaut</p>
-                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{{ number_format((int) ($stats['tautan'] ?? 0), 0, ',', '.') }}</p>
-                    <p class="mt-0.5 text-[11px] text-slate-400">Tautan akun ke siswa</p>
-                </div>
-            </div>
-        </x-ui.card>
-        <x-ui.card body-class="p-4">
-            <div class="flex items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xl text-amber-600">
-                    <i class="bi bi-hourglass-split"></i>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pengajuan Menunggu</p>
-                    <p class="mt-0.5 text-2xl font-extrabold tabular-nums text-amber-600">{{ number_format((int) ($stats['pending'] ?? 0), 0, ',', '.') }}</p>
-                    <p class="mt-0.5 text-[11px] text-slate-400">Izin/sakit perlu verifikasi</p>
-                </div>
-            </div>
-        </x-ui.card>
-    </div>
-
     <x-ui.card title="Akun Orang Tua" icon="bi-people" tone="blue"
         subtitle="Akun baru wajib mengganti password awal saat login pertama." body-class="p-0">
         <x-slot:actions>

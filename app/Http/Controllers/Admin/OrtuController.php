@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\BaseController;
 use App\Models\AuditLogModel;
 use App\Services\IzinSiswaService;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -73,8 +72,6 @@ class OrtuController extends BaseController
             'pengajuan' => $pengajuan,
             'tautan' => $tautan,
             'stats' => [
-                'akun' => $users instanceof LengthAwarePaginator ? $users->total() : count($users),
-                'tautan' => count($tautan),
                 'pending' => $jumlahPending,
             ],
             'judul' => 'Akun Orang Tua',
