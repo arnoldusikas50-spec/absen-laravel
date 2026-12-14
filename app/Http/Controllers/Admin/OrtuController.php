@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\BaseController;
 use App\Models\AuditLogModel;
 use App\Services\IzinSiswaService;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,6 +28,7 @@ class OrtuController extends BaseController
         $users = [];
         $pengajuan = [];
         $tautan = [];
+        $jumlahPending = 0;
 
         try {
             if (Schema::hasTable('users') && Schema::hasTable('users_groups') && Schema::hasTable('groups')) {
@@ -57,6 +59,10 @@ class OrtuController extends BaseController
                     ->select('p.*', 's.nama as nama_siswa', 'u.username as username_ortu')
                     ->orderByDesc('p.created_at')
                     ->paginate(25, ['*'], 'pengajuan_page');
+
+                $jumlahPending = (int) $db->table('izin_siswa_pengajuan')
+                    ->where('status', 'pending')
+                    ->count();
             }
         } catch (\Throwable $e) {
             Log::error('[AdminOrtu] muat daftar gagal: '.$e->getMessage());
@@ -66,6 +72,11 @@ class OrtuController extends BaseController
             'users' => $users,
             'pengajuan' => $pengajuan,
             'tautan' => $tautan,
+            'stats' => [
+                'akun' => $users instanceof LengthAwarePaginator ? $users->total() : count($users),
+                'tautan' => count($tautan),
+                'pending' => $jumlahPending,
+            ],
             'judul' => 'Akun Orang Tua',
             'subjudul' => 'Portal orang tua/wali dan persetujuan izin siswa',
             'user' => $this->getUser(),

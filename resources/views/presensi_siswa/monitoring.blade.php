@@ -3,43 +3,34 @@
 @section('content')
 
 <div x-data="monitoringSiswa('{{ url('presensisiswa/getMonitoringHarian') }}', '{{ $tgl }}', '{{ date('Y-m-d') }}', '{{ csrf_token() }}')"
-    class="fade-in-up space-y-6 p-4 md:p-6">
+    class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs lg:flex-row lg:items-center print:hidden">
-        <div>
-            <div class="mb-2 inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">
-                <i class="bi bi-calendar-day"></i> Monitoring Harian
-            </div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">{{ $judul }}</h1>
-            <p class="mt-1 text-xs text-slate-500">{{ $subjudul }}</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
+    <x-ui.page-header
+        :title="$judul"
+        icon="bi-calendar-day"
+        tone="blue"
+        :subtitle="$subjudul"
+        :crumbs="['Presensi', 'Monitoring Siswa']"
+        class="print:hidden">
+        <x-slot:actions>
             <a href="{{ url('admin/presensi/siswa/rekap') }}"
-                class="inline-flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-2.5 text-xs font-bold text-sky-700 no-underline transition-colors hover:bg-sky-100">
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 no-underline shadow-xs transition-colors hover:bg-slate-50">
                 <i class="bi bi-file-earmark-spreadsheet"></i> Rekap Bulanan
             </a>
-            <button type="button" @click="unduhPdf()"
-                class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs shadow-blue-500/20 transition-colors hover:bg-blue-700">
-                <i class="bi bi-file-earmark-pdf"></i> Unduh PDF
-            </button>
             <a href="{{ url('presensisiswa') }}"
-                class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white no-underline shadow-xs shadow-indigo-500/20 transition-colors hover:bg-indigo-700">
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 no-underline shadow-xs transition-colors hover:bg-slate-50">
                 <i class="bi bi-pencil-square"></i> Input Absensi
             </a>
-        </div>
-    </div>
+            <button type="button" @click="unduhPdf()"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs shadow-blue-500/20 transition-colors hover:bg-blue-700">
+                <i class="bi bi-file-earmark-pdf"></i> Unduh PDF
+            </button>
+        </x-slot:actions>
+    </x-ui.page-header>
 
     {{-- Filter --}}
-    <div class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs print:hidden">
-        <div class="flex items-center gap-2 border-b border-slate-100 p-5">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                <i class="bi bi-funnel text-sm"></i>
-            </span>
-            <h2 class="text-sm font-extrabold text-slate-900">Filter Monitoring</h2>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-3 p-5">
+    <x-ui.card title="Filter Monitoring" icon="bi-funnel" tone="blue" bodyClass="p-5" class="print:hidden">
+        <div class="flex flex-wrap items-end gap-3">
             <div>
                 <label for="mon-tgl" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Tanggal</label>
                 <div class="flex items-center gap-1">
@@ -48,13 +39,13 @@
                         <i class="bi bi-chevron-left"></i>
                     </button>
                     <input type="date" id="mon-tgl" x-model="tgl" :max="hariIni" @change="tanggalBerubah()"
-                        class="h-9 w-[150px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-hidden focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20">
+                        class="h-9 w-[150px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                     <button type="button" @click="geserTanggal(1)" :disabled="tgl >= hariIni" title="Besok"
                         class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
                         <i class="bi bi-chevron-right"></i>
                     </button>
                     <button type="button" @click="pilihHariIni()"
-                        class="ml-1 inline-flex h-9 items-center rounded-xl border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-700 transition-colors hover:bg-sky-100">
+                        class="ml-1 inline-flex h-9 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100">
                         Hari Ini
                     </button>
                 </div>
@@ -63,7 +54,7 @@
             <div>
                 <label for="mon-kelas" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Kelas</label>
                 <select id="mon-kelas" x-model="kelas" @change="muat()"
-                    class="h-9 w-[180px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-hidden focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20">
+                    class="h-9 w-[180px] rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                     <option value="">— Pilih Kelas —</option>
                     @foreach ($kelass as $id => $nama)
                         <option value="{{ $id }}">{{ $nama }}</option>
@@ -72,7 +63,7 @@
             </div>
 
             <button type="button" @click="muat()" :disabled="! kelas"
-                class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white shadow-xs shadow-sky-500/20 transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
+                class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white shadow-xs shadow-blue-500/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
                 <i class="bi" :class="memuat ? 'bi-arrow-repeat animate-spin' : 'bi-arrow-clockwise'"></i> Refresh
             </button>
 
@@ -81,7 +72,7 @@
                     <i class="bi bi-search"></i>
                 </span>
                 <input type="text" x-model="query" placeholder="Cari nama / NIS..." autocomplete="off" aria-label="Cari siswa"
-                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-8 pl-8 text-xs font-semibold text-slate-800 outline-hidden focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20">
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-8 pl-8 text-xs font-semibold text-slate-800 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                 <button type="button" x-show="query !== ''" x-cloak @click="query = ''" title="Bersihkan pencarian"
                     class="absolute inset-y-0 right-1 my-auto flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700">
                     <i class="bi bi-x text-xs"></i>
@@ -89,73 +80,77 @@
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
-            <span class="mr-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</span>
-            <template x-for="chip in daftarStatus" :key="chip.kode">
-                <button type="button" @click="statusFilter = chip.kode"
-                    :class="statusFilter === chip.kode
-                        ? 'border-sky-600 bg-sky-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-500 hover:border-sky-300 hover:text-sky-700'"
-                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors">
-                    <span class="h-2 w-2 rounded-full" :class="statusFilter === chip.kode ? 'bg-white' : chip.dot"></span>
-                    <span x-text="chip.label"></span>
-                </button>
-            </template>
-        </div>
-    </div>
+        <x-slot:footer>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="mr-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</span>
+                <template x-for="chip in daftarStatus" :key="chip.kode">
+                    <button type="button" @click="statusFilter = chip.kode"
+                        :class="statusFilter === chip.kode
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-blue-700'"
+                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors">
+                        <span class="h-2 w-2 rounded-full" :class="statusFilter === chip.kode ? 'bg-white' : chip.dot"></span>
+                        <span x-text="chip.label"></span>
+                    </button>
+                </template>
+            </div>
+        </x-slot:footer>
+    </x-ui.card>
 
     {{-- Statistik --}}
     <div x-show="sudahMuatt" x-cloak class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-7">
         <template x-for="kartu in kartuStatistik" :key="kartu.key">
-            <div class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg" :class="kartu.iconBg">
-                    <i class="bi" :class="kartu.icon"></i>
+            <x-ui.card body-class="p-4">
+                <div class="flex items-center gap-3">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg" :class="kartu.iconBg">
+                        <i class="bi" :class="kartu.icon"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400" x-text="kartu.label"></p>
+                        <p class="text-xl font-extrabold leading-tight" :class="kartu.teks" x-text="stat[kartu.key] || 0"></p>
+                    </div>
                 </div>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400" x-text="kartu.label"></p>
-                    <p class="text-xl font-extrabold leading-tight" :class="kartu.teks" x-text="stat[kartu.key] || 0"></p>
-                </div>
-            </div>
+            </x-ui.card>
         </template>
     </div>
 
     {{-- Loading --}}
     <div x-show="memuat" x-cloak class="py-12 text-center">
-        <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-sky-500 border-t-transparent"></div>
+        <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent"></div>
         <p class="mt-3 text-sm text-slate-400">Memuat data monitoring…</p>
     </div>
 
     {{-- Empty --}}
-    <div x-show="! kelas && ! memuat" class="rounded-3xl border border-slate-200/80 bg-white py-14 text-center shadow-xs">
-        <i class="bi bi-calendar-day text-5xl text-slate-300"></i>
-        <p class="mt-3 font-medium text-slate-400">Pilih kelas untuk melihat monitoring harian</p>
+    <div x-show="! kelas && ! memuat">
+        <x-ui.card bodyClass="p-5">
+            <x-ui.empty icon="bi-calendar-day" title="Pilih kelas"
+                description="Pilih kelas untuk melihat monitoring kehadiran siswa pada tanggal tersebut." />
+        </x-ui.card>
     </div>
 
     {{-- Tabel --}}
-    <div x-show="kelas && ! memuat" x-cloak class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 p-5">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                <i class="bi bi-table text-sm"></i>
-            </span>
-            <h2 class="text-sm font-extrabold text-slate-900" x-text="'Kehadiran — ' + namaKelas"></h2>
-            <span class="ml-auto rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500" x-text="labelTanggal"></span>
-        </div>
+    <x-ui.card x-show="kelas && ! memuat" x-cloak body-class="p-0">
+        <x-slot:toolbar>
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-800">
+                    <i class="bi bi-table text-blue-600"></i>
+                    <span class="truncate" x-text="'Kehadiran — ' + namaKelas"></span>
+                </h2>
+                <span class="ml-auto inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600" x-text="labelTanggal"></span>
+            </div>
+        </x-slot:toolbar>
 
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[820px] border-collapse text-left text-sm">
-                <thead class="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <tr class="border-b-2 border-slate-200/80">
-                        <th class="w-10 px-3 py-3 text-center">#</th>
-                        <th class="px-4 py-3">Nama Siswa</th>
-                        <th class="hidden w-32 px-3 py-3 text-center sm:table-cell">NIS</th>
-                        <th class="w-28 px-3 py-3 text-center">Status</th>
-                        <th class="hidden w-28 px-3 py-3 text-center md:table-cell">Masuk</th>
-                        <th class="hidden w-28 px-3 py-3 text-center md:table-cell">Keluar</th>
-                        <th class="hidden px-4 py-3 lg:table-cell">Dicatat Oleh</th>
-                        <th class="hidden px-4 py-3 lg:table-cell">Keterangan</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
+            <x-ui.table class="min-w-[820px]">
+                <x-slot:head>
+                    <th class="w-10 px-3 py-3 text-center">#</th>
+                    <th class="px-4 py-3">Nama Siswa</th>
+                    <th class="hidden w-32 px-3 py-3 text-center sm:table-cell">NIS</th>
+                    <th class="w-28 px-3 py-3 text-center">Status</th>
+                    <th class="hidden w-28 px-3 py-3 text-center md:table-cell">Masuk</th>
+                    <th class="hidden w-28 px-3 py-3 text-center md:table-cell">Keluar</th>
+                    <th class="hidden px-4 py-3 lg:table-cell">Dicatat Oleh</th>
+                    <th class="hidden px-4 py-3 lg:table-cell">Keterangan</th>
+                </x-slot:head>
                     <template x-for="(s, idx) in daftarTampil" :key="s.id_siswa + '-' + idx">
                         <tr class="transition-colors hover:bg-slate-50/60">
                             <td class="px-3 py-2.5 text-center font-mono text-xs text-slate-400" x-text="idx + 1"></td>
@@ -205,15 +200,15 @@
                             <span x-text="rows.length === 0 ? 'Belum ada data siswa di kelas ini' : 'Tidak ada siswa yang cocok dengan filter'"></span>
                         </td>
                     </tr>
-                </tbody>
-            </table>
-        </div>
+            </x-ui.table>
 
-        <div class="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-5 py-2.5 text-xs text-slate-400 print:hidden">
-            <span x-text="'Menampilkan ' + daftarTampil.length + ' dari ' + rows.length + ' siswa'"></span>
-            <span x-text="labelTanggal"></span>
-        </div>
-    </div>
+        <x-slot:footer>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 print:hidden">
+                <span x-text="'Menampilkan ' + daftarTampil.length + ' dari ' + rows.length + ' siswa'"></span>
+                <span x-text="labelTanggal"></span>
+            </div>
+        </x-slot:footer>
+    </x-ui.card>
 </div>
 @endsection
 

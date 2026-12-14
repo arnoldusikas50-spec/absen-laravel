@@ -17,55 +17,50 @@
         jamMasuk: '{{ $jam_masuk_default ?? '07:15' }}',
         jamPulang: '{{ $jam_pulang_default ?? '14:00' }}',
         jadwal: {{ json_encode($jadwal_kerja_map ?? []) }},
-    })" class="fade-in-up space-y-6 p-4 md:p-6">
+    })" class="space-y-4 px-4 pt-4 pb-6 md:px-6 md:pt-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs lg:flex-row lg:items-center print:hidden">
-        <div>
-            <div class="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-                <i class="bi bi-people-fill"></i> Absensi Harian Siswa
-            </div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">{{ $judul }}</h1>
-            <p class="mt-1 text-xs text-slate-500">{{ $subjudul }}</p>
-        </div>
-        <nav class="flex items-center gap-1.5 text-xs text-slate-500">
-            <a href="{{ url('dashboard') }}" class="font-semibold no-underline hover:text-blue-600"><i class="bi bi-house-door mr-1"></i>Dashboard</a>
-            <span class="text-slate-300">/</span>
-            <span class="font-bold text-indigo-600">Presensi Siswa</span>
-        </nav>
-    </div>
+    <x-ui.page-header
+        :title="$judul"
+        icon="bi-people-fill"
+        tone="blue"
+        :subtitle="$subjudul"
+        :crumbs="['Presensi', 'Presensi Siswa']"
+        class="print:hidden">
+        <x-slot:actions>
+            <a href="{{ url('admin/presensi/siswa/harian') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 no-underline shadow-xs transition-colors hover:bg-slate-50">
+                <i class="bi bi-calendar-day"></i> Monitoring Harian
+            </a>
+            <a href="{{ url('admin/presensi/siswa/rekap') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 no-underline shadow-xs transition-colors hover:bg-slate-50">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Rekap Bulanan
+            </a>
+        </x-slot:actions>
+    </x-ui.page-header>
 
     {{-- Tab --}}
-    <div class="flex w-fit gap-1 rounded-xl border border-slate-200/80 bg-white p-1 shadow-xs print:hidden">
-        <button type="button" @click="tab = 'absen'"
-            :class="tab === 'absen' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-            class="rounded-lg px-4 py-1.5 text-sm font-semibold transition-all">
-            <i class="bi bi-ui-checks mr-1.5"></i>Input Absensi
+    <div class="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 print:hidden" role="tablist">
+        <button type="button" role="tab" @click="tab = 'absen'" :aria-selected="tab === 'absen'"
+            :class="tab === 'absen' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+            class="flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors">
+            <i class="bi bi-ui-checks"></i> Input Absensi
         </button>
-        <button type="button" @click="tab = 'rekap'"
-            :class="tab === 'rekap' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-            class="rounded-lg px-4 py-1.5 text-sm font-semibold transition-all">
-            <i class="bi bi-file-earmark-bar-graph mr-1.5"></i>Rekap Bulanan
+        <button type="button" role="tab" @click="tab = 'rekap'" :aria-selected="tab === 'rekap'"
+            :class="tab === 'rekap' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+            class="flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors">
+            <i class="bi bi-file-earmark-bar-graph"></i> Rekap Bulanan
         </button>
     </div>
 
     {{-- ═════════════ TAB 1: INPUT ABSENSI ═════════════ --}}
     <div x-show="tab === 'absen'" x-cloak class="space-y-4">
 
-        <div class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs print:hidden">
-            <div class="flex items-center gap-2 border-b border-slate-100 p-5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                    <i class="bi bi-funnel text-sm"></i>
-                </span>
-                <h2 class="text-sm font-extrabold text-slate-900">Filter Kelas &amp; Tanggal</h2>
-            </div>
-
-            <div class="p-5">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <x-ui.card title="Filter Kelas &amp; Tanggal" icon="bi-funnel" tone="blue" bodyClass="p-5" class="print:hidden">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                         <label for="id_kelas" class="mb-1 block text-xs font-bold text-slate-700">Kelas <span class="text-rose-500">*</span></label>
                         <select id="id_kelas" x-model="idKelas"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                             <option value="">— Pilih Kelas —</option>
                             @foreach ($kelass as $id => $nama)
                                 <option value="{{ $id }}">{{ $nama }}</option>
@@ -75,25 +70,25 @@
                     <div>
                         <label for="tgl" class="mb-1 block text-xs font-bold text-slate-700">Tanggal <span class="text-rose-500">*</span></label>
                         <input type="date" id="tgl" x-model="tgl" :max="hariIni" @change="tanggalBerubah()"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                     </div>
                     <div>
                         <label for="jam_masuk_default" class="mb-1 block text-xs font-bold text-slate-700">Jam Masuk Default</label>
                         <input type="time" id="jam_masuk_default" x-model="jamMasukDefault"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                         <p class="mt-1 text-xs text-slate-400">Otomatis dari /settings</p>
                     </div>
                     <div>
                         <label for="jam_pulang_default" class="mb-1 block text-xs font-bold text-slate-700">Jam Pulang Default</label>
                         <input type="time" id="jam_pulang_default" x-model="jamPulangDefault"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                         <p class="mt-1 text-xs text-slate-400">Otomatis dari /settings</p>
                     </div>
                 </div>
 
                 <div class="mt-4 flex flex-wrap items-center gap-2">
                     <button type="button" @click="muatSiswa()" :disabled="memuat"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs shadow-indigo-500/20 transition-colors hover:bg-indigo-700 disabled:opacity-60">
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs shadow-blue-500/20 transition-colors hover:bg-blue-700 disabled:opacity-60">
                         <i class="bi" :class="memuat ? 'bi-arrow-repeat animate-spin' : 'bi-search'"></i> Tampilkan Siswa
                     </button>
 
@@ -122,8 +117,7 @@
                         <span class="inline-flex h-6 min-w-8 items-center justify-center rounded-full bg-slate-100 px-1.5 font-extrabold text-slate-600" x-text="'T:' + hitung.TANPA_KETERANGAN"></span>
                     </div>
                 </div>
-            </div>
-        </div>
+        </x-ui.card>
 
         {{-- Banner BDR --}}
         <div x-show="bdrJudul !== ''" x-cloak class="flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-teal-800">
@@ -137,39 +131,41 @@
         {{-- Loading --}}
         <div x-show="memuat" x-cloak class="py-12 text-center">
             <div class="inline-flex flex-col items-center gap-3">
-                <div class="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent"></div>
+                <div class="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent"></div>
                 <p class="text-sm text-slate-400">Memuat data siswa…</p>
             </div>
         </div>
 
         {{-- Empty --}}
-        <div x-show="! memuat && rows.length === 0" class="rounded-3xl border border-slate-200/80 bg-white py-16 text-center shadow-xs">
-            <i class="bi bi-people text-5xl text-slate-300"></i>
-            <p class="mt-3 font-medium text-slate-400">Pilih kelas lalu klik <strong>Tampilkan Siswa</strong></p>
+        <div x-show="! memuat && rows.length === 0">
+            <x-ui.card bodyClass="p-5">
+                <x-ui.empty icon="bi-people" title="Belum ada data ditampilkan"
+                    description="Pilih kelas dan tanggal, lalu klik Tampilkan Siswa untuk memuat daftar." />
+            </x-ui.card>
         </div>
 
         {{-- Daftar siswa --}}
-        <div x-show="rows.length > 0" x-cloak class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
-            <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-5">
-                <div class="flex min-w-0 items-center gap-2">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                        <i class="bi bi-people-fill text-sm"></i>
-                    </span>
-                    <h2 class="truncate text-sm font-extrabold text-slate-900" x-text="'Daftar Siswa — ' + namaKelas"></h2>
-                </div>
-                <span class="text-xs font-medium text-slate-400" x-text="labelTanggal"></span>
+        <x-ui.card x-show="rows.length > 0" x-cloak body-class="p-0">
+            <x-slot:toolbar>
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-800">
+                    <i class="bi bi-people-fill text-blue-600"></i>
+                    <span class="truncate" x-text="'Daftar Siswa — ' + namaKelas"></span>
+                </h2>
+                <span class="text-[11px] font-semibold text-slate-400" x-text="labelTanggal"></span>
                 <div class="relative ml-auto min-w-[200px] print:hidden">
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs text-slate-400">
                         <i class="bi bi-search"></i>
                     </span>
                     <input type="text" x-model="query" placeholder="Cari nama / NIS..." autocomplete="off" aria-label="Cari siswa"
-                        class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-8 pl-8 text-xs font-semibold text-slate-800 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                        class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-8 pl-8 text-xs font-semibold text-slate-800 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                     <button type="button" x-show="query !== ''" x-cloak @click="query = ''" title="Bersihkan pencarian"
                         class="absolute inset-y-0 right-1 my-auto flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700">
                         <i class="bi bi-x text-xs"></i>
                     </button>
                 </div>
             </div>
+            </x-slot:toolbar>
 
             <div class="hidden border-b border-slate-100 bg-slate-50 px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 lg:grid lg:grid-cols-[2rem_1fr_9rem_18rem_14rem]">
                 <span class="text-center">#</span>
@@ -207,13 +203,13 @@
                                     <span class="w-3.5 text-[10px] font-semibold text-slate-400">M</span>
                                     <input type="time" :value="s.jamMasuk" @change="ubahJam(s, 'masuk', $event.target.value)"
                                         title="Jam Masuk" aria-label="Jam masuk"
-                                        class="w-[100px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                        class="w-[100px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                                 </div>
                                 <div class="flex items-center gap-1.5">
                                     <span class="w-3.5 text-[10px] font-semibold text-slate-400">K</span>
                                     <input type="time" :value="s.jamKeluar" @change="ubahJam(s, 'keluar', $event.target.value)"
                                         title="Jam Keluar" aria-label="Jam keluar"
-                                        class="w-[100px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                        class="w-[100px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                                 </div>
                             </div>
 
@@ -230,7 +226,7 @@
                             {{-- Keterangan --}}
                             <input type="text" x-model="s.keterangan" maxlength="500" placeholder="Keterangan (opsional)"
                                 aria-label="Keterangan"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                         </div>
                     </div>
                 </template>
@@ -239,21 +235,14 @@
                     Tidak ada siswa yang cocok dengan pencarian.
                 </div>
             </div>
-        </div>
+        </x-ui.card>
     </div>
 
     {{-- ═════════════ TAB 2: REKAP BULANAN ═════════════ --}}
     <div x-show="tab === 'rekap'" x-cloak class="space-y-4">
 
-        <div class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs print:hidden">
-            <div class="flex items-center gap-2 border-b border-slate-100 p-5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    <i class="bi bi-file-earmark-bar-graph text-sm"></i>
-                </span>
-                <h2 class="text-sm font-extrabold text-slate-900">Rekap Bulanan</h2>
-            </div>
-            <div class="p-5">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <x-ui.card title="Rekap Bulanan" icon="bi-file-earmark-bar-graph" tone="emerald" bodyClass="p-5" class="print:hidden">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
                         <label for="rekap_kelas" class="mb-1 block text-xs font-bold text-slate-700">Kelas <span class="text-rose-500">*</span></label>
                         <select id="rekap_kelas" x-model="rekapKelas"
@@ -295,27 +284,26 @@
                         <i class="bi bi-file-earmark-spreadsheet"></i> Matriks Rekap Bulanan Lengkap
                     </a>
                 </div>
-            </div>
-        </div>
+        </x-ui.card>
 
         <div x-show="memuatRekap" x-cloak class="py-10 text-center">
             <div class="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div>
             <p class="mt-3 text-sm text-slate-400">Menghitung rekap…</p>
         </div>
 
-        <div x-show="rekapRows.length > 0 && ! memuatRekap" x-cloak class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
-            <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 p-5">
-                <h2 class="text-sm font-extrabold text-slate-900" x-text="judulRekap"></h2>
-                <button type="button" onclick="window.print()"
-                    class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 print:hidden">
-                    <i class="bi bi-printer"></i> Cetak
-                </button>
-            </div>
+        <x-ui.card x-show="rekapRows.length > 0 && ! memuatRekap" x-cloak body-class="p-0">
+            <x-slot:toolbar>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-800" x-text="judulRekap"></h2>
+                    <button type="button" onclick="window.print()"
+                        class="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 print:hidden">
+                        <i class="bi bi-printer"></i> Cetak
+                    </button>
+                </div>
+            </x-slot:toolbar>
 
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[860px] border-collapse text-left text-sm">
-                    <thead class="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <tr class="border-b-2 border-slate-200/80">
+                <x-ui.table class="min-w-[860px]">
+                    <x-slot:head>
                             <th class="w-10 px-3 py-3 text-center">#</th>
                             <th class="px-4 py-3">Nama Siswa</th>
                             <th class="w-28 px-3 py-3 text-center">NIS</th>
@@ -327,9 +315,7 @@
                             <th class="w-14 bg-slate-50 px-2 py-3 text-center">T</th>
                             <th class="w-16 px-2 py-3 text-center">Total</th>
                             <th class="w-32 px-4 py-3 text-center">% Hadir</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    </x-slot:head>
                         <template x-for="(r, idx) in rekapRows" :key="r.nama + '-' + idx">
                             <tr class="transition-colors hover:bg-slate-50/60">
                                 <td class="px-3 py-2 text-center font-mono text-xs text-slate-400" x-text="idx + 1"></td>
@@ -352,10 +338,8 @@
                                 </td>
                             </tr>
                         </template>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                </x-ui.table>
+        </x-ui.card>
     </div>
 </div>
 @endsection
