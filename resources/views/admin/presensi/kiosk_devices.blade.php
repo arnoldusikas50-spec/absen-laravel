@@ -36,36 +36,20 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    @if (session('error'))
-        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
-            <i class="bi bi-exclamation-triangle-fill mt-0.5 shrink-0 text-rose-500"></i>
-            <div class="leading-relaxed">{{ session('error') }}</div>
-        </div>
-    @endif
-    @if (session('success'))
-        <div class="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-            <i class="bi bi-check-circle-fill mt-0.5 shrink-0 text-emerald-500"></i>
-            <div class="leading-relaxed">{{ session('success') }}</div>
-        </div>
-    @endif
+    <x-ui.alert type="error" />
+    <x-ui.alert type="success" />
 
     @if (session('token_baru'))
-        <div x-data="{ tersalin: false, token: @js(session('token_baru')) }"
-            class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div class="flex min-w-0 items-start gap-2.5">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                        <i class="bi bi-key-fill"></i>
-                    </span>
-                    <div class="min-w-0">
-                        <h3 class="m-0 text-sm font-bold text-amber-900">Token perangkat baru — salin sekarang</h3>
-                        <p class="mt-0.5 text-[11px] leading-relaxed text-amber-800/90">
-                            Token tidak akan ditampilkan lagi. Daftarkan perangkat lewat
-                            <code class="rounded bg-amber-100 px-1 font-mono">/scanner?k=&lt;TOKEN&gt;</code> atau
-                            <code class="rounded bg-amber-100 px-1 font-mono">/kiosk?k=&lt;TOKEN&gt;</code>.
-                        </p>
-                    </div>
-                </div>
+        <x-ui.alert type="warning" title="Token perangkat baru — salin sekarang">
+            <p class="mt-0.5 font-normal">
+                Token tidak akan ditampilkan lagi. Daftarkan perangkat lewat
+                <code class="rounded bg-amber-100 px-1 font-mono">/scanner?k=&lt;TOKEN&gt;</code> atau
+                <code class="rounded bg-amber-100 px-1 font-mono">/kiosk?k=&lt;TOKEN&gt;</code>.
+            </p>
+
+            <div x-data="{ tersalin: false, token: @js(session('token_baru')) }"
+                class="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <code class="min-w-0 flex-1 select-all break-all rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-800">{{ session('token_baru') }}</code>
                 <button type="button"
                     @click="navigator.clipboard.writeText(token).then(() => { tersalin = true; setTimeout(() => tersalin = false, 2000); })"
                     class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100">
@@ -73,8 +57,7 @@
                     <span x-text="tersalin ? 'Tersalin' : 'Salin Token'"></span>
                 </button>
             </div>
-            <code class="mt-3 block select-all break-all rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-800">{{ session('token_baru') }}</code>
-        </div>
+        </x-ui.alert>
     @endif
 
     <x-ui.card title="Daftar Perangkat" icon="bi-phone" tone="blue"

@@ -39,18 +39,8 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    @if (session('error'))
-        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
-            <i class="bi bi-exclamation-triangle-fill mt-0.5 shrink-0 text-rose-500"></i>
-            <div class="leading-relaxed">{{ session('error') }}</div>
-        </div>
-    @endif
-    @if (session('success'))
-        <div class="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-            <i class="bi bi-check-circle-fill mt-0.5 shrink-0 text-emerald-500"></i>
-            <div class="leading-relaxed">{{ session('success') }}</div>
-        </div>
-    @endif
+    <x-ui.alert type="error" />
+    <x-ui.alert type="success" />
 
     <x-ui.card title="Akun Orang Tua" icon="bi-people" tone="blue"
         subtitle="Akun baru wajib mengganti password awal saat login pertama." body-class="p-0">

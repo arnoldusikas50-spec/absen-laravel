@@ -120,6 +120,9 @@
         </x-slot:actions>
     </x-ui.page-header>
 
+    <x-ui.alert type="success" class="print:hidden" />
+    <x-ui.alert type="error" class="print:hidden" />
+
     {{-- Filter periode + aksi generate/export --}}
     <x-ui.card body-class="p-5 print:hidden">
         <form method="get" class="flex flex-wrap items-end gap-3">

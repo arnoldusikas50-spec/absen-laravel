@@ -121,6 +121,9 @@
         </x-slot:actions>
     </x-ui.page-header>
 
+    <x-ui.alert type="success" />
+    <x-ui.alert type="error" />
+
         <div class="w-full">
 
             <!-- Navigasi tab -->
