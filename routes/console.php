@@ -17,7 +17,7 @@ Artisan::command('inspire', function () {
 // overlap dengan jadwal tidak boleh menjalankan job yang sama dua kali
 // (paling berbahaya: dua db:backup menulis file yang sama).
 
-// Health check tiap 10 menit (diam saat sehat, alert TG/WA saat gagal).
+// Health check tiap 10 menit (diam saat sehat, alert Telegram saat gagal).
 Schedule::command('health:check')->everyTenMinutes()->withoutOverlapping()->timezone('Asia/Makassar');
 
 // Backup database, tiap hari 02:00.

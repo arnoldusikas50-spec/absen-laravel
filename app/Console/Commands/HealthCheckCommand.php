@@ -64,17 +64,9 @@ class HealthCheckCommand extends Command
         }
 
         try {
-            // Fallback WA bila TG mati: coba keduanya via method publik.
-            $notif = new NotificationService;
-            $sentTg = $notif->sendTelegram($msg);
-            $sentWa = false;
-            try {
-                $sentWa = $notif->sendWhatsApp($msg);
-            } catch (\Throwable $e2) {
-                $sentWa = false;
-            }
-            $sent = $sentTg || $sentWa;
-            $this->line($sent ? 'Alert terkirim (TG/WA)' : 'Gagal kirim alert TG+WA', $sent ? 'info' : 'error');
+            // Alert kesehatan hanya via Telegram (tidak ke WhatsApp).
+            $sent = (new NotificationService)->sendTelegram($msg);
+            $this->line($sent ? 'Alert terkirim (TG)' : 'Gagal kirim alert TG', $sent ? 'info' : 'error');
         } catch (\Throwable $e) {
             $this->error('Alert gagal: '.$e->getMessage());
         }
