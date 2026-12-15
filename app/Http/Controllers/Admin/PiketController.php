@@ -200,11 +200,18 @@ class PiketController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Guru tersebut sudah terjadwal piket hari '.$hari]);
         }
 
+        $maxUrutan = static::intVal($db->table('piket_jadwal')
+            ->where('id_tp', $this->tp->id_tp)
+            ->where('id_smt', $this->smt->id_smt)
+            ->where('hari', $hari)
+            ->max('urutan'));
+
         $insertData = [
             'id_tp' => $this->tp->id_tp,
             'id_smt' => $this->smt->id_smt,
             'hari' => $hari,
             'id_guru' => $id_guru,
+            'urutan' => $maxUrutan + 1,
             'keterangan' => $keterangan !== '' ? $keterangan : null,
         ];
 
@@ -241,6 +248,125 @@ class PiketController extends BaseController
         }
 
         return $this->response->json(['status' => true, 'message' => 'Jadwal dihapus']);
+    }
+
+    /**
+     * Memindahkan petugas piket antar hari atau mengubah urutan dalam hari yang sama.
+     * POST: orders (JSON/array map: ['Senin' => [id1, id2], 'Selasa' => [id3]])
+     */
+    public function reorderJadwal(): mixed
+    {
+        if (! $this->isLoggedIn() || ! $this->isAdmin()) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $this->getCommonData('Reorder');
+        if ($this->tp->id_tp == 0) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Tahun Pelajaran belum aktif']);
+        }
+
+        $rawOrders = $this->request->input('orders');
+        if (is_string($rawOrders)) {
+            $decoded = json_decode($rawOrders, true);
+            $rawOrders = is_array($decoded) ? $decoded : null;
+        }
+
+        if (! is_array($rawOrders) || empty($rawOrders)) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Data urutan tidak valid']);
+        }
+
+        $validHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $normalizedOrders = [];
+        $submittedIds = [];
+
+        foreach ($rawOrders as $hari => $ids) {
+            $hariName = trim(static::strVal($hari));
+            if (! in_array($hariName, $validHari, true) || ! is_array($ids)) {
+                return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Hari atau daftar ID tidak valid']);
+            }
+
+            $cleanIds = [];
+            foreach ($ids as $rawId) {
+                $id = static::intVal($rawId);
+                if ($id <= 0) {
+                    return $this->response->statusCode(422)->json(['status' => false, 'message' => 'ID jadwal tidak valid']);
+                }
+                if (in_array($id, $submittedIds, true)) {
+                    return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Duplikasi ID jadwal dalam permintaan']);
+                }
+                $submittedIds[] = $id;
+                $cleanIds[] = $id;
+            }
+            $normalizedOrders[$hariName] = $cleanIds;
+        }
+
+        if (empty($submittedIds)) {
+            return $this->response->json(['status' => true, 'message' => 'Tidak ada perubahan jadwal']);
+        }
+
+        $db = DB::connection();
+        $activeRows = $db->table('piket_jadwal as pj')
+            ->leftJoin('master_guru as g', 'g.id_guru', '=', 'pj.id_guru')
+            ->select('pj.id', 'pj.hari', 'pj.id_guru', 'g.nama_guru')
+            ->where('pj.id_tp', $this->tp->id_tp)
+            ->where('pj.id_smt', $this->smt->id_smt)
+            ->get()
+            ->keyBy('id');
+
+        foreach ($submittedIds as $id) {
+            if (! $activeRows->has($id)) {
+                return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Sebagian data jadwal tidak ditemukan']);
+            }
+        }
+
+        // Simulasikan posisi akhir untuk mencegah guru yang sama rangkap di hari yang sama.
+        $guruPerHari = [];
+        foreach ($activeRows as $row) {
+            $rid = static::intVal($row->id);
+            if (in_array($rid, $submittedIds, true)) {
+                continue;
+            }
+            $guruPerHari[$row->hari][static::intVal($row->id_guru)] = true;
+        }
+
+        foreach ($normalizedOrders as $hariName => $ids) {
+            foreach ($ids as $id) {
+                $row = $activeRows->get($id);
+                $gid = static::intVal($row->id_guru ?? 0);
+                if (isset($guruPerHari[$hariName][$gid])) {
+                    $nama = trim(static::strVal($row->nama_guru ?? 'Guru'));
+
+                    return $this->response->statusCode(422)->json([
+                        'status' => false,
+                        'message' => ($nama !== '' ? $nama : 'Guru').' sudah terjadwal piket hari '.$hariName,
+                    ]);
+                }
+                $guruPerHari[$hariName][$gid] = true;
+            }
+        }
+
+        try {
+            $db->transaction(function () use ($db, $normalizedOrders) {
+                foreach ($normalizedOrders as $hariName => $ids) {
+                    foreach ($ids as $index => $id) {
+                        $db->table('piket_jadwal')
+                            ->where('id', $id)
+                            ->where('id_tp', $this->tp->id_tp)
+                            ->where('id_smt', $this->smt->id_smt)
+                            ->update([
+                                'hari' => $hariName,
+                                'urutan' => $index + 1,
+                            ]);
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::error('[Piket::reorderJadwal] '.$e->getMessage());
+
+            return $this->response->statusCode(500)->json(['status' => false, 'message' => 'Gagal menyimpan urutan jadwal']);
+        }
+
+        return $this->response->json(['status' => true, 'message' => 'Urutan jadwal piket diperbarui']);
     }
 
     public function monitoring(): mixed
@@ -493,8 +619,10 @@ class PiketController extends BaseController
         // Hitung berapa kali tiap guru sudah dijadwalkan piket di TP/SMT ini
         $guruAssignmentCount = array_fill_keys($eligibleTeacherIds, 0);
         $assignedPerDay = [];
+        $maxUrutanPerDay = [];
         foreach ($validHari as $h) {
             $assignedPerDay[$h] = [];
+            $maxUrutanPerDay[$h] = 0;
         }
 
         foreach ($existingJadwal as $row) {
@@ -505,6 +633,7 @@ class PiketController extends BaseController
             }
             if (isset($assignedPerDay[$hariName])) {
                 $assignedPerDay[$hariName][] = $gid;
+                $maxUrutanPerDay[$hariName] = max($maxUrutanPerDay[$hariName], static::intVal($row->urutan ?? 0));
             }
         }
 
@@ -533,11 +662,13 @@ class PiketController extends BaseController
 
             $picked = array_slice($candidates, 0, $needed);
             foreach ($picked as $gid) {
+                $maxUrutanPerDay[$hari]++;
                 $toInsert[] = [
                     'id_tp' => $this->tp->id_tp,
                     'id_smt' => $this->smt->id_smt,
                     'hari' => $hari,
                     'id_guru' => $gid,
+                    'urutan' => $maxUrutanPerDay[$hari],
                     'keterangan' => $keterangan !== '' ? $keterangan : 'Petugas Piket',
                 ];
                 $guruAssignmentCount[$gid]++;

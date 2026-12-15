@@ -173,6 +173,7 @@ Route::get('admin/piket', [PiketController::class, 'index'])->middleware(['auth'
 Route::post('admin/piket/save-jadwal', [PiketController::class, 'saveJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.save-jadwal.save_jadwal');
 Route::post('admin/piket/delete-jadwal', [PiketController::class, 'deleteJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.delete-jadwal.delete_jadwal');
 Route::post('admin/piket/generate-jadwal', [PiketController::class, 'generateJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.generate-jadwal.generate_jadwal');
+Route::post('admin/piket/reorder-jadwal', [PiketController::class, 'reorderJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.reorder-jadwal.reorder_jadwal');
 Route::get('admin/piket/monitoring', [PiketController::class, 'monitoring'])->middleware(['auth', 'role:admin'])->name('admin.piket.monitoring');
 Route::get('admin/presensi/lembur', [LemburController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.lembur.index');
 Route::post('admin/presensi/lembur/approve/{id}', [LemburController::class, 'approve'])->middleware(['auth', 'role:admin'])->name('admin.presensi.lembur.approve');
@@ -604,6 +605,7 @@ Route::redirect('admin/libur', '/admin/presensi/libur')->name('admin.libur.holid
 Route::post('admin/piket/save_jadwal', [PiketController::class, 'saveJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.save_jadwal');
 Route::post('admin/piket/delete_jadwal', [PiketController::class, 'deleteJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.delete_jadwal');
 Route::post('admin/piket/generate_jadwal', [PiketController::class, 'generateJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.generate_jadwal');
+Route::post('admin/piket/reorder_jadwal', [PiketController::class, 'reorderJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.reorder_jadwal');
 Route::post('admin/piket/selaras-divergensi', [PiketController::class, 'selarasDivergensi'])->middleware(['auth', 'role:admin'])->name('admin.piket.selaras-divergensi.selaras_divergensi');
 Route::get('profilsekolah', [ProfilsekolahController::class, 'index'])->middleware(['auth', 'role:admin'])->name('profilsekolah.index');
 Route::post('profilsekolah/uploadFile/{segment}', [ProfilsekolahController::class, 'uploadFile'])->middleware(['auth', 'role:admin'])->name('profilsekolah.uploadFile.upload_file');

@@ -19,6 +19,7 @@ class PiketJadwalModel extends Model
         'id_smt',
         'hari',
         'id_guru',
+        'urutan',
         'keterangan',
     ];
 
@@ -33,12 +34,17 @@ class PiketJadwalModel extends Model
                 $table->integer('id_smt');
                 $table->string('hari', 20);
                 $table->integer('id_guru');
+                $table->unsignedInteger('urutan')->default(0);
                 $table->text('keterangan')->nullable();
                 // CURRENT_TIMESTAMP untuk updated_at); useCurrent() hanya
                 // mereproduksi DEFAULT-nya.
                 $table->dateTime('created_at')->useCurrent();
                 $table->dateTime('updated_at')->useCurrent();
                 $table->index(['id_tp', 'id_smt', 'hari']);
+            });
+        } elseif (! Schema::hasColumn('piket_jadwal', 'urutan')) {
+            Schema::table('piket_jadwal', function (Blueprint $table) {
+                $table->unsignedInteger('urutan')->default(0);
             });
         }
     }
@@ -51,7 +57,9 @@ class PiketJadwalModel extends Model
             ->join('master_guru as g', 'g.id_guru', '=', 'pj.id_guru')
             ->where('pj.id_tp', $id_tp)
             ->where('pj.id_smt', $id_smt)
-            ->orderByRaw('FIELD(pj.hari, "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")')
+            ->orderByRaw("CASE pj.hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 WHEN 'Minggu' THEN 7 ELSE 8 END")
+            ->orderBy('pj.urutan')
+            ->orderBy('pj.id')
             ->get()->all();
     }
 
@@ -64,6 +72,8 @@ class PiketJadwalModel extends Model
             ->where('pj.id_tp', $id_tp)
             ->where('pj.id_smt', $id_smt)
             ->where('pj.hari', $hari)
+            ->orderBy('pj.urutan')
+            ->orderBy('pj.id')
             ->get()->all();
     }
 
@@ -80,7 +90,9 @@ class PiketJadwalModel extends Model
             ->where('pj.id_guru', $id_guru)
             ->where('pj.id_tp', $id_tp)
             ->where('pj.id_smt', $id_smt)
-            ->orderByRaw('FIELD(pj.hari, "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")')
+            ->orderByRaw("CASE pj.hari WHEN 'Senin' THEN 1 WHEN 'Selasa' THEN 2 WHEN 'Rabu' THEN 3 WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 WHEN 'Minggu' THEN 7 ELSE 8 END")
+            ->orderBy('pj.urutan')
+            ->orderBy('pj.id')
             ->get()->all();
     }
 

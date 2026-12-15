@@ -13,14 +13,31 @@ $miniStats = [
     ['label' => 'Absen Siswa', 'value' => $stats_hari_ini['siswa_absen'] ?? 0, 'icon' => 'bi-person-x-fill', 'soft' => 'bg-rose-50 text-rose-500', 'num' => 'text-rose-500'],
 ];
 
+$jadwalMap = [];
+foreach (($hari_list ?? []) as $h) {
+    $jadwalMap[$h] = array_values(array_map(static function ($row) {
+        return [
+            'id' => (int) $row->id,
+            'id_guru' => (int) $row->id_guru,
+            'nama_guru' => (string) ($row->nama_guru ?? ''),
+            'keterangan' => (string) ($row->keterangan ?? ''),
+            'urutan' => (int) ($row->urutan ?? 0),
+        ];
+    }, $jadwal[$h] ?? []));
+}
+
 $pageConfig = [
     'csrf' => csrf_token(),
     'urls' => [
         'save' => url('admin/piket/save_jadwal'),
         'generate' => url('admin/piket/generate-jadwal'),
         'delete' => url('admin/piket/delete_jadwal'),
+        'reorder' => url('admin/piket/reorder-jadwal'),
     ],
     'hariList' => array_values($hari_list ?? []),
+    'piketHariLabel' => $piketHariLabel,
+    'isHariSekolah' => (bool) $isHariSekolah,
+    'jadwal' => $jadwalMap,
 ];
 ?>
 
@@ -76,19 +93,20 @@ $pageConfig = [
                 @endif
 
                 <div class="mt-2.5">
-                    @if (empty($piket_hari_ini))
+                    <template x-if="(jadwal[config.piketHariLabel] || []).length === 0">
                         <span class="text-sm text-slate-400 italic">
                             {{ $isHariSekolah ? 'Belum ada jadwal.' : 'Belum ada jadwal untuk hari sekolah berikutnya.' }}
                         </span>
-                    @else
-                        <div class="flex flex-wrap gap-2">
-                            @foreach ($piket_hari_ini as $petugas)
-                                <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
-                                    <i class="bi bi-person-circle"></i> {{ $petugas->nama_guru }}
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
+                    </template>
+                    <div x-show="(jadwal[config.piketHariLabel] || []).length > 0" class="flex flex-wrap gap-2">
+                        <template x-for="(petugas, pIdx) in (jadwal[config.piketHariLabel] || [])" :key="petugas.id">
+                            <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                                <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-extrabold text-white"
+                                    x-text="pIdx + 1"></span>
+                                <span x-text="petugas.nama_guru"></span>
+                            </span>
+                        </template>
+                    </div>
                 </div>
             </div>
 
@@ -107,42 +125,132 @@ $pageConfig = [
 
         <!-- Jadwal mingguan -->
         <x-ui.card title="Jadwal Guru Piket Mingguan" icon="bi-calendar-week" tone="blue"
-            subtitle="Kelola jadwal petugas piket per hari" bodyClass="p-0">
-            <x-ui.table class="min-w-[760px]">
+            subtitle="Seret kartu petugas untuk memindahkan hari atau mengubah urutan piket" bodyClass="p-0">
+            <x-slot:actions>
+                <div x-show="reordering" x-cloak
+                    class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-semibold text-blue-700">
+                    <span class="inline-block h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></span>
+                    Menyimpan urutan...
+                </div>
+                <span x-show="!reordering"
+                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-500">
+                    <i class="bi bi-grip-vertical text-slate-400"></i> Drag &amp; drop antar hari / urutan
+                </span>
+            </x-slot:actions>
+
+            <x-ui.table class="min-w-[840px] table-fixed">
                 <x-slot:head>
                     @foreach ($hari_list as $hari)
-                        <th class="px-4 py-3 text-center">{{ $hari }}</th>
+                        @php $isTodayCol = ($hari === $piketHariLabel); @endphp
+                        <th class="px-3 py-3 text-left {{ $isTodayCol ? 'bg-blue-50/70 text-blue-700' : '' }}">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="flex min-w-0 items-center gap-1.5">
+                                    <span class="truncate font-bold">{{ $hari }}</span>
+                                    @if ($isTodayCol)
+                                        <span class="rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold tracking-normal text-white normal-case">
+                                            {{ $isHariSekolah ? 'Hari Ini' : 'Berikutnya' }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-200/80 px-1.5 text-[10px] font-bold text-slate-600"
+                                        x-text="(jadwal['{{ $hari }}'] || []).length"></span>
+                                    <button type="button" @click="openAdd('{{ $hari }}')"
+                                        title="Tambah petugas hari {{ $hari }}"
+                                        class="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-blue-100 hover:text-blue-600">
+                                        <i class="bi bi-plus-lg text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </th>
                     @endforeach
                 </x-slot:head>
 
                 <tr>
                     @foreach ($hari_list as $hari)
-                        @php $daftarPiket = $jadwal[$hari] ?? []; @endphp
-                        <td class="border-t border-slate-100 bg-slate-50/60 p-3 align-top">
-                            @if (! empty($daftarPiket))
-                                <div class="space-y-2">
-                                    @foreach ($daftarPiket as $item)
-                                        <div class="relative rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-                                            <div class="mb-1 pr-6 text-[13px] font-bold text-slate-800">
-                                                {{ $item->nama_guru }}
+                        @php $isTodayCol = ($hari === $piketHariLabel); @endphp
+                        <td @dragover.prevent="onColumnDragOver($event, '{{ $hari }}')"
+                            @dragleave="onColumnDragLeave($event, '{{ $hari }}')"
+                            @drop.prevent="onDrop($event, '{{ $hari }}')"
+                            :class="{
+                                'bg-blue-50/80 ring-2 ring-inset ring-blue-400': dragOverHari === '{{ $hari }}',
+                                'bg-blue-50/25': dragOverHari !== '{{ $hari }}' && {{ $isTodayCol ? 'true' : 'false' }},
+                                'bg-slate-50/60': dragOverHari !== '{{ $hari }}' && {{ $isTodayCol ? 'false' : 'true' }}
+                            }"
+                            class="border-t border-slate-100 p-2.5 align-top transition-colors">
+                            <div class="flex min-h-[180px] flex-col gap-2">
+                                <template x-for="(item, idx) in (jadwal['{{ $hari }}'] || [])" :key="item.id">
+                                    <div draggable="true"
+                                        @dragstart="onDragStart($event, item, '{{ $hari }}')"
+                                        @dragover.prevent.stop="onCardDragOver($event, item, '{{ $hari }}')"
+                                        @drop.prevent.stop="onDrop($event, '{{ $hari }}')"
+                                        @dragend="onDragEnd()"
+                                        :class="{
+                                            'opacity-40 scale-[0.98] border-blue-400 border-dashed': dragState && dragState.id === item.id,
+                                            'border-t-2 border-t-blue-600 ring-1 ring-blue-200': dragOverId === item.id && dropPosition === 'before',
+                                            'border-b-2 border-b-blue-600 ring-1 ring-blue-200': dragOverId === item.id && dropPosition === 'after',
+                                            'border-slate-200 hover:border-blue-300 hover:shadow-sm': !(dragState && dragState.id === item.id) && dragOverId !== item.id
+                                        }"
+                                        class="group relative cursor-grab rounded-xl border bg-white p-2.5 shadow-xs transition-all select-none active:cursor-grabbing">
+
+                                        <div class="flex items-start gap-2">
+                                            <div class="mt-0.5 flex shrink-0 items-center gap-1 text-slate-300 group-hover:text-slate-500">
+                                                <i class="bi bi-grip-vertical text-sm"></i>
+                                                <span class="inline-flex h-4 w-4 items-center justify-center rounded-md bg-slate-100 text-[10px] font-bold text-slate-600"
+                                                    x-text="idx + 1"></span>
                                             </div>
-                                            @if (! empty($item->keterangan))
-                                                <div class="mt-1 border-t border-slate-100 pt-1 text-[11px] text-slate-400 italic">
-                                                    {{ $item->keterangan }}
-                                                </div>
-                                            @endif
-                                            <button type="button" @click="removeJadwal({{ (int) $item->id }})" title="Hapus"
-                                                class="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-500">
-                                                <i class="bi bi-x-circle-fill text-sm"></i>
+
+                                            <div class="min-w-0 flex-1 pr-5">
+                                                <div class="truncate text-[13px] font-bold text-slate-800" x-text="item.nama_guru" :title="item.nama_guru"></div>
+                                                <template x-if="item.keterangan">
+                                                    <div class="mt-1 border-t border-slate-100 pt-1 text-[11px] leading-snug text-slate-400 italic"
+                                                        x-text="item.keterangan"></div>
+                                                </template>
+                                            </div>
+                                        </div>
+
+                                        <!-- Quick actions: reorder (touch/keyboard friendly) & delete -->
+                                        <div class="mt-2 flex items-center justify-between border-t border-slate-100/80 pt-1.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                                            <div class="flex items-center gap-1">
+                                                <button type="button" @click="moveItem('{{ $hari }}', idx, -1)"
+                                                    :disabled="idx === 0 || reordering"
+                                                    title="Naikkan urutan"
+                                                    class="inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-35">
+                                                    <i class="bi bi-chevron-up"></i>
+                                                </button>
+                                                <button type="button" @click="moveItem('{{ $hari }}', idx, 1)"
+                                                    :disabled="idx >= (jadwal['{{ $hari }}'] || []).length - 1 || reordering"
+                                                    title="Turunkan urutan"
+                                                    class="inline-flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-35">
+                                                    <i class="bi bi-chevron-down"></i>
+                                                </button>
+                                            </div>
+                                            <button type="button" @click="removeJadwal(item.id)" title="Hapus petugas"
+                                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-600">
+                                                <i class="bi bi-trash3"></i> Hapus
                                             </button>
                                         </div>
-                                    @endforeach
-                                </div>
-                            @else
-                                <div class="py-8 text-center text-slate-300">
-                                    <i class="bi bi-dash-lg text-2xl"></i>
-                                </div>
-                            @endif
+
+                                        <button type="button" @click="removeJadwal(item.id)" title="Hapus"
+                                            class="absolute top-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-500 sm:group-hover:hidden">
+                                            <i class="bi bi-x-circle-fill text-xs"></i>
+                                        </button>
+                                    </div>
+                                </template>
+
+                                <template x-if="(jadwal['{{ $hari }}'] || []).length === 0">
+                                    <div :class="dragOverHari === '{{ $hari }}' ? 'border-blue-400 bg-blue-50/70 text-blue-600' : 'border-slate-200 text-slate-400'"
+                                        class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed px-3 py-8 text-center transition-colors">
+                                        <i class="bi text-xl" :class="dragOverHari === '{{ $hari }}' ? 'bi-box-arrow-in-down' : 'bi-person-dash'"></i>
+                                        <span class="mt-1 text-[11px] font-medium"
+                                            x-text="dragOverHari === '{{ $hari }}' ? 'Lepas di sini' : 'Belum ada petugas'"></span>
+                                        <button type="button" x-show="dragOverHari !== '{{ $hari }}'" @click="openAdd('{{ $hari }}')"
+                                            class="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:border-blue-300 hover:text-blue-600">
+                                            <i class="bi bi-plus-lg"></i> Tambah
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
                         </td>
                     @endforeach
                 </tr>
@@ -289,18 +397,31 @@ $pageConfig = [
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('piketJadwalPage', () => ({
-        config: { csrf: '', urls: {}, hariList: [] },
+        config: { csrf: '', urls: {}, hariList: [], piketHariLabel: '', isHariSekolah: true, jadwal: {} },
 
+        jadwal: {},
         saving: false,
+        reordering: false,
+
+        dragState: null,
+        dragOverHari: null,
+        dragOverId: null,
+        dropPosition: 'end',
 
         form: { hari: '', id_guru: '', keterangan: '' },
         generate: { jumlah_per_hari: 2, hari: [], mode: 'replace', keterangan: 'Petugas Piket' },
 
         init() {
             const cfg = JSON.parse(this.$el.dataset.config || '{}');
-            this.config = Object.assign({ csrf: '', urls: {}, hariList: [] }, cfg);
+            this.config = Object.assign({ csrf: '', urls: {}, hariList: [], piketHariLabel: '', isHariSekolah: true, jadwal: {} }, cfg);
             this.config.urls = cfg.urls || {};
             this.config.hariList = cfg.hariList || [];
+
+            const initialJadwal = {};
+            this.config.hariList.forEach((h) => {
+                initialJadwal[h] = Array.isArray(cfg.jadwal && cfg.jadwal[h]) ? [...cfg.jadwal[h]] : [];
+            });
+            this.jadwal = initialJadwal;
 
             this.form.hari = this.config.hariList[0] || '';
             this.generate.hari = [...this.config.hariList];
@@ -310,9 +431,9 @@ document.addEventListener('alpine:init', () => {
             return this.config.hariList.length > 0 && this.generate.hari.length === this.config.hariList.length;
         },
 
-        openAdd() {
+        openAdd(hari = null) {
             this.form = {
-                hari: this.config.hariList[0] || '',
+                hari: hari || this.config.hariList[0] || '',
                 id_guru: '',
                 keterangan: '',
             };
@@ -495,6 +616,181 @@ document.addEventListener('alpine:init', () => {
                 Swal.fire({ icon: 'error', title: 'Error', text: error.message || 'Gagal menghubungi server' });
             } finally {
                 this.saving = false;
+            }
+        },
+
+        cloneJadwal() {
+            const copy = {};
+            Object.keys(this.jadwal).forEach((h) => {
+                copy[h] = (this.jadwal[h] || []).map((item) => ({ ...item }));
+            });
+            return copy;
+        },
+
+        toast(icon, title) {
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon,
+                title,
+                showConfirmButton: false,
+                timer: 2000,
+                timerProgressBar: true,
+            });
+        },
+
+        onDragStart(event, item, sourceHari) {
+            if (this.reordering) {
+                event.preventDefault();
+                return;
+            }
+            this.dragState = {
+                id: item.id,
+                id_guru: item.id_guru,
+                nama_guru: item.nama_guru,
+                sourceHari,
+            };
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', String(item.id));
+            }
+        },
+
+        onColumnDragOver(event, targetHari) {
+            if (!this.dragState) return;
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+            this.dragOverHari = targetHari;
+            this.dragOverId = null;
+            this.dropPosition = 'end';
+        },
+
+        onColumnDragLeave(event, targetHari) {
+            if (event.currentTarget && event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) {
+                return;
+            }
+            if (this.dragOverHari === targetHari) {
+                this.dragOverHari = null;
+                this.dragOverId = null;
+                this.dropPosition = 'end';
+            }
+        },
+
+        onCardDragOver(event, targetItem, targetHari) {
+            if (!this.dragState) return;
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+            const rect = event.currentTarget.getBoundingClientRect();
+            const isTopHalf = (event.clientY - rect.top) < (rect.height / 2);
+
+            this.dragOverHari = targetHari;
+            this.dragOverId = targetItem.id;
+            this.dropPosition = isTopHalf ? 'before' : 'after';
+        },
+
+        onDragEnd() {
+            this.dragState = null;
+            this.dragOverHari = null;
+            this.dragOverId = null;
+            this.dropPosition = 'end';
+        },
+
+        async onDrop(event, targetHari) {
+            if (!this.dragState || this.reordering) {
+                this.onDragEnd();
+                return;
+            }
+
+            const { id, id_guru, nama_guru, sourceHari } = this.dragState;
+            const hoverId = this.dragOverId;
+            const pos = this.dropPosition;
+            this.onDragEnd();
+
+            const sourceList = this.jadwal[sourceHari] || [];
+            const sourceIndex = sourceList.findIndex((item) => item.id === id);
+            if (sourceIndex === -1) return;
+
+            if (sourceHari !== targetHari) {
+                const targetList = this.jadwal[targetHari] || [];
+                const duplicate = targetList.some((item) => item.id_guru === id_guru);
+                if (duplicate) {
+                    this.toast('warning', `${nama_guru} sudah terjadwal piket hari ${targetHari}`);
+                    return;
+                }
+            }
+
+            const snapshot = this.cloneJadwal();
+            const [movedItem] = this.jadwal[sourceHari].splice(sourceIndex, 1);
+            const targetList = this.jadwal[targetHari] || (this.jadwal[targetHari] = []);
+
+            let insertIndex = targetList.length;
+            if (hoverId !== null) {
+                const targetIdx = targetList.findIndex((item) => item.id === hoverId);
+                if (targetIdx !== -1) {
+                    insertIndex = pos === 'before' ? targetIdx : targetIdx + 1;
+                }
+            }
+
+            targetList.splice(insertIndex, 0, movedItem);
+
+            // Jika urutan tidak berubah sama sekali, tidak perlu kirim request
+            if (sourceHari === targetHari) {
+                const sameOrder = (snapshot[sourceHari] || []).every((item, i) => item.id === targetList[i]?.id);
+                if (sameOrder) return;
+            }
+
+            const affectedDays = sourceHari === targetHari ? [targetHari] : [sourceHari, targetHari];
+            await this.persistOrders(affectedDays, snapshot);
+        },
+
+        async moveItem(hari, index, delta) {
+            if (this.reordering) return;
+            const list = this.jadwal[hari] || [];
+            const newIndex = index + delta;
+            if (newIndex < 0 || newIndex >= list.length) return;
+
+            const snapshot = this.cloneJadwal();
+            const [item] = list.splice(index, 1);
+            list.splice(newIndex, 0, item);
+
+            await this.persistOrders([hari], snapshot);
+        },
+
+        async persistOrders(affectedDays, snapshot) {
+            const orders = {};
+            affectedDays.forEach((hari) => {
+                orders[hari] = (this.jadwal[hari] || []).map((item) => item.id);
+            });
+
+            this.reordering = true;
+            try {
+                const response = await fetch(this.config.urls.reorder, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': this.config.csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        _token: this.config.csrf,
+                        orders,
+                    }),
+                });
+
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result || !result.status) {
+                    throw new Error((result && result.message) || 'Gagal menyimpan urutan jadwal');
+                }
+
+                this.toast('success', result.message || 'Urutan jadwal piket diperbarui');
+            } catch (error) {
+                this.jadwal = snapshot;
+                this.toast('error', error.message || 'Gagal menyimpan urutan jadwal');
+            } finally {
+                this.reordering = false;
             }
         },
     }));
