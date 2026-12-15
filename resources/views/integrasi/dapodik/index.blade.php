@@ -51,18 +51,8 @@ $cronUrl   = url('cron/dapodik_sync?key=' . (env('CRON_SECRET_KEY') ?? ''));
         </nav>
     </div>
 
-    <?php if (session('success')): ?>
-        <div class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-xs font-semibold">
-            <i class="bi bi-check-circle-fill text-lg"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    <?php endif; ?>
-    <?php if (session('error')): ?>
-        <div class="flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-xs font-semibold">
-            <i class="bi bi-exclamation-triangle-fill text-lg"></i>
-            <span>{{ session('error') }}</span>
-        </div>
-    <?php endif; ?>
+    <x-ui.alert type="success" />
+    <x-ui.alert type="error" />
 
     <!-- Status koneksi -->
     <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs">
