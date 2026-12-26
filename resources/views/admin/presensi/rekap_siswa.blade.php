@@ -394,8 +394,9 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                         $dendaAlpha  = (int) ($ringkasDenda['alpha'] ?? 0);
                         $dendaBolos  = (int) ($ringkasDenda['bolos'] ?? 0);
                         $grandDenda += $dendaNetto;
-                        $dendaDibayar = min($dendaNetto, (float) ($bayarSiswa[(int) $siswa->id_siswa] ?? 0));
-                        $dendaSisa    = max(0, $dendaNetto - $dendaDibayar);
+                        $statusBayar  = $statusBayarSiswa[(int) $siswa->id_siswa] ?? null;
+                        $dendaDibayar = min($dendaNetto, max(0.0, (float) ($statusBayar['sudah_dibayar'] ?? 0)));
+                        $dendaSisa    = max(0.0, min($dendaNetto, (float) ($statusBayar['sisa'] ?? ($dendaNetto - $dendaDibayar))));
                         $grandDibayar += $dendaDibayar;
                         $grandSisa    += $dendaSisa;
                         ?>

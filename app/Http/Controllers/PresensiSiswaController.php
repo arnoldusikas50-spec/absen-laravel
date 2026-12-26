@@ -1878,25 +1878,24 @@ class PresensiSiswaController extends BaseController
             Log::error('[PresensiSiswa::getRekapBulananData] denda siswa: '.$e->getMessage());
         }
 
-        // Pembayaran denda siswa pada bulan rekap, untuk kolom Dibayar & Sisa.
-        $bayarSiswa = [];
+        // Status bayar denda siswa bulan rekap (Dibayar & Sisa) memakai ledger
+        // FIFO yang sama dengan halaman pembayaran denda siswa, termasuk kredit
+        // lebih bayar dari bulan lain.
+        $statusBayarSiswa = [];
         try {
             $pembayaranSvc = new \App\Services\SiswaDendaPembayaranService;
-            if ($pembayaranSvc->siap()) {
-                $rowsBayar = DB::table(\App\Services\SiswaDendaPembayaranService::TABLE)
-                    ->select('id_siswa')
-                    ->selectRaw('SUM(nominal_bayar) as total')
-                    ->where('bulan', static::intVal($bulan))
-                    ->where('tahun', static::intVal($tahun))
-                    ->where('status', '!=', 'batal')
-                    ->groupBy('id_siswa')
-                    ->get();
-                foreach ($rowsBayar as $rb) {
-                    $bayarSiswa[(int) $rb->id_siswa] = round((float) ($rb->total ?? 0), 2);
-                }
+            $nettoSiswa = [];
+            foreach ($dendaSiswa as $sid => $r) {
+                $nettoSiswa[(int) $sid] = round((float) ($r['netto'] ?? 0), 2);
             }
+            $statusBayarSiswa = $pembayaranSvc->statusBayarBulan(
+                static::intVal($bulan),
+                static::intVal($tahun),
+                $nettoSiswa,
+                $students
+            );
         } catch (\Throwable $e) {
-            Log::error('[PresensiSiswa::getRekapBulananData] bayar denda siswa: '.$e->getMessage());
+            Log::error('[PresensiSiswa::getRekapBulananData] status bayar denda siswa: '.$e->getMessage());
         }
 
         return [
@@ -1908,7 +1907,7 @@ class PresensiSiswaController extends BaseController
             'students' => $students,
             'mapBySiswa' => $mapBySiswa,
             'dendaSiswa' => $dendaSiswa,
-            'bayarSiswa' => $bayarSiswa,
+            'statusBayarSiswa' => $statusBayarSiswa,
             'holidays' => $holidays,
             'bdrTanggal' => $bdrTanggal,
             'bdrByKelas' => $bdrByKelas,

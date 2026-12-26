@@ -256,6 +256,255 @@ class SiswaDendaPembayaranService
     }
 
     /**
+     * Tagihan bersih per siswa per bulan untuk sekumpulan siswa (satu kali
+     * hitung per bulan, hanya siswa dan kelas yang punya presensi bulan itu).
+     *
+     * @param  iterable<object|array<string, mixed>>  $students  memuat id_siswa dan id_kelas
+     * @param  iterable<string>  $ymList  daftar 'YYYY-MM'
+     * @return array<int, array<string, float>> id_siswa => ['YYYY-MM' => netto]
+     */
+    public function tagihanBanyakSiswa(iterable $students, iterable $ymList): array
+    {
+        $daftar = [];
+        $idSet = [];
+        foreach ($students as $s) {
+            $s = (object) $s;
+            $sid = (int) ($s->id_siswa ?? 0);
+            if ($sid <= 0 || isset($idSet[$sid])) {
+                continue;
+            }
+            $idSet[$sid] = true;
+            $daftar[] = $s;
+        }
+        $idList = array_keys($idSet);
+        if ($idList === []) {
+            return [];
+        }
+
+        $dendaSvc = $this->denda();
+        try {
+            $dendaSvc->muatKunciBulan($idList);
+        } catch (\Throwable $e) {
+            Log::error('[SiswaDendaPembayaranService::tagihanBanyakSiswa] kunci: '.$e->getMessage());
+        }
+
+        $adaKolomPulang = false;
+        try {
+            $adaKolomPulang = Schema::hasColumn('presensi_siswa', 'pulang_tidak_tercatat');
+        } catch (\Throwable $e) {
+        }
+        $bdrService = new PresensiBdrService;
+        $kolom = ['id_siswa', 'id_kelas', 'tgl', 'status', 'jam_masuk', 'jam_keluar', 'denda', 'denda_jenis'];
+        if ($adaKolomPulang) {
+            $kolom[] = 'pulang_tidak_tercatat';
+        }
+
+        $tagihan = [];
+        foreach ($ymList as $ym) {
+            if (! preg_match('/^(\d{4})-(\d{2})$/', (string) $ym, $m)) {
+                continue;
+            }
+            $thn = (int) $m[1];
+            $bln = (int) $m[2];
+            if ($bln < 1 || $bln > 12 || $thn < 2000) {
+                continue;
+            }
+            try {
+                $awal = $ym.'-01';
+                $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
+                $rowsBulan = DB::table('presensi_siswa')->select($kolom)
+                    ->whereIn('id_siswa', $idList)
+                    ->where('tgl', '>=', $awal)
+                    ->where('tgl', '<=', $akhir)
+                    ->get();
+
+                $mapBySiswa = [];
+                $tercatatByKelas = [];
+                $kelasAda = [];
+                foreach ($rowsBulan as $r) {
+                    $sid = (int) ($r->id_siswa ?? 0);
+                    $kid = (int) ($r->id_kelas ?? 0);
+                    $tgl = substr((string) ($r->tgl ?? ''), 0, 10);
+                    if ($sid <= 0 || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl)) {
+                        continue;
+                    }
+                    $mapBySiswa[$sid][$tgl] = $r;
+                    $kelasAda[$kid] = true;
+                    $tercatatByKelas[$kid][$tgl] = true;
+                }
+
+                $studentsBulan = [];
+                $bdrByKelas = [];
+                foreach ($daftar as $s) {
+                    $sid = (int) ($s->id_siswa ?? 0);
+                    $kid = (int) ($s->id_kelas ?? 0);
+                    if (! isset($mapBySiswa[$sid]) && ! isset($kelasAda[$kid])) {
+                        continue;
+                    }
+                    $studentsBulan[] = $s;
+                    if ($kid > 0 && ! array_key_exists($kid, $bdrByKelas)) {
+                        $bdrByKelas[$kid] = $bdrService->tanggalUntukKelas($awal, $akhir, $kid);
+                    }
+                }
+                if ($studentsBulan === []) {
+                    continue;
+                }
+
+                $ringkas = $dendaSvc->ringkasBulan([
+                    'bulan' => $bln,
+                    'tahun' => $thn,
+                    'students' => $studentsBulan,
+                    'mapBySiswa' => $mapBySiswa,
+                    'bdrByKelas' => $bdrByKelas,
+                    'tercatatByKelas' => $tercatatByKelas,
+                ]);
+                foreach ($ringkas as $sid => $r) {
+                    $netto = round((float) ($r['netto'] ?? 0), 2);
+                    if ($netto > 0) {
+                        $tagihan[(int) $sid][$ym] = $netto;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::error('[SiswaDendaPembayaranService::tagihanBanyakSiswa] '.$ym.': '.$e->getMessage());
+            }
+        }
+
+        return $tagihan;
+    }
+
+    /**
+     * Status bayar per siswa untuk SATU bulan (dipakai rekap siswa), memakai
+     * ledger FIFO yang sama dengan halaman pembayaran denda siswa: kredit lebih
+     * bayar bulan lain ikut menutup tunggakan, dan sisa dihitung setelah kredit.
+     *
+     * @param  array<int, float>  $nettoTarget  id_siswa => netto bulan target (kolom Denda)
+     * @param  iterable<object|array<string, mixed>>  $students
+     * @return array<int, array{total_denda:float, sudah_dibayar:float, sisa:float}>
+     */
+    public function statusBayarBulan(int $bulan, int $tahun, array $nettoTarget, iterable $students): array
+    {
+        $daftar = [];
+        foreach ($students as $s) {
+            $s = (object) $s;
+            $sid = (int) ($s->id_siswa ?? 0);
+            if ($sid > 0) {
+                $daftar[] = $s;
+            }
+        }
+
+        $ymTarget = sprintf('%04d-%02d', $tahun, $bulan);
+        $hasil = [];
+        foreach ($daftar as $s) {
+            $sid = (int) ($s->id_siswa ?? 0);
+            $total = round((float) ($nettoTarget[$sid] ?? 0), 2);
+            $hasil[$sid] = [
+                'total_denda' => $total,
+                'sudah_dibayar' => 0.0,
+                'sisa' => $total,
+            ];
+        }
+
+        if (! $this->siap()) {
+            return $hasil;
+        }
+
+        // Semua pembayaran non-batal (semua bulan), satu query.
+        $bayarSemua = [];
+        $punyaBayar = [];
+        try {
+            $rows = DB::table(self::TABLE)
+                ->select('id_siswa', 'bulan', 'tahun')
+                ->selectRaw('SUM(nominal_bayar) as total')
+                ->where('status', '!=', 'batal')
+                ->groupBy('id_siswa', 'bulan', 'tahun')
+                ->get();
+            foreach ($rows as $r) {
+                $sid = (int) ($r->id_siswa ?? 0);
+                $bln = (int) ($r->bulan ?? 0);
+                $thn = (int) ($r->tahun ?? 0);
+                if ($sid <= 0 || $bln < 1 || $bln > 12 || $thn < 2000) {
+                    continue;
+                }
+                $bayarSemua[$sid][sprintf('%04d-%02d', $thn, $bln)] = round((float) ($r->total ?? 0), 2);
+                $punyaBayar[$sid] = true;
+            }
+        } catch (\Throwable $e) {
+            Log::error('[SiswaDendaPembayaranService::statusBayarBulan] baca pembayaran: '.$e->getMessage());
+
+            return $hasil;
+        }
+
+        // Siswa tanpa pembayaran sama sekali tidak punya kredit: sisa = netto.
+        $siswaBayar = [];
+        $idBayar = [];
+        foreach ($daftar as $s) {
+            $sid = (int) ($s->id_siswa ?? 0);
+            if (isset($punyaBayar[$sid])) {
+                $siswaBayar[] = $s;
+                $idBayar[] = $sid;
+            }
+        }
+        if ($siswaBayar === []) {
+            return $hasil;
+        }
+
+        // Bulan yang perlu dihitung tagihannya untuk siswa yang punya bayar:
+        // semua bulan pembayaran (kredit) + semua bulan presensi siswa itu +
+        // bulan target. Bulan presensi lain ikut dihitung karena kredit FIFO
+        // menutup tunggakan tertua lebih dulu.
+        $bulanSet = [];
+        foreach (array_keys($bayarSemua) as $sid) {
+            if (! isset($punyaBayar[$sid])) {
+                continue;
+            }
+            foreach (array_keys($bayarSemua[$sid]) as $ym) {
+                $bulanSet[$ym] = true;
+            }
+        }
+        try {
+            $rowsTgl = DB::table('presensi_siswa')
+                ->whereIn('id_siswa', $idBayar)
+                ->selectRaw('DISTINCT substr(tgl, 1, 7) as ym')
+                ->get();
+            foreach ($rowsTgl as $r) {
+                $ym = (string) ($r->ym ?? '');
+                if (preg_match('/^\d{4}-\d{2}$/', $ym)) {
+                    $bulanSet[$ym] = true;
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('[SiswaDendaPembayaranService::statusBayarBulan] bulan presensi: '.$e->getMessage());
+        }
+        $bulanSet[$ymTarget] = true;
+        $ymList = array_keys($bulanSet);
+        sort($ymList);
+
+        $tagihan = $this->tagihanBanyakSiswa($siswaBayar, $ymList);
+        foreach ($idBayar as $sid) {
+            $netto = round((float) ($nettoTarget[$sid] ?? 0), 2);
+            if ($netto > 0) {
+                $tagihan[$sid][$ymTarget] = $netto;
+            }
+            $ledger = $this->hitungSisa($tagihan[$sid] ?? [], $bayarSemua[$sid] ?? []);
+            $sisa = 0.0;
+            foreach ($ledger['bulan'] as $b) {
+                if ($b['bulan'] === $bulan && $b['tahun'] === $tahun) {
+                    $sisa = round((float) $b['sisa'], 2);
+                    break;
+                }
+            }
+            $sisa = max(0.0, min($netto, $sisa));
+            $hasil[$sid] = [
+                'total_denda' => $netto,
+                'sudah_dibayar' => round($netto - $sisa, 2),
+                'sisa' => $sisa,
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
      * @return array{bulan: array<int, array{bulan:int, tahun:int, total_denda:float, sudah_dibayar:float, sisa:float}>, total_sisa: float, kredit_sisa: float, tagihan_per_bulan: array<string, float>, bayar_per_bulan: array<string, float>}
      */
     public function ledgerSiswa(int $idSiswa): array
