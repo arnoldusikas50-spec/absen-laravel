@@ -59,6 +59,10 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
             <span class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs shadow-sky-500/20 print:hidden">
                 <i class="bi bi-people-fill"></i> Rekap Presensi Siswa
             </span>
+            <a href="{{ url('admin/presensi/denda-siswa') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 no-underline shadow-xs transition-colors hover:bg-emerald-100 print:hidden">
+                <i class="bi bi-cash-coin"></i> Pembayaran Denda Siswa
+            </a>
         </x-slot:actions>
     </x-ui.page-header>
 </div>
@@ -182,6 +186,8 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                             <th scope="col" class="{{ $kepalaWarna }} bg-teal-50 py-2 text-teal-700" title="Belajar dari Rumah">R</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-indigo-50 py-2 text-indigo-700" title="Persentase Kehadiran">%</th>
                             <th scope="col" class="{{ $kepalaWarna }} bg-rose-50 py-2 text-rose-700" title="Total denda alpha &amp; bolos (sudah dipotong batas denda siswa per bulan)">Denda</th>
+                            <th scope="col" class="{{ $kepalaWarna }} bg-emerald-50 py-2 text-emerald-700" title="Denda bulan ini yang sudah dibayar">Dibayar</th>
+                            <th scope="col" class="{{ $kepalaWarna }} bg-amber-50 py-2 text-amber-700" title="Sisa denda bulan ini yang belum dibayar">Sisa</th>
                         </tr>
                         <!-- Baris 2: tanggal -->
                         <tr>
@@ -207,6 +213,7 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                     <?php
                     $no = 1;
                     $grandH = $grandTL = $grandS = $grandI = $grandA = $grandBolos = $grandB = $grandBLuarJadwal = 0;
+                    $grandDibayar = $grandSisa = 0.0;
                     $grandEfektif = 0;
                     $grandDenda = 0.0;
 
@@ -387,6 +394,10 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                         $dendaAlpha  = (int) ($ringkasDenda['alpha'] ?? 0);
                         $dendaBolos  = (int) ($ringkasDenda['bolos'] ?? 0);
                         $grandDenda += $dendaNetto;
+                        $dendaDibayar = min($dendaNetto, (float) ($bayarSiswa[(int) $siswa->id_siswa] ?? 0));
+                        $dendaSisa    = max(0, $dendaNetto - $dendaDibayar);
+                        $grandDibayar += $dendaDibayar;
+                        $grandSisa    += $dendaSisa;
                         ?>
                         <td class="{{ $selRingkas }} bg-emerald-50 text-emerald-700">{{ $cntH }}</td>
                         <td class="{{ $selRingkas }} bg-amber-50 text-amber-600">{{ $cntTL }}</td>
@@ -399,6 +410,12 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                         <td class="{{ $selDenda }} bg-rose-50 text-rose-700"
                             title="Alpha ber-denda: {{ $dendaAlpha }} hari · Bolos ber-denda: {{ $dendaBolos }} hari">
                             {!! $dendaNetto > 0 ? 'Rp&nbsp;' . number_format($dendaNetto, 0, ',', '.') : '<span class="text-slate-300">—</span>' !!}
+                        </td>
+                        <td class="{{ $selDenda }} bg-emerald-50 text-emerald-700">
+                            {!! $dendaDibayar > 0 ? 'Rp&nbsp;' . number_format($dendaDibayar, 0, ',', '.') : '<span class="text-slate-300">—</span>' !!}
+                        </td>
+                        <td class="{{ $selDenda }} bg-amber-50 text-amber-700">
+                            {!! $dendaSisa > 0 ? 'Rp&nbsp;' . number_format($dendaSisa, 0, ',', '.') : '<span class="text-slate-300">—</span>' !!}
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -422,6 +439,12 @@ $selDenda   = 'w-[96px] min-w-[96px] px-1.5 py-[3px] whitespace-nowrap text-righ
                             <td class="{{ $selPersen }} bg-indigo-100 text-indigo-800">{{ $grandPersen }}%</td>
                             <td class="{{ $selDenda }} bg-rose-100 text-rose-800">
                                 {!! $grandDenda > 0 ? 'Rp&nbsp;' . number_format($grandDenda, 0, ',', '.') : '—' !!}
+                            </td>
+                            <td class="{{ $selDenda }} bg-emerald-100 text-emerald-800">
+                                {!! $grandDibayar > 0 ? 'Rp&nbsp;' . number_format($grandDibayar, 0, ',', '.') : '—' !!}
+                            </td>
+                            <td class="{{ $selDenda }} bg-amber-100 text-amber-800">
+                                {!! $grandSisa > 0 ? 'Rp&nbsp;' . number_format($grandSisa, 0, ',', '.') : '—' !!}
                             </td>
                         </tr>
                     </tfoot>

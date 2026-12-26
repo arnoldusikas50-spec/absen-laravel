@@ -1878,6 +1878,27 @@ class PresensiSiswaController extends BaseController
             Log::error('[PresensiSiswa::getRekapBulananData] denda siswa: '.$e->getMessage());
         }
 
+        // Pembayaran denda siswa pada bulan rekap, untuk kolom Dibayar & Sisa.
+        $bayarSiswa = [];
+        try {
+            $pembayaranSvc = new \App\Services\SiswaDendaPembayaranService;
+            if ($pembayaranSvc->siap()) {
+                $rowsBayar = DB::table(\App\Services\SiswaDendaPembayaranService::TABLE)
+                    ->select('id_siswa')
+                    ->selectRaw('SUM(nominal_bayar) as total')
+                    ->where('bulan', static::intVal($bulan))
+                    ->where('tahun', static::intVal($tahun))
+                    ->where('status', '!=', 'batal')
+                    ->groupBy('id_siswa')
+                    ->get();
+                foreach ($rowsBayar as $rb) {
+                    $bayarSiswa[(int) $rb->id_siswa] = round((float) ($rb->total ?? 0), 2);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('[PresensiSiswa::getRekapBulananData] bayar denda siswa: '.$e->getMessage());
+        }
+
         return [
             'bulan' => static::intVal($bulan),
             'tahun' => static::intVal($tahun),
@@ -1887,6 +1908,7 @@ class PresensiSiswaController extends BaseController
             'students' => $students,
             'mapBySiswa' => $mapBySiswa,
             'dendaSiswa' => $dendaSiswa,
+            'bayarSiswa' => $bayarSiswa,
             'holidays' => $holidays,
             'bdrTanggal' => $bdrTanggal,
             'bdrByKelas' => $bdrByKelas,

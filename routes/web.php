@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\DendaController;
+use App\Http\Controllers\Admin\DendaSiswaController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\KalenderController;
 use App\Http\Controllers\Admin\KartuGuruController;
@@ -557,6 +558,9 @@ Route::get('admin/presensi/denda/laporan', [DendaController::class, 'laporanPemb
 Route::get('admin/presensi/denda/laporan/pdf', [DendaController::class, 'exportLaporanPdf'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.laporan.pdf.export_laporan_pdf');
 Route::get('admin/presensi/denda/pdf', [DendaController::class, 'exportDendaPdf'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.pdf.export_denda_pdf');
 Route::post('admin/presensi/denda/kirim-rekap', [DendaController::class, 'kirimRekapDenda'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.kirim-rekap.kirim_rekap_denda');
+    Route::get('admin/presensi/denda-siswa', [DendaSiswaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.index');
+    Route::post('admin/presensi/denda-siswa/bayar', [DendaSiswaController::class, 'bayar'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.bayar');
+Route::post('admin/presensi/denda-siswa/batal', [DendaSiswaController::class, 'batal'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.batal');
 Route::post('admin/presensi/test-notification', [NotifikasiController::class, 'testNotification'])->middleware(['auth', 'role:admin'])->name('admin.presensi.test-notification.test_notification');
 Route::get('admin/presensi/telegram', [NotifikasiController::class, 'telegramLinks'])->middleware(['auth', 'role:admin'])->name('admin.presensi.telegram.telegram_links');
 Route::post('admin/presensi/telegram/unlink', [NotifikasiController::class, 'telegramUnlinkUser'])->middleware(['auth', 'role:admin'])->name('admin.presensi.telegram.unlink.telegram_unlink_user');

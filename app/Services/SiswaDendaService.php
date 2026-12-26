@@ -70,6 +70,55 @@ class SiswaDendaService
     /** @var array<string, array<int, array<string, bool>>> */
     private array $petaTercatat = [];
 
+    /** @var array<string, bool> cache id_siswa|YYYY-MM => sudah ada pembayaran non-batal */
+    private array $kunciBulan = [];
+
+    /** @var array<int, bool> id_siswa yang kunci bulannya sudah dimuat sekaligus */
+    private array $kunciDimuat = [];
+
+    /**
+     * Muat semua kunci bulan untuk sekumpulan siswa dalam satu query, supaya
+     * perhitungan rekap banyak siswa tidak query per siswa per bulan.
+     *
+     * @param  iterable<int>  $idSiswa
+     */
+    public function muatKunciBulan(iterable $idSiswa): void
+    {
+        $ids = [];
+        foreach ($idSiswa as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $ids[$id] = true;
+                $this->kunciDimuat[$id] = true;
+            }
+        }
+        if ($ids === []) {
+            return;
+        }
+
+        try {
+            if (! Schema::hasTable('absensi_pembayaran_denda_siswa')) {
+                return;
+            }
+            $rows = DB::table('absensi_pembayaran_denda_siswa')
+                ->select('id_siswa', 'bulan', 'tahun')
+                ->whereIn('id_siswa', array_keys($ids))
+                ->where('status', '!=', 'batal')
+                ->distinct()
+                ->get();
+            foreach ($rows as $r) {
+                $bln = (int) ($r->bulan ?? 0);
+                $thn = (int) ($r->tahun ?? 0);
+                if ($bln < 1 || $bln > 12 || $thn < 2000) {
+                    continue;
+                }
+                $this->kunciBulan[((int) $r->id_siswa).'|'.sprintf('%04d-%02d', $thn, $bln)] = true;
+            }
+        } catch (\Throwable $e) {
+            Log::error('[SiswaDendaService::muatKunciBulan] '.$e->getMessage());
+        }
+    }
+
     /**
      * Tarif & plafon dari absensi_setting. Baris utama = id terkecil, sama
      * seperti AttendanceSettingModel::first().
@@ -352,21 +401,71 @@ class SiswaDendaService
         $jenis ??= $this->pelanggaran($row);
         $tgl = substr((string) ($row->tgl ?? ''), 0, 10);
         $lama = round((float) ($row->denda ?? 0), 2);
+        $lamaJenis = strtolower(trim((string) ($row->denda_jenis ?? '')));
+
+        // Bulan yang sudah punya pembayaran non-batal dikunci: hitung ulang
+        // tidak boleh menurunkan tagihan di bawah nominal yang sudah tercatat.
+        $kunci = $this->bulanTerkunci((int) ($row->id_siswa ?? 0), substr($tgl, 0, 7));
+        $jaga = static function (array $baru) use ($kunci, $lama, $lamaJenis, $row): array {
+            if ($kunci && $lama > 0 && (float) $baru['denda'] < $lama - 0.005) {
+                return [
+                    'denda' => $lama,
+                    'jenis' => $lamaJenis,
+                    'keterangan' => $row->keterangan_denda ?? null,
+                ];
+            }
+
+            return $baru;
+        };
 
         if ($jenis === null) {
-            return ['denda' => 0.0, 'jenis' => '', 'keterangan' => null];
+            return $jaga(['denda' => 0.0, 'jenis' => '', 'keterangan' => null]);
         }
 
-        if ($lama > 0 && strtolower(trim((string) ($row->denda_jenis ?? ''))) === $jenis) {
+        if ($lama > 0 && $lamaJenis === $jenis) {
             return ['denda' => $lama, 'jenis' => $jenis, 'keterangan' => $this->keterangan($jenis, $lama, $tgl)];
         }
 
         $tarif = $this->tarif($jenis);
         if ($tarif <= 0) {
-            return ['denda' => 0.0, 'jenis' => '', 'keterangan' => null];
+            return $jaga(['denda' => 0.0, 'jenis' => '', 'keterangan' => null]);
         }
 
-        return ['denda' => $tarif, 'jenis' => $jenis, 'keterangan' => $this->keterangan($jenis, $tarif, $tgl)];
+        return $jaga(['denda' => $tarif, 'jenis' => $jenis, 'keterangan' => $this->keterangan($jenis, $tarif, $tgl)]);
+    }
+
+    /**
+     * Apakah bulan ini sudah punya pembayaran non-batal untuk siswa itu?
+     * Hasil di-cache per instance agar satu kali recalc tidak query berulang.
+     */
+    private function bulanTerkunci(int $idSiswa, string $ym): bool
+    {
+        if ($idSiswa <= 0 || ! preg_match('/^(\d{4})-(\d{2})$/', $ym, $m)) {
+            return false;
+        }
+        $key = $idSiswa.'|'.$ym;
+        if (array_key_exists($key, $this->kunciBulan)) {
+            return $this->kunciBulan[$key];
+        }
+        if (isset($this->kunciDimuat[$idSiswa])) {
+            return $this->kunciBulan[$key] = false;
+        }
+
+        $ada = false;
+        try {
+            if (Schema::hasTable('absensi_pembayaran_denda_siswa')) {
+                $ada = DB::table('absensi_pembayaran_denda_siswa')
+                    ->where('id_siswa', $idSiswa)
+                    ->where('bulan', (int) $m[2])
+                    ->where('tahun', (int) $m[1])
+                    ->where('status', '!=', 'batal')
+                    ->exists();
+            }
+        } catch (\Throwable $e) {
+            Log::error('[SiswaDendaService::bulanTerkunci] '.$e->getMessage());
+        }
+
+        return $this->kunciBulan[$key] = $ada;
     }
 
     /**

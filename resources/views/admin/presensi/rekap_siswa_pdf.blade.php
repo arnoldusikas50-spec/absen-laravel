@@ -192,7 +192,7 @@
                 <th rowspan="2" style="width: 50px;">NIS</th>
                 <th rowspan="2" style="width: 130px; text-align:left; padding-left:3px;">Nama Siswa</th>
                 <th colspan="{{ $daysInMonth }}">Tanggal &mdash; {{ $namaBulan[$bulanInt] }} {{ $tahun }}</th>
-                <th colspan="9">Total</th>
+                <th colspan="11">Total</th>
             </tr>
             <tr>
                 <?php for ($d = 1; $d <= $daysInMonth; $d++):
@@ -213,6 +213,8 @@
                 <th style="width: 18px;" title="Belajar dari Rumah">R</th>
                 <th style="width: 26px;" title="Persentase">%</th>
                 <th style="width: 52px; font-size:7px;" title="Total denda alpha &amp; bolos, sudah dipotong batas denda siswa per bulan">Denda</th>
+                <th style="width: 52px; font-size:7px;" title="Denda bulan ini yang sudah dibayar">Dibayar</th>
+                <th style="width: 52px; font-size:7px;" title="Sisa denda bulan ini yang belum dibayar">Sisa</th>
             </tr>
         </thead>
         <tbody>
@@ -221,6 +223,8 @@
             $grandH = $grandTL = $grandS = $grandI = $grandA = $grandBolos = $grandB = $grandBLuarJadwal = 0;
             $grandEfektif = 0;
             $grandDenda = 0.0;
+            $grandDibayar = 0.0;
+            $grandSisa = 0.0;
 
             foreach ($students as $siswa):
                 $cntH = $cntTL = $cntS = $cntI = $cntA = $cntBolos = $cntB = 0;
@@ -366,6 +370,10 @@
                 // Netto sudah dipotong plafon bulanan per siswa (SiswaDendaService).
                 $dendaNetto = (float) ($dendaSiswa[(int) $siswa->id_siswa]['netto'] ?? 0);
                 $grandDenda += $dendaNetto;
+                $dendaDibayar = min($dendaNetto, (float) ($bayarSiswa[(int) $siswa->id_siswa] ?? 0));
+                $dendaSisa = max(0, $dendaNetto - $dendaDibayar);
+                $grandDibayar += $dendaDibayar;
+                $grandSisa += $dendaSisa;
                 ?>
                 <td class="bg-green text-bold">{{ $cntH }}</td>
                 <td class="bg-yellow">{{ $cntTL }}</td>
@@ -376,6 +384,8 @@
                 <td class="bg-teal text-bold">{{ $cntB }}</td>
                 <td class="text-bold">{{ $persen }}%</td>
                 <td class="text-bold" style="font-size:7px;">{{ $dendaNetto > 0 ? 'Rp ' . number_format($dendaNetto, 0, ',', '.') : '-' }}</td>
+                <td style="font-size:7px;">{{ $dendaDibayar > 0 ? 'Rp ' . number_format($dendaDibayar, 0, ',', '.') : '-' }}</td>
+                <td style="font-size:7px;">{{ $dendaSisa > 0 ? 'Rp ' . number_format($dendaSisa, 0, ',', '.') : '-' }}</td>
             </tr>
             <?php endforeach; ?>
         </tbody>
@@ -397,6 +407,8 @@
                 ?>
                 <td>{{ $grandPersen }}%</td>
                 <td style="font-size:7px;">{{ $grandDenda > 0 ? 'Rp ' . number_format($grandDenda, 0, ',', '.') : '-' }}</td>
+                <td style="font-size:7px;">{{ $grandDibayar > 0 ? 'Rp ' . number_format($grandDibayar, 0, ',', '.') : '-' }}</td>
+                <td style="font-size:7px;">{{ $grandSisa > 0 ? 'Rp ' . number_format($grandSisa, 0, ',', '.') : '-' }}</td>
             </tr>
         </tfoot>
     </table>

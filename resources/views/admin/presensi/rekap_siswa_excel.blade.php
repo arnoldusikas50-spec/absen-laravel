@@ -114,7 +114,7 @@
                 <th rowspan="2" width="90">NIS</th>
                 <th rowspan="2" width="220">Nama Siswa</th>
                 <th colspan="{{ $daysInMonth }}">Tanggal &mdash; {{ $namaBulan[$bulanInt] }} {{ $tahun }}</th>
-                <th colspan="7" width="245">Total</th>
+                <th colspan="9" width="405">Total</th>
             </tr>
             <tr>
                 <?php for ($d = 1; $d <= $daysInMonth; $d++): ?>
@@ -131,6 +131,8 @@
                 <th width="35">BDR</th>
                 <th width="45">%</th>
                 <th width="80">Denda</th>
+                <th width="80">Dibayar</th>
+                <th width="80">Sisa</th>
             </tr>
         </thead>
         <tbody>
@@ -139,6 +141,8 @@
             $grandH = $grandTL = $grandS = $grandI = $grandA = $grandB = $grandBLuarJadwal = 0;
             $grandEfektif = 0;
             $grandDenda = 0.0;
+            $grandDibayar = 0.0;
+            $grandSisa = 0.0;
 
             foreach ($students as $siswa):
                 $cntH = $cntTL = $cntS = $cntI = $cntA = $cntB = 0;
@@ -262,6 +266,10 @@
                 // Netto sudah dipotong plafon bulanan per siswa (SiswaDendaService).
                 $dendaNetto = (float) ($dendaSiswa[(int) $siswa->id_siswa]['netto'] ?? 0);
                 $grandDenda += $dendaNetto;
+                $dendaDibayar = min($dendaNetto, (float) ($bayarSiswa[(int) $siswa->id_siswa] ?? 0));
+                $dendaSisa = max(0, $dendaNetto - $dendaDibayar);
+                $grandDibayar += $dendaDibayar;
+                $grandSisa += $dendaSisa;
                 ?>
                 <td class="bg-green"><strong>{{ $cntH }}</strong></td>
                 <td class="bg-yellow"><strong>{{ $cntTL }}</strong></td>
@@ -271,6 +279,8 @@
                 <td class="bg-teal"><strong>{{ $cntB }}</strong></td>
                 <td><strong>{{ $persen }}%</strong></td>
                 <td><strong>{{ $dendaNetto > 0 ? 'Rp ' . number_format($dendaNetto, 0, ',', '.') : '-' }}</strong></td>
+                <td><strong>{{ $dendaDibayar > 0 ? 'Rp ' . number_format($dendaDibayar, 0, ',', '.') : '-' }}</strong></td>
+                <td><strong>{{ $dendaSisa > 0 ? 'Rp ' . number_format($dendaSisa, 0, ',', '.') : '-' }}</strong></td>
             </tr>
             <?php endforeach; ?>
         </tbody>
@@ -291,6 +301,8 @@
                 ?>
                 <td>{{ $grandPersen }}%</td>
                 <td><strong>{{ $grandDenda > 0 ? 'Rp ' . number_format($grandDenda, 0, ',', '.') : '-' }}</strong></td>
+                <td><strong>{{ $grandDibayar > 0 ? 'Rp ' . number_format($grandDibayar, 0, ',', '.') : '-' }}</strong></td>
+                <td><strong>{{ $grandSisa > 0 ? 'Rp ' . number_format($grandSisa, 0, ',', '.') : '-' }}</strong></td>
             </tr>
         </tfoot>
     </table>
