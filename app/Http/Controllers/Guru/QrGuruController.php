@@ -338,7 +338,7 @@ class QrGuruController extends BaseController
             } catch (\Throwable $e) {
                 Log::error('Failed to load absensi_lokasi table: '.$e->getMessage());
             }
-            if (empty($locationRows)) {
+            if (count($locationRows) === 0) {
                 return $this->respond(false, 'Titik lokasi kantor belum dikonfigurasi oleh admin. Hubungi admin sekolah.');
             }
 
@@ -545,7 +545,7 @@ class QrGuruController extends BaseController
                 $locationRows = $db->table('absensi_lokasi')->get();
             } catch (\Throwable $ex) {
             }
-            if (empty($locationRows)) {
+            if (count($locationRows) === 0) {
                 return ['bridged' => false, 'status_masuk' => null, 'telat_menit' => null, 'reason' => 'Titik lokasi kantor belum dikonfigurasi. Hanya tercatat sebagai peserta acara.'];
             }
             $validDistance = null;

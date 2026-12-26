@@ -349,7 +349,7 @@ class AttendanceController extends BaseController
                     // Ignore, means table missing or empty
                 }
 
-                if (empty($locationRows)) {
+                if (count($locationRows) === 0) {
                     return $this->respond(false, 'Titik lokasi kantor belum dikonfigurasi oleh admin. Hubungi admin sekolah.');
                 }
 
@@ -913,7 +913,7 @@ class AttendanceController extends BaseController
                     Log::error('Failed to load absensi_lokasi table: '.$e->getMessage());
                 }
 
-                if (empty($locationRows)) {
+                if (count($locationRows) === 0) {
                     return $this->respond(false, 'Titik lokasi kantor belum dikonfigurasi oleh admin. Hubungi admin sekolah.');
                 }
 
