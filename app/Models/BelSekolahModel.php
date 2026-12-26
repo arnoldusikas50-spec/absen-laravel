@@ -1,0 +1,315 @@
+<?php
+
+namespace App\Models;
+
+use App\Services\AttendancePolicy;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Tabel: bel_sekolah
+ * Jadwal bel sekolah otomatis yang mendukung sintesis audio (Web Audio API)
+ * dan pengumuman suara (Web Speech API / TTS) serta sinkronisasi dari jadwal KBM.
+ */
+class BelSekolahModel extends Model
+{
+    protected $table = 'bel_sekolah';
+
+    public const JENIS_LIST = [
+        'masuk' => 'Bel Masuk',
+        'upacara' => 'Upacara',
+        'ganti_jam' => 'Ganti Jam',
+        'istirahat' => 'Istirahat',
+        'pulang' => 'Bel Pulang',
+        'lainnya' => 'Lainnya',
+    ];
+
+    public const NADA_LIST = [
+        'chime' => 'Chime Sekolah',
+        'classic' => 'Bel Klasik',
+        'soft' => 'Nada Lembut',
+        'urgent' => 'Nada Tegas',
+    ];
+
+    public const HARI_LIST = [
+        0 => 'Semua Hari Kerja',
+        1 => 'Senin',
+        2 => 'Selasa',
+        3 => 'Rabu',
+        4 => 'Kamis',
+        5 => 'Jumat',
+        6 => 'Sabtu',
+        7 => 'Minggu',
+    ];
+
+    protected $fillable = [
+        'nama',
+        'hari',
+        'jam',
+        'jenis',
+        'pesan_tts',
+        'nada',
+        'durasi_detik',
+        'aktif',
+        'last_rung_date',
+    ];
+
+    public $timestamps = false;
+
+    public function initialize(): void
+    {
+        if (! Schema::hasTable('bel_sekolah')) {
+            Schema::create('bel_sekolah', function (Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->string('nama', 100);
+                $table->unsignedTinyInteger('hari')->default(0);
+                $table->string('jam', 5);
+                $table->string('jenis', 30)->default('ganti_jam');
+                $table->string('pesan_tts', 255)->nullable();
+                $table->string('nada', 30)->default('chime');
+                $table->unsignedTinyInteger('durasi_detik')->default(5);
+                $table->boolean('aktif')->default(true);
+                $table->date('last_rung_date')->nullable();
+                $table->dateTime('created_at')->nullable()->useCurrent();
+                $table->dateTime('updated_at')->nullable()->useCurrent();
+
+                $table->index(['aktif', 'hari', 'jam'], 'bel_sekolah_aktif_hari_jam_index');
+            });
+        }
+    }
+
+    public static function tableReady(): bool
+    {
+        try {
+            return Schema::hasTable('bel_sekolah');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Daftar seluruh jadwal bel (diurutkan hari lalu jam).
+     *
+     * @return array<int, \stdClass>
+     */
+    public function getAll(): array
+    {
+        if (! self::tableReady()) {
+            return [];
+        }
+
+        return DB::table('bel_sekolah')
+            ->orderBy('hari')
+            ->orderBy('jam')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    /**
+     * Daftar bel aktif yang berlaku pada hari ISO tertentu (1=Senin .. 7=Minggu).
+     *
+     * @return array<int, \stdClass>
+     */
+    public function getAktifHariIni(int $hariIso): array
+    {
+        if (! self::tableReady()) {
+            return [];
+        }
+
+        return DB::table('bel_sekolah')
+            ->where('aktif', 1)
+            ->where(function ($q) use ($hariIso) {
+                $q->where('hari', 0)->orWhere('hari', $hariIso);
+            })
+            ->orderBy('jam')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    /**
+     * Daftar bel yang waktunya tepat sekarang ($jamHHMM) dan belum dibunyikan hari ini.
+     * Melewati hari libur sekolah berdasarkan AttendancePolicy.
+     *
+     * @return array<int, \stdClass>
+     */
+    public function getDueNow(string $tanggal, string $jamHHMM): array
+    {
+        if (! self::tableReady() || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            return [];
+        }
+        if (AttendancePolicy::isLibur($tanggal)) {
+            return [];
+        }
+
+        $hariIso = AttendancePolicy::isoHari($tanggal);
+        $jamNorm = substr(trim($jamHHMM), 0, 5);
+
+        return DB::table('bel_sekolah')
+            ->where('aktif', 1)
+            ->where('jam', $jamNorm)
+            ->where(function ($q) use ($hariIso) {
+                $q->where('hari', 0)->orWhere('hari', $hariIso);
+            })
+            ->where(function ($q) use ($tanggal) {
+                $q->whereNull('last_rung_date')->orWhere('last_rung_date', '!=', $tanggal);
+            })
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    public function markRung(int $id, string $tanggal): bool
+    {
+        if (! self::tableReady() || $id <= 0) {
+            return false;
+        }
+
+        DB::table('bel_sekolah')
+            ->where('id', $id)
+            ->update([
+                'last_rung_date' => $tanggal,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+        return true;
+    }
+
+    /**
+     * Buat jadwal bel otomatis dari `kelas_jadwal_mapel` pada TP/SMT aktif.
+     * Mengelompokkan jam mulai/selesai unik per hari (upacara, masuk, ganti jam,
+     * istirahat, dan pulang).
+     *
+     * @return array{inserted:int, skipped:int}
+     */
+    public function generateDariJadwalKbm(int $tpId, int $smtId, bool $replace = false): array
+    {
+        $hasil = ['inserted' => 0, 'skipped' => 0];
+        if (! self::tableReady() || ! Schema::hasTable('kelas_jadwal_mapel')) {
+            return $hasil;
+        }
+
+        $rows = DB::table('kelas_jadwal_mapel')
+            ->select('id_hari', 'jam_ke', 'id_mapel', 'dari', 'sampai')
+            ->where('id_tp', $tpId)
+            ->where('id_smt', $smtId)
+            ->whereNotNull('dari')
+            ->whereNotNull('sampai')
+            ->orderBy('id_hari')
+            ->orderBy('dari')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return $hasil;
+        }
+
+        // Kumpulkan slot unik per hari => jam
+        $candidates = [];
+        $maxSampaiPerHari = [];
+        $minDariPerHari = [];
+
+        foreach ($rows as $r) {
+            $hari = (int) $r->id_hari;
+            if ($hari < 1 || $hari > 7) {
+                continue;
+            }
+            $dari = substr(trim((string) $r->dari), 0, 5);
+            $sampai = substr(trim((string) $r->sampai), 0, 5);
+            if (! preg_match('/^\d{2}:\d{2}$/', $dari) || ! preg_match('/^\d{2}:\d{2}$/', $sampai)) {
+                continue;
+            }
+
+            $idMapel = (int) ($r->id_mapel ?? 0);
+            if (! isset($minDariPerHari[$hari]) || $dari < $minDariPerHari[$hari]) {
+                $minDariPerHari[$hari] = $dari;
+            }
+            if (! isset($maxSampaiPerHari[$hari]) || $sampai > $maxSampaiPerHari[$hari]) {
+                $maxSampaiPerHari[$hari] = $sampai;
+            }
+
+            if ($idMapel === -2) {
+                $candidates[$hari][$dari] = [
+                    'nama' => 'Upacara Bendera',
+                    'jenis' => 'upacara',
+                    'nada' => 'classic',
+                    'pesan_tts' => 'Perhatian, upacara bendera akan segera dimulai. Seluruh siswa harap berbaris di lapangan.',
+                ];
+            } elseif ($idMapel === -1) {
+                $candidates[$hari][$dari] = [
+                    'nama' => 'Waktu Istirahat',
+                    'jenis' => 'istirahat',
+                    'nada' => 'soft',
+                    'pesan_tts' => 'Waktunya istirahat. Selamat beristirahat kepada seluruh siswa dan guru.',
+                ];
+            } elseif ($idMapel > 0 && ! isset($candidates[$hari][$dari])) {
+                $jamKe = (int) ($r->jam_ke ?? 0);
+                $labelJam = $jamKe > 0 ? 'Jam Ke-'.$jamKe : 'Pergantian Jam';
+                $candidates[$hari][$dari] = [
+                    'nama' => $labelJam,
+                    'jenis' => 'ganti_jam',
+                    'nada' => 'chime',
+                    'pesan_tts' => "Waktunya pelajaran {$labelJam}.",
+                ];
+            }
+        }
+
+        // Tandai jam pertama sebagai Bel Masuk dan jam terakhir sebagai Bel Pulang
+        foreach ($minDariPerHari as $hari => $jamMin) {
+            if (! isset($candidates[$hari][$jamMin]) || $candidates[$hari][$jamMin]['jenis'] === 'ganti_jam') {
+                $candidates[$hari][$jamMin] = [
+                    'nama' => 'Bel Masuk',
+                    'jenis' => 'masuk',
+                    'nada' => 'classic',
+                    'pesan_tts' => 'Bel masuk berbunyi. Selamat memulai kegiatan belajar mengajar.',
+                ];
+            }
+        }
+
+        foreach ($maxSampaiPerHari as $hari => $jamMax) {
+            $candidates[$hari][$jamMax] = [
+                'nama' => 'Bel Pulang',
+                'jenis' => 'pulang',
+                'nada' => 'urgent',
+                'pesan_tts' => 'Seluruh kegiatan belajar mengajar hari ini telah selesai. Hati-hati di jalan dan sampai jumpa besok.',
+            ];
+        }
+
+        if ($replace) {
+            DB::table('bel_sekolah')->delete();
+        }
+
+        $now = date('Y-m-d H:i:s');
+        foreach ($candidates as $hari => $jamMap) {
+            ksort($jamMap);
+            foreach ($jamMap as $jam => $item) {
+                $exists = DB::table('bel_sekolah')
+                    ->where('hari', $hari)
+                    ->where('jam', $jam)
+                    ->exists();
+                if ($exists) {
+                    $hasil['skipped']++;
+
+                    continue;
+                }
+                DB::table('bel_sekolah')->insert([
+                    'nama' => $item['nama'],
+                    'hari' => $hari,
+                    'jam' => $jam,
+                    'jenis' => $item['jenis'],
+                    'pesan_tts' => $item['pesan_tts'],
+                    'nada' => $item['nada'],
+                    'durasi_detik' => $item['jenis'] === 'pulang' ? 8 : 5,
+                    'aktif' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $hasil['inserted']++;
+            }
+        }
+
+        return $hasil;
+    }
+}

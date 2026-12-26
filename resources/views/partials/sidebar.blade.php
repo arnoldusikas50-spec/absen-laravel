@@ -160,6 +160,7 @@ if ($userRole == '1') {
                         ['name' => 'Kelas / Rombel',   'link' => 'datakelas',      'icon' => 'bi-building'],
                         ['name' => 'Mata Pelajaran',   'link' => 'datamapel',      'icon' => 'bi-book'],
                         ['name' => 'Jadwal Pelajaran', 'link' => 'admin/jadwal',   'icon' => 'bi-calendar-week'],
+                        ['name' => 'Bel Sekolah Otomatis', 'link' => 'admin/bel',  'icon' => 'bi-bell-fill'],
                     ],
                 ],
                 [

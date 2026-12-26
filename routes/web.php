@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\DendaController;
 use App\Http\Controllers\Admin\DendaSiswaController;
+use App\Http\Controllers\Admin\BelSekolahController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\KalenderController;
 use App\Http\Controllers\Admin\KartuGuruController;
@@ -170,6 +171,17 @@ Route::post('admin/jadwal/reformat', [JadwalController::class, 'reformat_jadwal'
 Route::post('admin/jadwal/copy', [JadwalController::class, 'copy_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.copy.copy_jadwal');
 Route::get('admin/jadwal/export-template', [JadwalController::class, 'export_template_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.export-template.export_template_jadwal');
 Route::post('admin/jadwal/import', [JadwalController::class, 'import_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.import.import_jadwal');
+Route::post('admin/jadwal/cek-bentrok', [JadwalController::class, 'cek_bentrok'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.cek_bentrok');
+
+// Bel Sekolah Otomatis
+Route::get('admin/bel', [BelSekolahController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.bel.index');
+Route::get('admin/bel/player', [BelSekolahController::class, 'player'])->middleware(['auth', 'role:admin'])->name('admin.bel.player');
+Route::get('admin/bel/live-data', [BelSekolahController::class, 'liveData'])->middleware(['auth', 'role:admin'])->name('admin.bel.live_data');
+Route::post('admin/bel/store', [BelSekolahController::class, 'store'])->middleware(['auth', 'role:admin'])->name('admin.bel.store');
+Route::post('admin/bel/generate', [BelSekolahController::class, 'generate'])->middleware(['auth', 'role:admin'])->name('admin.bel.generate');
+Route::post('admin/bel/{id}/toggle', [BelSekolahController::class, 'toggle'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.toggle');
+Route::post('admin/bel/{id}/delete', [BelSekolahController::class, 'destroy'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.destroy');
+Route::post('admin/bel/{id}/mark-rung', [BelSekolahController::class, 'markRung'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.mark_rung');
 Route::get('admin/piket', [PiketController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.piket.index');
 Route::post('admin/piket/save-jadwal', [PiketController::class, 'saveJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.save-jadwal.save_jadwal');
 Route::post('admin/piket/delete-jadwal', [PiketController::class, 'deleteJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.delete-jadwal.delete_jadwal');

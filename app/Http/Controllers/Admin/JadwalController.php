@@ -7,6 +7,7 @@ use App\Models\DashboardModel;
 use App\Models\ElearningModel;
 use App\Models\JabatanGuruModel;
 use App\Models\JurnalGuruModel;
+use App\Services\JadwalBentrokService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1701,9 +1702,19 @@ class JadwalController extends BaseController
 
         $db = DB::connection();
         $insert = [];
+        $rowMeta = [];
         $errorRows = [];
         $success = 0;
-        $idGuru = 0;
+
+        // Preload penugasan guru satu kali agar import tidak melakukan N+1 query.
+        $assignmentMap = $this->elearningModel->getGuruAssignmentMap($tpId, $smtId);
+        $guruPairsMap = [];
+        foreach ($assignmentMap as $pairKey => $teachers) {
+            foreach (array_keys($teachers) as $gid) {
+                $guruPairsMap[static::intVal($gid)][$pairKey] = true;
+            }
+        }
+
         foreach ($rows as $lineNo => $r) {
             $kodeKelas = strtoupper(trim(static::strVal($r[0] ?? '')));
             $namaKelas = strtoupper(trim(static::strVal($r[1] ?? '')));
@@ -1782,7 +1793,22 @@ class JadwalController extends BaseController
                 continue;
             }
 
-            // Cek bentrok kelas pada hari yang sama
+            // Cek bentrok terhadap baris lain di file impor yang sama (anti self-conflict).
+            $batchConflict = JadwalBentrokService::adaBentrokDiBatch(
+                $rowMeta,
+                $idHari,
+                $idKelas,
+                static::intVal($idGuru ?? 0),
+                $jamMulaiNorm,
+                $jamSelesaiNorm
+            );
+            if ($batchConflict !== null) {
+                $errorRows[] = ['baris' => $lineNo, 'pesan' => $batchConflict];
+
+                continue;
+            }
+
+            // Cek bentrok kelas pada hari yang sama di database.
             $conflict = $db->table('kelas_jadwal_mapel')
                 ->where('id_tp', $tpId)
                 ->where('id_smt', $smtId)
@@ -1798,10 +1824,15 @@ class JadwalController extends BaseController
                 continue;
             }
 
-            // Cek bentrok guru
-            if ($idGuru > 0) {
+            // Cek bentrok guru HANYA terhadap guru baris ini ($idGuru).
+            $idGuruRow = static::intVal($idGuru ?? 0);
+            if ($idGuruRow > 0) {
+                $pairsGuru = $guruPairsMap[$idGuruRow] ?? [];
+                $pairsGuru[$idKelas.':'.$idMapel] = true;
+
                 $teacherConflict = $db->table('kelas_jadwal_mapel as jm')
-                    ->select('jm.id_jadwal', 'jm.id_kelas', 'jm.id_mapel', 'jm.dari', 'jm.sampai')
+                    ->select('jm.id_jadwal', 'jm.id_kelas', 'jm.id_mapel', 'jm.dari', 'jm.sampai', 'k.nama_kelas')
+                    ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jm.id_kelas')
                     ->where('jm.id_tp', $tpId)
                     ->where('jm.id_smt', $smtId)
                     ->where('jm.id_hari', $idHari)
@@ -1812,33 +1843,12 @@ class JadwalController extends BaseController
 
                 foreach ($teacherConflict as $tc) {
                     $pairKey = static::intVal($tc->id_kelas).':'.static::intVal($tc->id_mapel);
-                    // Cek apakah guru ini mengajar kelas:mapel tersebut
-                    $guruPair = $db->table('jabatan_guru')
-                        ->where('id_tp', $tpId)
-                        ->where('id_smt', $smtId)
-                        ->get();
-                    $mengajar = false;
-                    foreach ($guruPair as $gp) {
-                        $mapels = array_map(static fn ($v) => is_array($v) ? $v : [], $this->elearningModel->decodeMapelKelasAssignments($gp->mapel_kelas));
-                        foreach ($mapels as $m) {
-                            if (static::intVal($m['id_mapel'] ?? 0) === static::intVal($tc->id_mapel)) {
-                                foreach ((is_array($m['kelas_mapel'] ?? null) ? $m['kelas_mapel'] : []) as $km) {
-                                    if (is_array($km) && static::intVal($km['kelas'] ?? 0) === static::intVal($tc->id_kelas)) {
-                                        $mengajar = true;
-                                        break;
-                                    }
-                                }
-                                if ($mengajar) {
-                                    break;
-                                }
-                            }
-                        }
-                        if ($mengajar) {
-                            break;
-                        }
-                    }
-                    if ($mengajar) {
-                        $errorRows[] = ['baris' => $lineNo, 'pesan' => 'Bentrok guru: sudah mengajar kelas lain pada jam tersebut'];
+                    if (isset($pairsGuru[$pairKey])) {
+                        $namaKlsBentrok = static::strVal($tc->nama_kelas ?? ('kelas #'.$tc->id_kelas));
+                        $errorRows[] = [
+                            'baris' => $lineNo,
+                            'pesan' => 'Bentrok guru: sudah mengajar di '.$namaKlsBentrok.' pada '.substr(static::strVal($tc->dari), 0, 5).'-'.substr(static::strVal($tc->sampai), 0, 5),
+                        ];
 
                         continue 2;
                     }
@@ -1855,6 +1865,17 @@ class JadwalController extends BaseController
                 'sampai' => $jamSelesaiNorm,
                 'jam_ke' => 0,
             ];
+            $rowMeta[] = [
+                'id_kelas' => $idKelas,
+                'id_hari' => $idHari,
+                'id_mapel' => $idMapel,
+                'id_guru' => $idGuruRow,
+                'dari' => $jamMulaiNorm,
+                'sampai' => $jamSelesaiNorm,
+            ];
+            if ($idGuruRow > 0) {
+                $guruPairsMap[$idGuruRow][$idKelas.':'.$idMapel] = true;
+            }
             $success++;
         }
 
@@ -1888,10 +1909,11 @@ class JadwalController extends BaseController
             }
         }
 
-        // Sync penugasan guru (kelas:mapel) ke jabatan_guru
-        foreach ($insert as $row) {
-            if (static::intVal($row['id_mapel']) > 0 && $idGuru > 0) {
-                $this->assignTeacherPair($tpId, $smtId, static::intVal($idGuru), static::intVal($row['id_kelas']), static::intVal($row['id_mapel']));
+        // Sync penugasan guru (kelas:mapel) sesuai guru masing-masing baris (bukan guru baris terakhir).
+        foreach ($rowMeta as $meta) {
+            if (static::intVal($meta['id_mapel']) > 0 && static::intVal($meta['id_guru']) > 0) {
+                $this->removePairFromOtherTeachers($tpId, $smtId, static::intVal($meta['id_kelas']), static::intVal($meta['id_mapel']), static::intVal($meta['id_guru']));
+                $this->assignTeacherPair($tpId, $smtId, static::intVal($meta['id_guru']), static::intVal($meta['id_kelas']), static::intVal($meta['id_mapel']));
             }
         }
 
@@ -1911,6 +1933,35 @@ class JadwalController extends BaseController
     // ══════════════════════════════════════════════════════════════
     // PARSING HELPERS
     // ══════════════════════════════════════════════════════════════
+
+    /**
+     * AJAX: Audit menyeluruh anti-bentrok jadwal pelajaran periode aktif.
+     * GET/POST /admin/jadwal/cek-bentrok
+     */
+    public function cek_bentrok(): mixed
+    {
+        if (! $this->isAdmin()) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $tpSmt = $this->getTpSmt();
+        if (! $tpSmt->tp || ! $tpSmt->smt) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Tahun pelajaran/semester aktif belum diset']);
+        }
+
+        $audit = (new JadwalBentrokService)->audit(
+            static::intVal($tpSmt->tp->id_tp),
+            static::intVal($tpSmt->smt->id_smt)
+        );
+
+        return $this->response->json([
+            'status' => true,
+            'message' => $audit['clean']
+                ? 'Jadwal bersih — tidak ditemukan bentrok.'
+                : 'Ditemukan '.$audit['total'].' potensi bentrok/anomali pada jadwal.',
+            'data' => $audit,
+        ]);
+    }
 
     /**
      * Baca file impor menjadi baris [A..G => teks] dengan nomor baris aslinya.

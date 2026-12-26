@@ -51,6 +51,14 @@
             subtitle="Matriks jam belajar mengajar per rombel untuk tahun pelajaran dan semester aktif."
             :crumbs="['Data Umum', $judul ?? 'Jadwal Pelajaran']">
             <x-slot:actions>
+                <button type="button" onclick="cekBentrokJadwal()"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 shadow-xs transition-colors hover:bg-amber-100">
+                    <i class="bi bi-shield-exclamation"></i> Cek Bentrok
+                </button>
+                <a href="{{ url('admin/bel') }}"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 no-underline shadow-xs transition-colors hover:bg-slate-50">
+                    <i class="bi bi-bell-fill text-indigo-600"></i> Bel Sekolah
+                </a>
                 <a href="{{ url('admin/jurnal') }}"
                     class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 no-underline shadow-xs transition-colors hover:bg-indigo-100">
                     <i class="bi bi-journal-check"></i> Monitoring Jurnal
@@ -1402,5 +1410,43 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+async function cekBentrokJadwal() {
+    try {
+        const fd = new FormData();
+        fd.append('_token', @json(csrf_token()));
+        const res = await fetch('{{ url('admin/jadwal/cek-bentrok') }}', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json || !json.status) {
+            Swal.fire('Gagal', (json && json.message) || 'Tidak dapat memeriksa bentrok jadwal.', 'error');
+            return;
+        }
+        const d = json.data || {};
+        if (d.clean) {
+            Swal.fire({ icon: 'success', title: 'Jadwal Bersih', text: 'Tidak ditemukan bentrok guru, bentrok kelas, maupun anomali jam.' });
+            return;
+        }
+        let html = '<div style="text-align:left;font-size:12px;max-height:320px;overflow:auto">';
+        const addList = (title, items, fmt) => {
+            if (!Array.isArray(items) || !items.length) return;
+            html += '<p style="font-weight:700;margin:8px 0 4px">' + title + ' (' + items.length + ')</p><ul style="margin:0;padding-left:18px">';
+            items.slice(0, 20).forEach(it => { html += '<li>' + fmt(it) + '</li>'; });
+            if (items.length > 20) html += '<li>...dan ' + (items.length - 20) + ' lainnya</li>';
+            html += '</ul>';
+        };
+        addList('Bentrok Guru', d.bentrok_guru, x => '<b>' + x.nama_guru + '</b> (' + x.hari + '): ' + x.slot_a + ' vs ' + x.slot_b);
+        addList('Bentrok Kelas', d.bentrok_kelas, x => '<b>' + x.kelas + '</b> (' + x.hari + '): ' + x.slot_a + ' vs ' + x.slot_b);
+        addList('Melebihi Jam Pulang', d.melebihi_jam_pulang, x => '<b>' + x.kelas + '</b> (' + x.hari + '): ' + x.mapel + ' ' + x.waktu + ' (pulang ' + x.jam_pulang + ')');
+        addList('Jam Tidak Valid', d.jam_tidak_valid, x => '<b>' + x.kelas + '</b> (' + x.hari + '): ' + x.mapel + ' ' + x.waktu);
+        html += '</div>';
+        Swal.fire({ icon: 'warning', title: 'Ditemukan ' + d.total + ' Potensi Bentrok', html, width: 640 });
+    } catch (e) {
+        Swal.fire('Error', e.message || 'Gagal menghubungi server', 'error');
+    }
+}
 </script>
 @endsection
