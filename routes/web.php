@@ -394,13 +394,10 @@ Route::post('datamapel/addkelompokmapel', [DatamapelController::class, 'addkelom
 Route::post('datamapel/hapuskelompok', [DatamapelController::class, 'hapuskelompok'])->middleware(['auth', 'role:admin'])->name('datamapel.hapuskelompok');
 Route::get('datamapel/aktifkan/{id}', [DatamapelController::class, 'aktifkan'])->middleware(['auth', 'role:admin'])->name('datamapel.aktifkan');
 Route::get('datatahun', [DatatahunController::class, 'index'])->middleware(['auth', 'role:admin'])->name('datatahun.index');
-Route::post('datatahun/data', [DatatahunController::class, 'data'])->middleware(['auth', 'role:admin'])->name('datatahun.data');
 Route::post('datatahun/add', [DatatahunController::class, 'add'])->middleware(['auth', 'role:admin'])->name('datatahun.add');
 Route::post('datatahun/gantitahun', [DatatahunController::class, 'gantiTahun'])->middleware(['auth', 'role:admin'])->name('datatahun.gantitahun.ganti_tahun');
 Route::post('datatahun/gantisemester', [DatatahunController::class, 'gantiSemester'])->middleware(['auth', 'role:admin'])->name('datatahun.gantisemester.ganti_semester');
-Route::post('datatahun/savehariefektif', [DatatahunController::class, 'saveHariEfektif'])->middleware(['auth', 'role:admin'])->name('datatahun.savehariefektif.save_hari_efektif');
 Route::post('datatahun/hapustahun', [DatatahunController::class, 'hapusTahun'])->middleware(['auth', 'role:admin'])->name('datatahun.hapustahun.hapus_tahun');
-Route::post('datatahun/hapussemester', [DatatahunController::class, 'hapusSemester'])->middleware(['auth', 'role:admin'])->name('datatahun.hapussemester.hapus_semester');
 Route::get('settings', [SettingsController::class, 'index'])->middleware(['auth', 'role:admin'])->name('settings.index');
 Route::post('settings', [SettingsController::class, 'saveSetting'])->middleware(['auth', 'role:admin'])->name('settings.index.2');
 Route::get('settings/dbManager', [SettingsController::class, 'dbManager'])->middleware(['auth', 'role:admin'])->name('settings.dbManager.db_manager');

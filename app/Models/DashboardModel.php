@@ -299,19 +299,6 @@ class DashboardModel extends Model
         return true;
     }
 
-    /**
-     * Get Data Tahun for Datatable
-     *
-     * @return array<int, \stdClass>
-     */
-    public function getDataTahun(): array
-    {
-        return DB::table('master_tp')
-            ->orderBy('id_tp', 'asc')
-            ->get()
-            ->all();
-    }
-
     public function getTahunByTahun(int|string $tahun): ?\stdClass
     {
         return DB::table('master_tp')

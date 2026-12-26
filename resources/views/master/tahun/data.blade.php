@@ -2,25 +2,13 @@
 
 @section('content')
 
-@php
-    $tpActiveYear = $tp_active->tahun ?? 'Belum Diatur';
-    $smtActiveName = $smt_active->smt ?? 'Belum Diatur';
-
-    $tpOptions = collect($tp)->map(fn ($t) => ['id' => (int) $t->id_tp, 'tp' => $t->tahun])->values()->all();
-    $smtOptions = collect($smt)->map(fn ($s) => ['id' => (int) $s->id_smt, 'Semester' => $s->smt])->values()->all();
-@endphp
-
 <div class="fade-in-up space-y-4 px-4 pt-6 md:px-6"
     x-data="periodePage"
     data-token="{{ csrf_token() }}"
-    data-tp-list="{{ json_encode($tpOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
-    data-smt-list="{{ json_encode($smtOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
     data-url-ganti-tahun="{{ url('datatahun/gantitahun') }}"
     data-url-ganti-smt="{{ url('datatahun/gantisemester') }}"
     data-url-add="{{ url('datatahun/add') }}"
-    data-url-hapus-tahun="{{ url('datatahun/hapustahun') }}"
-    data-url-hapus-smt="{{ url('datatahun/hapussemester') }}"
-    data-url-heb="{{ url('datatahun/savehariefektif') }}">
+    data-url-hapus-tahun="{{ url('datatahun/hapustahun') }}">
 
     <x-ui.page-header
         title="Tahun Pelajaran & Semester"
@@ -48,13 +36,51 @@
         </div>
     </div>
 
+    @if (! $tp_active)
+        <div class="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                    <i class="bi bi-rocket-takeoff-fill text-sm"></i>
+                </span>
+                <p class="text-xs leading-relaxed text-slate-600">
+                    @if ($tp->isEmpty())
+                        <b class="text-blue-950">Mulai di sini:</b>
+                        Belum ada Tahun Pelajaran. Tambahkan tahun pelajaran pertama (contoh: 2026/2027).
+                        Tahun pelajaran pertama langsung aktif, lalu semester Ganjil ikut aktif.
+                    @else
+                        <b class="text-blue-950">Tahun Pelajaran belum aktif:</b>
+                        Aktifkan salah satu tahun pelajaran agar data kelas, jadwal, dan presensi bisa dikelola.
+                    @endif
+                </p>
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                @if ($tp->isEmpty())
+                    <button type="button" @click="openCreate()"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-700">
+                        <i class="bi bi-plus-lg text-sm"></i> Tambah Tahun Pelajaran
+                    </button>
+                @else
+                    @foreach ($tp as $value)
+                        @if (! $value->active)
+                            <button type="button"
+                                @click="activate('master_tp', {{ (int) $value->id_tp }}, '{{ e($value->tahun) }}')"
+                                class="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-700">
+                                <i class="bi bi-check2"></i> Aktifkan {{ e($value->tahun) }}
+                            </button>
+                        @endif
+                    @endforeach
+                @endif
+            </div>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <!-- Tahun Pelajaran -->
         <div class="lg:col-span-7">
             <x-ui.card title="Daftar Tahun Pelajaran" icon="bi-calendar3"
                 subtitle="Pilih tahun pelajaran aktif untuk operasional sekolah" body-class="p-0">
                 <x-slot:actions>
-                    <button type="button" @click="openCreate('master_tp')"
+                    <button type="button" @click="openCreate()"
                         class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-700">
                         <i class="bi bi-plus-lg text-sm"></i> Tambah Periode
                     </button>
@@ -64,7 +90,7 @@
                     <div class="p-6">
                         <x-ui.empty icon="bi-calendar-x" title="Belum ada tahun pelajaran"
                             description="Tambahkan periode tahun pelajaran untuk mulai mengelola semester.">
-                            <button type="button" @click="openCreate('master_tp')"
+                            <button type="button" @click="openCreate()"
                                 class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700">
                                 <i class="bi bi-plus-lg"></i> Tambah Tahun Pelajaran
                             </button>
@@ -106,7 +132,7 @@
                                 <td class="px-4 py-3.5">
                                     <div class="flex items-center justify-center gap-1.5">
                                         <button type="button"
-                                            @click="openEdit('master_tp', {{ (int) $value->id_tp }}, '{{ e($value->tahun) }}')"
+                                            @click="openEdit({{ (int) $value->id_tp }}, '{{ e($value->tahun) }}')"
                                             class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600 shadow-2xs transition-colors hover:bg-amber-100"
                                             title="Edit Periode">
                                             <i class="bi bi-pencil-fill text-xs"></i>
@@ -117,7 +143,7 @@
                                                 <i class="bi bi-trash text-xs"></i>
                                             </span>
                                         @else
-                                            <button type="button" @click="destroy('master_tp', {{ (int) $value->id_tp }}, '{{ e($value->tahun) }}')"
+                                            <button type="button" @click="destroy({{ (int) $value->id_tp }}, '{{ e($value->tahun) }}')"
                                                 class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 shadow-2xs transition-colors hover:bg-rose-100"
                                                 title="Hapus Periode">
                                                 <i class="bi bi-trash-fill text-xs"></i>
@@ -138,14 +164,7 @@
         <div class="space-y-4 lg:col-span-5">
             <!-- Semester -->
             <x-ui.card title="Daftar Semester" icon="bi-clock-history" tone="violet"
-                subtitle="Pilih semester berjalan (Ganjil / Genap)" body-class="p-0">
-                <x-slot:actions>
-                    <button type="button" @click="openCreate('master_smt')"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-700">
-                        <i class="bi bi-plus-lg text-sm"></i> Tambah
-                    </button>
-                </x-slot:actions>
-
+                subtitle="Ganjil dan Genap tersedia otomatis — pilih semester berjalan" body-class="p-0">
                 @if ($smt->isEmpty())
                     <div class="p-6">
                         <x-ui.empty icon="bi-clock" title="Belum ada semester"
@@ -157,7 +176,6 @@
                             <th class="w-14 px-4 py-3.5 text-center">No</th>
                             <th class="px-4 py-3.5">Nama Semester</th>
                             <th class="w-36 px-4 py-3.5 text-center">Status</th>
-                            <th class="w-28 px-4 py-3.5 text-center">Aksi</th>
                         </x-slot:head>
 
                         @foreach ($smt as $key => $value)
@@ -179,60 +197,12 @@
                                         </button>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        <button type="button"
-                                            @click="openEdit('master_smt', {{ (int) $value->id_smt }}, '{{ e($value->smt) }}')"
-                                            class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600 shadow-2xs transition-colors hover:bg-amber-100"
-                                            title="Edit Semester">
-                                            <i class="bi bi-pencil-fill text-xs"></i>
-                                        </button>
-                                        @if ($value->active)
-                                            <span class="inline-flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-xl bg-slate-100 text-slate-300"
-                                                title="Semester aktif tidak dapat dihapus">
-                                                <i class="bi bi-trash text-xs"></i>
-                                            </span>
-                                        @else
-                                            <button type="button" @click="destroy('master_smt', {{ (int) $value->id_smt }}, '{{ e($value->smt) }}')"
-                                                class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 shadow-2xs transition-colors hover:bg-rose-100"
-                                                title="Hapus Semester">
-                                                <i class="bi bi-trash-fill text-xs"></i>
-                                            </button>
-                                        @endif
-                                    </div>
-                                </td>
                             </tr>
                         @endforeach
                     </x-ui.table>
                 @endif
             </x-ui.card>
 
-            <!-- Hari Efektif -->
-            <x-ui.card title="Hari Efektif Semester Ini" icon="bi-calculator" tone="emerald"
-                :subtitle="'TP ' . $tpActiveYear . ' · ' . $smtActiveName">
-                <form @submit.prevent="saveHeb()" class="space-y-3">
-                    <div>
-                        <label for="inputJmlHari" class="mb-1.5 block text-xs font-bold text-slate-700">
-                            Jumlah Hari Efektif Pembelajaran
-                        </label>
-                        <div class="relative">
-                            <input type="number" id="inputJmlHari" x-model="heb" min="0" max="366" required
-                                class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-14 text-sm font-extrabold text-slate-800 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20">
-                            <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Hari</span>
-                        </div>
-                        <p class="mt-1 text-[11px] text-slate-400">
-                            Total hari efektif belajar resmi untuk menghitung persentase kehadiran guru &amp; siswa pada semester aktif.
-                        </p>
-                    </div>
-
-                    <button type="submit" :disabled="savingHeb"
-                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
-                        <span x-show="savingHeb" x-cloak class="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
-                        <i class="bi bi-save2" x-show="!savingHeb"></i>
-                        <span x-text="savingHeb ? 'Menyimpan...' : 'Simpan Hari Efektif'"></span>
-                    </button>
-                </form>
-            </x-ui.card>
         </div>
     </div>
 
@@ -261,10 +231,11 @@
                             Periode <span class="text-rose-500">*</span>
                         </label>
                         <input type="text" id="periodeLabel" x-model="form.label" required autocomplete="off"
+                            maxlength="20"
                             class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
                             :class="error ? 'border-rose-300 ring-2 ring-rose-500/10' : ''"
                             placeholder="Masukkan label periode">
-                        <p class="mt-1 text-[11px] text-slate-400" x-text="hint"></p>
+                        <p class="mt-1 text-[11px] text-slate-400">Gunakan format YYYY/YYYY (contoh: 2025/2026).</p>
                     </div>
 
                     <div x-show="error" x-cloak class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" x-text="error"></div>
@@ -293,44 +264,24 @@
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('periodePage', () => ({
-        form: { method: 'add', tabel: 'master_tp', id: null, label: '' },
+        form: { method: 'add', id: null, label: '' },
         saving: false,
-        savingHeb: false,
         error: '',
-        heb: {{ (int) ($jml_hari ?? 0) }},
         urls: {},
-        tpList: [],
-        smtList: [],
 
         init() {
             const data = this.$el.dataset;
             this.token = data.token;
-            this.tpList = JSON.parse(data.tpList || '[]');
-            this.smtList = JSON.parse(data.smtList || '[]');
             this.urls = {
                 gantiTahun: data.urlGantiTahun,
                 gantiSmt: data.urlGantiSmt,
                 add: data.urlAdd,
                 hapusTahun: data.urlHapusTahun,
-                hapusSmt: data.urlHapusSmt,
-                heb: data.urlHeb,
             };
         },
 
-        get isSmt() {
-            return this.form.tabel === 'master_smt';
-        },
-
         get modalTitle() {
-            const nama = this.isSmt ? 'Semester' : 'Tahun Pelajaran';
-
-            return (this.form.method === 'edit' ? 'Edit ' : 'Tambah ') + nama;
-        },
-
-        get hint() {
-            return this.isSmt
-                ? 'Masukkan nama semester (contoh: Ganjil, Genap).'
-                : 'Gunakan format YYYY/YYYY (contoh: 2025/2026).';
+            return (this.form.method === 'edit' ? 'Edit ' : 'Tambah ') + 'Tahun Pelajaran';
         },
 
         post(url, payload) {
@@ -345,15 +296,15 @@ document.addEventListener('alpine:init', () => {
             }).then((response) => response.json());
         },
 
-        openCreate(tabel) {
+        openCreate() {
             this.error = '';
-            this.form = { method: 'add', tabel: tabel, id: null, label: '' };
+            this.form = { method: 'add', id: null, label: '' };
             this.$store.modals.open('#createPeriodeModal');
         },
 
-        openEdit(tabel, id, label) {
+        openEdit(id, label) {
             this.error = '';
-            this.form = { method: 'edit', tabel: tabel, id: id, label: label };
+            this.form = { method: 'edit', id: id, label: label };
             this.$store.modals.open('#createPeriodeModal');
         },
 
@@ -374,16 +325,11 @@ document.addEventListener('alpine:init', () => {
 
             const payload = {
                 method: this.form.method,
-                tabel: this.form.tabel,
                 label: label,
             };
 
             if (this.form.method === 'edit' && this.form.id) {
-                if (this.isSmt) {
-                    payload.id_smt = this.form.id;
-                } else {
-                    payload.id_tahun = this.form.id;
-                }
+                payload.id_tahun = this.form.id;
             }
 
             try {
@@ -421,16 +367,8 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            const payload = { active: id };
-
-            if (isSmt) {
-                payload.semester = JSON.stringify(this.smtList);
-            } else {
-                payload.tahun = JSON.stringify(this.tpList);
-            }
-
             try {
-                const json = await this.post(isSmt ? this.urls.gantiSmt : this.urls.gantiTahun, payload);
+                const json = await this.post(isSmt ? this.urls.gantiSmt : this.urls.gantiTahun, { active: id });
 
                 if (json.status) {
                     window.location.reload();
@@ -443,13 +381,10 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        async destroy(tabel, id, name) {
-            const isSmt = tabel === 'master_smt';
-            const label = isSmt ? 'Semester' : 'Tahun Pelajaran';
-
+        async destroy(id, name) {
             const confirmation = await Swal.fire({
-                title: 'Hapus ' + label + '?',
-                text: 'Hapus periode ' + name + '? Data yang berhubungan akan ikut terpengaruh.',
+                title: 'Hapus Tahun Pelajaran?',
+                text: 'Hapus periode ' + name + '? Periode yang masih dipakai data lain tidak dapat dihapus.',
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#e11d48',
@@ -463,7 +398,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             try {
-                const json = await this.post(isSmt ? this.urls.hapusSmt : this.urls.hapusTahun, { hapus: id });
+                const json = await this.post(this.urls.hapusTahun, { hapus: id });
 
                 if (json.status) {
                     window.location.reload();
@@ -473,36 +408,6 @@ document.addEventListener('alpine:init', () => {
                 Swal.fire('Gagal', json.msg || 'Periode gagal dihapus.', 'error');
             } catch (e) {
                 Swal.fire('Gagal', 'Terjadi kesalahan pada server.', 'error');
-            }
-        },
-
-        async saveHeb() {
-            const jumlah = Number(this.heb);
-
-            if (!Number.isInteger(jumlah) || jumlah < 0 || jumlah > 366) {
-                Swal.fire('Perhatian', 'Jumlah hari efektif harus bilangan bulat 0–366.', 'warning');
-                return;
-            }
-
-            this.savingHeb = true;
-
-            try {
-                const json = await this.post(this.urls.heb, {
-                    jml_hari: jumlah,
-                    @if ($tp_active) tp_id: {{ (int) $tp_active->id_tp }}, @endif
-                    @if ($smt_active) smt_id: {{ (int) $smt_active->id_smt }}, @endif
-                });
-
-                if (!json.status) {
-                    Swal.fire('Gagal', json.msg || 'Hari efektif gagal disimpan.', 'error');
-                    return;
-                }
-
-                Swal.fire({ icon: 'success', title: 'Tersimpan', text: json.msg, timer: 1500, showConfirmButton: false });
-            } catch (e) {
-                Swal.fire('Gagal', 'Terjadi kesalahan pada server.', 'error');
-            } finally {
-                this.savingHeb = false;
             }
         },
     }));

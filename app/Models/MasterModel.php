@@ -1093,16 +1093,6 @@ class MasterModel extends Model
     }
 
     /**
-     * Get Jml Hari Efektif
-     */
-    public function getJmlHariEfektif(string $id): ?\stdClass
-    {
-        return DB::table('master_hari_efektif')
-            ->where('id_hari_efektif', $id)
-            ->first();
-    }
-
-    /**
      * Get guru mapel and kelas
      */
     public function getGuruMapelKelas(int $idGuru, int $tp, int $smt): ?\stdClass
