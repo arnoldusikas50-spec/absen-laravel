@@ -56,24 +56,13 @@
 
     <script>
         const CSRF = @json(csrf_token());
-        let audioCtx = null;
+        const wavCache = {};
+        let audioEl = null;
         let audioEnabled = false;
         const sudahBunyiLokal = new Set();
 
-        function aktifkanAudio() {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            audioCtx = audioCtx || new AudioCtx();
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            audioEnabled = true;
-            const btn = document.getElementById('btn-enable-audio');
-            btn.textContent = 'Audio Aktif';
-            btn.classList.remove('bg-emerald-600');
-            btn.classList.add('bg-slate-700');
-            putarNada('soft', 'Audio bel sekolah otomatis telah diaktifkan.');
-        }
-
-        function putarNada(nada, pesanTts) {
-            if (!audioCtx) return;
+        function buatWavBel(nada) {
+            if (wavCache[nada]) return wavCache[nada];
             const patterns = {
                 chime: [[523.25, 0, 0.35], [659.25, 0.35, 0.35], [783.99, 0.7, 0.6]],
                 classic: [[880, 0, 0.25], [880, 0.32, 0.25], [880, 0.64, 0.55]],
@@ -81,29 +70,62 @@
                 urgent: [[987.77, 0, 0.2], [783.99, 0.22, 0.2], [987.77, 0.44, 0.2], [783.99, 0.66, 0.45]],
             };
             const seq = patterns[nada] || patterns.chime;
-            const now = audioCtx.currentTime;
-            seq.forEach(([freq, offset, dur]) => {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = nada === 'soft' ? 'sine' : 'triangle';
-                osc.frequency.setValueAtTime(freq, now + offset);
-                gain.gain.setValueAtTime(0.001, now + offset);
-                gain.gain.exponentialRampToValueAtTime(0.4, now + offset + 0.04);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start(now + offset);
-                osc.stop(now + offset + dur + 0.05);
-            });
-            if (pesanTts && 'speechSynthesis' in window) {
-                setTimeout(() => {
-                    window.speechSynthesis.cancel();
-                    const u = new SpeechSynthesisUtterance(pesanTts);
-                    u.lang = 'id-ID';
-                    u.rate = 0.95;
-                    window.speechSynthesis.speak(u);
-                }, 1450);
+            const sampleRate = 22050;
+            const totalSec = Math.max(...seq.map(([, o, d]) => o + d)) + 0.1;
+            const numSamples = Math.floor(sampleRate * totalSec);
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, numSamples * 2, true);
+            for (let i = 0; i < numSamples; i++) {
+                const t = i / sampleRate;
+                let sample = 0;
+                for (const [freq, off, dur] of seq) {
+                    if (t >= off && t < off + dur) {
+                        const lt = t - off;
+                        const env = Math.min(1, lt / 0.02) * Math.exp(-3.2 * (lt / dur));
+                        sample += Math.sin(2 * Math.PI * freq * lt) * env * 0.45;
+                    }
+                }
+                const clamped = Math.max(-1, Math.min(1, sample));
+                view.setInt16(44 + i * 2, clamped * 32767, true);
             }
+            const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+            wavCache[nada] = url;
+            return url;
+        }
+
+        function aktifkanAudio() {
+            audioEl = audioEl || new Audio();
+            audioEnabled = true;
+            const btn = document.getElementById('btn-enable-audio');
+            btn.textContent = 'Audio Aktif';
+            btn.classList.remove('bg-emerald-600');
+            btn.classList.add('bg-slate-700');
+            putarNada('soft', '');
+        }
+
+        function putarNada(nada) {
+            try {
+                audioEl = audioEl || new Audio();
+                audioEl.pause();
+                audioEl.src = buatWavBel(nada || 'chime');
+                audioEl.currentTime = 0;
+                const p = audioEl.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (e) {}
         }
 
         async function pollBel() {

@@ -44,10 +44,17 @@
                     <span class="text-slate-500">Total bel aktif hari ini</span>
                     <span class="font-bold text-slate-800">{{ count($bells_today) }} jadwal</span>
                 </div>
-                <button type="button" onclick="bunyikanBel('chime', 'Tes bel sekolah otomatis berhasil.')"
+                <button type="button" onclick="bunyikanBel('chime')"
                     class="w-full rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
-                    <i class="bi bi-volume-up-fill mr-1"></i> Uji Suara Bel + TTS
+                    <i class="bi bi-volume-up-fill mr-1"></i> Uji Nada Chime Sekolah
                 </button>
+                <button type="button" onclick="bunyikanBel('classic')"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                    <i class="bi bi-bell mr-1"></i> Uji Nada Bel Klasik
+                </button>
+                <p class="m-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-800">
+                    <i class="bi bi-shield-check mr-1"></i> Mode audio aman aktif (HTML5 WAV) — tanpa <code>speechSynthesis</code> agar browser tidak menutup otomatis.
+                </p>
                 <p class="m-0 text-[11px] leading-relaxed text-slate-500">
                     Gunakan tombol <strong>Buka Display Bel</strong> di komputer speaker/ruang piket agar bel berbunyi otomatis mengikuti waktu server.
                 </p>
@@ -99,7 +106,8 @@
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-right">
                                     <button type="button"
-                                        onclick='bunyikanBel(@json($b->nada), @json($b->pesan_tts ?? ""))'
+                                        data-nada="{{ $b->nada }}"
+                                        onclick="bunyikanBel(this.dataset.nada)"
                                         title="Tes bunyi"
                                         class="rounded-lg bg-indigo-50 px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-100">
                                         <i class="bi bi-volume-up"></i>
@@ -198,42 +206,76 @@ setInterval(() => {
     if (el) el.textContent = new Date().toLocaleTimeString('id-ID', { hour12: false });
 }, 1000);
 
-function bunyikanBel(nada, pesanTts) {
+const belWavCache = {};
+let belAudioEl = null;
+
+function buatWavBel(nada) {
+    if (belWavCache[nada]) return belWavCache[nada];
+    const patterns = {
+        chime: [[523.25, 0, 0.35], [659.25, 0.35, 0.35], [783.99, 0.7, 0.55]],
+        classic: [[880, 0, 0.25], [880, 0.32, 0.25], [880, 0.64, 0.5]],
+        soft: [[440, 0, 0.5], [554.37, 0.5, 0.65]],
+        urgent: [[987.77, 0, 0.2], [783.99, 0.22, 0.2], [987.77, 0.44, 0.2], [783.99, 0.66, 0.4]],
+    };
+    const seq = patterns[nada] || patterns.chime;
+    const sampleRate = 22050;
+    const totalSec = Math.max(...seq.map(([, o, d]) => o + d)) + 0.1;
+    const numSamples = Math.floor(sampleRate * totalSec);
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        let sample = 0;
+        for (const [freq, off, dur] of seq) {
+            if (t >= off && t < off + dur) {
+                const lt = t - off;
+                const env = Math.min(1, lt / 0.02) * Math.exp(-3.2 * (lt / dur));
+                sample += Math.sin(2 * Math.PI * freq * lt) * env * 0.45;
+            }
+        }
+        const clamped = Math.max(-1, Math.min(1, sample));
+        view.setInt16(44 + i * 2, clamped * 32767, true);
+    }
+
+    const blob = new Blob([buffer], { type: 'audio/wav' });
+    const url = URL.createObjectURL(blob);
+    belWavCache[nada] = url;
+    return url;
+}
+
+function bunyikanBel(nada) {
     try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        const patterns = {
-            chime: [[523.25, 0, 0.35], [659.25, 0.35, 0.35], [783.99, 0.7, 0.55]],
-            classic: [[880, 0, 0.25], [880, 0.32, 0.25], [880, 0.64, 0.5]],
-            soft: [[440, 0, 0.5], [554.37, 0.5, 0.65]],
-            urgent: [[987.77, 0, 0.2], [783.99, 0.22, 0.2], [987.77, 0.44, 0.2], [783.99, 0.66, 0.4]],
-        };
-        const seq = patterns[nada] || patterns.chime;
-        const now = ctx.currentTime;
-        seq.forEach(([freq, offset, dur]) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = nada === 'soft' ? 'sine' : 'triangle';
-            osc.frequency.setValueAtTime(freq, now + offset);
-            gain.gain.setValueAtTime(0.001, now + offset);
-            gain.gain.exponentialRampToValueAtTime(0.35, now + offset + 0.04);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + offset);
-            osc.stop(now + offset + dur + 0.05);
-        });
-        if (pesanTts && 'speechSynthesis' in window) {
-            setTimeout(() => {
-                window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(pesanTts);
-                u.lang = 'id-ID';
-                u.rate = 0.95;
-                window.speechSynthesis.speak(u);
-            }, 1400);
+        const url = buatWavBel(nada || 'chime');
+        if (!belAudioEl) {
+            belAudioEl = new Audio();
+        }
+        belAudioEl.pause();
+        belAudioEl.src = url;
+        belAudioEl.currentTime = 0;
+        const p = belAudioEl.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+                alert('Browser memblokir pemutaran audio otomatis. Klik halaman sekali lalu coba lagi.');
+            });
         }
     } catch (e) {
-        alert('Browser memblokir audio otomatis. Klik halaman sekali lalu coba lagi.');
+        alert('Browser gagal memutar audio bel.');
     }
 }
 
