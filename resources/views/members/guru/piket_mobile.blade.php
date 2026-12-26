@@ -255,6 +255,75 @@ $jurnalList = array_slice($jurnal_terbaru ?? [], 0, 3);
 <!-- Status hari ini (satu kartu gabungan)          -->
 <!-- ═══════════════════════════════════════════════ -->
 <div class="px-4 -mt-10 relative z-20 mb-5">
+    <?php if ($isOnDuty && ! $isKepsek && $isHariSekolah):
+        $pelSaya = $pelaksanaan_saya ?? null;
+        $statusPel = strtoupper(trim((string) ($pelSaya->status ?? 'BELUM')));
+        $labelPel = \App\Models\PiketPelaksanaanModel::labelStatus($statusPel);
+        $sudahSelesaiPel = in_array($statusPel, \App\Models\PiketPelaksanaanModel::STATUS_TUNTAS, true);
+        $aktTotalSaya = (int) (($aktivitas_saya['total'] ?? 0));
+    ?>
+    <div class="bg-white rounded-2xl shadow-lg border border-emerald-200/80 px-4 py-3.5 mb-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-600 m-0">Status Tugas Piket Saya</p>
+                <p class="text-xs font-extrabold text-slate-800 m-0 mt-0.5">{{ $labelPel }} &bull; {{ $aktTotalSaya }} aksi tercatat</p>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold {{ $sudahSelesaiPel ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($statusPel === 'BERJALAN' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200') }}">
+                {{ $labelPel }}
+            </span>
+        </div>
+        <?php if (! $sudahSelesaiPel): ?>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+                <?php if ($statusPel === 'BELUM' || $statusPel === ''): ?>
+                <button type="button" onclick="mulaiTugasPiket()"
+                    class="flex-1 rounded-xl bg-blue-600 text-white text-xs font-bold py-2 px-3 border-0 cursor-pointer">
+                    <i class="bi bi-play-fill"></i> Mulai Piket
+                </button>
+                <?php endif; ?>
+                <button type="button" onclick="tutupTugasPiket()"
+                    class="flex-1 rounded-xl bg-emerald-600 text-white text-xs font-bold py-2 px-3 border-0 cursor-pointer">
+                    <i class="bi bi-check2-circle"></i> Tutup Tugas Piket
+                </button>
+            </div>
+            <label class="flex items-center gap-2 text-[11px] text-slate-600">
+                <input type="checkbox" id="piket-konfirmasi-nihil" value="1">
+                Konfirmasi nihil (tidak ada tamu / kejadian hari ini)
+            </label>
+        </div>
+        <script>
+        async function mulaiTugasPiket() {
+            const fd = new FormData();
+            fd.append('_token', '{{ csrf_token() }}');
+            const res = await fetch('{{ url('guru/piket/mulai') }}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && json.status) { window.location.reload(); } else { alert((json && json.message) || 'Gagal memulai tugas piket'); }
+        }
+        async function tutupTugasPiket() {
+            const nihilEl = document.getElementById('piket-konfirmasi-nihil');
+            const fd = new FormData();
+            fd.append('_token', '{{ csrf_token() }}');
+            fd.append('konfirmasi_nihil', (nihilEl && nihilEl.checked) ? '1' : '0');
+            const res = await fetch('{{ url('guru/piket/selesai') }}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && json.status) {
+                if (window.Swal) {
+                    Swal.fire({ icon: 'success', title: 'Selesai', text: json.message }).then(() => window.location.reload());
+                } else {
+                    alert(json.message); window.location.reload();
+                }
+            } else {
+                if (window.Swal) {
+                    Swal.fire({ icon: 'warning', title: 'Belum Bisa Ditutup', text: (json && json.message) || 'Gagal menutup tugas piket' });
+                } else {
+                    alert((json && json.message) || 'Gagal menutup tugas piket');
+                }
+            }
+        }
+        </script>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
     <div class="bg-white rounded-2xl shadow-lg border border-slate-200/80 px-4 py-3.5">
         <?php if ($isHariSekolah): ?>
         <a href="{{ url('guru/piket/input_laporan') }}" class="flex items-center justify-between gap-2 no-underline">

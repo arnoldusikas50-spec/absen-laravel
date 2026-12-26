@@ -568,6 +568,26 @@
                                     <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
                                 </label>
                             </div>
+
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 mt-3 rounded-xl border border-slate-200 bg-white">
+                                <div class="pr-4">
+                                    <span class="font-bold block text-sm text-slate-800">Wajib Tugas Piket Selesai Sebelum Absen Pulang</span>
+                                    <span class="text-xs text-slate-500">
+                                        Guru yang bertugas piket hari ini (atau pengganti yang sudah disetujui) wajib menutup tugas piket di menu Piket sebelum absen pulang.
+                                        Status Dinas, Izin, Sakit, Cuti, dan hari libur dikecualikan.
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <select name="piket_mode_sanksi" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                                        <option value="blokir" {{ ($absenSetting->piket_mode_sanksi ?? 'blokir') !== 'peringatan' ? 'selected' : '' }}>Blokir Pulang</option>
+                                        <option value="peringatan" {{ ($absenSetting->piket_mode_sanksi ?? 'blokir') === 'peringatan' ? 'selected' : '' }}>Peringatan Saja</option>
+                                    </select>
+                                    <label class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center">
+                                        <input type="checkbox" class="peer sr-only" name="wajib_piket_sebelum_pulang" value="1" {{ (int) ($absenSetting->wajib_piket_sebelum_pulang ?? 0) === 1 ? 'checked' : '' }}>
+                                        <span class="absolute inset-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600"></span><span class="absolute left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
+                                    </label>
+                                </div>
+                            </div>
                         </x-ui.card>
                     </div>
 

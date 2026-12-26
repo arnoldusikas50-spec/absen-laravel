@@ -259,6 +259,9 @@ class SettingController extends BaseController
             'wajib_jurnal_sebelum_pulang' => $this->request->input('wajib_jurnal_sebelum_pulang') ? 1 : 0,
             // Jurnal harus tervalidasi (hanya berlaku bila syarat jurnal di atas aktif)
             'wajib_jurnal_tervalidasi_sebelum_pulang' => $this->request->input('wajib_jurnal_tervalidasi_sebelum_pulang') ? 1 : 0,
+            // Syarat tugas piket selesai sebelum absen pulang (opt-in)
+            'wajib_piket_sebelum_pulang' => $this->request->input('wajib_piket_sebelum_pulang') ? 1 : 0,
+            'piket_mode_sanksi' => $this->request->input('piket_mode_sanksi') === 'peringatan' ? 'peringatan' : 'blokir',
             // Lembur
             'point_lembur_per_jam' => max(0, static::intVal($this->request->input('point_lembur_per_jam') ?: 5)),
             // Jam operasional scanner QR siswa (scan masuk di luar jendela ditolak)

@@ -49,6 +49,214 @@
         </form>
     </x-ui.card>
 
+    <!-- Kepatuhan Petugas Piket & Pengganti (Tahap 1 & 2) -->
+    <x-ui.card title="Kepatuhan Petugas Piket" icon="bi-shield-check" tone="emerald" bodyClass="p-0"
+        subtitle="Status pelaksanaan per guru piket • {{ $tanggal }}">
+        <x-slot:actions>
+            <button type="button"
+                onclick="finalisasiKepatuhanPiket('{{ $tanggal }}')"
+                class="no-print inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100">
+                <i class="bi bi-check2-all"></i> Finalisasi Harian
+            </button>
+        </x-slot:actions>
+
+        @if (empty($kepatuhan_petugas))
+            <div class="p-5">
+                <x-ui.empty icon="bi-person-x" title="Tidak Ada Petugas"
+                    description="Belum ada guru terjadwal piket pada tanggal ini." />
+            </div>
+        @else
+            <x-ui.table>
+                <x-slot:head>
+                    <th class="px-4 py-3 text-left">Petugas Piket</th>
+                    <th class="px-4 py-3 text-center">Peran</th>
+                    <th class="px-4 py-3 text-center">Kehadiran</th>
+                    <th class="px-4 py-3 text-center">Status Piket</th>
+                    <th class="px-4 py-3 text-center">Aktivitas</th>
+                    <th class="px-4 py-3 text-left">Waktu</th>
+                    <th class="no-print px-4 py-3 text-right">Pengganti</th>
+                </x-slot:head>
+                @foreach ($kepatuhan_petugas as $kp)
+                    @php
+                        $badgeClass = match ($kp->status) {
+                            'SELESAI' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                            'SELESAI_TERLAMBAT' => 'border-amber-200 bg-amber-50 text-amber-700',
+                            'BERJALAN' => 'border-blue-200 bg-blue-50 text-blue-700',
+                            'DIGANTIKAN' => 'border-purple-200 bg-purple-50 text-purple-700',
+                            'DIKECUALIKAN' => 'border-slate-200 bg-slate-100 text-slate-600',
+                            'MANGKIR' => 'border-rose-200 bg-rose-50 text-rose-700',
+                            default => 'border-slate-200 bg-slate-50 text-slate-500',
+                        };
+                    @endphp
+                    <tr class="transition-colors hover:bg-slate-50/70">
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ $kp->nama_guru }}</div>
+                            @if (!empty($kp->guru_pengganti))
+                                <div class="text-[11px] text-purple-600">Digantikan oleh: {{ $kp->guru_pengganti }}</div>
+                            @elseif (!empty($kp->menggantikan))
+                                <div class="text-[11px] text-blue-600">Menggantikan: {{ $kp->menggantikan }}</div>
+                            @endif
+                            @if (!empty($kp->catatan))
+                                <div class="text-[11px] text-slate-400">{{ $kp->catatan }}</div>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ $kp->peran === 'pengganti' ? 'bg-blue-50 text-blue-700 border border-blue-100' : 'bg-slate-100 text-slate-600' }}">
+                                {{ $kp->peran === 'pengganti' ? 'Pengganti' : 'Terjadwal' }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs">
+                            @if (!empty($kp->jam_masuk))
+                                <span class="font-mono font-semibold text-emerald-700">{{ substr($kp->jam_masuk, 0, 5) }}</span>
+                                @if (!empty($kp->jam_pulang))
+                                    <span class="text-slate-400">-</span>
+                                    <span class="font-mono text-slate-600">{{ substr($kp->jam_pulang, 0, 5) }}</span>
+                                @endif
+                            @elseif (!empty($kp->kehadiran_status))
+                                <span class="font-bold text-amber-700">{{ $kp->kehadiran_status }}</span>
+                            @else
+                                <span class="text-slate-400">Belum absen</span>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold {{ $badgeClass }}">
+                                {{ $kp->status_label }}
+                            </span>
+                            @if (!empty($kp->konfirmasi_nihil))
+                                <div class="mt-0.5 text-[10px] font-semibold text-slate-500">Konfirmasi Nihil</div>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                                {{ (int) ($kp->jumlah_aksi ?? 0) }} aksi
+                            </span>
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-slate-500">
+                            <div>Mulai: {{ !empty($kp->waktu_mulai) ? substr($kp->waktu_mulai, 11, 5) : '—' }}</div>
+                            <div>Selesai: {{ !empty($kp->waktu_selesai) ? substr($kp->waktu_selesai, 11, 5) : '—' }}</div>
+                        </td>
+                        <td class="no-print px-4 py-3 text-right">
+                            @if ($kp->peran !== 'pengganti' && $kp->status !== 'DIGANTIKAN')
+                                <button type="button"
+                                    onclick="bukaModalPengganti({{ (int) $kp->id_guru }}, '{{ addslashes($kp->nama_guru) }}')"
+                                    class="rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-700 hover:bg-purple-100">
+                                    Tunjuk Pengganti
+                                </button>
+                            @else
+                                <span class="text-[11px] text-slate-400">—</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+        @endif
+
+        @if (!empty($pengganti_list))
+            <div class="border-t border-slate-100 px-4 py-3">
+                <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Daftar Pengajuan / Penunjukan Pengganti</p>
+                <div class="space-y-2">
+                    @foreach ($pengganti_list as $pr)
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                            <div>
+                                <span class="font-bold text-slate-800">{{ $pr->nama_asli ?? '-' }}</span>
+                                <i class="bi bi-arrow-right mx-1 text-slate-400"></i>
+                                <span class="font-bold text-purple-700">{{ $pr->nama_pengganti ?? '-' }}</span>
+                                @if (!empty($pr->alasan))
+                                    <span class="ml-1 text-slate-500">({{ $pr->alasan }})</span>
+                                @endif
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                @if (($pr->status ?? '') === 'pending')
+                                    <button type="button" onclick="putusanPenggantiPiket({{ (int) $pr->id }}, 'setujui')"
+                                        class="no-print rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700">Setujui</button>
+                                    <button type="button" onclick="putusanPenggantiPiket({{ (int) $pr->id }}, 'tolak')"
+                                        class="no-print rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700">Tolak</button>
+                                @else
+                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ ($pr->status ?? '') === 'disetujui' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700' }}">
+                                        {{ $pr->status }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </x-ui.card>
+
+    <!-- Modal Tunjuk Pengganti -->
+    <div id="modal-pengganti-piket" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+        <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <div class="mb-3 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800">Tunjuk Pengganti Piket</h3>
+                <button type="button" onclick="tutupModalPengganti()" class="text-slate-400 hover:text-slate-600"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <p class="mb-3 text-xs text-slate-500">Guru asli: <strong id="pengganti-nama-asli" class="text-slate-800"></strong> ({{ $tanggal }})</p>
+            <input type="hidden" id="pengganti-id-asli">
+            <div class="mb-3">
+                <label class="mb-1 block text-xs font-bold text-slate-700">Pilih Guru Pengganti</label>
+                <select id="pengganti-id-baru" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                    <option value="">— Pilih Guru —</option>
+                    @foreach (($guru_list ?? []) as $gl)
+                        <option value="{{ (int) $gl->id_guru }}">{{ $gl->nama_guru }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="mb-1 block text-xs font-bold text-slate-700">Alasan</label>
+                <input type="text" id="pengganti-alasan" placeholder="Contoh: Dinas luar / sakit / izin"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="tutupModalPengganti()" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                <button type="button" onclick="simpanPenggantiPiket()" class="rounded-xl bg-purple-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-purple-700">Simpan Pengganti</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    function bukaModalPengganti(idAsli, namaAsli) {
+        document.getElementById('pengganti-id-asli').value = idAsli;
+        document.getElementById('pengganti-nama-asli').textContent = namaAsli;
+        const m = document.getElementById('modal-pengganti-piket');
+        m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function tutupModalPengganti() {
+        const m = document.getElementById('modal-pengganti-piket');
+        m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    async function simpanPenggantiPiket() {
+        const fd = new FormData();
+        fd.append('_token', '{{ csrf_token() }}');
+        fd.append('tanggal', '{{ $tanggal }}');
+        fd.append('id_guru_asli', document.getElementById('pengganti-id-asli').value);
+        fd.append('id_guru_pengganti', document.getElementById('pengganti-id-baru').value);
+        fd.append('alasan', document.getElementById('pengganti-alasan').value);
+        const res = await fetch('{{ url('admin/piket/pengganti/simpan') }}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.status) { window.location.reload(); } else { alert((json && json.message) || 'Gagal menyimpan pengganti'); }
+    }
+    async function putusanPenggantiPiket(id, aksi) {
+        const fd = new FormData();
+        fd.append('_token', '{{ csrf_token() }}');
+        fd.append('id', id);
+        fd.append('aksi', aksi);
+        const res = await fetch('{{ url('admin/piket/pengganti/putusan') }}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.status) { window.location.reload(); } else { alert((json && json.message) || 'Gagal memproses putusan'); }
+    }
+    async function finalisasiKepatuhanPiket(tanggal) {
+        if (!confirm('Finalisasi status kepatuhan piket tanggal ' + tanggal + '? Petugas yang belum menutup tugas akan ditandai MANGKIR (kecuali izin/sakit/dinas/digantikan).')) return;
+        const fd = new FormData();
+        fd.append('_token', '{{ csrf_token() }}');
+        fd.append('tanggal', tanggal);
+        const res = await fetch('{{ url('admin/piket/finalisasi-kepatuhan') }}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const json = await res.json().catch(() => null);
+        alert((json && json.message) || 'Selesai');
+        if (res.ok && json && json.status) { window.location.reload(); }
+    }
+    </script>
+
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <!-- Rekap Absen -->
         <x-ui.card title="Absensi Siswa" icon="bi-person-x-fill" tone="rose" bodyClass="p-0"

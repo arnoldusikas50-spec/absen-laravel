@@ -197,6 +197,18 @@ trait PatchAbsensiSettingTable
             ]);
         }
 
+        // Syarat tugas piket selesai sebelum absen pulang (opt-in)
+        if (! Schema::hasColumn('absensi_setting', 'wajib_piket_sebelum_pulang')) {
+            $forge->addColumn('absensi_setting', [
+                'wajib_piket_sebelum_pulang' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0, 'null' => true],
+            ]);
+        }
+        if (! Schema::hasColumn('absensi_setting', 'piket_mode_sanksi')) {
+            $forge->addColumn('absensi_setting', [
+                'piket_mode_sanksi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'blokir', 'null' => true],
+            ]);
+        }
+
         // Telegram & WA notification columns
         if (! Schema::hasColumn('absensi_setting', 'telegram_bot_token')) {
             $forge->addColumn('absensi_setting', [

@@ -51,6 +51,12 @@ Schedule::command('cron:run daily')->dailyAt('18:00')->withoutOverlapping()->tim
 // CRONTAB #3b — Rekap laporan piket harian.
 Schedule::command('cron:run rekap-piket')->dailyAt('18:30')->withoutOverlapping()->timezone('Asia/Makassar');
 
+// Pengingat personal tugas piket (pagi, siang, menjelang pulang) & finalisasi harian.
+Schedule::command('cron:run piket-reminder --tahap=pagi')->dailyAt('06:45')->withoutOverlapping()->timezone('Asia/Makassar');
+Schedule::command('cron:run piket-reminder --tahap=siang')->dailyAt('11:00')->withoutOverlapping()->timezone('Asia/Makassar');
+Schedule::command('cron:run piket-reminder --tahap=sore')->dailyAt('14:30')->withoutOverlapping()->timezone('Asia/Makassar');
+Schedule::command('cron:run piket-finalisasi')->dailyAt('18:20')->withoutOverlapping()->timezone('Asia/Makassar');
+
 // CRONTAB #4 — Rekap denda mingguan (Sabtu).
 Schedule::command('cron:run weekly-denda')->weeklyOn(6, '18:05')->withoutOverlapping()->timezone('Asia/Makassar');
 

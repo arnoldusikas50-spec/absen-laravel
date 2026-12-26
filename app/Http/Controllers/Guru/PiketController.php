@@ -9,6 +9,8 @@ use App\Models\ElearningModel;
 use App\Models\JurnalGuruModel;
 use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
+use App\Models\PiketPelaksanaanModel;
+use App\Models\PiketPenggantiModel;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
 use App\Services\IzinPulangService;
@@ -105,10 +107,18 @@ class PiketController extends BaseController
         if (empty($this->tp) || empty($this->smt)) {
             return false;
         }
+        $idGuru = static::intVal($this->guru->id_guru);
+        $today = date('Y-m-d');
+
+        // Pengganti resmi yang sudah disetujui berhak mengakses menu piket.
+        if (PiketPenggantiModel::isPenggantiAktif($today, $idGuru)) {
+            return true;
+        }
+
         $hari = $this->getHariIndo(date('l'));
         $roster = $this->piketJadwalModel->getPiketHariIni($hari, ($this->tp->id_tp ?? 0), ($this->smt->id_smt ?? 0));
         foreach ($roster as $p) {
-            if (static::intVal($p->id_guru ?? 0) === static::intVal($this->guru->id_guru)) {
+            if (static::intVal($p->id_guru ?? 0) === $idGuru) {
                 return true;
             }
         }
@@ -199,16 +209,32 @@ class PiketController extends BaseController
         $data['jadwal_saya'] = [];
         $data['is_on_duty'] = false;
         $data['is_kepsek'] = $this->isKepsek();
+        $data['pelaksanaan_saya'] = null;
+        $data['aktivitas_saya'] = ['tamu' => 0, 'kejadian' => 0, 'absensi' => 0, 'cek_guru' => 0, 'validasi_jurnal' => 0, 'total' => 0];
         if (! empty($this->guru) && ! empty($this->guru->id_guru)) {
+            $idGuruLogin = static::intVal($this->guru->id_guru);
             $data['jadwal_saya'] = $this->piketJadwalModel->getJadwalByGuru(
-                static::intVal($this->guru->id_guru),
+                $idGuruLogin,
                 ($this->tp->id_tp ?? 0),
                 ($this->smt->id_smt ?? 0)
             );
             foreach ($rosterHariIni as $p) {
-                if (static::intVal($p->id_guru ?? 0) === static::intVal($this->guru->id_guru)) {
+                if (static::intVal($p->id_guru ?? 0) === $idGuruLogin) {
                     $data['is_on_duty'] = true;
                     break;
+                }
+            }
+            if (! $data['is_on_duty'] && PiketPenggantiModel::isPenggantiAktif($tanggal, $idGuruLogin)) {
+                $data['is_on_duty'] = true;
+            }
+            if ($data['is_on_duty'] && ! $data['is_kepsek']) {
+                try {
+                    $pelModel = new PiketPelaksanaanModel;
+                    $pelModel->initialize();
+                    $data['pelaksanaan_saya'] = $pelModel->getByTanggalGuru($tanggal, $idGuruLogin);
+                    $data['aktivitas_saya'] = PiketPelaksanaanModel::hitungAktivitasManual($tanggal, static::intVal($this->user->id ?? 0));
+                } catch (\Throwable $e) {
+                    Log::warning('[Piket::index] pelaksanaan_saya: '.$e->getMessage());
                 }
             }
         }
@@ -298,8 +324,22 @@ class PiketController extends BaseController
             'bertemu' => mb_substr(trim(static::strVal($this->request->input('bertemu'))), 0, 255) ?: null,
             'keperluan' => mb_substr(trim(static::strVal($this->request->input('keperluan'))), 0, 1000) ?: null,
         ];
+        $userId = static::intVal($this->user->id ?? 0);
+        if ($userId > 0) {
+            try {
+                if (Schema::hasColumn('piket_tamu', 'created_by')) {
+                    $data['created_by'] = $userId;
+                }
+                if (Schema::hasColumn('piket_tamu', 'updated_by')) {
+                    $data['updated_by'] = $userId;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
 
         if ($this->piketModel->saveTamu($data)) {
+            $this->catatAksiPiket($tanggal, 'Input buku tamu');
+
             return $this->response->json(['status' => true, 'message' => 'Data tamu disimpan']);
         }
 
@@ -483,8 +523,22 @@ class PiketController extends BaseController
             'tindak_lanjut' => mb_substr(trim(static::strVal($this->request->input('tindak_lanjut'))), 0, 2000) ?: null,
             'status' => 'belum',
         ];
+        $userId = static::intVal($this->user->id ?? 0);
+        if ($userId > 0) {
+            try {
+                if (Schema::hasColumn('piket_kejadian', 'created_by')) {
+                    $data['created_by'] = $userId;
+                }
+                if (Schema::hasColumn('piket_kejadian', 'updated_by')) {
+                    $data['updated_by'] = $userId;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
 
         if ($this->piketModel->saveKejadian($data)) {
+            $this->catatAksiPiket($tanggal, 'Input catatan kejadian');
+
             return $this->response->json(['status' => true, 'message' => 'Kejadian berhasil dicatat']);
         }
 
@@ -825,6 +879,8 @@ class PiketController extends BaseController
         } catch (\Throwable $e) {
             Log::error('[Piket::saveAbsensi] sync formal: '.$e->getMessage());
         }
+
+        $this->catatAksiPiket($tanggal, 'Simpan absensi siswa');
 
         return $this->response->json(['status' => true, 'message' => 'Absensi '.count($batch).' siswa disimpan'.$syncMsg]);
     }
@@ -2111,6 +2167,8 @@ class PiketController extends BaseController
         } catch (\Throwable $e) {
         }
 
+        $this->catatAksiPiket($tanggal, 'Kirim rekap piket');
+
         return $this->response->json(['status' => true, 'message' => 'Rekap terkirim ke grup ('.count($absen).' guru tidak hadir)']);
     }
 
@@ -2437,6 +2495,8 @@ class PiketController extends BaseController
 
         try {
             if ($this->piketModel->savePresensiGuru($data)) {
+                $this->catatAksiPiket($tanggal, 'Cek kehadiran guru');
+
                 return $this->response->json(['status' => true, 'message' => 'Data kehadiran berhasil disimpan']);
             }
         } catch (\Throwable $e) {
@@ -2588,6 +2648,8 @@ class PiketController extends BaseController
                 Log::error('[Piket::validasiJurnal] notifikasi gagal: '.$e->getMessage());
             }
         }
+
+        $this->catatAksiPiket($tanggal, 'Validasi jurnal');
 
         return $this->response->json([
             'status' => true,
@@ -2966,6 +3028,167 @@ class PiketController extends BaseController
         }
 
         return redirect()->to('guru/piket/izin-siswa')->with('success', 'Pengajuan ditolak.');
+    }
+
+    /**
+     * Catat satu aksi operasional piket manual untuk guru yang sedang login.
+     */
+    private function catatAksiPiket(string $tanggal, ?string $catatan = null): void
+    {
+        if (empty($this->guru) || empty($this->guru->id_guru)) {
+            return;
+        }
+        PiketPelaksanaanModel::catatAksi(
+            $tanggal,
+            static::intVal($this->guru->id_guru),
+            static::intVal($this->tp->id_tp ?? 0),
+            static::intVal($this->smt->id_smt ?? 0),
+            static::intVal($this->user->id ?? 0) ?: null,
+            $catatan
+        );
+    }
+
+    /**
+     * Mulai sesi tugas piket hari ini (check-in tugas piket).
+     * POST /guru/piket/mulai
+     */
+    public function mulaiPiket(): mixed
+    {
+        if (! $this->initUser()) {
+            return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+        if (empty($this->guru) || empty($this->guru->id_guru)) {
+            return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
+        }
+
+        $tanggal = date('Y-m-d');
+        $pelModel = new PiketPelaksanaanModel;
+        $pelModel->initialize();
+        $row = $pelModel->mulai(
+            $tanggal,
+            static::intVal($this->guru->id_guru),
+            static::intVal($this->tp->id_tp ?? 0),
+            static::intVal($this->smt->id_smt ?? 0),
+            static::intVal($this->user->id ?? 0) ?: null
+        );
+
+        return $this->response->json([
+            'status' => true,
+            'message' => 'Tugas piket dimulai',
+            'data' => $row,
+        ]);
+    }
+
+    /**
+     * Tutup sesi tugas piket hari ini (termasuk opsi konfirmasi nihil).
+     * POST /guru/piket/selesai
+     */
+    public function selesaiPiket(): mixed
+    {
+        if (! $this->initUser()) {
+            return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
+        }
+        if ($block = $this->requireOnDuty()) {
+            return $block;
+        }
+        if (empty($this->guru) || empty($this->guru->id_guru)) {
+            return $this->response->json(['status' => false, 'message' => 'Data guru tidak ditemukan']);
+        }
+
+        $tanggal = date('Y-m-d');
+        $konfirmasiNihil = (int) ($this->request->input('konfirmasi_nihil') ?? 0) === 1;
+        $catatan = mb_substr(trim(static::strVal($this->request->input('catatan'))), 0, 1000);
+        $userId = static::intVal($this->user->id ?? 0);
+
+        $aktivitas = PiketPelaksanaanModel::hitungAktivitasManual($tanggal, $userId);
+        if ($aktivitas['total'] <= 0 && ! $konfirmasiNihil) {
+            return $this->response->statusCode(422)->json([
+                'status' => false,
+                'message' => 'Belum ada aktivitas piket tercatat hari ini. Centang "Konfirmasi Nihil" jika tidak ada tamu/kejadian yang perlu dicatat.',
+                'need_nihil_confirmation' => true,
+            ]);
+        }
+
+        $terlambat = false;
+        try {
+            $terlambat = $this->piketModel->sudahLewatJamPulang($tanggal);
+        } catch (\Throwable $e) {
+            $terlambat = false;
+        }
+
+        $pelModel = new PiketPelaksanaanModel;
+        $pelModel->initialize();
+        $row = $pelModel->selesai(
+            $tanggal,
+            static::intVal($this->guru->id_guru),
+            static::intVal($this->tp->id_tp ?? 0),
+            static::intVal($this->smt->id_smt ?? 0),
+            $userId ?: null,
+            $konfirmasiNihil,
+            $catatan !== '' ? $catatan : null,
+            $terlambat
+        );
+
+        return $this->response->json([
+            'status' => true,
+            'message' => $terlambat
+                ? 'Tugas piket berhasil ditutup (tercatat selesai terlambat).'
+                : 'Terima kasih, tugas piket hari ini telah selesai dicatat.',
+            'data' => $row,
+        ]);
+    }
+
+    /**
+     * Pengajuan pengganti / tukar piket oleh guru.
+     * POST /guru/piket/ajukan-pengganti
+     */
+    public function ajukanPengganti(): mixed
+    {
+        if (! $this->initUser()) {
+            return $this->response->statusCode(401)->json(['status' => false, 'message' => 'Sesi berakhir, silakan login kembali']);
+        }
+        if (empty($this->guru) || empty($this->guru->id_guru)) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Hanya guru yang dapat mengajukan pengganti piket']);
+        }
+
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
+        $idPengganti = static::intVal($this->request->input('id_guru_pengganti'));
+        $alasan = mb_substr(trim(static::strVal($this->request->input('alasan'))), 0, 500);
+        $idGuruAsli = static::intVal($this->guru->id_guru);
+
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || $tanggal < date('Y-m-d')) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Tanggal pengganti harus hari ini atau yang akan datang']);
+        }
+        if ($idPengganti <= 0 || $idPengganti === $idGuruAsli) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Guru pengganti tidak valid']);
+        }
+
+        $model = new PiketPenggantiModel;
+        $model->initialize();
+
+        $adaGuru = DB::table('master_guru')->where('id_guru', $idPengganti)->exists();
+        if (! $adaGuru) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Data guru pengganti tidak ditemukan']);
+        }
+
+        DB::table('piket_pengganti')->insert([
+            'tanggal' => $tanggal,
+            'id_guru_asli' => $idGuruAsli,
+            'id_guru_pengganti' => $idPengganti,
+            'alasan' => $alasan !== '' ? $alasan : null,
+            'status' => PiketPenggantiModel::STATUS_PENDING,
+            'diminta_oleh' => static::intVal($this->user->id ?? 0) ?: null,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->response->json([
+            'status' => true,
+            'message' => 'Pengajuan pengganti piket terkirim dan menunggu persetujuan admin.',
+        ]);
     }
 
     protected function getTpSmt(): \stdClass

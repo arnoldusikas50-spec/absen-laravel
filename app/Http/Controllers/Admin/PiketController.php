@@ -6,7 +6,11 @@ use App\Http\Controllers\BaseController;
 use App\Models\DashboardModel;
 use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
+use App\Models\PiketPelaksanaanModel;
+use App\Models\PiketPenggantiModel;
+use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
+use App\Services\PiketKepatuhanService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -439,6 +443,30 @@ class PiketController extends BaseController
             $data['guru_absensi'] = [];
         }
 
+        // Kepatuhan petugas piket per orang + daftar pengganti (Tahap 1 & 2)
+        $data['kepatuhan_petugas'] = [];
+        $data['pengganti_list'] = [];
+        $data['guru_list'] = [];
+        try {
+            $pelModel = new PiketPelaksanaanModel;
+            $pelModel->initialize();
+            $pengModel = new PiketPenggantiModel;
+            $pengModel->initialize();
+
+            $tpId = static::intVal(is_object($data['tp_active'] ?? null) ? ($data['tp_active']->id_tp ?? 0) : 0);
+            $smtId = static::intVal(is_object($data['smt_active'] ?? null) ? ($data['smt_active']->id_smt ?? 0) : 0);
+            $data['kepatuhan_petugas'] = $pelModel->getMonitoringHarian($tanggal, $tpId, $smtId, AttendancePolicy::namaHariId($tanggal));
+            $data['pengganti_list'] = $pengModel->getList($tanggal);
+
+            $guruBuilder = $db->table('master_guru')->select('id_guru', 'nama_guru');
+            if (Schema::hasColumn('master_guru', 'deleted_at')) {
+                $guruBuilder->whereRaw('deleted_at IS NULL');
+            }
+            $data['guru_list'] = $guruBuilder->orderBy('nama_guru')->get()->all();
+        } catch (\Throwable $e) {
+            Log::error('[Piket::monitoring] kepatuhan: '.$e->getMessage());
+        }
+
         return view('admin.piket.monitoring', $data);
     }
 
@@ -701,6 +729,150 @@ class PiketController extends BaseController
             'message' => $msg,
             'total_inserted' => $totalNew,
             'excluded_kepsek' => $kepsekCount,
+        ]);
+    }
+
+    /**
+     * Admin menunjuk pengganti piket langsung (otomatis disetujui).
+     * POST /admin/piket/pengganti/simpan
+     */
+    public function simpanPengganti(): mixed
+    {
+        if (! $this->isLoggedIn() || ! $this->isAdmin()) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $this->initData();
+        $tanggal = trim(static::strVal($this->request->input('tanggal')));
+        $idAsli = static::intVal($this->request->input('id_guru_asli'));
+        $idPengganti = static::intVal($this->request->input('id_guru_pengganti'));
+        $alasan = mb_substr(trim(static::strVal($this->request->input('alasan'))), 0, 500);
+
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Tanggal tidak valid']);
+        }
+        if ($idAsli <= 0 || $idPengganti <= 0 || $idAsli === $idPengganti) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Guru asli dan pengganti harus berbeda']);
+        }
+
+        $pengModel = new PiketPenggantiModel;
+        $pengModel->initialize();
+        $pelModel = new PiketPelaksanaanModel;
+        $pelModel->initialize();
+
+        $user = $this->getUser();
+        $actorId = $user ? static::intVal($user->id) : null;
+        $now = date('Y-m-d H:i:s');
+
+        DB::table('piket_pengganti')->insert([
+            'tanggal' => $tanggal,
+            'id_guru_asli' => $idAsli,
+            'id_guru_pengganti' => $idPengganti,
+            'alasan' => $alasan !== '' ? $alasan : 'Ditunjuk oleh admin',
+            'status' => PiketPenggantiModel::STATUS_DISETUJUI,
+            'diminta_oleh' => $actorId,
+            'approved_by' => $actorId,
+            'approved_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $pelModel->tandaiDigantikan(
+            $tanggal,
+            $idAsli,
+            static::intVal($this->tp->id_tp ?? 0),
+            static::intVal($this->smt->id_smt ?? 0),
+            $actorId,
+            'Digantikan oleh guru ID '.$idPengganti
+        );
+
+        return $this->response->json(['status' => true, 'message' => 'Pengganti piket berhasil ditetapkan']);
+    }
+
+    /**
+     * Admin menyetujui atau menolak pengajuan pengganti piket dari guru.
+     * POST /admin/piket/pengganti/putusan
+     */
+    public function putusanPengganti(): mixed
+    {
+        if (! $this->isLoggedIn() || ! $this->isAdmin()) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $this->initData();
+        $id = static::intVal($this->request->input('id'));
+        $aksi = strtolower(trim(static::strVal($this->request->input('aksi'))));
+        $catatan = mb_substr(trim(static::strVal($this->request->input('catatan'))), 0, 500);
+
+        if ($id <= 0 || ! in_array($aksi, ['setujui', 'tolak'], true)) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Parameter tidak valid']);
+        }
+
+        $pengModel = new PiketPenggantiModel;
+        $pengModel->initialize();
+        $row = DB::table('piket_pengganti')->where('id', $id)->first();
+        if (! $row) {
+            return $this->response->statusCode(404)->json(['status' => false, 'message' => 'Pengajuan tidak ditemukan']);
+        }
+
+        $statusBaru = $aksi === 'setujui' ? PiketPenggantiModel::STATUS_DISETUJUI : PiketPenggantiModel::STATUS_DITOLAK;
+        $user = $this->getUser();
+        $actorId = $user ? static::intVal($user->id) : null;
+        $now = date('Y-m-d H:i:s');
+
+        DB::table('piket_pengganti')->where('id', $id)->update([
+            'status' => $statusBaru,
+            'approved_by' => $actorId,
+            'approved_at' => $now,
+            'catatan_admin' => $catatan !== '' ? $catatan : null,
+            'updated_at' => $now,
+        ]);
+
+        if ($statusBaru === PiketPenggantiModel::STATUS_DISETUJUI) {
+            $pelModel = new PiketPelaksanaanModel;
+            $pelModel->initialize();
+            $pelModel->tandaiDigantikan(
+                static::strVal($row->tanggal),
+                static::intVal($row->id_guru_asli),
+                static::intVal($this->tp->id_tp ?? 0),
+                static::intVal($this->smt->id_smt ?? 0),
+                $actorId,
+                'Digantikan oleh guru ID '.static::intVal($row->id_guru_pengganti)
+            );
+        }
+
+        return $this->response->json([
+            'status' => true,
+            'message' => $aksi === 'setujui' ? 'Pengganti piket disetujui' : 'Pengajuan pengganti ditolak',
+        ]);
+    }
+
+    /**
+     * Admin memfinalisasi status kepatuhan piket satu tanggal secara manual.
+     * POST /admin/piket/finalisasi-kepatuhan
+     */
+    public function finalisasiKepatuhan(): mixed
+    {
+        if (! $this->isLoggedIn() || ! $this->isAdmin()) {
+            return $this->response->statusCode(403)->json(['status' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $this->initData();
+        $tanggal = trim(static::strVal($this->request->input('tanggal') ?: date('Y-m-d')));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || $tanggal > date('Y-m-d')) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Tanggal tidak valid']);
+        }
+
+        $hasil = (new PiketKepatuhanService)->finalisasiHarian(
+            $tanggal,
+            static::intVal($this->tp->id_tp ?? 0) ?: null,
+            static::intVal($this->smt->id_smt ?? 0) ?: null
+        );
+
+        return $this->response->json([
+            'status' => true,
+            'message' => "Finalisasi selesai: {$hasil['selesai']} selesai, {$hasil['mangkir']} mangkir, {$hasil['digantikan']} digantikan, {$hasil['dikecualikan']} dikecualikan.",
+            'data' => $hasil,
         ]);
     }
 

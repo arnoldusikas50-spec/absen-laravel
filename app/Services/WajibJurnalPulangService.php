@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\JurnalGuruModel;
 use App\Models\PiketJadwalModel;
+use App\Models\PiketPenggantiModel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -177,11 +178,28 @@ final class WajibJurnalPulangService
                 if ($nama === '' || $idGuru <= 0 || isset($out[$idGuru])) {
                     continue;
                 }
+                if (PiketPenggantiModel::sudahDigantikan($tanggal, $idGuru)) {
+                    continue;
+                }
                 $out[$idGuru] = [
                     'nama' => $nama,
                     'nip' => trim((string) ($r->nip ?? '')),
                     'id_guru' => $idGuru,
                     'id_user' => (int) ($r->id_user ?? 0),
+                ];
+            }
+
+            foreach ((new PiketPenggantiModel)->getPenggantiDisetujui($tanggal) as $pr) {
+                $idGuru = (int) ($pr->id_guru_pengganti ?? 0);
+                $nama = trim((string) ($pr->nama_pengganti ?? ''));
+                if ($nama === '' || $idGuru <= 0 || isset($out[$idGuru])) {
+                    continue;
+                }
+                $out[$idGuru] = [
+                    'nama' => $nama,
+                    'nip' => trim((string) ($pr->nip_pengganti ?? '')),
+                    'id_guru' => $idGuru,
+                    'id_user' => (int) ($pr->id_user_pengganti ?? 0),
                 ];
             }
 

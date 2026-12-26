@@ -33,6 +33,9 @@ trait AttendanceSettingsHelper
             'wajib_jurnal_sebelum_pulang' => 1,
             // Opt-in: jurnal harus divalidasi piket dulu sebelum boleh pulang.
             'wajib_jurnal_tervalidasi_sebelum_pulang' => 0,
+            // Opt-in: guru piket wajib menutup tugas piket sebelum boleh pulang.
+            'wajib_piket_sebelum_pulang' => 0,
+            'piket_mode_sanksi' => 'blokir',
         ];
     }
 }

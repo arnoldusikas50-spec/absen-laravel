@@ -8,6 +8,7 @@ use App\Models\AuditLogModel;
 use App\Models\JurnalGuruModel;
 use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
+use App\Services\PiketKepatuhanService;
 use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
@@ -82,6 +83,7 @@ class CronJobController extends BaseController
             'dailyProcess', 'rekapPiket', 'markAlpha', 'poinSiswa',
             'semesterRecap', 'weeklyDendaRecap', 'monthlyPdf',
             'ucapanPagi', 'ucapanSore', 'apelKesadaran',
+            'piketReminder', 'piketFinalisasi',
         ];
         if (! in_array($method, $diizinkan, true)) {
             throw new \InvalidArgumentException('Method cron tidak dikenal: '.$method);
@@ -191,6 +193,100 @@ class CronJobController extends BaseController
         return $this->response
             ->statusCode($failed ? 500 : 200)
             ->body($result.' — '.date('Y-m-d H:i:s'));
+    }
+
+    /**
+     * Kirim pengingat personal ke guru piket yang belum mulai / menutup tugas.
+     * GET /cron/piket-reminder?key=...&tahap=pagi|siang|sore&tanggal=YYYY-MM-DD&force=1
+     */
+    public function piketReminder(): mixed
+    {
+        if (! $this->validateKey()) {
+            return $this->response->statusCode(403)->body('Invalid key');
+        }
+
+        $tanggal = trim((string) $this->request->query('tanggal')) ?: date('Y-m-d');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            return $this->response->statusCode(400)->body('Format tanggal harus YYYY-MM-DD');
+        }
+
+        $tahap = strtolower(trim((string) $this->request->query('tahap') ?: 'siang'));
+        if (! in_array($tahap, ['pagi', 'siang', 'sore'], true)) {
+            $tahap = 'siang';
+        }
+
+        if (AttendancePolicy::isLibur($tanggal)) {
+            return $this->response->statusCode(200)->body('Hari libur — pengingat piket dilewati');
+        }
+
+        $force = $this->dimintaForce();
+        $jenisLog = 'piket_reminder_'.$tahap;
+        if (! $force && $this->notifikasiCronTerkirim($jenisLog, $tanggal)) {
+            return $this->response->statusCode(200)->body("Pengingat piket ({$tahap}) {$tanggal} sudah terkirim sebelumnya, dilewati.");
+        }
+
+        $belum = (new PiketKepatuhanService)->getPetugasBelumTuntas($tanggal);
+        if (empty($belum)) {
+            $this->catatNotifikasiCron($jenisLog, $tanggal, true, 'Semua petugas sudah tuntas / tidak ada jadwal');
+
+            return $this->response->statusCode(200)->body('Semua petugas piket sudah tuntas — tidak ada pengingat dikirim.');
+        }
+
+        $terkirim = 0;
+        $gagal = 0;
+        foreach ($belum as $p) {
+            $idUser = (int) ($p->id_user ?? 0);
+            if ($idUser <= 0) {
+                continue;
+            }
+            $nama = trim((string) ($p->nama_guru ?? ''));
+            $status = (string) ($p->status_label ?? 'Belum Mulai');
+            $pesan = match ($tahap) {
+                'pagi' => "<b>PENGINGAT TUGAS PIKET HARI INI</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nAnda dijadwalkan bertugas piket hari ini ({$tanggal}). Mohon membuka menu Piket untuk klik <b>Mulai Piket</b> dan menjalankan tugas seperti biasa.",
+                'sore' => "<b>PERINGATAN AKHIR TUGAS PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon segera lengkapi atau tutup tugas piket di aplikasi sebelum pulang.",
+                default => "<b>PENGINGAT PELAKSANAAN PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon mencatat aktivitas piket melalui menu Piket.",
+            };
+
+            try {
+                if ($this->notification->notifyUser($idUser, $pesan, '', false)) {
+                    $terkirim++;
+                } else {
+                    $gagal++;
+                }
+            } catch (\Throwable $e) {
+                $gagal++;
+                Log::error('[Cron] piketReminder gagal user='.$idUser.': '.$e->getMessage());
+            }
+        }
+
+        $ok = $terkirim > 0 || $gagal === 0;
+        $this->catatNotifikasiCron($jenisLog, $tanggal, $ok, "terkirim={$terkirim}, gagal={$gagal}");
+
+        return $this->response
+            ->statusCode($ok ? 200 : 500)
+            ->body("Pengingat piket ({$tahap}) {$tanggal}: {$terkirim} terkirim, {$gagal} gagal.");
+    }
+
+    /**
+     * Finalisasi status harian pelaksanaan piket (SELESAI / MANGKIR / DIGANTIKAN / DIKECUALIKAN).
+     * GET /cron/piket-finalisasi?key=...&tanggal=YYYY-MM-DD
+     */
+    public function piketFinalisasi(): mixed
+    {
+        if (! $this->validateKey()) {
+            return $this->response->statusCode(403)->body('Invalid key');
+        }
+
+        $tanggal = trim((string) $this->request->query('tanggal')) ?: date('Y-m-d');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            return $this->response->statusCode(400)->body('Format tanggal harus YYYY-MM-DD');
+        }
+
+        $hasil = (new PiketKepatuhanService)->finalisasiHarian($tanggal);
+
+        return $this->response->statusCode(200)->body(
+            "Finalisasi piket {$tanggal}: total={$hasil['total']}, selesai={$hasil['selesai']}, mangkir={$hasil['mangkir']}, digantikan={$hasil['digantikan']}, dikecualikan={$hasil['dikecualikan']}"
+        );
     }
 
     /**

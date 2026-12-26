@@ -16,6 +16,7 @@ use App\Services\AvatarService;
 use App\Services\GuruTerawalService;
 use App\Services\PresensiSiswaSyncService;
 use App\Services\WajibJurnalPulangService;
+use App\Services\WajibPiketPulangService;
 use App\Support\Geo;
 use Illuminate\Database\Connection;
 use Illuminate\Http\JsonResponse;
@@ -3321,6 +3322,29 @@ class PresensiSiswaQrController extends BaseController
             }
         }
         // --- END WAJIB JURNAL ---
+
+        // --- START WAJIB PIKET SEBELUM PULANG (opt-in) ---
+        if (! $isDinasScan) {
+            $piketGate = WajibPiketPulangService::gate(
+                static::intVal($guru->id_guru ?? 0),
+                $tanggal,
+                AttendancePolicy::setting(),
+                static::strVal($guru->nama_guru ?? '')
+            );
+
+            if ($piketGate !== null && $piketGate['blocked']) {
+                return $this->response->json([
+                    'status' => false,
+                    'type' => 'piket_belum_selesai',
+                    'role' => 'guru',
+                    'message' => $piketGate['message'],
+                    'message_singkat' => $piketGate['message_singkat'],
+                    'data' => $piketGate['data'],
+                    'guru' => $this->formatGuruInfo($guru, $existing),
+                ]);
+            }
+        }
+        // --- END WAJIB PIKET ---
 
         // Resolusi jadwal kerja & shift untuk jam pulang
         $dayIso = (int) date('N', (strtotime(static::strVal($tanggal)) ?: time()));

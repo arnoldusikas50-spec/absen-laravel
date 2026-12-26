@@ -26,6 +26,7 @@ use App\Services\GuruTerawalService;
 use App\Services\NotificationService;
 use App\Services\SuratTeguranService;
 use App\Services\WajibJurnalPulangService;
+use App\Services\WajibPiketPulangService;
 use App\Support\Geo;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -900,6 +901,19 @@ class AttendanceController extends BaseController
                 }
             }
             // --- END WAJIB JURNAL ---
+
+            // --- START WAJIB PIKET SEBELUM PULANG (opt-in) ---
+            if (! $isDinas) {
+                $piketGate = WajibPiketPulangService::gate(
+                    static::intVal($idGuru),
+                    $checkOutDate,
+                    $setting
+                );
+                if ($piketGate !== null && $piketGate['blocked']) {
+                    return $this->respond(false, $piketGate['message'], $piketGate['data']);
+                }
+            }
+            // --- END WAJIB PIKET ---
 
             // Validate geofence (skip for Dinas & WFH)
             $validDistance = 0;

@@ -14,8 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
 class CronRunCommand extends Command
 {
     protected $signature = 'cron:run
-        {job : daily, rekap-piket, mark-alpha, poin-siswa, semester-recap, weekly-denda, monthly-pdf, ucapan-pagi, ucapan-sore, apel-kesadaran}
+        {job : daily, rekap-piket, piket-reminder, piket-finalisasi, mark-alpha, poin-siswa, semester-recap, weekly-denda, monthly-pdf, ucapan-pagi, ucapan-sore, apel-kesadaran}
         {--tanggal= : Tanggal YYYY-MM-DD untuk job yang mendukung}
+        {--tahap= : Tahap pengingat piket (pagi|siang|sore)}
         {--bulan= : Bulan periode (1-12)}
         {--tahun= : Tahun periode}
         {--semester= : Semester (1|2)}
@@ -26,6 +27,8 @@ class CronRunCommand extends Command
     private const JOBS = [
         'daily' => 'dailyProcess',
         'rekap-piket' => 'rekapPiket',
+        'piket-reminder' => 'piketReminder',
+        'piket-finalisasi' => 'piketFinalisasi',
         'mark-alpha' => 'markAlpha',
         'poin-siswa' => 'poinSiswa',
         'semester-recap' => 'semesterRecap',
@@ -47,7 +50,7 @@ class CronRunCommand extends Command
         }
 
         $params = [];
-        foreach (['tanggal', 'bulan', 'tahun', 'semester'] as $option) {
+        foreach (['tanggal', 'tahap', 'bulan', 'tahun', 'semester'] as $option) {
             $value = $this->option($option);
             if ($value !== null && $value !== '') {
                 $params[$option] = (string) $value;

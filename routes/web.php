@@ -574,6 +574,8 @@ Route::middleware('throttle:cron')->prefix('cron')->group(function (): void {
     Route::get('mark-alpha', [CronJobController::class, 'markAlpha'])->name('cron.mark-alpha.mark_alpha');
     Route::get('poin-siswa', [CronJobController::class, 'poinSiswa'])->name('cron.poin-siswa.poin_siswa');
     Route::get('rekap-piket', [CronJobController::class, 'rekapPiket'])->name('cron.rekap-piket.rekap_piket');
+Route::get('piket-reminder', [CronJobController::class, 'piketReminder'])->name('cron.piket-reminder');
+Route::get('piket-finalisasi', [CronJobController::class, 'piketFinalisasi'])->name('cron.piket-finalisasi');
     Route::get('semester-recap', [CronJobController::class, 'semesterRecap'])->name('cron.semester-recap.semester_recap');
     Route::get('weekly-denda', [CronJobController::class, 'weeklyDendaRecap'])->name('cron.weekly-denda.weekly_denda_recap');
     Route::get('monthly-pdf', [CronJobController::class, 'monthlyPdf'])->name('cron.monthly-pdf.monthly_pdf');
@@ -604,6 +606,9 @@ Route::post('admin/piket/delete_jadwal', [PiketController::class, 'deleteJadwal'
 Route::post('admin/piket/generate_jadwal', [PiketController::class, 'generateJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.generate_jadwal');
 Route::post('admin/piket/reorder_jadwal', [PiketController::class, 'reorderJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.reorder_jadwal');
 Route::post('admin/piket/selaras-divergensi', [PiketController::class, 'selarasDivergensi'])->middleware(['auth', 'role:admin'])->name('admin.piket.selaras-divergensi.selaras_divergensi');
+Route::post('admin/piket/pengganti/simpan', [PiketController::class, 'simpanPengganti'])->middleware(['auth', 'role:admin'])->name('admin.piket.pengganti.simpan');
+Route::post('admin/piket/pengganti/putusan', [PiketController::class, 'putusanPengganti'])->middleware(['auth', 'role:admin'])->name('admin.piket.pengganti.putusan');
+Route::post('admin/piket/finalisasi-kepatuhan', [PiketController::class, 'finalisasiKepatuhan'])->middleware(['auth', 'role:admin'])->name('admin.piket.finalisasi_kepatuhan');
 Route::get('profilsekolah', [ProfilsekolahController::class, 'index'])->middleware(['auth', 'role:admin'])->name('profilsekolah.index');
 Route::post('profilsekolah/uploadFile/{segment}', [ProfilsekolahController::class, 'uploadFile'])->middleware(['auth', 'role:admin'])->name('profilsekolah.uploadFile.upload_file');
 Route::post('profilsekolah/deleteFile', [ProfilsekolahController::class, 'deleteFile'])->middleware(['auth', 'role:admin'])->name('profilsekolah.deleteFile.delete_file');
@@ -641,6 +646,9 @@ Route::post('admin/ortu/pengajuan/{id}/reject', [AdminOrtuController::class, 're
 Route::get('admin/ganti-password', [UseradminController::class, 'gantiPassword'])->middleware(['auth', 'role:admin'])->name('admin.ganti-password');
 Route::post('admin/ganti-password', [UseradminController::class, 'simpanGantiPassword'])->middleware(['auth', 'role:admin'])->name('admin.ganti-password.simpan');
 Route::get('guru/piket', [App\Http\Controllers\Guru\PiketController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.index');
+Route::post('guru/piket/mulai', [App\Http\Controllers\Guru\PiketController::class, 'mulaiPiket'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.mulai');
+Route::post('guru/piket/selesai', [App\Http\Controllers\Guru\PiketController::class, 'selesaiPiket'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.selesai');
+Route::post('guru/piket/ajukan-pengganti', [App\Http\Controllers\Guru\PiketController::class, 'ajukanPengganti'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.ajukan_pengganti');
 Route::get('guru/piket/tamu', [App\Http\Controllers\Guru\PiketController::class, 'tamu'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.tamu');
 Route::post('guru/piket/save_tamu', [App\Http\Controllers\Guru\PiketController::class, 'saveTamu'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.save_tamu');
 Route::post('guru/piket/delete_tamu', [App\Http\Controllers\Guru\PiketController::class, 'deleteTamu'])->middleware(['auth', 'role:guru,admin'])->name('guru.piket.delete_tamu');
