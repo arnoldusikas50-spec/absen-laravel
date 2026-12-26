@@ -189,4 +189,68 @@ class PiketKepatuhanTest extends TestCase
         $this->assertStringContainsString('selesai=1', (string) $response->getContent());
         $this->assertStringContainsString('mangkir=1', (string) $response->getContent());
     }
+
+    public function test_jurnal_pengganti_memenuhi_slot_guru_asli(): void
+    {
+        // Setup kelas, mapel, penugasan Guru 101, dan slot jadwal Senin
+        DB::table('level_kelas')->insertOrIgnore([
+            'id_level' => 10,
+            'level' => 'X',
+        ]);
+        DB::table('master_kelas')->insert([
+            'id_kelas' => 1,
+            'id_tp' => $this->tpId,
+            'id_smt' => $this->smtId,
+            'nama_kelas' => 'X-A',
+            'level_id' => 10,
+            'jurusan_id' => 0,
+        ]);
+        DB::table('master_mapel')->insert([
+            'id_mapel' => 1,
+            'nama_mapel' => 'Matematika',
+            'kode' => 'MTK',
+            'urutan' => 1,
+        ]);
+        DB::table('jabatan_guru')->insert([
+            'id_jabatan_guru' => '1',
+            'id_guru' => 101,
+            'id_jabatan' => 4,
+            'id_kelas' => 0,
+            'id_tp' => $this->tpId,
+            'id_smt' => $this->smtId,
+            'mapel_kelas' => serialize([
+                ['id_mapel' => 1, 'kelas_mapel' => [['kelas' => 1]]],
+            ]),
+        ]);
+        DB::table('kelas_jadwal_mapel')->insert([
+            'id_jadwal' => 10,
+            'id_tp' => $this->tpId,
+            'id_smt' => $this->smtId,
+            'id_kelas' => 1,
+            'id_hari' => 1, // Senin
+            'jam_ke' => 1,
+            'id_mapel' => 1,
+            'dari' => '07:00:00',
+            'sampai' => '08:00:00',
+        ]);
+
+        // Guru 103 mengisi jurnal sebagai pengganti (inval) untuk Guru 101
+        DB::table('guru_jurnal')->insert([
+            'id_guru' => 103,
+            'id_guru_asli' => 101,
+            'is_pengganti' => 1,
+            'id_jadwal' => 10,
+            'id_kelas' => 1,
+            'id_mapel' => 1,
+            'id_tp' => $this->tpId,
+            'id_smt' => $this->smtId,
+            'tanggal' => $this->tanggal,
+            'jam_ke' => '1',
+            'materi_pokok' => 'Pengganti Aljabar',
+        ]);
+
+        $status = (new \App\Models\JurnalGuruModel)->getStatusJurnalHarian(101, $this->tpId, $this->smtId, 1, $this->tanggal);
+        $this->assertNotEmpty($status);
+        $this->assertTrue($status[0]['sudah_dijurnal']);
+    }
 }

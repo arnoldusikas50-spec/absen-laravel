@@ -48,6 +48,8 @@ class JurnalGuruModel extends Model
         'siswa_absent',
         'tindak_lanjut',
         'catatan_khusus',
+        'is_pengganti',
+        'id_guru_asli',
         'validasi_status',
         'validasi_oleh',
         'validasi_pada',
@@ -539,16 +541,31 @@ class JurnalGuruModel extends Model
             return [];
         }
 
-        $jurnal = DB::table($this->getTable())
+        $jurnalQuery = DB::table($this->getTable())
             ->select($hanyaTervalidasi
                 ? ['id_jurnal', 'id_jadwal', 'id_kelas', 'id_mapel', 'jam_ke', 'validasi_status']
                 : ['id_jurnal', 'id_jadwal', 'id_kelas', 'id_mapel', 'jam_ke'])
-            ->where('id_guru', $idGuru)
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
-            ->where('tanggal', $tanggal)
-            ->orderBy('id_jurnal', 'asc')
-            ->get()->all();
+            ->where('tanggal', $tanggal);
+
+        // Sertakan jurnal yang diisi oleh guru pengganti (inval) untuk guru ini.
+        $hasPenggantiCol = false;
+        try {
+            $hasPenggantiCol = Schema::hasColumn($this->getTable(), 'id_guru_asli');
+        } catch (\Throwable $e) {
+        }
+
+        if ($hasPenggantiCol) {
+            $jurnalQuery->where(function ($q) use ($idGuru) {
+                $q->where('id_guru', $idGuru)
+                    ->orWhere('id_guru_asli', $idGuru);
+            });
+        } else {
+            $jurnalQuery->where('id_guru', $idGuru);
+        }
+
+        $jurnal = $jurnalQuery->orderBy('id_jurnal', 'asc')->get()->all();
 
         $hasil = self::cocokkanJurnalKeSlot($slots, $jurnal);
 

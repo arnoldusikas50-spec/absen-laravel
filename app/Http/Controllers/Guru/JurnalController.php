@@ -672,6 +672,8 @@ class JurnalController extends BaseController
             'siswa_absent' => $post('siswa_absent'),
             'tindak_lanjut' => $post('tindak_lanjut'),
             'catatan_khusus' => $post('catatan_khusus'),
+            'is_pengganti' => (int) ($this->request->input('is_pengganti') ?? 0) === 1 ? 1 : 0,
+            'id_guru_asli' => static::intVal($this->request->input('id_guru_asli') ?? 0),
         ];
     }
 
@@ -899,19 +901,32 @@ class JurnalController extends BaseController
 
         // ── 6. Penugasan: pasangan kelas:mapel adalah sumber sesi jadwal,
         //      quick-pick, dan gerbang wajib jurnal. Jurnal baru hanya untuk
-        //      pasangan yang diampu guru; jurnal lama yang sudah tidak
-        //      ditugaskan tetap bisa diedit selama kelas/mapelnya tidak diubah.
+        //      pasangan yang diampu guru (atau guru yang digantikan saat inval);
+        //      jurnal lama yang sudah tidak ditugaskan tetap bisa diedit selama
+        //      kelas/mapelnya tidak diubah.
+        $isPengganti = (int) ($in['is_pengganti'] ?? 0) === 1 && (int) ($in['id_guru_asli'] ?? 0) > 0;
+        $idGuruAsli = $isPengganti ? (int) $in['id_guru_asli'] : 0;
+        if ($isPengganti && $idGuruAsli === $ownerGuruId) {
+            $isPengganti = false;
+            $idGuruAsli = 0;
+        }
+        $targetGuruPenugasan = $isPengganti ? $idGuruAsli : $ownerGuruId;
+
         $pairTetap = $existing
             && static::intVal($existing->id_kelas) === $in['id_kelas']
             && static::intVal($existing->id_mapel) === $in['id_mapel'];
-        $pairs = $this->elearningModel->getGuruAssignedPairs($ownerGuruId, $ownerTp, $ownerSmt);
+        $pairs = $this->elearningModel->getGuruAssignedPairs($targetGuruPenugasan, $ownerTp, $ownerSmt);
         if (! $pairTetap && ! isset($pairs[$in['id_kelas'].':'.$in['id_mapel']])) {
-            return $this->failSave('Anda tidak ditugaskan mengajar '.$this->labelKelasMapel($in['id_kelas'], $in['id_mapel'])
-                .' pada tahun pelajaran/semester jurnal ini. Pilih kelas dan mapel yang sesuai atau minta admin memperbarui penugasan.');
+            return $this->failSave(
+                $isPengganti
+                    ? 'Guru yang digantikan tidak ditugaskan mengajar '.$this->labelKelasMapel($in['id_kelas'], $in['id_mapel']).' pada periode ini.'
+                    : 'Anda tidak ditugaskan mengajar '.$this->labelKelasMapel($in['id_kelas'], $in['id_mapel'])
+                        .' pada tahun pelajaran/semester jurnal ini. Pilih kelas dan mapel yang sesuai atau minta admin memperbarui penugasan.'
+            );
         }
 
-        // ── 7. Slot jadwal rujukan.
-        $idJadwal = $this->ikatSlotJadwal($in, $ownerGuruId, $ownerTp, $ownerSmt);
+        // ── 7. Slot jadwal rujukan (untuk inval, tautkan ke slot guru yang digantikan).
+        $idJadwal = $this->ikatSlotJadwal($in, $targetGuruPenugasan, $ownerTp, $ownerSmt);
 
         // ── 8. Siswa tidak hadir: ID picker disaring ke siswa kelas terpilih.
         $in['siswa_absent'] = $this->normalisasiSiswaAbsent($in['siswa_absent'], $in['id_kelas'], $ownerTp, $ownerSmt);
@@ -947,6 +962,12 @@ class JurnalController extends BaseController
             'tindak_lanjut' => $in['tindak_lanjut'],
             'catatan_khusus' => $in['catatan_khusus'],
         ];
+        if (Schema::hasColumn('guru_jurnal', 'is_pengganti')) {
+            $payload['is_pengganti'] = $isPengganti ? 1 : 0;
+        }
+        if (Schema::hasColumn('guru_jurnal', 'id_guru_asli')) {
+            $payload['id_guru_asli'] = $isPengganti ? $idGuruAsli : null;
+        }
 
         try {
             if ($in['id_jurnal'] > 0) {
@@ -977,6 +998,21 @@ class JurnalController extends BaseController
                 }
                 $this->kabariPiketValidasi($ownerGuruId, $in, false);
                 $msg = 'Jurnal mengajar berhasil disimpan.';
+            }
+
+            // ── Peringatan ringan bila guru belum absen masuk pada hari ini
+            if ($in['tanggal'] === date('Y-m-d') && Schema::hasTable('absensi_harian')) {
+                $userIdLogin = static::intVal(auth()->id() ?? 0);
+                if ($userIdLogin > 0) {
+                    $sudahMasuk = DB::table('absensi_harian')
+                        ->where('user_id', $userIdLogin)
+                        ->where('tgl', $in['tanggal'])
+                        ->whereNotNull('jam_masuk')
+                        ->exists();
+                    if (! $sudahMasuk) {
+                        $msg .= ' (Catatan: Anda belum tercatat absen masuk hari ini.)';
+                    }
+                }
             }
 
             // ── Tujuan akhir sesuai konteks asal guru.
