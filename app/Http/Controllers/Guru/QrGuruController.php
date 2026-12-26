@@ -21,6 +21,7 @@ use App\Services\AttendancePenaltyService;
 use App\Services\AttendanceRecorder;
 use App\Services\GuruTerawalService;
 use App\Services\WajibJurnalPulangService;
+use App\Services\WajibPiketPulangService;
 use App\Support\Geo;
 use App\Support\SchemaForge;
 use Illuminate\Database\Connection;
@@ -326,6 +327,15 @@ class QrGuruController extends BaseController
                 $gate = $this->formatBlockingSessions($sesiKurang, $setting, $checkOutDate);
 
                 return $this->respond(false, $gate['message'], $gate['data']);
+            }
+
+            $piketGate = WajibPiketPulangService::gate(
+                $idGuru,
+                $checkOutDate,
+                $setting
+            );
+            if ($piketGate !== null && $piketGate['blocked']) {
+                return $this->respond(false, $piketGate['message'], $piketGate['data']);
             }
         }
 

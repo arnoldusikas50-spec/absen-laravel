@@ -544,6 +544,8 @@ class JurnalGuruModel extends Model
                 ? ['id_jurnal', 'id_jadwal', 'id_kelas', 'id_mapel', 'jam_ke', 'validasi_status']
                 : ['id_jurnal', 'id_jadwal', 'id_kelas', 'id_mapel', 'jam_ke'])
             ->where('id_guru', $idGuru)
+            ->where('id_tp', $idTp)
+            ->where('id_smt', $idSmt)
             ->where('tanggal', $tanggal)
             ->orderBy('id_jurnal', 'asc')
             ->get()->all();

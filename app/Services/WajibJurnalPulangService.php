@@ -132,7 +132,7 @@ final class WajibJurnalPulangService
                 return [];
             }
 
-            return (new JurnalGuruModel)->getSesiBelumDijurnal(
+            $sesi = (new JurnalGuruModel)->getSesiBelumDijurnal(
                 $idGuru,
                 (int) $tpRow->id_tp,
                 (int) $smtRow->id_smt,
@@ -141,6 +141,23 @@ final class WajibJurnalPulangService
                 $batas,
                 self::butuhValidasi($setting)
             );
+
+            // Kecualikan kelas yang sedang BDR (belajar dari rumah) pada tanggal ini.
+            if (! empty($sesi)) {
+                try {
+                    $bdrByKelas = (new PresensiBdrService)->kelasTerdampak($tanggal);
+                    if (! empty($bdrByKelas)) {
+                        $sesi = array_values(array_filter(
+                            $sesi,
+                            static fn ($s) => ! isset($bdrByKelas[(int) ($s->id_kelas ?? 0)])
+                        ));
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('[wajib-jurnal] cek BDR per kelas gagal: '.$e->getMessage());
+                }
+            }
+
+            return $sesi;
         } catch (\Throwable $e) {
             Log::error('[wajib-jurnal] validasi absen pulang gagal: '.$e->getMessage());
 

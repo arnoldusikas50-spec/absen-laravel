@@ -523,7 +523,7 @@ class PiketPelaksanaanModel extends Model
         $absenMap = [];
         if (! empty($userIds) && Schema::hasTable('absensi_harian')) {
             foreach (DB::table('absensi_harian')
-                ->where('tanggal', $tanggal)
+                ->where('tgl', $tanggal)
                 ->whereIn('user_id', $userIds)
                 ->get() as $ab) {
                 $absenMap[(int) $ab->user_id] = $ab;
