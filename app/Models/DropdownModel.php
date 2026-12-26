@@ -201,8 +201,9 @@ class DropdownModel extends Model
     }
 
     /** @return array<int|string, string> */
-    public function getAllLevelKelas(int|string $jenjang): array
+    public function getAllLevelKelas(int|string|null $jenjang = null): array
     {
+        // Jenjang kosong (mis. setting belum diisi) memakai bawaan SMA (10-12).
         if ($jenjang == '1') {
             $levels = ['' => 'Pilih Level :', '1' => '1', '2' => '2', '3' => '3', '4' => '4', '5' => '5', '6' => '6'];
         } elseif ($jenjang == '2') {
