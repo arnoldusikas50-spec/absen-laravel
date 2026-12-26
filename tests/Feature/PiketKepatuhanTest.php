@@ -252,5 +252,11 @@ class PiketKepatuhanTest extends TestCase
         $status = (new \App\Models\JurnalGuruModel)->getStatusJurnalHarian(101, $this->tpId, $this->smtId, 1, $this->tanggal);
         $this->assertNotEmpty($status);
         $this->assertTrue($status[0]['sudah_dijurnal']);
+
+        // Jurnal ganda lintas guru (Guru 102 mencoba inval sesi yang sudah diisi Guru 103 untuk Guru 101)
+        $ganda = (new \App\Models\JurnalGuruModel)->adaJurnalGanda(
+            102, $this->tpId, $this->smtId, $this->tanggal, '1', 1, 1, 0, 101
+        );
+        $this->assertTrue($ganda);
     }
 }

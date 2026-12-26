@@ -491,18 +491,39 @@ class JurnalGuruModel extends Model
      * satu yang pernah terhubung ke slot; sisanya menggantung dan sesinya
      * terlihat belum dijurnal.
      */
-    public function adaJurnalGanda(int $idGuru, int $idTp, int $idSmt, string $tanggal, string $jamKe, int $idKelas, int $idMapel, int $abaikanId = 0): bool
+    public function adaJurnalGanda(int $idGuru, int $idTp, int $idSmt, string $tanggal, string $jamKe, int $idKelas, int $idMapel, int $abaikanId = 0, int $idGuruAsli = 0): bool
     {
         $jamBaru = self::normalizeJamKe($jamKe);
 
         $builder = DB::table($this->getTable())
             ->select('id_jurnal', 'jam_ke')
-            ->where('id_guru', $idGuru)
             ->where('id_tp', $idTp)
             ->where('id_smt', $idSmt)
             ->where('tanggal', $tanggal)
             ->where('id_kelas', $idKelas)
             ->where('id_mapel', $idMapel);
+
+        $hasPenggantiCol = false;
+        try {
+            $hasPenggantiCol = Schema::hasColumn($this->getTable(), 'id_guru_asli');
+        } catch (\Throwable $e) {
+        }
+
+        if ($idGuruAsli > 0 && $hasPenggantiCol) {
+            $builder->where(function ($q) use ($idGuru, $idGuruAsli) {
+                $q->where('id_guru', $idGuru)
+                    ->orWhere('id_guru', $idGuruAsli)
+                    ->orWhere('id_guru_asli', $idGuruAsli);
+            });
+        } elseif ($hasPenggantiCol) {
+            $builder->where(function ($q) use ($idGuru) {
+                $q->where('id_guru', $idGuru)
+                    ->orWhere('id_guru_asli', $idGuru);
+            });
+        } else {
+            $builder->where('id_guru', $idGuru);
+        }
+
         if ($abaikanId > 0) {
             $builder->where('id_jurnal', '!=', $abaikanId);
         }

@@ -2921,6 +2921,9 @@ class PiketController extends BaseController
             static::intVal($this->user->id ?? 0),
             $this->inGroup('admin')
         );
+        if (! empty($result['status'])) {
+            $this->catatAksiPiket(date('Y-m-d'), 'Setujui izin pulang guru');
+        }
 
         return $this->response->statusCode($result['code'])->json([
             'status' => $result['status'],
@@ -2944,6 +2947,9 @@ class PiketController extends BaseController
             $alasan,
             $this->inGroup('admin')
         );
+        if (! empty($result['status'])) {
+            $this->catatAksiPiket(date('Y-m-d'), 'Tolak izin pulang guru');
+        }
 
         return $this->response->statusCode($result['code'])->json([
             'status' => $result['status'],
@@ -2999,6 +3005,7 @@ class PiketController extends BaseController
         } catch (\Throwable $e) {
             return redirect()->to('guru/piket/izin-siswa')->with('error', $e->getMessage());
         }
+        $this->catatAksiPiket(date('Y-m-d'), 'Setujui izin siswa');
 
         $pesan = 'Pengajuan disetujui. Presensi diperbarui untuk '.$hasil['ditulis'].' hari';
         if ($hasil['dilewati'] > 0) {
@@ -3026,6 +3033,7 @@ class PiketController extends BaseController
         } catch (\Throwable $e) {
             return redirect()->to('guru/piket/izin-siswa')->with('error', $e->getMessage());
         }
+        $this->catatAksiPiket(date('Y-m-d'), 'Tolak izin siswa');
 
         return redirect()->to('guru/piket/izin-siswa')->with('success', 'Pengajuan ditolak.');
     }
@@ -3112,6 +3120,23 @@ class PiketController extends BaseController
             ]);
         }
 
+        // Cegah konfirmasi nihil terlalu pagi agar tugas piket tidak ditutup sebelum jam kerja berjalan.
+        if ($konfirmasiNihil && $aktivitas['total'] <= 0) {
+            try {
+                $jamPulang = substr(AttendancePolicy::jadwalGuru($tanggal)['jam_pulang'] ?? '15:00:00', 0, 8);
+                $batasNihilTs = strtotime($tanggal.' '.$jamPulang) - (60 * 60);
+                if ($batasNihilTs > 0 && time() < $batasNihilTs) {
+                    $jamBatas = date('H:i', $batasNihilTs);
+
+                    return $this->response->statusCode(422)->json([
+                        'status' => false,
+                        'message' => 'Konfirmasi nihil baru dapat dilakukan mulai pukul '.$jamBatas.' (60 menit sebelum jam pulang).',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         $terlambat = false;
         try {
             $terlambat = $this->piketModel->sudahLewatJamPulang($tanggal);
@@ -3172,6 +3197,25 @@ class PiketController extends BaseController
         $adaGuru = DB::table('master_guru')->where('id_guru', $idPengganti)->exists();
         if (! $adaGuru) {
             return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Data guru pengganti tidak ditemukan']);
+        }
+
+        $terjadwal = \App\Services\WajibPiketPulangService::punyaKewajibanPiket(
+            $idGuruAsli,
+            $tanggal,
+            static::intVal($this->tp->id_tp ?? 0) ?: null,
+            static::intVal($this->smt->id_smt ?? 0) ?: null
+        );
+        if (! $terjadwal) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Anda tidak memiliki jadwal piket aktif pada tanggal tersebut']);
+        }
+
+        $duplikat = DB::table('piket_pengganti')
+            ->where('tanggal', $tanggal)
+            ->where('id_guru_asli', $idGuruAsli)
+            ->whereIn('status', [PiketPenggantiModel::STATUS_PENDING, PiketPenggantiModel::STATUS_DISETUJUI])
+            ->exists();
+        if ($duplikat) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Sudah ada pengajuan atau penunjukan pengganti untuk tanggal tersebut']);
         }
 
         DB::table('piket_pengganti')->insert([

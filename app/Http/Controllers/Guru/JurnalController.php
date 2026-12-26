@@ -919,8 +919,13 @@ class JurnalController extends BaseController
         //      pasangan yang diampu guru (atau guru yang digantikan saat inval);
         //      jurnal lama yang sudah tidak ditugaskan tetap bisa diedit selama
         //      kelas/mapelnya tidak diubah.
-        $isPengganti = (int) ($in['is_pengganti'] ?? 0) === 1 && (int) ($in['id_guru_asli'] ?? 0) > 0;
-        $idGuruAsli = $isPengganti ? (int) $in['id_guru_asli'] : 0;
+        $flagPengganti = (int) ($in['is_pengganti'] ?? 0) === 1;
+        $idGuruAsliInput = (int) ($in['id_guru_asli'] ?? 0);
+        if ($flagPengganti && $idGuruAsliInput <= 0) {
+            return $this->failSave('Pilih guru yang digantikan untuk mode guru pengganti (inval).');
+        }
+        $isPengganti = $flagPengganti && $idGuruAsliInput > 0;
+        $idGuruAsli = $isPengganti ? $idGuruAsliInput : 0;
         if ($isPengganti && $idGuruAsli === $ownerGuruId) {
             $isPengganti = false;
             $idGuruAsli = 0;
@@ -950,7 +955,8 @@ class JurnalController extends BaseController
         if ($this->jurnalModel->adaJurnalGanda(
             $ownerGuruId, $ownerTp, $ownerSmt,
             $in['tanggal'], $in['jam_ke'], $in['id_kelas'], $in['id_mapel'],
-            $in['id_jurnal']
+            $in['id_jurnal'],
+            $idGuruAsli
         )) {
             return $this->failSave('Jurnal untuk kelas, mapel, dan jam tersebut pada tanggal '
                 .date('d/m/Y', (strtotime(static::strVal($in['tanggal'])) ?: time())).' sudah ada.');

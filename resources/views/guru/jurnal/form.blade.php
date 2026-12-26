@@ -323,16 +323,16 @@
                 <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer m-0">
                     <input type="checkbox" name="is_pengganti" id="input_is_pengganti" value="1"
                            {{ $isPenggantiInit ? 'checked' : '' }}
-                           onchange="document.getElementById('wrap_guru_asli').classList.toggle('hidden', !this.checked)"
+                           onchange="const w = document.getElementById('wrap_guru_asli'); const s = document.getElementById('input_id_guru_asli'); w.classList.toggle('hidden', !this.checked); if (s) { s.required = this.checked; if (!this.checked) s.value = ''; }"
                            class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                     Mengajar sebagai guru pengganti (inval)
                 </label>
                 <div id="wrap_guru_asli" class="{{ $isPenggantiInit ? '' : 'hidden' }}">
                     <label for="input_id_guru_asli" class="block text-[11px] font-bold text-slate-600 mb-1">
-                        Guru yang Digantikan
+                        Guru yang Digantikan <span class="text-rose-500">*</span>
                     </label>
                     <div class="{{ $selectWrap }}">
-                        <select name="id_guru_asli" id="input_id_guru_asli" class="{{ $selectClass }}">
+                        <select name="id_guru_asli" id="input_id_guru_asli" {{ $isPenggantiInit ? 'required' : '' }} class="{{ $selectClass }}">
                             <option value="">-- Pilih Guru --</option>
                             <?php foreach (($guru_list ?? []) as $gl): ?>
                                 <option value="{{ (int) $gl->id_guru }}" {{ $idGuruAsliInit === (int) $gl->id_guru ? 'selected' : '' }}>

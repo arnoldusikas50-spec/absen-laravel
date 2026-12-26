@@ -760,6 +760,25 @@ class PiketController extends BaseController
         $pelModel = new PiketPelaksanaanModel;
         $pelModel->initialize();
 
+        $terjadwal = \App\Services\WajibPiketPulangService::punyaKewajibanPiket(
+            $idAsli,
+            $tanggal,
+            static::intVal($this->tp->id_tp ?? 0) ?: null,
+            static::intVal($this->smt->id_smt ?? 0) ?: null
+        );
+        if (! $terjadwal) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Guru tersebut tidak memiliki jadwal piket aktif pada tanggal ini']);
+        }
+
+        $duplikat = DB::table('piket_pengganti')
+            ->where('tanggal', $tanggal)
+            ->where('id_guru_asli', $idAsli)
+            ->where('status', PiketPenggantiModel::STATUS_DISETUJUI)
+            ->exists();
+        if ($duplikat) {
+            return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Guru tersebut sudah memiliki pengganti resmi pada tanggal ini']);
+        }
+
         $user = $this->getUser();
         $actorId = $user ? static::intVal($user->id) : null;
         $now = date('Y-m-d H:i:s');
