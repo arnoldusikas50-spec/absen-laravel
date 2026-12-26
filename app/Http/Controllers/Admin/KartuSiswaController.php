@@ -325,12 +325,12 @@ class KartuSiswaController extends BaseController
                     ->get();
             } catch (\Throwable $e) {
                 Log::error('[KartuSiswa::index] daftar kelas gagal dibaca: '.$e->getMessage());
-                $kelases = [];
+                $kelases = collect();
                 $catatan = 'Daftar kelas gagal dibaca dari basis data — periksa log aplikasi.';
             }
 
             // Jika belum pilih kelas tapi ada kelas tersedia, default pilih kelas pertama yang berisi siswa
-            if ($idKelas === 0 && ! empty($kelases)) {
+            if ($idKelas === 0 && $kelases->isNotEmpty()) {
                 foreach ($kelases as $k) {
                     if (static::intVal($k->jumlah_siswa ?? 0) > 0) {
                         $idKelas = static::intVal($k->id_kelas);
@@ -338,7 +338,7 @@ class KartuSiswaController extends BaseController
                     }
                 }
                 if ($idKelas === 0) {
-                    $idKelas = static::intVal($kelases[0]->id_kelas);
+                    $idKelas = static::intVal($kelases->first()->id_kelas);
                 }
             }
 
