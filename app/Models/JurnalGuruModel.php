@@ -763,15 +763,7 @@ class JurnalGuruModel extends Model
                     continue;
                 }
 
-                if ($menungguValidasi) {
-                    if (! $this->slotSudahSelesai($dari, $sampai, $batas)) {
-                        continue;
-                    }
-                } elseif ($dari !== '') {
-                    if (strcmp($dari, $batas) > 0) {
-                        continue;
-                    }
-                } elseif (strcmp($sampai, $batas) > 0) {
+                if (! $this->slotSudahSelesai($dari, $sampai, $batas)) {
                     continue;
                 }
             }

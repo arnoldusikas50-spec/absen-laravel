@@ -461,6 +461,20 @@ class JurnalController extends BaseController
 
         $mode = $jurnal ? 'Edit' : ($copySource ? 'Salin' : 'Tulis');
 
+        // Daftar guru lain untuk opsi mengajar sebagai pengganti (inval).
+        $guruList = [];
+        try {
+            $gb = DB::table('master_guru')
+                ->select('id_guru', 'nama_guru')
+                ->where('id_guru', '!=', $idGuru);
+            if (Schema::hasColumn('master_guru', 'deleted_at')) {
+                $gb->whereRaw('deleted_at IS NULL');
+            }
+            $guruList = $gb->orderBy('nama_guru')->get()->all();
+        } catch (\Throwable $e) {
+            $guruList = [];
+        }
+
         $data = [
             'title' => $mode.' Jurnal Mengajar',
             'judul' => $mode.' Jurnal Mengajar',
@@ -478,6 +492,7 @@ class JurnalController extends BaseController
             'tanpa_penugasan' => empty($assignedPairs),
             'kelases' => $kelases,
             'mapels' => $mapels,
+            'guru_list' => $guruList,
             'profil_options' => self::profilPancasilaOptions(),
             'model_options' => self::modelBelajarOptions(),
             'selected_profil' => $selectedProfil,

@@ -314,6 +314,36 @@
                 <span class="text-[10px] font-semibold text-slate-400"><span class="text-rose-500">*</span> wajib diisi</span>
             </div>
 
+            <!-- Detail Pertemuan (standar jurnal mengajar) -->
+            <?php
+                $isPenggantiInit = (int) ($jurnal->is_pengganti ?? 0) === 1;
+                $idGuruAsliInit = (int) ($jurnal->id_guru_asli ?? 0);
+            ?>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer m-0">
+                    <input type="checkbox" name="is_pengganti" id="input_is_pengganti" value="1"
+                           {{ $isPenggantiInit ? 'checked' : '' }}
+                           onchange="document.getElementById('wrap_guru_asli').classList.toggle('hidden', !this.checked)"
+                           class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    Mengajar sebagai guru pengganti (inval)
+                </label>
+                <div id="wrap_guru_asli" class="{{ $isPenggantiInit ? '' : 'hidden' }}">
+                    <label for="input_id_guru_asli" class="block text-[11px] font-bold text-slate-600 mb-1">
+                        Guru yang Digantikan
+                    </label>
+                    <div class="{{ $selectWrap }}">
+                        <select name="id_guru_asli" id="input_id_guru_asli" class="{{ $selectClass }}">
+                            <option value="">-- Pilih Guru --</option>
+                            <?php foreach (($guru_list ?? []) as $gl): ?>
+                                <option value="{{ (int) $gl->id_guru }}" {{ $idGuruAsliInit === (int) $gl->id_guru ? 'selected' : '' }}>
+                                    {{ $gl->nama_guru }}
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
             <!-- Tanggal & Jam Ke- -->
             <div class="grid grid-cols-2 gap-2.5">
                 <div>
