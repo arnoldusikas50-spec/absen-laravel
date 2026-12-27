@@ -74,7 +74,7 @@
         position: absolute; border-radius: 9999px;
         background: rgba(255,255,255,.08);
         border: 1px solid rgba(255,255,255,.18);
-        backdrop-filter: blur(4px);
+        /* tanpa backdrop-filter: blur dapat membuat GPU/renderer Chrome crash */
     }
     .hero-bubble.bubble-1 { width:46px; height:46px; top:8%; left:50%; animation: bubbleFloat 6s ease-in-out infinite alternate; }
     .hero-bubble.bubble-2 { width:30px; height:30px; bottom:20%; right:22%; animation: bubbleFloat 5s ease-in-out infinite alternate-reverse; }
@@ -96,9 +96,7 @@
         display: inline-flex; align-items: center; gap: 6px;
         font-weight: 600; color: #fff;
         border-radius: 14px; padding: 6px 14px;
-        background: rgba(255,255,255,.18);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        background: rgba(255,255,255,.22);
         border: 1px solid rgba(255,255,255,.28);
         font-size: 11.5px; line-height: 1.45;
         max-width: 100%; text-align: left;
@@ -1000,7 +998,7 @@
             </span>
             <span class="action-label">Absen</span>
         </button>
-        <a class="action-item" href="{{ url('guru/presensi-siswa' . (auth()->id() ? '?h=' . \App\Http\Controllers\Guru\PresensiSiswaQrController::generateHash((int) auth()->id()) : '')) }}">
+        <a class="action-item" href="{{ url('presensi/scan' . (auth()->id() ? '?h=' . \App\Http\Controllers\Guru\PresensiSiswaQrController::generateHash((int) auth()->id()) : '')) }}">
             <span class="action-icon icon-scan">
                 <i class="bi bi-qr-code-scan" aria-hidden="true"></i>
             </span>
@@ -1031,7 +1029,7 @@
     <!-- Action Grid: Menu Tambahan (Toggleable) -->
     <div id="extraMenuContainer" x-show="menuOpen" x-cloak :class="menuOpen ? 'is-open' : ''">
         <div class="action-grid pt-2 pb-2">
-            <a class="action-item" href="{{ url('guru/jurnal') }}">
+            <a class="action-item" href="{{ url('presensi/jurnal') }}">
                 <span class="action-icon icon-jurnal">
                     <i class="bi bi-journal-text" aria-hidden="true"></i>
                 </span>
@@ -1043,25 +1041,25 @@
                 </span>
                 <span class="action-label">Statistik</span>
             </button>
-            <a class="action-item" href="{{ url('guru/piket') }}">
+            <a class="action-item" href="{{ url('presensi/piket') }}">
                 <span class="action-icon icon-piket">
                     <i class="bi bi-people-fill" aria-hidden="true"></i>
                 </span>
                 <span class="action-label">Piket</span>
             </a>
-            <a class="action-item" href="{{ url('guru/reward') }}">
+            <a class="action-item" href="{{ url('presensi/reward') }}">
                 <span class="action-icon icon-poin">
                     <i class="bi bi-award-fill" aria-hidden="true"></i>
                 </span>
                 <span class="action-label">Poin</span>
             </a>
-            <a class="action-item" href="{{ url('guru/lembur') }}">
+            <a class="action-item" href="{{ url('presensi/lembur') }}">
                 <span class="action-icon icon-lembur">
                     <i class="bi bi-clock-history" aria-hidden="true"></i>
                 </span>
                 <span class="action-label">Lembur</span>
             </a>
-            <a class="action-item" href="{{ url('guru/kalender') }}">
+            <a class="action-item" href="{{ url('presensi/kalender') }}">
                 <span class="action-icon icon-kalender">
                     <i class="bi bi-calendar-check-fill" aria-hidden="true"></i>
                 </span>
@@ -2452,7 +2450,7 @@
 </div>
 
 <!-- ══ FaceScan biometric modal ══ -->
-<div id="facescan-modal" data-state="idle" class="group hidden fixed inset-0 z-[3600] w-full h-full items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/[.86] backdrop-blur-[12px] p-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-[calc(16px+env(safe-area-inset-bottom,0px))] opacity-0 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="facescan-title">
+<div id="facescan-modal" data-state="idle" class="group hidden fixed inset-0 z-[3600] w-full h-full items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/[.86] p-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-[calc(16px+env(safe-area-inset-bottom,0px))] opacity-0 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="facescan-title">
     <div id="facescan-modal-card" class="relative w-full max-w-[25rem] translate-y-6 bg-white rounded-[26px] p-[18px] border border-slate-100 shadow-[0_25px_60px_rgba(2,6,23,.35)] max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain transition-transform duration-300">
         <!-- Judul tetap ada untuk aria-labelledby, tanpa tampilan di layar. -->
         <h4 id="facescan-title" class="sr-only">Verifikasi Wajah</h4>
@@ -2477,21 +2475,21 @@
             </div>
 
             <!-- Step capsule -->
-            <div id="facescan-steppill" class="absolute top-2.5 left-2.5 z-[9] inline-flex items-center gap-1.5 max-w-[calc(100%-160px)] rounded-full border border-white/[.14] bg-slate-950/[.72] px-2.5 py-1.5 text-[10px] text-white backdrop-blur-[8px]">
+            <div id="facescan-steppill" class="absolute top-2.5 left-2.5 z-[9] inline-flex items-center gap-1.5 max-w-[calc(100%-160px)] rounded-full border border-white/[.14] bg-slate-950/[.72] px-2.5 py-1.5 text-[10px] text-white">
                 <span class="inline-block w-[7px] h-[7px] shrink-0 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span>
                 <span id="facescan-step-text" class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis font-bold facescan-mono">Menyiapkan...</span>
             </div>
 
             <!-- Target chip + kontrol suara, menyatu dengan kanvas kamera -->
             <div id="facescan-vactions" class="absolute top-2.5 right-2.5 z-[9] flex items-center gap-1.5">
-                <span id="facescan-target-badge" data-state="neutral" class="inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-[.4px] backdrop-blur-[8px] data-[state=neutral]:border-white/[.16] data-[state=neutral]:bg-slate-900/[.72] data-[state=neutral]:text-slate-300 data-[state=masuk]:border-emerald-400/45 data-[state=masuk]:bg-emerald-900/[.78] data-[state=masuk]:text-emerald-300 data-[state=pulang]:border-rose-400/45 data-[state=pulang]:bg-rose-950/[.78] data-[state=pulang]:text-rose-300">Menyiapkan</span>
-                <button type="button" id="facescan-sound" class="w-[29px] h-[29px] shrink-0 inline-flex items-center justify-center rounded-full border border-white/[.16] bg-slate-900/[.72] text-[13px] text-slate-300 cursor-pointer backdrop-blur-[8px] transition-[background-color,color,border-color] duration-150 hover:bg-slate-800/[.9] hover:text-white active:scale-[.94] aria-[pressed=false]:text-rose-300 aria-[pressed=false]:border-rose-400/40 aria-[pressed=false]:bg-rose-950/[.72]" onclick="FaceScan.toggleSound()" aria-pressed="true" aria-label="Suara notifikasi aktif" title="Suara notifikasi">
+                <span id="facescan-target-badge" data-state="neutral" class="inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-[.4px] data-[state=neutral]:border-white/[.16] data-[state=neutral]:bg-slate-900/[.72] data-[state=neutral]:text-slate-300 data-[state=masuk]:border-emerald-400/45 data-[state=masuk]:bg-emerald-900/[.78] data-[state=masuk]:text-emerald-300 data-[state=pulang]:border-rose-400/45 data-[state=pulang]:bg-rose-950/[.78] data-[state=pulang]:text-rose-300">Menyiapkan</span>
+                <button type="button" id="facescan-sound" class="w-[29px] h-[29px] shrink-0 inline-flex items-center justify-center rounded-full border border-white/[.16] bg-slate-900/[.72] text-[13px] text-slate-300 cursor-pointer transition-[background-color,color,border-color] duration-150 hover:bg-slate-800/[.9] hover:text-white active:scale-[.94] aria-[pressed=false]:text-rose-300 aria-[pressed=false]:border-rose-400/40 aria-[pressed=false]:bg-rose-950/[.72]" onclick="FaceScan.toggleSound()" aria-pressed="true" aria-label="Suara notifikasi aktif" title="Suara notifikasi">
                     <i class="bi bi-volume-up-fill"></i>
                 </button>
             </div>
 
             <!-- GPS bar -->
-            <div id="facescan-gpsbar" class="absolute bottom-2.5 left-2.5 right-2.5 z-[9] flex items-center justify-between gap-2 rounded-[13px] border border-white/10 bg-slate-900/[.92] px-2.5 py-[7px] text-[10.5px] text-white backdrop-blur-[8px] group-data-[state=error]:opacity-[0.45]">
+            <div id="facescan-gpsbar" class="absolute bottom-2.5 left-2.5 right-2.5 z-[9] flex items-center justify-between gap-2 rounded-[13px] border border-white/10 bg-slate-900/[.92] px-2.5 py-[7px] text-[10.5px] text-white group-data-[state=error]:opacity-[0.45]">
                 <span class="font-semibold truncate flex items-center gap-1 min-w-0">
                     <i class="bi bi-geo-alt-fill text-rose-500"></i><span id="facescan-loc-name" class="truncate">Mendeteksi GPS...</span>
                 </span>
@@ -2508,7 +2506,7 @@
                     <span id="facescan-success-pill" data-state="ok" class="inline-flex items-center gap-[5px] rounded-full border px-[11px] py-1 text-[10px] font-extrabold uppercase tracking-[.3px] data-[state=ok]:bg-emerald-500/[.18] data-[state=ok]:border-emerald-400/50 data-[state=ok]:text-emerald-300 data-[state=warn]:bg-amber-500/[.18] data-[state=warn]:border-amber-400/50 data-[state=warn]:text-amber-300 data-[state=info]:bg-blue-500/[.18] data-[state=info]:border-blue-300/50 data-[state=info]:text-blue-200"><i class="bi bi-check-circle-fill"></i><span>Tepat Waktu</span></span>
                     <p id="facescan-success-note" class="m-0 max-w-[19rem] text-[11.5px] leading-[1.45] text-slate-300 text-center"></p>
                     <div id="facescan-success-meta" class="flex flex-col gap-[3px] mt-[3px] text-[10.5px] text-slate-400 text-center [&_b]:text-slate-200 [&_b]:font-bold"></div>
-                    <button type="button" id="facescan-success-close" class="mt-3 h-10 px-[22px] inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/[.12] text-xs font-extrabold text-white cursor-pointer backdrop-blur-[8px] active:scale-[.97]" onclick="FaceScan.selesai()">
+                    <button type="button" id="facescan-success-close" class="mt-3 h-10 px-[22px] inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/[.12] text-xs font-extrabold text-white cursor-pointer active:scale-[.97]" onclick="FaceScan.selesai()">
                         <i class="bi bi-check2-all"></i> Selesai
                     </button>
                 </div>
@@ -2602,7 +2600,7 @@
 </div>
 <!-- ══ Modal Kartu Presensi Digital Guru / GTK ══ -->
 <?php $qrTeacherVal = !empty($user->nip) ? $user->nip : (!empty($user->kode_guru) ? $user->kode_guru : $user->username); ?>
-<div id="teacher-qr-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:9999;background:rgba(2,6,23,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:16px;overflow-y:auto;overscroll-behavior:contain;">
+<div id="teacher-qr-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:9999;background:rgba(2,6,23,.92);padding:16px;overflow-y:auto;overscroll-behavior:contain;">
     <div id="teacher-qr-card" class="bg-white w-full relative" style="max-width:24rem;border-radius:28px;padding:24px;transform:translateY(24px);border:1px solid #f1f5f9;box-shadow:0 25px 60px rgba(2,6,23,.35);transition:transform .3s ease;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;">
         <button type="button" onclick="closeTeacherQrModal()" class="absolute items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500" style="display:flex;top:16px;right:16px;width:42px;height:42px;z-index:20;border:none;cursor:pointer;" aria-label="Tutup">
             <i class="bi bi-x-lg"></i>
@@ -2642,7 +2640,7 @@
 </div>
 
 <!-- ══ Modal Unduh Rekap Bulanan (PDF) ══ -->
-<div id="rekap-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:9999;background:rgba(2,6,23,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:16px;overflow-y:auto;overscroll-behavior:contain;">
+<div id="rekap-modal" class="fixed top-0 left-0 w-full h-full items-center justify-center" style="display:none;opacity:0;z-index:9999;background:rgba(2,6,23,.92);padding:16px;overflow-y:auto;overscroll-behavior:contain;">
     <div id="rekap-modal-card" class="bg-white w-full relative" style="max-width:24rem;border-radius:28px;padding:24px;transform:translateY(24px);border:1px solid #f1f5f9;box-shadow:0 25px 60px rgba(2,6,23,.35);transition:transform .3s ease;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;">
         <button type="button" onclick="closeRekapModal()" class="absolute items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500" style="display:flex;top:16px;right:16px;width:42px;height:42px;z-index:20;border:none;cursor:pointer;" aria-label="Tutup">
             <i class="bi bi-x-lg"></i>
@@ -2681,7 +2679,8 @@
 @endsection
 
 @section('scripts')
-<script src="{{ asset('assets/js/face-api.min.js') }}"></script>
+{{-- face-api.min.js (648 KB) dimuat malas oleh ensureModels() hanya saat Absen diklik,
+     agar halaman utama ringan dan tidak membebani RAM HP low-end. --}}
 @vite('resources/js/pages/absen-mobile.js')
 <script>
     // Digital Teacher QR Modal handlers
@@ -3285,6 +3284,19 @@
         const HOLIDAY_REASON = @js((string) ($holiday_reason ?? ''));
         const LOCATIONS = {!! \Illuminate\Support\Js::from($locations ?? []) !!};
         const MODEL_LOCAL = '{{ asset('assets/models') }}';
+        const FACEAPI_SRC = '{{ asset('assets/js/face-api.min.js') }}';
+
+        // Muat face-api malas (hanya saat dibutuhkan) agar halaman utama tetap ringan.
+        function muatFaceApi() {
+            if (window.faceapi) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = FACEAPI_SRC;
+                s.onload = () => resolve();
+                s.onerror = () => reject({ code: 'NO_MODEL', msg: 'Library AI wajah gagal dimuat. Periksa koneksi lalu ulangi.' });
+                document.head.appendChild(s);
+            });
+        }
         const TEGURAN_FRASA = 'ya, saya akan meningkatkan disiplin';
 
         const S = {
@@ -3342,160 +3354,84 @@
             return real;
         }
 
-        // ── Suara notifikasi ─────────────────────────────────────────────
-        // beep() lama membuat AudioContext BARU tiap panggilan dan memainkan
-        // satu nada 880 Hz — sama untuk "tahap dimulai" dan untuk "berhasil",
-        // jadi absen masuk, absen pulang, dan keberhasilan terdengar identik,
-        // dan browser (Safari/iOS) sering memblokir context yang dibuat di
-        // luar gesture pengguna. Sekarang: satu context dipakai bersama, dibuka
-        // pada sentuhan pertama, dan tiap hasil punya nadanya sendiri.
+        // ── Suara notifikasi (HTML5 Audio + WAV) ─────────────────────────
+        // Tanpa Web Audio API dan tanpa speechSynthesis: di Chrome Windows
+        // keduanya terbukti menutup paksa browser (crash) saat dipicu,
+        // terutama dari listener klik/tap pertama. Nada dibuat sebagai WAV
+        // kecil (data URL) lalu diputar lewat elemen Audio biasa, mengikuti
+        // pola modul bel sekolah. Tidak ada audio yang dibuat saat halaman
+        // diklik; bunyi hanya diputar pada aksi absen yang sebenarnya.
         const SND_KEY = 'presensi_guru_sound';
         let sndOn = true;
         try { sndOn = localStorage.getItem(SND_KEY) !== '0'; } catch (e) { sndOn = true; }
-        let actx = null;
+        let audioEl = null;
+        const wavCache = {};
 
-        function getActx() {
-            try {
-                const C = window.AudioContext || window.webkitAudioContext;
-                if (!C) return null;
-                if (!actx) actx = new C();
-                if (actx.state === 'suspended') actx.resume().catch(() => {});
-                return actx;
-            } catch (e) { return null; }
-        }
-        // Safari tidak mengizinkan audio mulai tanpa gesture; buka di tap pertama.
-        // Mesin TTS punya aturan sendiri: di iOS Safari, speak() yang dipanggil
-        // dari setTimeout (hasil presensi datang dari POST async, bukan dari
-        // sentuhan) dibisukan SELAMANYA kecuali engine pernah dipakai di dalam
-        // gesture. Maka satu sentuhan pertama dipakai untuk membuka keduanya.
-        let ttsTerbuka = false;
-        function siapTts() {
-            if (ttsTerbuka || !('speechSynthesis' in window)
-                || typeof window.SpeechSynthesisUtterance !== 'function') return;
-            try {
-                window.speechSynthesis.getVoices();
-                const u = new SpeechSynthesisUtterance(' ');
-                u.volume = 0;
-                window.speechSynthesis.speak(u);
-                ttsTerbuka = true;
-            } catch (e) {}
-        }
-        function bukaAudio() {
-            getActx();
-            siapTts();
-        }
-        document.addEventListener('touchstart', bukaAudio, { once: true, passive: true });
-        document.addEventListener('click', bukaAudio, { once: true, passive: true });
-
-        function nada(ctx, freq, mulai, durus, tipe, volume, frekuensiAkhir) {
-            const o = ctx.createOscillator(), g = ctx.createGain();
-            o.type = tipe || 'sine';
-            o.frequency.setValueAtTime(freq, mulai);
-            if (frekuensiAkhir) o.frequency.exponentialRampToValueAtTime(frekuensiAkhir, mulai + durus);
-            g.gain.setValueAtTime(volume, mulai);
-            g.gain.exponentialRampToValueAtTime(0.001, mulai + durus);
-            o.connect(g); g.connect(ctx.destination);
-            o.start(mulai); o.stop(mulai + durus);
-            return o;
+        function buatWavPresensi(tipe) {
+            if (wavCache[tipe]) return wavCache[tipe];
+            const pola = {
+                masuk: [[659.25, 0, 0.22], [830.61, 0.08, 0.22], [987.77, 0.16, 0.55]],
+                pulang: [[987.77, 0, 0.2], [830.61, 0.09, 0.2], [659.25, 0.18, 0.5]],
+                catatan: [[523.25, 0, 0.16], [440, 0.18, 0.22]],
+                gagal: [[220, 0, 0.28], [130, 0.1, 0.25]],
+                peringatan: [[440, 0, 0.16], [349.23, 0.14, 0.2]],
+                tik: [[660, 0, 0.05]]
+            };
+            const seq = pola[tipe] || pola.tik;
+            const vol = tipe === 'tik' ? 0.06 : 0.22;
+            const sampleRate = 22050;
+            const totalSec = Math.max(...seq.map(([, o, d]) => o + d)) + 0.05;
+            const numSamples = Math.floor(sampleRate * totalSec);
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, numSamples * 2, true);
+            for (let i = 0; i < numSamples; i++) {
+                const t = i / sampleRate;
+                let sample = 0;
+                for (const [freq, off, dur] of seq) {
+                    if (t >= off && t < off + dur) {
+                        const lt = t - off;
+                        const env = Math.min(1, lt / 0.015) * Math.exp(-3.2 * (lt / dur));
+                        sample += Math.sin(2 * Math.PI * freq * lt) * env * vol;
+                    }
+                }
+                view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+            }
+            const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+            wavCache[tipe] = url;
+            return url;
         }
 
         // tipe: 'masuk' | 'pulang' | 'catatan' | 'gagal' | 'peringatan' | 'tik'
         function bunyi(tipe) {
             if (!sndOn) return;
-            const ctx = getActx();
-            if (!ctx) return;
             try {
-                const t = ctx.currentTime;
-                if (tipe === 'masuk') {
-                    // Menaik: presensi masuk tercatat
-                    [659.25, 830.61, 987.77].forEach((f, i) => {
-                        const m = t + i * 0.08;
-                        nada(ctx, f, m, i === 2 ? 0.55 : 0.22, 'sine', 0.2);
-                        nada(ctx, f * 2, m, 0.3, 'triangle', 0.06);
-                    });
-                } else if (tipe === 'pulang') {
-                    // Menurun: hari selesai
-                    [987.77, 830.61, 659.25].forEach((f, i) => {
-                        nada(ctx, f, t + i * 0.09, i === 2 ? 0.5 : 0.2, 'sine', 0.18);
-                    });
-                } else if (tipe === 'catatan') {
-                    // Nada pelan sesudah 'masuk' bila terlambat/pulang cepat.
-                    nada(ctx, 523.25, t, 0.16, 'triangle', 0.12);
-                    nada(ctx, 440, t + 0.18, 0.22, 'triangle', 0.12);
-                } else if (tipe === 'gagal') {
-                    nada(ctx, 220, t, 0.28, 'sawtooth', 0.2, 130);
-                } else if (tipe === 'peringatan') {
-                    nada(ctx, 440, t, 0.16, 'triangle', 0.16);
-                    nada(ctx, 349.23, t + 0.14, 0.2, 'triangle', 0.16);
-                } else {
-                    // 'tik' — penanda pergantian tahap, sengaja sangat pelan agar
-                    // tidak lagi menyaingi nada keberhasilan.
-                    nada(ctx, 660, t, 0.05, 'sine', 0.045);
-                }
+                audioEl = audioEl || new Audio();
+                audioEl.pause();
+                audioEl.src = buatWavPresensi(tipe);
+                audioEl.currentTime = 0;
+                audioEl.volume = 0.7;
+                const p = audioEl.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
             } catch (e) {}
         }
 
-        // ── Ucapan hasil presensi ────────────────────────────────────────
-        // Nada bel saja masih ambigu (masuk dan pulang hanya beda arah nada),
-        // jadi hasilnya dibacakan: "Absen Masuk Berhasil" / "Absen Pulang
-        // Berhasil". Pembacaan mengikuti tombol suara — bila dibisukan, tidak
-        // ada ucapan sama sekali.
-        let suaraId = null;
-        function pilihSuaraId() {
-            try {
-                const daftar = window.speechSynthesis.getVoices() || [];
-                if (!daftar.length) return null;
-                return daftar.find(v => /^id([-_]|$)/i.test(v.lang || ''))
-                    || daftar.find(v => /indonesia|bahasa/i.test(v.name || ''))
-                    || null;
-            } catch (e) { return null; }
-        }
-        if ('speechSynthesis' in window) {
-            try {
-                window.speechSynthesis.onvoiceschanged = function () { suaraId = pilihSuaraId(); };
-                suaraId = pilihSuaraId();
-            } catch (e) {}
-        }
-        function ucapHasil(teks, tunda) {
-            if (!sndOn || !('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') return;
-            teks = String(teks || '').trim();
-            if (!teks) return;
-            const mainkan = function () {
-                if (!sndOn) return;
-                try {
-                    siapTts();
-                    window.speechSynthesis.cancel();
-                    const u = new SpeechSynthesisUtterance(teks);
-                    u.lang = 'id-ID';
-                    u.rate = 0.95;
-                    u.pitch = 1;
-                    u.volume = 1;
-                    if (!suaraId) suaraId = pilihSuaraId();
-                    if (suaraId) u.voice = suaraId;
-                    let sudahMulai = false;
-                    try { u.onstart = function () { sudahMulai = true; }; } catch (e) {}
-                    // Simpan referensi: Chrome Android kadang menghentikan
-                    // utterance yang tidak lagi dipegang variabel mana pun.
-                    window._facescanUtterance = u;
-                    window.speechSynthesis.speak(u);
-                    // Di beberapa Chrome Android, speak() yang mengikuti
-                    // cancel() hilang tanpa error. Bila 400 ms kemudian
-                    // ucapan belum pernah mulai, ucapkan sekali lagi.
-                    // Penanda di event onstart (bukan flag speaking) dipilih
-                    // karena flag itu bisa tetap false walau ucapan berjalan,
-                    // dan bisa pula sudah false lagi walau ucapannya normal.
-                    let sudahUlang = false;
-                    setTimeout(function () {
-                        try {
-                            if (sudahUlang || sudahMulai || !sndOn) return;
-                            sudahUlang = true;
-                            window.speechSynthesis.speak(u);
-                        } catch (e) {}
-                    }, 400);
-                } catch (e) {}
-            };
-            if (tunda) setTimeout(mainkan, tunda); else mainkan();
-        }
+        // Ucapan TTS dihapus: speechSynthesis di Chrome Windows ikut memicu
+        // penutupan paksa. Hasil tetap dibedakan lewat pola nada di atas.
+        function ucapHasil(teks, tunda) {}
 
         function sinkronTombolSuara() {
             const b = $('facescan-sound');
@@ -3511,7 +3447,6 @@
             try { localStorage.setItem(SND_KEY, sndOn ? '1' : '0'); } catch (e) {}
             sinkronTombolSuara();
             if (sndOn) bunyi('tik');
-            else { try { window.speechSynthesis.cancel(); } catch (e) {} }
         }
         function setProgress(p) {
             p = Math.max(0, Math.min(100, Math.round(p)));
@@ -4239,6 +4174,7 @@
             if (S.modelsLoaded || (window.faceapi && window.faceapi.nets && window.faceapi.nets.tinyFaceDetector.isLoaded)) {
                 S.modelsLoaded = true; return;
             }
+            if (!window.faceapi) await muatFaceApi();
             if (!window.faceapi) throw { code: 'NO_MODEL', msg: 'Library AI wajah belum termuat. Muat ulang halaman.' };
             const loads = (u) => Promise.all([
                 faceapi.nets.tinyFaceDetector.loadFromUri(u),

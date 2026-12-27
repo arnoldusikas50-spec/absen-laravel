@@ -181,6 +181,9 @@ Route::post('admin/bel/store', [BelSekolahController::class, 'store'])->middlewa
 Route::post('admin/bel/generate', [BelSekolahController::class, 'generate'])->middleware(['auth', 'role:admin'])->name('admin.bel.generate');
 Route::post('admin/bel/{id}/toggle', [BelSekolahController::class, 'toggle'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.toggle');
 Route::post('admin/bel/{id}/delete', [BelSekolahController::class, 'destroy'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.destroy');
+Route::post('admin/bel/{id}/hapus-audio', [BelSekolahController::class, 'hapusAudio'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.hapus_audio');
+Route::post('admin/bel/manual-audio/save', [BelSekolahController::class, 'saveManualAudio'])->middleware(['auth', 'role:admin'])->name('admin.bel.manual_audio.save');
+Route::post('admin/bel/manual-audio/reset', [BelSekolahController::class, 'resetManualAudio'])->middleware(['auth', 'role:admin'])->name('admin.bel.manual_audio.reset');
 Route::post('admin/bel/{id}/mark-rung', [BelSekolahController::class, 'markRung'])->whereNumber('id')->middleware(['auth', 'role:admin'])->name('admin.bel.mark_rung');
 Route::get('admin/piket', [PiketController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.piket.index');
 Route::post('admin/piket/save-jadwal', [PiketController::class, 'saveJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.save-jadwal.save_jadwal');
@@ -500,6 +503,15 @@ Route::post('presensi/upload-foto', [ProfilController::class, 'uploadFoto'])->mi
 Route::post('presensi/update-login', [ProfilController::class, 'updateLogin'])->middleware(['auth', 'role:guru'])->name('presensi.update-login.update_login');
 Route::get('presensi/log', [RiwayatController::class, 'logPage'])->middleware(['auth', 'role:guru'])->name('presensi.log.log_page');
 Route::get('presensi/log/pdf', [RiwayatController::class, 'logPdf'])->middleware(['auth', 'role:guru'])->name('presensi.log.pdf.log_pdf');
+// Alias menu /presensi di bawah prefiks /presensi/*: PWA terinstall (Android WebAPK lama/iOS)
+// memakai scope dari start_url (/presensi/), sehingga tautan menu lama ke /guru/* membuka
+// browser biasa. Alias ini men-render controller yang sama tanpa redirect keluar aplikasi.
+Route::get('presensi/scan', [PresensiSiswaQrController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi.scan');
+Route::get('presensi/jurnal', [JurnalController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi.jurnal');
+Route::get('presensi/piket', [App\Http\Controllers\Guru\PiketController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi.piket');
+Route::get('presensi/reward', [App\Http\Controllers\Guru\RewardController::class, 'index'])->middleware(['auth', 'role:guru,admin'])->name('presensi.reward');
+Route::get('presensi/lembur', [App\Http\Controllers\Guru\LemburController::class, 'index'])->middleware(['auth', 'role:guru'])->name('presensi.lembur');
+Route::get('presensi/kalender', [App\Http\Controllers\Guru\KalenderController::class, 'index'])->middleware(['auth', 'role:guru'])->name('presensi.kalender');
 Route::get('presensi/rekap-guru/pdf', [DendaGuruController::class, 'rekapGuruPdf'])->middleware(['auth', 'role:guru'])->name('presensi.rekap-guru.pdf.rekap_guru_pdf');
 Route::get('presensi/notif', [NotifikasiGuruController::class, 'notifPage'])->middleware(['auth', 'role:guru'])->name('presensi.notif.notif_page');
 Route::get('presensi/get-notifications', [NotifikasiGuruController::class, 'getNotifications'])->middleware(['auth', 'role:guru'])->name('presensi.get-notifications.get_notifications');

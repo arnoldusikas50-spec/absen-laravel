@@ -162,11 +162,31 @@ const AbsensiApp = (function () {
         }
     }
 
+    // Library face-api dimuat malas (halaman utama ringan): muat script-nya dulu
+    // bila global `faceapi` belum ada, agar kedua jalur (bundle ini & FaceScan inline)
+    // tidak bergantung pada tag <script> eager di Blade.
+    function ensureFaceApi(base) {
+        if (window.faceapi) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = base + '/js/face-api.min.js';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('Library face-api gagal dimuat'));
+            document.head.appendChild(s);
+        });
+    }
+
     async function loadFaceModels() {
         if (state.isModelLoaded) return;
 
         let base = (config.assetsUrl || (config.baseUrl ? config.baseUrl.replace(/\/+$/, '') + '/assets' : '/assets')).replace(/\/+$/, '');
         base = base.replace(/\/index\.php\/?/i, '');
+        try {
+            await ensureFaceApi(base);
+        } catch (e) {
+            console.error('All FaceAPI Sources Failed', e);
+            return;
+        }
         const localUrl = base + '/models';
         const cdnUrl = 'https://justadudewhohacks.github.io/face-api.js/models';
 

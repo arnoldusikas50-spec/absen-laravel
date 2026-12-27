@@ -370,9 +370,8 @@
                 // Netto sudah dipotong plafon bulanan per siswa (SiswaDendaService).
                 $dendaNetto = (float) ($dendaSiswa[(int) $siswa->id_siswa]['netto'] ?? 0);
                 $grandDenda += $dendaNetto;
-                $statusBayar = $statusBayarSiswa[(int) $siswa->id_siswa] ?? null;
-                $dendaDibayar = min($dendaNetto, max(0.0, (float) ($statusBayar['sudah_dibayar'] ?? 0)));
-                $dendaSisa = max(0.0, min($dendaNetto, (float) ($statusBayar['sisa'] ?? ($dendaNetto - $dendaDibayar))));
+                $dendaDibayar = min($dendaNetto, (float) ($bayarSiswa[(int) $siswa->id_siswa] ?? 0));
+                $dendaSisa = max(0, $dendaNetto - $dendaDibayar);
                 $grandDibayar += $dendaDibayar;
                 $grandSisa += $dendaSisa;
                 ?>

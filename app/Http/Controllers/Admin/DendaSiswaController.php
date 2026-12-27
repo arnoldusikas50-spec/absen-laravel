@@ -117,10 +117,87 @@ class DendaSiswaController extends BaseController
         }
         ksort($bulanSet);
 
+        // Muat kunci bulan sekali untuk semua siswa supaya nilaiBaris() tidak
+        // query per siswa per bulan saat ringkasBulan berjalan.
+        $dendaSvc->muatKunciBulan($studentIds);
+        $bdrService = new \App\Services\PresensiBdrService;
+        $adaKolomPulang = false;
+        try {
+            $adaKolomPulang = Schema::hasColumn('presensi_siswa', 'pulang_tidak_tercatat');
+        } catch (\Throwable $e) {
+        }
+
         // Tagihan per siswa per bulan: angka yang sama dengan kolom Denda rekap.
-        // Dihitung terpusat di service (hanya siswa & kelas yang punya presensi
-        // di bulan itu, kunci bulan dimuat sekali).
-        $tagihan = $svc->tagihanBanyakSiswa($students, array_keys($bulanSet));
+        // Hanya siswa dan kelas yang punya presensi pada bulan itu yang dihitung.
+        $tagihan = [];
+        foreach (array_keys($bulanSet) as $ym) {
+            [$thn, $bln] = explode('-', $ym);
+            if ($studentIds === []) {
+                continue;
+            }
+            try {
+                $awal = $ym.'-01';
+                $akhir = date('Y-m-t', (strtotime($awal) ?: time()));
+                $kolom = ['id_siswa', 'id_kelas', 'tgl', 'status', 'jam_masuk', 'jam_keluar', 'denda', 'denda_jenis'];
+                if ($adaKolomPulang) {
+                    $kolom[] = 'pulang_tidak_tercatat';
+                }
+                $rowsBulan = DB::table('presensi_siswa')->select($kolom)
+                    ->whereIn('id_siswa', $studentIds)
+                    ->where('tgl', '>=', $awal)
+                    ->where('tgl', '<=', $akhir)
+                    ->get();
+
+                $mapBySiswa = [];
+                $tercatatByKelas = [];
+                $kelasAda = [];
+                foreach ($rowsBulan as $r) {
+                    $sid = (int) ($r->id_siswa ?? 0);
+                    $kid = (int) ($r->id_kelas ?? 0);
+                    $tgl = substr((string) ($r->tgl ?? ''), 0, 10);
+                    if ($sid <= 0 || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl)) {
+                        continue;
+                    }
+                    $mapBySiswa[$sid][$tgl] = $r;
+                    $kelasAda[$kid] = true;
+                    $tercatatByKelas[$kid][$tgl] = true;
+                }
+
+                $studentsBulan = [];
+                $bdrByKelas = [];
+                foreach ($students as $s) {
+                    $sid = (int) ($s->id_siswa ?? 0);
+                    $kid = (int) ($s->id_kelas ?? 0);
+                    if (! isset($mapBySiswa[$sid]) && ! isset($kelasAda[$kid])) {
+                        continue;
+                    }
+                    $studentsBulan[] = $s;
+                    if ($kid > 0 && ! array_key_exists($kid, $bdrByKelas)) {
+                        $bdrByKelas[$kid] = $bdrService->tanggalUntukKelas($awal, $akhir, $kid);
+                    }
+                }
+                if ($studentsBulan === []) {
+                    continue;
+                }
+
+                $ringkas = $dendaSvc->ringkasBulan([
+                    'bulan' => (int) $bln,
+                    'tahun' => (int) $thn,
+                    'students' => $studentsBulan,
+                    'mapBySiswa' => $mapBySiswa,
+                    'bdrByKelas' => $bdrByKelas,
+                    'tercatatByKelas' => $tercatatByKelas,
+                ]);
+                foreach ($ringkas as $sid => $r) {
+                    $netto = round((float) ($r['netto'] ?? 0), 2);
+                    if ($netto > 0) {
+                        $tagihan[(int) $sid][$ym] = $netto;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::error('[DendaSiswaController::index] ringkas '.$ym.': '.$e->getMessage());
+            }
+        }
 
         $tagihanBaris = [];
         $totalSisaAll = 0.0;

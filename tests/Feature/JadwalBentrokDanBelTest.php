@@ -122,4 +122,44 @@ class JadwalBentrokDanBelTest extends TestCase
         // Minggu 2026-12-20 adalah hari libur -> kosong
         $this->assertCount(0, $belModel->getDueNow('2026-12-20', '07:00'));
     }
+
+    public function test_bel_bentrok_pada_jam_dan_hari_tertentu(): void
+    {
+        $belModel = new BelSekolahModel;
+        $belModel->initialize();
+
+        DB::table('bel_sekolah')->insert([
+            'nama' => 'Bel Masuk', 'hari' => 1, 'jam' => '07:00', 'jenis' => 'masuk',
+            'nada' => 'classic', 'durasi_detik' => 5, 'aktif' => 1,
+            'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        // Hari & jam sama -> bentrok
+        $this->assertNotNull($belModel->bentrokPada('07:00', 1));
+        // Jam sama tetapi hari lain -> tidak bentrok
+        $this->assertNull($belModel->bentrokPada('07:00', 2));
+        // Hari "semua hari" (0) tumpang tindih dengan jadwal hari tertentu
+        $this->assertNotNull($belModel->bentrokPada('07:00', 0));
+        // Jadwal baru nonaktif tidak pernah bentrok
+        $this->assertNull($belModel->bentrokPada('07:00', 1, false));
+    }
+
+    public function test_bel_terlewat_tetap_dibunyikan_dalam_toleransi(): void
+    {
+        $belModel = new BelSekolahModel;
+        $belModel->initialize();
+
+        DB::table('bel_sekolah')->insert([
+            'nama' => 'Bel Masuk', 'hari' => 1, 'jam' => '07:00', 'jenis' => 'masuk',
+            'nada' => 'classic', 'durasi_detik' => 5, 'aktif' => 1,
+            'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        // Display baru dibuka 4 menit setelah bel masuk: masih dalam toleransi 5 menit
+        $this->assertCount(1, $belModel->getDueNow('2026-12-21', '07:04'));
+        // Lewat dari toleransi: tidak dibunyikan susul agar tidak membingungkan
+        $this->assertCount(0, $belModel->getDueNow('2026-12-21', '07:06'));
+        // Toleransi 0 = perilaku persis menit itu saja
+        $this->assertCount(0, $belModel->getDueNow('2026-12-21', '07:04', 0));
+    }
 }

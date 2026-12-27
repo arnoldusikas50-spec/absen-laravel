@@ -51,9 +51,13 @@ class BelSekolahModel extends Model
         'jenis',
         'pesan_tts',
         'nada',
+        'audio_path',
+        'volume',
+        'keterangan',
         'durasi_detik',
         'aktif',
         'last_rung_date',
+        'last_rung_at',
     ];
 
     public $timestamps = false;
@@ -69,13 +73,41 @@ class BelSekolahModel extends Model
                 $table->string('jenis', 30)->default('ganti_jam');
                 $table->string('pesan_tts', 255)->nullable();
                 $table->string('nada', 30)->default('chime');
+                $table->string('audio_path', 255)->nullable();
+                $table->unsignedTinyInteger('volume')->default(85);
+                $table->string('keterangan', 255)->nullable();
                 $table->unsignedTinyInteger('durasi_detik')->default(5);
                 $table->boolean('aktif')->default(true);
                 $table->date('last_rung_date')->nullable();
+                $table->dateTime('last_rung_at')->nullable();
                 $table->dateTime('created_at')->nullable()->useCurrent();
                 $table->dateTime('updated_at')->nullable()->useCurrent();
 
                 $table->index(['aktif', 'hari', 'jam'], 'bel_sekolah_aktif_hari_jam_index');
+            });
+            return;
+        }
+
+        // Self-healing: tambahkan kolom upgrade bila migrasi 000006 belum jalan
+        // (mis. instalasi lama), supaya audio kustom & volume tidak hilang diam-diam.
+        if (! Schema::hasColumn('bel_sekolah', 'audio_path')) {
+            Schema::table('bel_sekolah', function (Blueprint $table) {
+                $table->string('audio_path', 255)->nullable();
+            });
+        }
+        if (! Schema::hasColumn('bel_sekolah', 'volume')) {
+            Schema::table('bel_sekolah', function (Blueprint $table) {
+                $table->unsignedTinyInteger('volume')->default(85);
+            });
+        }
+        if (! Schema::hasColumn('bel_sekolah', 'keterangan')) {
+            Schema::table('bel_sekolah', function (Blueprint $table) {
+                $table->string('keterangan', 255)->nullable();
+            });
+        }
+        if (! Schema::hasColumn('bel_sekolah', 'last_rung_at')) {
+            Schema::table('bel_sekolah', function (Blueprint $table) {
+                $table->dateTime('last_rung_at')->nullable();
             });
         }
     }
@@ -131,12 +163,43 @@ class BelSekolahModel extends Model
     }
 
     /**
+     * Jadwal aktif yang bentrok pada jam tertentu: jam sama dan hari yang tumpang tindih
+     * (hari 0 = semua hari, sehingga bentrok dengan hari apa pun pada jam yang sama).
+     * Dipakai validasi form agar tidak ada bel ganda yang berbunyi bersamaan.
+     */
+    public function bentrokPada(string $jam, int $hari, bool $aktifBaru = true, int $excludeId = 0): ?\stdClass
+    {
+        if (! self::tableReady() || ! $aktifBaru || ! preg_match('/^\d{2}:\d{2}$/', $jam)) {
+            return null;
+        }
+
+        $row = DB::table('bel_sekolah')
+            ->where('aktif', 1)
+            ->where('jam', $jam)
+            ->where('id', '!=', $excludeId)
+            ->where(function ($q) use ($hari) {
+                $q->where('hari', 0)->orWhere('hari', $hari);
+                if ($hari === 0) {
+                    $q->orWhere('hari', '>', 0);
+                }
+            })
+            ->orderBy('id')
+            ->first();
+
+        return $row ?: null;
+    }
+
+    /**
      * Daftar bel yang waktunya tepat sekarang ($jamHHMM) dan belum dibunyikan hari ini.
      * Melewati hari libur sekolah berdasarkan AttendancePolicy.
      *
+     * $graceMenit: bel yang terlewat maks. sekian menit (mis. display baru dibuka /
+     * PC baru bangun dari sleep) tetap dibunyikan menyusul, tidak hilang begitu saja.
+     * Nilai 0 = hanya menit ini saja.
+     *
      * @return array<int, \stdClass>
      */
-    public function getDueNow(string $tanggal, string $jamHHMM): array
+    public function getDueNow(string $tanggal, string $jamHHMM, int $graceMenit = 5): array
     {
         if (! self::tableReady() || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
             return [];
@@ -147,16 +210,27 @@ class BelSekolahModel extends Model
 
         $hariIso = AttendancePolicy::isoHari($tanggal);
         $jamNorm = substr(trim($jamHHMM), 0, 5);
+        if (! preg_match('/^\d{2}:\d{2}$/', $jamNorm)) {
+            return [];
+        }
+
+        $jamMulai = $jamNorm;
+        if ($graceMenit > 0) {
+            $menit = ((int) substr($jamNorm, 0, 2)) * 60 + (int) substr($jamNorm, 3, 2) - $graceMenit;
+            $menit = max(0, $menit);
+            $jamMulai = sprintf('%02d:%02d', intdiv($menit, 60), $menit % 60);
+        }
 
         return DB::table('bel_sekolah')
             ->where('aktif', 1)
-            ->where('jam', $jamNorm)
+            ->whereBetween('jam', [$jamMulai, $jamNorm])
             ->where(function ($q) use ($hariIso) {
                 $q->where('hari', 0)->orWhere('hari', $hariIso);
             })
             ->where(function ($q) use ($tanggal) {
                 $q->whereNull('last_rung_date')->orWhere('last_rung_date', '!=', $tanggal);
             })
+            ->orderBy('jam')
             ->orderBy('id')
             ->get()
             ->all();
@@ -168,14 +242,59 @@ class BelSekolahModel extends Model
             return false;
         }
 
+        $upd = [
+            'last_rung_date' => $tanggal,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+        try {
+            if (Schema::hasColumn('bel_sekolah', 'last_rung_at')) {
+                $upd['last_rung_at'] = date('Y-m-d H:i:s');
+            }
+        } catch (\Throwable $e) {
+        }
+
         DB::table('bel_sekolah')
             ->where('id', $id)
-            ->update([
-                'last_rung_date' => $tanggal,
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+            ->update($upd);
 
         return true;
+    }
+
+    /**
+     * Ringkasan statistik bel sekolah untuk dashboard admin.
+     *
+     * @return array{total:int,aktif_hari_ini:int,sudah_berbunyi:int,menunggu:int,audio_kustom:int}
+     */
+    public function getStatsHariIni(int $hariIso, string $tanggal): array
+    {
+        $stats = [
+            'total' => 0,
+            'aktif_hari_ini' => 0,
+            'sudah_berbunyi' => 0,
+            'menunggu' => 0,
+            'audio_kustom' => 0,
+        ];
+        if (! self::tableReady()) {
+            return $stats;
+        }
+
+        $all = $this->getAll();
+        $stats['total'] = count($all);
+        foreach ($all as $b) {
+            if (! empty($b->audio_path)) {
+                $stats['audio_kustom']++;
+            }
+            if ((int) ($b->aktif ?? 0) === 1 && ((int) ($b->hari ?? 0) === 0 || (int) ($b->hari ?? 0) === $hariIso)) {
+                $stats['aktif_hari_ini']++;
+                if (($b->last_rung_date ?? null) === $tanggal) {
+                    $stats['sudah_berbunyi']++;
+                } else {
+                    $stats['menunggu']++;
+                }
+            }
+        }
+
+        return $stats;
     }
 
     /**
@@ -278,6 +397,15 @@ class BelSekolahModel extends Model
         }
 
         if ($replace) {
+            // Bersihkan file audio kustom jadwal lama agar tidak menumpuk yatim di uploads/bel.
+            if (Schema::hasColumn('bel_sekolah', 'audio_path')) {
+                foreach (DB::table('bel_sekolah')->whereNotNull('audio_path')->pluck('audio_path') as $lama) {
+                    $clean = ltrim(str_replace(['..', '\\'], ['', '/'], (string) $lama), '/');
+                    if (str_starts_with($clean, 'uploads/bel/') && is_file(public_path($clean))) {
+                        @unlink(public_path($clean));
+                    }
+                }
+            }
             DB::table('bel_sekolah')->delete();
         }
 

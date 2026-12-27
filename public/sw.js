@@ -6,7 +6,7 @@
  *  - Aset statis same-origin (/assets/, /icons/): StaleWhileRevalidate (< 1 hari)
  *  - POST / API check-in-out / Realtime data: diabaikan (network only)
  */
-const CACHE_VERSION = 'presensi-v15';
+const CACHE_VERSION = 'presensi-v17';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000; // Batas umur cache: 1 hari (24 jam)
@@ -220,8 +220,14 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((res) => {
           if (res && res.status === 200 && url.pathname.startsWith('/presensi')) {
-            const copy = res.clone();
-            putWithTimestamp(PAGES_CACHE, request, copy);
+            // Halaman presensi besar (ratusan KB): JANGAN salin seluruh HTML ke cache
+            // pada setiap navigasi — blob() penuh membebani RAM HP low-end dan dapat
+            // membunuh renderer Chrome (force close) saat pindah menu. Cache hanya
+            // halaman kecil yang terkonfirmasi <= 512 KB dari header Content-Length.
+            const len = parseInt(res.headers.get('content-length') || '', 10);
+            if (!isNaN(len) && len <= 512 * 1024) {
+              putWithTimestamp(PAGES_CACHE, request, res.clone());
+            }
           }
           return res;
         })

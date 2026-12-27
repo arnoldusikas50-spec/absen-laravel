@@ -68,9 +68,10 @@
             height: 68px;
             padding: 0 8px;
             border-radius: 26px;
-            background: rgba(255, 255, 255, 0.82);
-            backdrop-filter: blur(22px) saturate(180%);
-            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            background: rgba(255, 255, 255, 0.96);
+            /* Tanpa backdrop-filter: blur live di elemen fixed diketahui menjatuhkan
+               renderer/GPU pada driver Windows tertentu (browser tertutup paksa
+               saat pindah halaman). Latar solid nyaris identik secara visual. */
             border: 1px solid rgba(255, 255, 255, 0.7);
             box-shadow:
                 0 24px 48px -24px rgba(15, 23, 42, 0.35),
@@ -263,7 +264,6 @@
             position: fixed; inset: 0; z-index: 3500; /* di atas bottom-nav (2000) agar tombol tidak tertutup */
             display: none; align-items: flex-end; justify-content: center;
             background: rgba(15,23,42,0.55);
-            backdrop-filter: blur(3px);
         }
         .tw-modal.open { display: flex; }
         .tw-modal-box {
