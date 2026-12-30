@@ -57,6 +57,10 @@ Schedule::command('cron:run piket-reminder --tahap=siang')->dailyAt('11:00')->wi
 Schedule::command('cron:run piket-reminder --tahap=sore')->dailyAt('14:30')->withoutOverlapping()->timezone('Asia/Makassar');
 Schedule::command('cron:run piket-finalisasi')->dailyAt('18:20')->withoutOverlapping()->timezone('Asia/Makassar');
 
+// Push web saat bel jenis ganti_jam berbunyi: jadwal mengajar, guru piket,
+// dan pengumuman bel ganti jam. Dicek tiap menit (toleransi 5 menit).
+Schedule::command('cron:run bel-ganti-jam')->everyMinute()->withoutOverlapping()->timezone('Asia/Makassar');
+
 // CRONTAB #4 — Rekap denda mingguan (Sabtu).
 Schedule::command('cron:run weekly-denda')->weeklyOn(6, '18:05')->withoutOverlapping()->timezone('Asia/Makassar');
 

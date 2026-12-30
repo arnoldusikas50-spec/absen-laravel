@@ -13,6 +13,7 @@ use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
+use App\Services\BelGantiJamPushService;
 use App\Services\HariSekolahService;
 use App\Services\NotificationService;
 use App\Services\PresensiBdrService;
@@ -83,7 +84,7 @@ class CronJobController extends BaseController
             'dailyProcess', 'rekapPiket', 'markAlpha', 'poinSiswa',
             'semesterRecap', 'weeklyDendaRecap', 'monthlyPdf',
             'ucapanPagi', 'ucapanSore', 'apelKesadaran',
-            'piketReminder', 'piketFinalisasi',
+            'piketReminder', 'piketFinalisasi', 'belGantiJam',
         ];
         if (! in_array($method, $diizinkan, true)) {
             throw new \InvalidArgumentException('Method cron tidak dikenal: '.$method);
@@ -277,6 +278,34 @@ class CronJobController extends BaseController
         return $this->response
             ->statusCode($ok ? 200 : 500)
             ->body("Pengingat piket ({$tahap}) {$tanggal}: {$terkirim} terkirim, {$gagal} gagal.");
+    }
+
+    /**
+     * Push web saat bel sekolah jenis ganti_jam berbunyi: jadwal mengajar
+     * guru, guru piket hari itu, dan pengumuman bel ke guru berlangganan.
+     * GET /cron/bel-ganti-jam?key=...&tanggal=YYYY-MM-DD&jam=HH:MM&force=1
+     */
+    public function belGantiJam(): mixed
+    {
+        if (! $this->validateKey()) {
+            return $this->response->statusCode(403)->body('Invalid key');
+        }
+
+        $tanggal = trim((string) $this->request->query('tanggal')) ?: date('Y-m-d');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            return $this->response->statusCode(400)->body('Format tanggal harus YYYY-MM-DD');
+        }
+
+        $jam = trim((string) $this->request->query('jam')) ?: date('H:i');
+        if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $jam)) {
+            return $this->response->statusCode(400)->body('Format jam harus HH:MM');
+        }
+
+        $hasil = (new BelGantiJamPushService)->proses($tanggal, $jam, $this->dimintaForce());
+
+        return $this->response->statusCode(200)->body(
+            "Bel ganti jam {$tanggal} {$jam}: {$hasil['bells']} bel, jadwal={$hasil['jadwal']}, piket={$hasil['piket']}, pengumuman={$hasil['pengumuman']}, push terkirim={$hasil['terkirim']}"
+        );
     }
 
     /**

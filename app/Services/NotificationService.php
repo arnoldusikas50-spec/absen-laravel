@@ -355,7 +355,11 @@ class NotificationService
      *   1. Kedua kanal personal aktif   → panggil notifyUser() seperti biasa
      *   2. Hanya tg_personal aktif      → coba Telegram saja
      *   3. Hanya wa_personal aktif      → coba WA saja
-     *   4. Keduanya mati                → skip personal sama sekali
+     *   4. Keduanya mati                → skip DM WA/Telegram; web push tetap dikirim
+     *
+     * Web push selalu dikirim satu kali per notifikasi personal: lewat
+     * notifyUser() bila kedua kanal aktif, atau langsung di sini pada jalur
+     * lain.
      *
      * @param  string  $pushTitle  Judul notifikasi browser (teks polos, ditulis pemanggil).
      * @param  string  $pushBody  Ringkasan pendek notifikasi browser (teks polos).
@@ -1161,9 +1165,10 @@ class NotificationService
     /**
      * Kirim notifikasi browser (web push) untuk sebuah pesan personal.
      *
-     * Judul diambil dari baris pertama pesan (tanpa tag HTML), isi dari
-     * baris-baris berikutnya. Best-effort: kegagalan tidak pernah menghentikan
-     * pengiriman kanal lain. Preferensi guru tetap dihormati lewat $prefKey.
+     * Judul dan isi adalah teks polos yang ditulis pemanggil (bukan hasil
+     * potong pesan HTML Telegram). Bila salah satunya kosong, push dilewati.
+     * Best-effort: kegagalan tidak pernah menghentikan pengiriman kanal lain.
+     * Preferensi guru tetap dihormati lewat $prefKey.
      */
     private function pushForPersonal(int $userId, string $pushTitle, string $pushBody, string $prefKey = ''): void
     {

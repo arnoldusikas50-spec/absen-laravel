@@ -604,6 +604,7 @@ Route::middleware('throttle:cron')->prefix('cron')->group(function (): void {
     Route::get('rekap-piket', [CronJobController::class, 'rekapPiket'])->name('cron.rekap-piket.rekap_piket');
 Route::get('piket-reminder', [CronJobController::class, 'piketReminder'])->name('cron.piket-reminder');
 Route::get('piket-finalisasi', [CronJobController::class, 'piketFinalisasi'])->name('cron.piket-finalisasi');
+Route::get('bel-ganti-jam', [CronJobController::class, 'belGantiJam'])->name('cron.bel-ganti-jam');
     Route::get('semester-recap', [CronJobController::class, 'semesterRecap'])->name('cron.semester-recap.semester_recap');
     Route::get('weekly-denda', [CronJobController::class, 'weeklyDendaRecap'])->name('cron.weekly-denda.weekly_denda_recap');
     Route::get('monthly-pdf', [CronJobController::class, 'monthlyPdf'])->name('cron.monthly-pdf.monthly_pdf');
