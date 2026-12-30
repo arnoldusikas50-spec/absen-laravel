@@ -241,14 +241,26 @@ class CronJobController extends BaseController
             }
             $nama = trim((string) ($p->nama_guru ?? ''));
             $status = (string) ($p->status_label ?? 'Belum Mulai');
-            $pesan = match ($tahap) {
-                'pagi' => "<b>PENGINGAT TUGAS PIKET HARI INI</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nAnda dijadwalkan bertugas piket hari ini ({$tanggal}). Mohon membuka menu Piket untuk klik <b>Mulai Piket</b> dan menjalankan tugas seperti biasa.",
-                'sore' => "<b>PERINGATAN AKHIR TUGAS PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon segera lengkapi atau tutup tugas piket di aplikasi sebelum pulang.",
-                default => "<b>PENGINGAT PELAKSANAAN PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon mencatat aktivitas piket melalui menu Piket.",
+            [$pesan, $pushTitle, $pushBody] = match ($tahap) {
+                'pagi' => [
+                    "<b>PENGINGAT TUGAS PIKET HARI INI</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nAnda dijadwalkan bertugas piket hari ini ({$tanggal}). Mohon membuka menu Piket untuk klik <b>Mulai Piket</b> dan menjalankan tugas seperti biasa.",
+                    'Pengingat Tugas Piket Hari Ini',
+                    "Anda dijadwalkan bertugas piket hari ini ({$tanggal}).",
+                ],
+                'sore' => [
+                    "<b>PERINGATAN AKHIR TUGAS PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon segera lengkapi atau tutup tugas piket di aplikasi sebelum pulang.",
+                    'Peringatan Akhir Tugas Piket',
+                    "Tugas piket hari ini ({$tanggal}) masih berstatus {$status}.",
+                ],
+                default => [
+                    "<b>PENGINGAT PELAKSANAAN PIKET</b>\n\nYth. Bapak/Ibu <b>{$nama}</b>,\nTugas piket Anda hari ini ({$tanggal}) masih berstatus <b>{$status}</b>. Mohon mencatat aktivitas piket melalui menu Piket.",
+                    'Pengingat Pelaksanaan Piket',
+                    "Tugas piket hari ini ({$tanggal}) masih berstatus {$status}.",
+                ],
             };
 
             try {
-                if ($this->notification->notifyUser($idUser, $pesan, '', false)) {
+                if ($this->notification->notifyUser($idUser, $pesan, $pushTitle, $pushBody, '', false)) {
                     $terkirim++;
                 } else {
                     $gagal++;

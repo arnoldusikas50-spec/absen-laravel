@@ -155,6 +155,8 @@ class IzinPulangService
                     .'Yth. Bapak/Ibu <b>'.htmlspecialchars($namaPenerima, ENT_QUOTES, 'UTF-8')."</b>,\n\n"
                     .'Izin pulang awal pada tanggal <b>'.date('d/m/Y', (strtotime((string) $row->tgl) ?: time()))."</b> telah disetujui. Denda atas kepulangan awal tersebut dibebaskan.\n\n"
                     .'Dikirim pada '.date('d/m/Y H:i'),
+                'Izin Pulang Awal Disetujui',
+                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime((string) $row->tgl) ?: time())).' telah disetujui. Denda dibebaskan.',
                 '',
                 false
             );
@@ -325,6 +327,8 @@ class IzinPulangService
                     .($alasan !== '' ? "\n\nAlasan: ".htmlspecialchars($alasan, ENT_QUOTES, 'UTF-8') : '')
                     ."\n\nMohon maaf atas ketidaknyamanan ini. Terima kasih atas perhatiannya.\n\n"
                     .'Dikirim pada '.date('d/m/Y H:i'),
+                'Izin Pulang Awal Ditolak',
+                'Izin pulang awal tanggal '.date('d/m/Y', (strtotime($tanggal) ?: time())).' ditolak. Denda Rp '.number_format($totalDenda - (float) ($row->denda ?? 0), 0, ',', '.').' dikenakan.',
                 '',
                 false
             );

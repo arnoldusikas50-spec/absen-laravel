@@ -456,6 +456,8 @@ class NotifikasiController extends BaseController
             $ok = (new NotificationService)->notifyUser(
                 $userId,
                 "✅ <b>UJI COBA NOTIFIKASI</b>\n\nYth. Bapak/Ibu,\n\nAkun Telegram Bapak/Ibu telah tertaut dengan baik dan siap menerima notifikasi.\n\nDikirim pada ".date('d/m/Y H:i'),
+                'Uji Coba Notifikasi',
+                'Akun Telegram Bapak/Ibu telah tertaut dan siap menerima notifikasi.',
                 '',
                 false
             );

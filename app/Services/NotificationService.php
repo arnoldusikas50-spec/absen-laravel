@@ -357,6 +357,8 @@ class NotificationService
      *   3. Hanya wa_personal aktif      → coba WA saja
      *   4. Keduanya mati                → skip personal sama sekali
      *
+     * @param  string  $pushTitle  Judul notifikasi browser (teks polos, ditulis pemanggil).
+     * @param  string  $pushBody  Ringkasan pendek notifikasi browser (teks polos).
      * @param  bool  $bolehGrup  Diteruskan ke notifyUser(). Hampir semua pemanggil
      *                           di file ini sudah meng-broadcast pesan yang sama
      *                           lewat notifyGrup() — untuk mereka WAJIB false:
@@ -368,6 +370,8 @@ class NotificationService
         string $jenis,
         int $userId,
         string $message,
+        string $pushTitle,
+        string $pushBody,
         string $prefKey = '',
         bool $bolehGrup = true
     ): bool {
@@ -376,13 +380,17 @@ class NotificationService
 
         if (! $tgOk && ! $waOk) {
             Log::info("[Notification] Kedua kanal personal dinonaktifkan untuk '{$jenis}', skip DM user {$userId}.");
+            // Web push tetap dikirim: kanal ini berdiri sendiri, tidak diatur
+            // oleh toggle WA/TG di Channel Notifikasi.
+            $this->pushForPersonal($userId, $pushTitle, $pushBody, $prefKey);
 
             return false;
         }
 
         if ($tgOk && $waOk) {
-            // Kanal lengkap — biarkan notifyUser() memilih urutan normalnya
-            return $this->notifyUser($userId, $message, $prefKey, $bolehGrup);
+            // Kanal lengkap — biarkan notifyUser() memilih urutan normalnya.
+            // Web push dikirim di dalam notifyUser() supaya tidak dobel.
+            return $this->notifyUser($userId, $message, $pushTitle, $pushBody, $prefKey, $bolehGrup);
         }
 
         // Salah satu kanal mati — kita perlu sedikit trik:
@@ -400,6 +408,9 @@ class NotificationService
                 return false;
             }
         }
+
+        // Jalur satu kanal tidak lewat notifyUser(), jadi push dikirim di sini.
+        $this->pushForPersonal($userId, $pushTitle, $pushBody, $prefKey);
 
         if ($waOk) {
             $waNumber = $model->getVerifiedWaNumber($userId);
@@ -811,13 +822,15 @@ class NotificationService
      * hanya untuk pemanggil luar yang memang tidak punya jalur broadcast
      * sendiri.
      *
+     * @param  string  $pushTitle  Judul notifikasi browser (teks polos).
+     * @param  string  $pushBody  Ringkasan pendek notifikasi browser (teks polos).
      * @param  bool  $bolehGrup  true = boleh jatuh ke grup saat tidak ada
      *                           kanal personal. False untuk pesan
      *                           diagnostik (tombol "tes kirim") yang tidak
      *                           boleh menyiarkan apa pun ke grup.
      * @return bool true bila terkirim ke kanal personal atau ke grup
      */
-    public function notifyUser(int $userId, string $message, string $prefKey = '', bool $bolehGrup = true): bool
+    public function notifyUser(int $userId, string $message, string $pushTitle, string $pushBody, string $prefKey = '', bool $bolehGrup = true): bool
     {
         $this->lastChannel = '';
 
@@ -839,6 +852,11 @@ class NotificationService
             }
 
             $alasan = [];
+
+            // Web push (notifikasi browser) ke semua perangkat guru ini.
+            // Dikirim lebih dulu dan berdiri sendiri: kegagalan WA/Telegram
+            // tidak boleh menghalangi notifikasi browser.
+            $this->pushForPersonal($userId, $pushTitle, $pushBody, $prefKey);
 
             foreach ($this->personalChannels($userId) as $kanal => $info) {
                 if (! $info['aktif']) {
@@ -1141,6 +1159,28 @@ class NotificationService
     }
 
     /**
+     * Kirim notifikasi browser (web push) untuk sebuah pesan personal.
+     *
+     * Judul diambil dari baris pertama pesan (tanpa tag HTML), isi dari
+     * baris-baris berikutnya. Best-effort: kegagalan tidak pernah menghentikan
+     * pengiriman kanal lain. Preferensi guru tetap dihormati lewat $prefKey.
+     */
+    private function pushForPersonal(int $userId, string $pushTitle, string $pushBody, string $prefKey = ''): void
+    {
+        $title = trim($pushTitle);
+        $body = trim($pushBody);
+        if ($userId <= 0 || $title === '' || $body === '') {
+            return;
+        }
+
+        try {
+            $this->sendWebPushToUser($userId, $title, $body, ['url' => 'presensi'], $prefKey);
+        } catch (\Throwable $e) {
+            Log::error('[Notification] web push personal gagal: '.$e->getMessage());
+        }
+    }
+
+    /**
      * Jalur Fonnte yang sudah ada sebelumnya, dipertahankan supaya
      * instalasi yang tidak pindah ke OpenWA tidak ikut rusak.
      */
@@ -1243,13 +1283,15 @@ class NotificationService
                  ."dengan keterlambatan <b>{$menitTelat} menit</b>.\n\n"
                  ."Semoga ke depan kehadiran dapat lebih tepat waktu. Terima kasih atas perhatiannya.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('keterlambatan', $userId, $msgPribadi, 'kehadiran', false);
-
-            try {
-                $this->sendWebPushToUser($userId, 'Keterlambatan Presensi', "Presensi masuk {$namaGuru} tercatat pukul {$jam} — telat {$menitTelat} menit.", ['url' => 'presensi'], 'kehadiran');
-            } catch (\Throwable $e) {
-                Log::error('[Notification] web push keterlambatan gagal: '.$e->getMessage());
-            }
+            $this->notifyPersonal(
+                'keterlambatan',
+                $userId,
+                $msgPribadi,
+                'Keterlambatan Presensi',
+                "Presensi masuk tercatat pukul {$jam}, terlambat {$menitTelat} menit.",
+                'kehadiran',
+                false
+            );
         }
     }
 
@@ -1265,13 +1307,15 @@ class NotificationService
                  ."Kami sampaikan bahwa Bapak/Ibu tercatat tidak hadir selama <b>{$hariAlpha} hari</b> pada periode <b>{$this->plain($bulanTahun)}</b> tanpa keterangan.\n\n"
                  ."Mohon segera menghubungi Tata Usaha apabila terdapat keterangan yang perlu disampaikan. Terima kasih.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('alpha', $userId, $msgPribadi, 'alpha', false);
-
-            try {
-                $this->sendWebPushToUser($userId, 'Tidak Hadir Tanpa Keterangan', "Anda tercatat alpha {$hariAlpha} hari pada {$bulanTahun}. Segera hubungi Tata Usaha.", ['url' => 'presensi'], 'alpha');
-            } catch (\Throwable $e) {
-                Log::error('[Notification] web push alpha gagal: '.$e->getMessage());
-            }
+            $this->notifyPersonal(
+                'alpha',
+                $userId,
+                $msgPribadi,
+                'Tidak Hadir Tanpa Keterangan (Alpa)',
+                "Tercatat alpa {$hariAlpha} hari pada periode {$bulanTahun}.",
+                'alpha',
+                false
+            );
         }
     }
 
@@ -1315,7 +1359,15 @@ class NotificationService
 
             $msgPribadi .= "\nPengajuan ini sedang menunggu persetujuan pimpinan. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
+            $this->notifyPersonal(
+                'izin',
+                $userId,
+                $msgPribadi,
+                'Pengajuan '.$jenisLabel.' Diterima',
+                "Pengajuan {$jenisLabel} {$this->tglLabel($tglMulai)} s/d {$this->tglLabel($tglSelesai)} ({$hari} hari) menunggu persetujuan.",
+                'izin',
+                false
+            );
         }
     }
 
@@ -1351,7 +1403,9 @@ class NotificationService
             if ($idUser <= 0) {
                 continue;
             }
-            if ($this->notifyUser($idUser, $msg, '', false)) {
+            $pushTitle = $validasiUlang ? 'Jurnal Perlu Divalidasi Ulang' : 'Jurnal Menunggu Validasi';
+            $pushBody = "Jurnal {$namaGuru} tanggal {$this->tglLabel($tanggal)} menunggu validasi ({$jumlahSesi} sesi).";
+            if ($this->notifyUser($idUser, $msg, $pushTitle, $pushBody, '', false)) {
                 $kirim++;
             }
         }
@@ -1395,7 +1449,15 @@ class NotificationService
                  .$detail
                  ."\nPengajuan ini sedang menunggu persetujuan administrator. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Pengajuan Koreksi Presensi Diterima',
+                "Koreksi presensi {$this->tglLabel($tanggal)} ({$fieldLabel}) menunggu persetujuan.",
+                'koreksi',
+                false
+            );
         }
     }
 
@@ -1483,7 +1545,15 @@ class NotificationService
                  .$this->catatanBlock($catatan)
                  .'Dikirim pada '.date('d/m/Y H:i')
                  .$this->motivasiPermitDisetujui($jenis);
-            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
+            $this->notifyPersonal(
+                'izin',
+                $userId,
+                $msgPribadi,
+                'Pengajuan '.$this->permitJenisLabel($jenis).' Disetujui',
+                $this->permitJenisLabel($jenis).' periode '.$this->tglLabel($tglMulai).' s/d '.$this->tglLabel($tglSelesai).' telah disetujui.',
+                'izin',
+                false
+            );
         }
     }
 
@@ -1502,7 +1572,20 @@ class NotificationService
                  .$this->catatanBlock($catatan, 'Alasan: ')
                  ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('izin', $userId, $msgPribadi, 'izin', false);
+            $pushBody = $this->permitJenisLabel($jenis).' belum dapat disetujui.';
+            $alasanSingkat = $this->clip(trim((string) $catatan), 100);
+            if ($alasanSingkat !== '') {
+                $pushBody .= ' Alasan: '.$alasanSingkat;
+            }
+            $this->notifyPersonal(
+                'izin',
+                $userId,
+                $msgPribadi,
+                'Pengajuan '.$this->permitJenisLabel($jenis).' Ditolak',
+                $pushBody,
+                'izin',
+                false
+            );
         }
     }
 
@@ -1529,7 +1612,15 @@ class NotificationService
                  .$detail
                  .$this->catatanBlock($catatan)
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Koreksi Presensi Disetujui',
+                "Koreksi presensi {$this->tglLabel($tanggal)} ({$fieldLabel}) telah disetujui.",
+                'koreksi',
+                false
+            );
         }
     }
 
@@ -1555,7 +1646,15 @@ class NotificationService
                  .$this->catatanBlock($catatan, 'Alasan: ')
                  ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Koreksi Presensi Ditolak',
+                "Koreksi presensi {$this->tglLabel($tanggal)} ({$fieldLabel}) ditolak.",
+                'koreksi',
+                false
+            );
         }
     }
 
@@ -1576,7 +1675,15 @@ class NotificationService
                  ."Verifikasi kehadiran pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah diterima dengan status <b>{$this->plain($statusBaru)}</b>.\n\n"
                  .$this->catatanBlock($catatan)
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Verifikasi Kehadiran Diterima',
+                "Verifikasi kehadiran {$this->tglLabel($tanggal)} diterima dengan status {$statusBaru}.",
+                'koreksi',
+                false
+            );
         }
     }
 
@@ -1598,7 +1705,15 @@ class NotificationService
                  .$this->catatanBlock($catatan, 'Alasan: ')
                  ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Verifikasi Kehadiran Ditolak',
+                "Verifikasi kehadiran {$this->tglLabel($tanggal)} ditolak, status menjadi Alpa.",
+                'koreksi',
+                false
+            );
         }
     }
 
@@ -1616,7 +1731,15 @@ class NotificationService
              ."Apabila terdapat keberatan, mohon segera menghubungi administrator. Terima kasih.\n\n"
              .'Dikirim pada '.date('d/m/Y H:i');
         if ($userId) {
-            $this->notifyPersonal('koreksi', $userId, $msgPribadi, 'koreksi', false);
+            $this->notifyPersonal(
+                'koreksi',
+                $userId,
+                $msgPribadi,
+                'Verifikasi Kehadiran Kedaluwarsa',
+                "Verifikasi kehadiran {$this->tglLabel($tanggal)} tidak ditindak {$hariTinjau} hari, status menjadi Alpa.",
+                'koreksi',
+                false
+            );
         } else {
             $msgGrup = "⏳ <b>VERIFIKASI KEHADIRAN MELEWATI BATAS WAKTU</b>\n\n"
                  ."Yth. Bapak/Ibu Administrator,\n\n"
@@ -1700,7 +1823,15 @@ class NotificationService
                  ."Pengajuan tugas dinas Bapak/Ibu pada tanggal <b>{$this->tglLabel($tanggal)}</b> telah disetujui.\n\n"
                  .$this->catatanBlock($catatan)
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
+            $this->notifyPersonal(
+                'dinas',
+                $userId,
+                $msgPribadi,
+                'Tugas Dinas Disetujui',
+                "Tugas dinas tanggal {$this->tglLabel($tanggal)} telah disetujui.",
+                'izin',
+                false
+            );
         }
     }
 
@@ -1720,7 +1851,15 @@ class NotificationService
                  ."Kami sampaikan bahwa surat teguran tingkat <b>{$level}</b> telah diterbitkan kepada Bapak/Ibu karena tercatat tidak hadir tanpa keterangan selama <b>{$tingkat} hari</b> pada periode <b>{$this->plain($bulan)}/{$this->plain($tahun)}</b>.\n\n"
                  ."Surat teguran ini merupakan pengingat agar kehadiran ke depan dapat lebih ditingkatkan. Terima kasih atas perhatiannya.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('teguran', $userId, $msgPribadi, 'teguran', false);
+            $this->notifyPersonal(
+                'teguran',
+                $userId,
+                $msgPribadi,
+                "Surat Teguran Tingkat {$level}",
+                "Surat teguran diterbitkan karena alpa {$tingkat} hari pada periode {$bulan}/{$tahun}.",
+                'teguran',
+                false
+            );
         }
     }
 
@@ -1779,7 +1918,9 @@ class NotificationService
             $msg .= "\n\nMohon Bapak/Ibu segera menghubungi orang tua/wali siswa terkait. Atas perhatiannya kami ucapkan terima kasih.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
 
-            if ($this->notifyPersonal('panggilan', $idUser, $msg, 'panggilan', false)) {
+            $pushTitle = 'Surat Panggilan Orang Tua/Wali';
+            $pushBody = count($items).' siswa di kelas Bapak/Ibu mendapat surat panggilan periode '.$periode.'.';
+            if ($this->notifyPersonal('panggilan', $idUser, $msg, $pushTitle, $pushBody, 'panggilan', false)) {
                 $kirim++;
             }
         }
@@ -2087,7 +2228,15 @@ class NotificationService
                  .'<b>Keterangan:</b> '.$this->plain($keterangan)."\n\n"
                  ."Mohon Bapak/Ibu menindaklanjuti sesuai ketentuan yang berlaku. Terima kasih.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('denda', $userId, $msgPribadi, 'denda', false);
+            $this->notifyPersonal(
+                'denda',
+                $userId,
+                $msgPribadi,
+                'Pembebanan Denda Presensi',
+                'Denda Rp '.number_format($jumlah, 0, ',', '.').' dikenakan. Keterangan: '.$this->clip($keterangan, 100),
+                'denda',
+                false
+            );
         }
     }
 
@@ -2106,7 +2255,15 @@ class NotificationService
                  .$this->catatanBlock($catatan, 'Alasan: ')
                  ."\nMohon maaf atas ketidaknyamanan ini. Bapak/Ibu dapat menghubungi administrator untuk informasi lebih lanjut.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
+            $this->notifyPersonal(
+                'dinas',
+                $userId,
+                $msgPribadi,
+                'Tugas Dinas Ditolak',
+                "Tugas dinas tanggal {$this->tglLabel($tanggal)} belum dapat disetujui.",
+                'izin',
+                false
+            );
         }
     }
 
@@ -2147,7 +2304,15 @@ class NotificationService
 
             $msgPribadi .= "\nPengajuan ini sedang menunggu verifikasi administrator. Bapak/Ibu akan menerima pemberitahuan apabila pengajuan telah memperoleh keputusan.\n\n"
                  .'Dikirim pada '.date('d/m/Y H:i');
-            $this->notifyPersonal('dinas', $userId, $msgPribadi, 'izin', false);
+            $this->notifyPersonal(
+                'dinas',
+                $userId,
+                $msgPribadi,
+                'Pengajuan Tugas Dinas Diterima',
+                "Pengajuan tugas dinas tanggal {$this->tglLabel($tanggal)} menunggu verifikasi.",
+                'izin',
+                false
+            );
         }
     }
 
@@ -2447,7 +2612,8 @@ class NotificationService
                 .'Keluarga besar <b>'.$this->plain($namaSekolah).'</b> dengan penuh syukur mengucapkan selamat ulang tahun'.$keUsiaTeks.' pada hari ini ('.$this->plain($tanggalFormat).").\n\n"
                 .'Semoga di usia yang baru ini Bapak/Ibu senantiasa dilimpahi kesehatan, umur yang berkah, kebahagiaan bersama keluarga tercinta, serta kemudahan dalam setiap langkah dan pengabdian. 🤲✨';
 
-            if ($this->notifyPersonal('ulang_tahun', $userId, $msgPersonal, '', false)) {
+            $pushBody = "Selamat ulang tahun, Bapak/Ibu {$nama}.".($usia ? ' Usia ke-'.$usia.'.' : '');
+            if ($this->notifyPersonal('ulang_tahun', $userId, $msgPersonal, 'Selamat Ulang Tahun', $pushBody, '', false)) {
                 $personalSentCount++;
             }
         }

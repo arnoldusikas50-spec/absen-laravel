@@ -2642,7 +2642,10 @@ class PiketController extends BaseController
                     }
                     $pesan .= "\n\n".($aksi === 'setujui' ? 'Terima kasih atas pelaksanaan pembelajaran yang telah tercatat dengan baik.' : 'Mohon Bapak/Ibu memeriksa kembali jurnal tersebut melalui aplikasi.')
                         ."\n\nDikirim pada ".date('d/m/Y H:i');
-                    (new NotificationService)->notifyUser($idUserGuru, $pesan, '', false);
+                    $pushTitle = 'Validasi Jurnal Mengajar';
+                    $pushBody = 'Jurnal '.$labelKelasMapel.' tanggal '.date('d/m/Y', (strtotime(static::strVal($tanggal)) ?: time())).' telah '
+                        .($aksi === 'setujui' ? 'divalidasi.' : 'dikembalikan untuk diperbaiki.');
+                    (new NotificationService)->notifyUser($idUserGuru, $pesan, $pushTitle, $pushBody, '', false);
                 }
             } catch (\Throwable $e) {
                 Log::error('[Piket::validasiJurnal] notifikasi gagal: '.$e->getMessage());
