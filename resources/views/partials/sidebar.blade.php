@@ -321,32 +321,36 @@ $userName = trim((string) ($authUser?->nama ?? '')) ?: (string) ($authUser?->use
 $userRoleName = $authUser?->role_name ?? 'Admin';
 
 // Badge notifikasi pending untuk menu verifikasi (khusus admin).
-// Dihitung sekali per request dengan COUNT ringan + guard Schema::hasTable
-// agar tidak mengganggu render bila tabel belum ada.
-$badgePending = ['izin' => 0, 'dinas' => 0, 'lembur' => 0, 'koreksi' => 0, 'wajah' => 0, 'verifikasi' => 0];
+// Hasil COUNT di-cache 45 detik supaya tidak 6 query di setiap render halaman.
+$badgePending = ['izin' => 0, 'dinas' => 0, 'lembur' => 0, 'koreksi' => 0, 'wajah' => 0, 'verifikasi' => 0, 'izin_pulang' => 0];
 if ($userRole === 'admin') {
     try {
-        if (\Illuminate\Support\Facades\Schema::hasTable('absensi_izin')) {
-            $badgePending['izin'] = (int) \Illuminate\Support\Facades\DB::table('absensi_izin')
-                ->whereIn('status', \App\Models\LeaveModel::STATUS_PENDING)
-                ->count();
-        }
-        if (\Illuminate\Support\Facades\Schema::hasTable('absensi_harian')) {
-            $badgePending['dinas'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'DINAS_PENDING')->count();
-            $badgePending['verifikasi'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'PENDING_VERIFICATION')->count();
-            $badgePending['izin_pulang'] = \Illuminate\Support\Facades\Schema::hasColumn('absensi_harian', 'izin_pulang_status')
-                ? (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('izin_pulang_status', 'pending')->count()
-                : 0;
-        }
-        if (\Illuminate\Support\Facades\Schema::hasTable('presensi_lembur')) {
-            $badgePending['lembur'] = (int) \Illuminate\Support\Facades\DB::table('presensi_lembur')->where('status', 'PENDING')->count();
-        }
-        if (\Illuminate\Support\Facades\Schema::hasTable('absensi_koreksi')) {
-            $badgePending['koreksi'] = (int) \Illuminate\Support\Facades\DB::table('absensi_koreksi')->where('status', 'pending')->count();
-        }
-        if (\Illuminate\Support\Facades\Schema::hasTable('face_registration_requests')) {
-            $badgePending['wajah'] = (int) \Illuminate\Support\Facades\DB::table('face_registration_requests')->where('status', 'pending')->count();
-        }
+        $badgePending = \Illuminate\Support\Facades\Cache::remember('sidebar_badge_pending_v1', 45, function (): array {
+            $badge = ['izin' => 0, 'dinas' => 0, 'lembur' => 0, 'koreksi' => 0, 'wajah' => 0, 'verifikasi' => 0, 'izin_pulang' => 0];
+            if (\Illuminate\Support\Facades\Schema::hasTable('absensi_izin')) {
+                $badge['izin'] = (int) \Illuminate\Support\Facades\DB::table('absensi_izin')
+                    ->whereIn('status', \App\Models\LeaveModel::STATUS_PENDING)
+                    ->count();
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('absensi_harian')) {
+                $badge['dinas'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'DINAS_PENDING')->count();
+                $badge['verifikasi'] = (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('status_masuk', 'PENDING_VERIFICATION')->count();
+                $badge['izin_pulang'] = \Illuminate\Support\Facades\Schema::hasColumn('absensi_harian', 'izin_pulang_status')
+                    ? (int) \Illuminate\Support\Facades\DB::table('absensi_harian')->where('izin_pulang_status', 'pending')->count()
+                    : 0;
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('presensi_lembur')) {
+                $badge['lembur'] = (int) \Illuminate\Support\Facades\DB::table('presensi_lembur')->where('status', 'PENDING')->count();
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('absensi_koreksi')) {
+                $badge['koreksi'] = (int) \Illuminate\Support\Facades\DB::table('absensi_koreksi')->where('status', 'pending')->count();
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('face_registration_requests')) {
+                $badge['wajah'] = (int) \Illuminate\Support\Facades\DB::table('face_registration_requests')->where('status', 'pending')->count();
+            }
+
+            return $badge;
+        });
     } catch (\Throwable $e) {
         \Illuminate\Support\Facades\Log::error('[sidebar badge] '.$e->getMessage());
     }

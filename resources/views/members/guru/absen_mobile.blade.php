@@ -23,7 +23,6 @@
 @section('styles')
 
 @vite('resources/css/pages/absen-mobile.css')
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
 @endsection
 
 @section('content')

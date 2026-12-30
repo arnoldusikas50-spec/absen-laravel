@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * CSP sengaja masih mengizinkan inline script/style dan eval karena banyak
  * halaman memakai inline script serta Alpine.js (butuh 'unsafe-eval').
- * Domain peta dan Google Fonts diizinkan eksplisit supaya fitur tetap jalan.
+ * Font dilayani dari build lokal, jadi tidak ada domain font eksternal.
  */
 class SecurityHeaders
 {
@@ -45,8 +45,8 @@ class SecurityHeaders
         $directives = [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'".$vite,
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com".$vite,
-            "font-src 'self' data: https://fonts.gstatic.com",
+            "style-src 'self' 'unsafe-inline'".$vite,
+            "font-src 'self' data:",
             "img-src 'self' data: blob: https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://server.arcgisonline.com https://*.tile.openstreetmap.fr https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
             "connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io".$vite.$viteWs,
             "media-src 'self' blob:",

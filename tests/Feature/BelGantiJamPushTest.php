@@ -40,7 +40,7 @@ class BelGantiJamPushTest extends TestCase
         ]);
         DB::table('groups')->insert(['id' => 2, 'name' => 'guru', 'description' => '']);
 
-        foreach ([101 => 'Guru Mapel', 102 => 'Guru Piket', 103 => 'Guru Lain'] as $id => $nama) {
+        foreach ([101 => 'Guru Mapel', 102 => 'Guru Piket', 103 => 'Guru Lain', 104 => 'Guru Jadwal Pribadi'] as $id => $nama) {
             DB::table('users')->insert([
                 'id' => $id,
                 'ip_address' => '127.0.0.1',
@@ -84,6 +84,11 @@ class BelGantiJamPushTest extends TestCase
         DB::table('piket_jadwal')->insert([
             'id_tp' => 1, 'id_smt' => 1, 'hari' => 'Senin', 'id_guru' => 102, 'urutan' => 1,
         ]);
+        DB::table('guru_jadwal_pribadi')->insert([
+            'id_tp' => 1, 'id_smt' => 1, 'id_guru' => 104, 'hari' => 1,
+            'jam_mulai' => '09:45:00', 'jam_selesai' => '10:30:00',
+            'id_mapel' => 1, 'id_kelas' => 1, 'ruangan' => 'Lab 1',
+        ]);
 
         DB::table('bel_sekolah')->insert([
             'nama' => 'Jam Ke-2',
@@ -104,7 +109,7 @@ class BelGantiJamPushTest extends TestCase
 
         Http::fake(['push.example/*' => Http::response('', 201)]);
 
-        foreach ([101, 102, 103] as $userId) {
+        foreach ([101, 102, 103, 104] as $userId) {
             [$uaPublic] = WebPushService::generateKeyPair();
             $endpoint = 'https://push.example/u'.$userId;
             DB::table('web_push_subscriptions')->insert([
@@ -126,10 +131,11 @@ class BelGantiJamPushTest extends TestCase
         $hasil = $svc->proses($this->tanggal, '09:45');
 
         $this->assertSame(1, $hasil['bells']);
-        $this->assertSame(1, $hasil['jadwal']);
+        // 101 (jadwal mapel) + 104 (jadwal pribadi)
+        $this->assertSame(2, $hasil['jadwal']);
         $this->assertSame(1, $hasil['piket']);
         $this->assertSame(1, $hasil['pengumuman']);
-        $this->assertSame(3, $hasil['terkirim']);
+        $this->assertSame(4, $hasil['terkirim']);
 
         $urls = collect(Http::recorded())
             ->map(fn ($pair) => (string) $pair[0]->url())
@@ -138,11 +144,12 @@ class BelGantiJamPushTest extends TestCase
             'https://push.example/u101',
             'https://push.example/u102',
             'https://push.example/u103',
+            'https://push.example/u104',
         ], $urls);
 
         // Proses ulang pada menit berikutnya tidak mengirim dobel.
         $ulang = $svc->proses($this->tanggal, '09:45');
         $this->assertSame(0, $ulang['terkirim']);
-        $this->assertCount(3, Http::recorded());
+        $this->assertCount(4, Http::recorded());
     }
 }

@@ -141,47 +141,83 @@ class BelGantiJamPushService
         array $sudah,
         array &$hasil
     ): array {
-        if ($tpId <= 0 || $smtId <= 0
-            || ! Schema::hasTable('kelas_jadwal_mapel') || ! Schema::hasTable('jabatan_guru')) {
+        if ($tpId <= 0 || $smtId <= 0) {
             return $sudah;
         }
 
         try {
             $jamBel = substr(trim((string) ($bell->jam ?? $jam)), 0, 5);
-            $slots = DB::table('kelas_jadwal_mapel as jm')
-                ->select('jm.id_kelas', 'jm.id_mapel', 'jm.jam_ke', 'jm.dari', 'jm.sampai', 'k.nama_kelas', 'm.nama_mapel')
-                ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jm.id_kelas')
-                ->leftJoin('master_mapel as m', 'm.id_mapel', '=', 'jm.id_mapel')
-                ->where('jm.id_tp', $tpId)
-                ->where('jm.id_smt', $smtId)
-                ->where('jm.id_hari', AttendancePolicy::isoHari($tanggal))
-                ->where('jm.id_mapel', '>', 0)
-                ->orderBy('jm.id_kelas')
-                ->get()->all();
-
-            $penugasan = (new ElearningModel)->getGuruAssignmentMap($tpId, $smtId);
 
             // id_guru => [title, body]
             $target = [];
-            foreach ($slots as $slot) {
-                if (substr(trim((string) ($slot->dari ?? '')), 0, 5) !== $jamBel) {
-                    continue;
-                }
-                $pasangan = ((int) $slot->id_kelas).':'.((int) $slot->id_mapel);
-                $guruList = $penugasan[$pasangan] ?? [];
-                if ($guruList === []) {
-                    continue;
-                }
 
-                $labelJam = (int) $slot->jam_ke > 0 ? 'Jam ke-'.$slot->jam_ke : 'Jam berikutnya';
-                $body = $labelJam.': '.trim((string) ($slot->nama_mapel ?? 'Pelajaran'));
-                if (trim((string) ($slot->nama_kelas ?? '')) !== '') {
-                    $body .= ' di '.trim((string) $slot->nama_kelas);
-                }
-                $body .= ' ('.substr((string) $slot->dari, 0, 5).'-'.substr((string) $slot->sampai, 0, 5).').';
+            if (Schema::hasTable('kelas_jadwal_mapel') && Schema::hasTable('jabatan_guru')) {
+                $slots = DB::table('kelas_jadwal_mapel as jm')
+                    ->select('jm.id_kelas', 'jm.id_mapel', 'jm.jam_ke', 'jm.dari', 'jm.sampai', 'k.nama_kelas', 'm.nama_mapel')
+                    ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jm.id_kelas')
+                    ->leftJoin('master_mapel as m', 'm.id_mapel', '=', 'jm.id_mapel')
+                    ->where('jm.id_tp', $tpId)
+                    ->where('jm.id_smt', $smtId)
+                    ->where('jm.id_hari', AttendancePolicy::isoHari($tanggal))
+                    ->where('jm.id_mapel', '>', 0)
+                    ->orderBy('jm.id_kelas')
+                    ->get()->all();
 
-                foreach (array_keys($guruList) as $idGuru) {
-                    $target[(int) $idGuru] = $body;
+                $penugasan = (new ElearningModel)->getGuruAssignmentMap($tpId, $smtId);
+
+                foreach ($slots as $slot) {
+                    if (substr(trim((string) ($slot->dari ?? '')), 0, 5) !== $jamBel) {
+                        continue;
+                    }
+                    $pasangan = ((int) $slot->id_kelas).':'.((int) $slot->id_mapel);
+                    $guruList = $penugasan[$pasangan] ?? [];
+                    if ($guruList === []) {
+                        continue;
+                    }
+
+                    $labelJam = (int) $slot->jam_ke > 0 ? 'Jam ke-'.$slot->jam_ke : 'Jam berikutnya';
+                    $body = $labelJam.': '.trim((string) ($slot->nama_mapel ?? 'Pelajaran'));
+                    if (trim((string) ($slot->nama_kelas ?? '')) !== '') {
+                        $body .= ' di '.trim((string) $slot->nama_kelas);
+                    }
+                    $body .= ' ('.substr((string) $slot->dari, 0, 5).'-'.substr((string) $slot->sampai, 0, 5).').';
+
+                    foreach (array_keys($guruList) as $idGuru) {
+                        $target[(int) $idGuru] = $body;
+                    }
+                }
+            }
+
+            // Jadwal pribadi guru (guru_jadwal_pribadi) pada jam yang sama.
+            if (Schema::hasTable('guru_jadwal_pribadi')) {
+                $pribadi = DB::table('guru_jadwal_pribadi as jp')
+                    ->select('jp.id_guru', 'jp.jam_mulai', 'jp.jam_selesai', 'jp.ruangan', 'k.nama_kelas', 'm.nama_mapel')
+                    ->leftJoin('master_kelas as k', 'k.id_kelas', '=', 'jp.id_kelas')
+                    ->leftJoin('master_mapel as m', 'm.id_mapel', '=', 'jp.id_mapel')
+                    ->where('jp.id_tp', $tpId)
+                    ->where('jp.id_smt', $smtId)
+                    ->where('jp.hari', AttendancePolicy::isoHari($tanggal))
+                    ->where('jp.id_guru', '>', 0)
+                    ->get()->all();
+
+                foreach ($pribadi as $jp) {
+                    if (substr(trim((string) ($jp->jam_mulai ?? '')), 0, 5) !== $jamBel) {
+                        continue;
+                    }
+                    $idGuru = (int) $jp->id_guru;
+                    if ($idGuru <= 0) {
+                        continue;
+                    }
+
+                    $body = 'Jadwal Pribadi: '.trim((string) ($jp->nama_mapel ?? 'Pelajaran'));
+                    if (trim((string) ($jp->nama_kelas ?? '')) !== '') {
+                        $body .= ' di '.trim((string) $jp->nama_kelas);
+                    }
+                    if (trim((string) ($jp->ruangan ?? '')) !== '') {
+                        $body .= ' ('.trim((string) $jp->ruangan).')';
+                    }
+                    $body .= ' ('.substr((string) $jp->jam_mulai, 0, 5).'-'.substr((string) $jp->jam_selesai, 0, 5).').';
+                    $target[$idGuru] = $body;
                 }
             }
 

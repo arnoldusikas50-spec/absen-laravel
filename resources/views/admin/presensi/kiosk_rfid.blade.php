@@ -14,10 +14,8 @@
     ?>
     <link rel="shortcut icon" href="{{ $logo_app }}" type="image/x-icon">
 
-    <!-- Fonts: Inter, Plus Jakarta Sans & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font lokal dari build Vite -->
+    @fonts
 
     <!-- Ikon Lucide & SweetAlert2 sudah termasuk di app.css (Vite) -->
     @vite(['resources/css/app.css'])

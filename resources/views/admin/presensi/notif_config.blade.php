@@ -99,6 +99,19 @@ $pageConfig = [
             </div>
         </x-ui.card>
 
+        <!-- Info web push -->
+        <div class="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+            <i class="bi bi-bell-fill mt-0.5 text-base text-sky-600"></i>
+            <div class="space-y-1">
+                <p class="text-sm font-semibold text-sky-900">Web Push (notifikasi browser) berdiri sendiri</p>
+                <p class="leading-relaxed text-sky-800">
+                    Web Push tidak ikut diatur oleh matriks TG/WA di bawah. Push browser selalu dikirim
+                    ke guru yang sudah berlangganan perangkatnya, sesuai preferensi notifikasi guru tersebut.
+                    Pengaturan di halaman ini hanya mengatur pengiriman Telegram dan WhatsApp.
+                </p>
+            </div>
+        </div>
+
         <!-- Matriks channel per jenis notifikasi -->
         <form x-ref="form" x-on:submit.prevent="simpan">
             <x-ui.card title="Matriks Channel Notifikasi" icon="bi-grid-3x3-gap" tone="violet"

@@ -21,10 +21,8 @@
     ?>
     <link rel="shortcut icon" href="{{ $logo_app }}" type="image/x-icon">
 
-    <!-- Google Fonts: Plus Jakarta Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font lokal dari build Vite (npm run build) -->
+    @fonts
 
     <!-- Tailwind CSS + ikon Lucide + SweetAlert2 (build lokal — npm run build) -->
     @vite(['resources/css/app.css', 'resources/css/tailwind-admin.css', 'resources/js/app.js'])

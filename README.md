@@ -78,6 +78,25 @@ php artisan queue:work
 
 Jalankan `queue:work` sebagai proses latar (supervisor/systemd). Bila flag nonaktif, notifikasi dikirim langsung seperti sebelumnya.
 
+## Catatan deploy
+
+Setiap kali memperbarui aplikasi di server produksi:
+
+```bash
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+npm ci
+npm run build
+php artisan config:clear
+php artisan view:clear
+```
+
+- Jalankan `npm run build` di server (atau unggah folder `public/build` hasil build) karena view memakai manifest Vite. Tanpa itu halaman akan error `Vite manifest not found`.
+- `npm run build` juga menjalankan `scripts/stamp-sw.mjs`. Skrip itu mengisi `CACHE_VERSION` di `public/sw.js` dari hash build, jadi versi cache naik otomatis saat aset berubah. Pastikan file `public/sw.js` hasil build ikut ter-deploy.
+- Font (Plus Jakarta Sans, Outfit, Inter, JetBrains Mono) diunduh ke `public/build` saat build lewat plugin Vite fonts, jadi tidak ada permintaan ke Google Fonts saat aplikasi dipakai.
+- Pastikan proses `php artisan queue:work` aktif (supervisor/systemd) bila antrian notifikasi dipakai.
+- Pastikan crontab server menjalankan `php artisan schedule:run` setiap menit.
+
 ## Menjalankan test
 
 Test **wajib** memakai SQLite in-memory dan tidak pernah boleh menyentuh database sekolah:

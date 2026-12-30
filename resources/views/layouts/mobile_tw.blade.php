@@ -20,10 +20,8 @@
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <title>{{ $title ?? 'Presensi' }} - Guru Mobile</title>
 
-    <!-- Google Fonts: Plus Jakarta Sans + Outfit -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font lokal dari build Vite -->
+    @fonts
     <!-- Tailwind CSS + ikon Lucide + SweetAlert2 (build lokal) -->
     @vite(['resources/css/app.css', 'resources/js/mobile.js'])
 

@@ -96,18 +96,6 @@ Route::get('dashboard', [DashboardController::class, 'index'])->middleware(['aut
 Route::get('admin', [DashboardController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.index');
 Route::get('admin/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.dashboard.index');
 Route::get('admin/poinguru', fn () => redirect()->to('admin/reward'))->middleware(['auth', 'role:admin'])->name('admin.poinguru.index');
-// Alias lama admin/absensi/* diarahkan ke kanonis admin/presensi/*
-// (view dan JS aplikasi memakai presensi). Redirect hanya untuk GET;
-// endpoint POST lama tidak dipakai UI mana pun dan dihapus.
-Route::redirect('admin/absensi', '/admin/presensi')->name('admin.absensi.index');
-Route::redirect('admin/absensi/settings', '/admin/presensi/setting')->name('admin.absensi.settings.setting');
-Route::redirect('admin/absensi/rekap', '/admin/presensi/rekap')->name('admin.absensi.rekap');
-Route::redirect('admin/absensi/rekap/export', '/admin/presensi/rekap/export')->name('admin.absensi.rekap.export.export_rekap');
-Route::redirect('admin/absensi/rekap/pdf', '/admin/presensi/rekap/pdf')->name('admin.absensi.rekap.pdf.export_pdf');
-Route::redirect('admin/absensi/denda', '/admin/presensi/denda')->name('admin.absensi.denda.daftar_denda');
-Route::redirect('admin/absensi/denda/pdf', '/admin/presensi/denda/pdf')->name('admin.absensi.denda.pdf.export_denda_pdf');
-Route::redirect('admin/absensi/denda/preview-distribusi', '/admin/presensi/denda/preview-distribusi')->name('admin.absensi.denda.preview-distribusi.preview_distribusi');
-Route::redirect('admin/absensi/denda/laporan', '/admin/presensi/denda/laporan')->name('admin.absensi.denda.laporan.laporan_pembayaran');
 Route::post('admin/presensi/denda/recalculate', [DendaController::class, 'recalculateMonthlyDenda'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.recalculate.recalculate_monthly_denda');
 Route::get('admin/presensi/surat-teguran', [SuratController::class, 'suratTeguran'])->middleware(['auth', 'role:admin'])->name('admin.presensi.surat-teguran.surat_teguran');
 Route::post('admin/presensi/surat-teguran/buat', [SuratController::class, 'buatSuratTeguran'])->middleware(['auth', 'role:admin'])->name('admin.presensi.surat-teguran.buat.buat_surat_teguran');
@@ -120,13 +108,6 @@ Route::post('admin/presensi/surat-panggilan/notifikasi', [SuratController::class
 Route::post('admin/presensi/surat-panggilan/batal/{id}', [SuratController::class, 'batalkanSuratPanggilan'])->middleware(['auth', 'role:admin'])->name('admin.presensi.surat-panggilan.batal.batalkan_surat_panggilan');
 Route::post('admin/presensi/surat-panggilan/hitung-ulang', [SuratController::class, 'hitungUlangSuratPanggilan'])->middleware(['auth', 'role:admin'])->name('admin.presensi.surat-panggilan.hitung-ulang.hitung_ulang_surat_panggilan');
 Route::get('admin/presensi/surat-panggilan/{id}/pdf', [SuratController::class, 'downloadSuratPanggilan'])->middleware(['auth', 'role:admin'])->name('admin.presensi.surat-panggilan.pdf.download_surat_panggilan');
-Route::redirect('admin/absensi/izin', '/admin/presensi/dinas')->name('admin.absensi.izin.pending_dinas');
-Route::redirect('admin/absensi/persetujuan', '/admin/presensi/izin/pending')->name('admin.absensi.persetujuan.pending_permits');
-Route::redirect('admin/absensi/koreksi', '/admin/presensi/koreksi')->name('admin.absensi.koreksi.pending_koreksi');
-Route::redirect('admin/absensi/manual', '/admin/presensi/manual')->name('admin.absensi.manual.manual_absen');
-Route::redirect('admin/absensi/attendance-status', '/admin/presensi/attendance-status')->name('admin.absensi.attendance-status.get_attendance_status');
-Route::redirect('admin/absensi/batch-attendance-status', '/admin/presensi/batch-attendance-status')->name('admin.absensi.batch-attendance-status.batch_attendance_status');
-Route::redirect('admin/absensi/location/list', '/admin/presensi/lokasi')->name('admin.absensi.location.list.locations');
 Route::get('admin/presensi', [PresensiAdminController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.index');
 Route::get('admin/presensi/koreksi', [PersetujuanController::class, 'pendingKoreksi'])->middleware(['auth', 'role:admin'])->name('admin.presensi.koreksi.pending_koreksi');
 Route::post('admin/presensi/approve-koreksi/{id}', [PersetujuanController::class, 'approveKoreksi'])->middleware(['auth', 'role:admin'])->name('admin.presensi.approve-koreksi.approve_koreksi');
@@ -168,7 +149,6 @@ Route::post('admin/jadwal/save-mapel-slot', [JadwalController::class, 'save_mape
 Route::post('admin/jadwal/delete-mapel', [JadwalController::class, 'delete_mapel'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.delete-mapel.delete_mapel');
 Route::post('admin/jadwal/delete-jadwal', [JadwalController::class, 'delete_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.delete-jadwal.delete_jadwal');
 Route::post('admin/jadwal/reformat', [JadwalController::class, 'reformat_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.reformat.reformat_jadwal');
-Route::post('admin/jadwal/copy', [JadwalController::class, 'copy_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.copy.copy_jadwal');
 Route::get('admin/jadwal/export-template', [JadwalController::class, 'export_template_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.export-template.export_template_jadwal');
 Route::post('admin/jadwal/import', [JadwalController::class, 'import_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.import.import_jadwal');
 Route::post('admin/jadwal/cek-bentrok', [JadwalController::class, 'cek_bentrok'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.cek_bentrok');
@@ -620,16 +600,6 @@ Route::post('admin/jadwal/delete_mapel', [JadwalController::class, 'delete_mapel
 Route::post('admin/jadwal/delete_jadwal', [JadwalController::class, 'delete_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.delete_jadwal');
 Route::post('admin/jadwal/reformat_jadwal', [JadwalController::class, 'reformat_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.reformat_jadwal');
 Route::post('admin/jadwal/copy_jadwal', [JadwalController::class, 'copy_jadwal'])->middleware(['auth', 'role:admin'])->name('admin.jadwal.copy_jadwal');
-// Alias pendek lama admin/{manual,lokasi,libur,izin,...} diarahkan
-// ke kanonis admin/presensi/*. Tidak ada view/kode yang memakai alias ini.
-Route::redirect('admin/manual', '/admin/presensi/manual')->name('admin.manual.manual_absen');
-Route::redirect('admin/attendance-status', '/admin/presensi/attendance-status')->name('admin.attendance-status.get_attendance_status');
-Route::redirect('admin/batch-attendance-status', '/admin/presensi/batch-attendance-status')->name('admin.batch-attendance-status.batch_attendance_status');
-Route::redirect('admin/setting', '/admin/presensi/setting')->name('admin.setting');
-Route::redirect('admin/rekap/export', '/admin/presensi/rekap/export')->name('admin.rekap.export.export_rekap');
-Route::redirect('admin/lokasi', '/admin/presensi/lokasi')->name('admin.lokasi.locations');
-Route::redirect('admin/izin', '/admin/presensi/izin')->name('admin.izin.permits');
-Route::redirect('admin/libur', '/admin/presensi/libur')->name('admin.libur.holidays');
 Route::post('admin/piket/save_jadwal', [PiketController::class, 'saveJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.save_jadwal');
 Route::post('admin/piket/delete_jadwal', [PiketController::class, 'deleteJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.delete_jadwal');
 Route::post('admin/piket/generate_jadwal', [PiketController::class, 'generateJadwal'])->middleware(['auth', 'role:admin'])->name('admin.piket.generate_jadwal');
@@ -739,15 +709,5 @@ Route::get('cron/dapodik_sync', [CronController::class, 'dapodik_sync'])->middle
 // CATATAN: rute login bernama 'login' (path /auth) supaya middleware 'auth'
 // bawaan Laravel, RoleMiddleware, dan RevalidateAuthenticatedUser menunjuk
 // halaman login yang sama.
-Route::redirect('login', '/auth');
-Route::redirect('presensi/login', '/auth');
-Route::redirect('admin/login', '/auth');
-Route::redirect('lokasi', '/admin/presensi/lokasi');
-Route::redirect('denda', '/admin/presensi/denda');
-Route::redirect('admin/denda', '/admin/presensi/denda');
-Route::redirect('dinas', '/admin/presensi/dinas');
-Route::redirect('admin/dinas', '/admin/presensi/dinas');
-Route::redirect('admin/presensi/kalender', '/admin/kalender');
-Route::redirect('kalender', '/admin/kalender');
 Route::get('guru/jurnal/rekap-kelas', [JurnalController::class, 'rekapKelasGuru'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.rekap_kelas');
 Route::get('guru/jurnal/rekap-kelas/cetak', [JurnalController::class, 'rekapKelasGuruCetak'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.rekap_kelas.cetak');

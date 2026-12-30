@@ -63,34 +63,53 @@ class PresensiModuleExtractionTest extends TestCase
         }
     }
 
-    public function test_absensi_alias_get_routes_redirect_to_presensi_canonical(): void
+    public function test_absensi_alias_lama_sudah_dihapus(): void
     {
-        $response = $this->get('/admin/absensi/rekap?bulan=12&tahun=2026');
-
-        $response->assertStatus(302);
-        $this->assertStringContainsString('/admin/presensi/rekap', (string) $response->headers->get('Location'));
-
-        $this->get('/admin/absensi/settings')
-            ->assertRedirect('/admin/presensi/setting');
-        $this->get('/admin/absensi/izin')
-            ->assertRedirect('/admin/presensi/dinas');
-
-        // POST alias lama sudah dihapus (tidak dipakai UI mana pun).
+        foreach ([
+            '/admin/absensi',
+            '/admin/absensi/rekap',
+            '/admin/absensi/settings',
+            '/admin/absensi/izin',
+            '/admin/absensi/koreksi',
+            '/admin/absensi/manual',
+            '/admin/absensi/location/list',
+        ] as $path) {
+            $this->get($path)->assertNotFound();
+        }
         $this->post('/admin/absensi/denda/recalculate')->assertNotFound();
+
+        // Rute kanonis tetap ada.
+        $this->assertNotNull(Route::getRoutes()->getByName('admin.presensi.rekap'));
     }
 
-    public function test_short_admin_alias_get_routes_redirect_to_presensi_canonical(): void
+    public function test_short_admin_alias_lama_sudah_dihapus(): void
     {
-        $this->get('/admin/manual')->assertRedirect('/admin/presensi/manual');
-        $this->get('/admin/setting')->assertRedirect('/admin/presensi/setting');
-        // Alias pendek backup dihapus: endpoint kanonis kini POST-only,
-        // redirect GET tidak lagi berguna.
+        foreach ([
+            '/admin/manual',
+            '/admin/setting',
+            '/admin/lokasi',
+            '/admin/izin',
+            '/admin/libur',
+            '/admin/denda',
+            '/admin/dinas',
+            '/login',
+            '/presensi/login',
+            '/admin/login',
+            '/lokasi',
+            '/denda',
+            '/dinas',
+            '/kalender',
+            '/admin/presensi/kalender',
+        ] as $path) {
+            $this->get($path)->assertNotFound();
+        }
         $this->get('/admin/backup')->assertNotFound();
-        $this->get('/admin/libur')->assertRedirect('/admin/presensi/libur');
-
-        // POST alias pendek sudah dihapus.
         $this->post('/admin/manual-checkin')->assertNotFound();
         $this->post('/admin/restore')->assertNotFound();
+
+        // Alias ganda copy jadwal dihapus; yang tersisa hanya copy_jadwal.
+        $this->post('/admin/jadwal/copy')->assertNotFound();
+        $this->assertNotNull(Route::getRoutes()->getByName('admin.jadwal.copy_jadwal'));
     }
 
     public function test_shared_presensi_helpers_available_via_traits_on_all_controllers(): void

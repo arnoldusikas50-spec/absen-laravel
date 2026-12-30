@@ -295,4 +295,45 @@ class SecurityHardeningTest extends TestCase
             $this->assertStringNotContainsString('maximum-scale=1', $html);
         }
     }
+
+    public function test_halaman_channel_notifikasi_menjelaskan_web_push_dan_badge_sidebar_dicache(): void
+    {
+        $view = (string) file_get_contents(resource_path('views/admin/presensi/notif_config.blade.php'));
+        $this->assertStringContainsString('Web Push', $view);
+        $this->assertStringContainsString('tidak ikut diatur', $view);
+
+        $sidebar = (string) file_get_contents(resource_path('views/partials/sidebar.blade.php'));
+        $this->assertStringContainsString('Cache::remember', $sidebar);
+    }
+
+    public function test_font_lokal_tanpa_google_fonts_dan_versi_cache_sw_otomatis(): void
+    {
+        foreach ([
+            'layouts/main.blade.php',
+            'layouts/mobile_tw.blade.php',
+            'layouts/mobile_siswa.blade.php',
+            'backend/login.blade.php',
+            'members/guru/absen_login.blade.php',
+            'members/guru/absen_mobile.blade.php',
+            'admin/presensi/kiosk_rfid.blade.php',
+            'admin/presensi/scanner_siswa_desktop.blade.php',
+        ] as $view) {
+            $html = (string) file_get_contents(resource_path('views/'.$view));
+            $this->assertStringNotContainsString('fonts.googleapis.com', $html, $view);
+            $this->assertStringNotContainsString('fonts.gstatic.com', $html, $view);
+        }
+
+        foreach (['layouts/main.blade.php', 'backend/login.blade.php', 'admin/presensi/kiosk_rfid.blade.php'] as $view) {
+            $html = (string) file_get_contents(resource_path('views/'.$view));
+            $this->assertStringContainsString('@fonts', $html, $view);
+        }
+
+        $middleware = (string) file_get_contents(app_path('Http/Middleware/SecurityHeaders.php'));
+        $this->assertStringNotContainsString('fonts.googleapis.com', $middleware);
+        $this->assertStringNotContainsString('fonts.gstatic.com', $middleware);
+
+        $pkg = json_decode((string) file_get_contents(base_path('package.json')), true);
+        $this->assertStringContainsString('scripts/stamp-sw.mjs', (string) ($pkg['scripts']['build'] ?? ''));
+        $this->assertFileExists(base_path('scripts/stamp-sw.mjs'));
+    }
 }
