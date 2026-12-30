@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\RoleMiddleware;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -235,5 +237,34 @@ class SecurityHardeningTest extends TestCase
         $exit = Artisan::call('health:check');
 
         $this->assertContains($exit, [0, 1]);
+    }
+
+    public function test_role_middleware_mengizinkan_kepsek_di_rute_role_admin_kepsek(): void
+    {
+        $guru = $this->buatUser('guru');
+        $this->buatGuruMaster($guru);
+        DB::table('master_guru')->where('id_user', $guru->id)->update(['tgs_tambahan' => 'Kepala Sekolah']);
+        $this->actingAs($guru);
+
+        $request = Request::create('admin/jurnal', 'GET');
+        $response = (new RoleMiddleware)->handle(
+            $request,
+            fn () => response('ok'),
+            'admin',
+            'kepsek'
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
+    public function test_cron_menolak_key_di_query_dan_menerima_bearer(): void
+    {
+        config()->set('services.cron.secret_key', 'rahasia-uji');
+
+        $this->get('cron/bel-ganti-jam?key=rahasia-uji')->assertStatus(403);
+
+        $this->withHeaders(['Authorization' => 'Bearer rahasia-uji'])
+            ->get('cron/bel-ganti-jam')
+            ->assertStatus(200);
     }
 }

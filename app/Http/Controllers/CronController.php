@@ -14,21 +14,18 @@ class CronController extends BaseController
      * Sinkronisasi Dapodik otomatis via HTTP (untuk crontab server atau web-cron).
      *
      * Contoh crontab:
-     *   * /30 * * * * curl -s "https://absensi.ikas.my.id/cron/dapodik_sync?key=SECRET_KEY" > /dev/null
+     *   * /30 * * * * curl -s -H "Authorization: Bearer SECRET_KEY" "https://absensi.ikas.my.id/cron/dapodik_sync" > /dev/null
      *
      * Hanya berjalan jika 'Auto Sync' aktif di pengaturan Integrasi Dapodik.
      */
     public function dapodik_sync(): mixed
     {
-        // Validasi secret key — mencegah akses publik sembarangan.
-        // Header Authorization: Bearer diutamakan agar key tidak tercatat di
-        // URL/access log; query tetap diterima untuk crontab lama.
-        $key = $this->request->query('key');
-        if ($key === null) {
-            $authHeader = $this->request->header('Authorization');
-            if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
-                $key = trim(substr(static::strVal($authHeader), 7));
-            }
+        // Validasi secret key — hanya dari header Authorization: Bearer agar
+        // key tidak tercatat di URL/access log.
+        $key = null;
+        $authHeader = $this->request->header('Authorization');
+        if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
+            $key = trim(substr(static::strVal($authHeader), 7));
         }
         $raw = config('services.cron.secret_key');
         $raw = is_string($raw) ? trim(static::strVal($raw)) : '';

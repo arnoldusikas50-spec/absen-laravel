@@ -1,7 +1,10 @@
 <?php
 $page = request()->path();
 $authUser = auth()->user();
-$userRole = $authUser?->role;
+$roleNameRaw = strtolower(trim((string) ($authUser?->role_name ?? '')));
+$userRole = $roleNameRaw !== ''
+    ? $roleNameRaw
+    : ([1 => 'admin', 2 => 'guru', 3 => 'siswa', 4 => 'ortu'][(int) ($authUser?->role ?? 0)] ?? '');
 $isWali = (isset($guru) && isset($guru->id_jabatan) && $guru->id_jabatan == '4');
 $logo_app = ($setting->logo_kiri ?? null)
     ? url(ltrim($setting->logo_kiri, '/'))
@@ -38,7 +41,7 @@ $hashParam = $currUserId > 0 ? '?h='.\App\Http\Controllers\Guru\PresensiSiswaQrC
 
 $menus = [];
 
-if ($userRole == '1') {
+if ($userRole === 'admin') {
     $menus = [
         [
             'header' => 'UTAMA',
@@ -202,7 +205,7 @@ if ($userRole == '1') {
             ],
         ],
     ];
-} elseif ($userRole == '2') {
+} elseif ($userRole === 'guru') {
     $menus = [
         [
             'header' => 'UTAMA',
@@ -273,7 +276,7 @@ if ($userRole == '1') {
             ],
         ];
     }
-} elseif ($userRole == '3') {
+} elseif ($userRole === 'siswa') {
     $menus = [
         [
             'header' => 'UTAMA',
@@ -321,7 +324,7 @@ $userRoleName = $authUser?->role_name ?? 'Admin';
 // Dihitung sekali per request dengan COUNT ringan + guard Schema::hasTable
 // agar tidak mengganggu render bila tabel belum ada.
 $badgePending = ['izin' => 0, 'dinas' => 0, 'lembur' => 0, 'koreksi' => 0, 'wajah' => 0, 'verifikasi' => 0];
-if ($userRole == '1') {
+if ($userRole === 'admin') {
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('absensi_izin')) {
             $badgePending['izin'] = (int) \Illuminate\Support\Facades\DB::table('absensi_izin')

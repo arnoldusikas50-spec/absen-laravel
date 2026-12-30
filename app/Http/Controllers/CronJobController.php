@@ -8,7 +8,6 @@ use App\Models\AuditLogModel;
 use App\Models\JurnalGuruModel;
 use App\Models\PiketJadwalModel;
 use App\Models\PiketModel;
-use App\Services\PiketKepatuhanService;
 use App\Models\PoinHistoryModel;
 use App\Models\ShiftModel;
 use App\Services\AttendancePenaltyService;
@@ -16,6 +15,7 @@ use App\Services\AttendancePolicy;
 use App\Services\BelGantiJamPushService;
 use App\Services\HariSekolahService;
 use App\Services\NotificationService;
+use App\Services\PiketKepatuhanService;
 use App\Services\PresensiBdrService;
 use App\Services\RekapPdfService;
 use App\Services\SiswaDendaService;
@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Endpoint dilindungi dengan secret key dari .env (CRON_SECRET_KEY).
  * Konfigurasi cron di server (contoh, jalankan jam 18:00 setiap hari):
- *   0 18 * * * curl --silent "https://yourdomain.com/cron/daily?key=YOUR_SECRET"
+ *   0 18 * * * curl --silent -H "Authorization: Bearer YOUR_SECRET" "https://yourdomain.com/cron/daily"
  */
 class CronJobController extends BaseController
 {
@@ -98,7 +98,7 @@ class CronJobController extends BaseController
 
     /**
      * Proses harian lengkap — dijalankan lewat cron jam 18:00.
-     * GET /cron/daily?key=...
+     * GET /cron/daily (Authorization: Bearer <key>)
      */
     public function dailyProcess(): mixed
     {
@@ -165,7 +165,7 @@ class CronJobController extends BaseController
 
     /**
      * Kirim rekap laporan piket harian ke grup WA/Telegram.
-     * GET /cron/rekap-piket?key=...
+     * GET /cron/rekap-piket (Authorization: Bearer <key>)
      * Opsional: &tanggal=YYYY-MM-DD (default hari ini), &force=1 kirim ulang.
      *
      * Menyusun payload yang sama dengan tombol manual "Kirim Rekap"
@@ -198,7 +198,7 @@ class CronJobController extends BaseController
 
     /**
      * Kirim pengingat personal ke guru piket yang belum mulai / menutup tugas.
-     * GET /cron/piket-reminder?key=...&tahap=pagi|siang|sore&tanggal=YYYY-MM-DD&force=1
+     * GET /cron/piket-reminder?tahap=pagi|siang|sore&tanggal=YYYY-MM-DD&force=1 (Authorization: Bearer <key>)
      */
     public function piketReminder(): mixed
     {
@@ -283,7 +283,7 @@ class CronJobController extends BaseController
     /**
      * Push web saat bel sekolah jenis ganti_jam berbunyi: jadwal mengajar
      * guru, guru piket hari itu, dan pengumuman bel ke guru berlangganan.
-     * GET /cron/bel-ganti-jam?key=...&tanggal=YYYY-MM-DD&jam=HH:MM&force=1
+     * GET /cron/bel-ganti-jam?tanggal=YYYY-MM-DD&jam=HH:MM&force=1 (Authorization: Bearer <key>)
      */
     public function belGantiJam(): mixed
     {
@@ -310,7 +310,7 @@ class CronJobController extends BaseController
 
     /**
      * Finalisasi status harian pelaksanaan piket (SELESAI / MANGKIR / DIGANTIKAN / DIKECUALIKAN).
-     * GET /cron/piket-finalisasi?key=...&tanggal=YYYY-MM-DD
+     * GET /cron/piket-finalisasi?tanggal=YYYY-MM-DD (Authorization: Bearer <key>)
      */
     public function piketFinalisasi(): mixed
     {
@@ -332,7 +332,7 @@ class CronJobController extends BaseController
 
     /**
      * Tandai guru yang tidak hadir sebagai ALPHA.
-     * GET /cron/mark-alpha?key=...
+     * GET /cron/mark-alpha (Authorization: Bearer <key>)
      */
     public function markAlpha(): mixed
     {
@@ -360,7 +360,7 @@ class CronJobController extends BaseController
      * Hitung ulang poin disiplin siswa untuk satu bulan.
      * Catch-up kalau ada presensi yang terlewat atau admin menandai alpha
      * setelah jam kerjanya selesai.
-     * GET /cron/poin-siswa?key=...&bulan=9&tahun=2026
+     * GET /cron/poin-siswa?bulan=9&tahun=2026 (Authorization: Bearer <key>)
      */
     public function poinSiswa(): mixed
     {
@@ -389,7 +389,7 @@ class CronJobController extends BaseController
 
     /**
      * Generate rekap kehadiran per semester (simpan ke absensi_rekap_semester).
-     * GET /cron/semester-recap?key=...
+     * GET /cron/semester-recap (Authorization: Bearer <key>)
      */
     public function semesterRecap(): mixed
     {
@@ -505,13 +505,12 @@ class CronJobController extends BaseController
             return true;
         }
 
-        // Ambil key dari header Authorization: Bearer <key> atau query ?key=
-        $key = $this->request->query('key');
-        if ($key === null) {
-            $authHeader = $this->request->header('Authorization');
-            if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
-                $key = trim(substr(static::strVal($authHeader), 7));
-            }
+        // Key hanya dari header Authorization: Bearer <key>. Query string
+        // tidak diterima agar secret tidak tercatat di URL/access log.
+        $key = null;
+        $authHeader = $this->request->header('Authorization');
+        if ($authHeader !== null && str_starts_with($authHeader, 'Bearer ')) {
+            $key = trim(substr(static::strVal($authHeader), 7));
         }
 
         $raw = config('services.cron.secret_key');
@@ -2321,7 +2320,7 @@ class CronJobController extends BaseController
 
     /**
      * Kirim rekap denda mingguan — dijalankan setiap Sabtu.
-     * GET /cron/weekly-denda?key=...
+     * GET /cron/weekly-denda (Authorization: Bearer <key>)
      */
     public function weeklyDendaRecap(): mixed
     {
@@ -2362,7 +2361,7 @@ class CronJobController extends BaseController
     /**
      * Kirim PDF rekap bulanan (presensi + denda) untuk bulan lalu.
      * Dijadwalkan tiap tanggal 1 lewat `cron:run monthly-pdf`.
-     * GET /cron/monthly-pdf?key=...&bulan=9&tahun=2026&force=1
+     * GET /cron/monthly-pdf?bulan=9&tahun=2026&force=1 (Authorization: Bearer <key>)
      *
      * Tanpa ?bulan=&tahun=, periode = bulan kalender sebelumnya (dipanggil
      * tgl 1 Oktober → PDF September). Parameter eksplisit untuk backfill
@@ -2617,7 +2616,7 @@ class CronJobController extends BaseController
 
     /**
      * Ucapan pagi pukul 06:00 — SELALU kirim, kalimat menyesuaikan hari.
-     * GET /cron/ucapan-pagi?key=...
+     * GET /cron/ucapan-pagi (Authorization: Bearer <key>)
      *
      * Status hari dari HariSekolahService (sumber yang SAMA dengan ucapan
      * sore dan markAbsentTeachers): hari kerja / Minggu / libur.
@@ -2692,7 +2691,7 @@ class CronJobController extends BaseController
 
     /**
      * Ucapan pulang pukul 15:00 — HANYA di hari kerja sekolah.
-     * GET /cron/ucapan-sore?key=...
+     * GET /cron/ucapan-sore (Authorization: Bearer <key>)
      *
      * Tidak ada "selamat jalan / hati-hati pulang" di hari libur atau
      * akhir pekan: tidak ada kegiatan sekolah yang selesai hari itu,
@@ -2757,7 +2756,7 @@ class CronJobController extends BaseController
     /**
      * Pengingat Apel Kesadaran KORPRI tanggal 17 setiap bulan.
      * Dijadwalkan tanggal 16 pukul 19:00 WITA.
-     * GET /cron/apel-kesadaran?key=...
+     * GET /cron/apel-kesadaran (Authorization: Bearer <key>)
      * Opsional: &force=1 untuk pengujian atau pengiriman ulang.
      */
     public function apelKesadaran(): mixed
@@ -2830,7 +2829,7 @@ class CronJobController extends BaseController
 
     /**
      * Ucapan selamat ulang tahun untuk guru yang berulang tahun.
-     * GET /cron/ulang-tahun?key=...
+     * GET /cron/ulang-tahun (Authorization: Bearer <key>)
      * Opsional: ?tanggal=YYYY-MM-DD (untuk testing/replay), ?force=1 (bypass idempotensi)
      */
     public function ulangTahun(): mixed

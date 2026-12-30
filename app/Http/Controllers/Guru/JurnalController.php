@@ -67,7 +67,7 @@ class JurnalController extends BaseController
         $guru = $db->table('master_guru')->where('id_user', $user->id)->first();
 
         // Fallback untuk admin
-        if (! $guru && auth()->user()?->role == '1') {
+        if (! $guru && $this->isAdmin()) {
             $guru = $db->table('master_guru')->first();
         }
 

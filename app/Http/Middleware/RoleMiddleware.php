@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\KepsekService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,7 +43,11 @@ class RoleMiddleware
 
         $allowed = $this->normalizeRoles($roles);
 
-        if ($this->userHasRole($allowed)) {
+        // `role:kepsek` adalah peran turunan (deteksi tugas tambahan/jabatan),
+        // bukan nama grup. Akun kepsek tetap bergrup guru sehingga dicek
+        // terpisah lewat KepsekService.
+        if ($this->userHasRole($allowed)
+            || (in_array('kepsek', $allowed, true) && KepsekService::check())) {
             return $next($request);
         }
 

@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\BackupController;
+use App\Http\Controllers\Admin\BelSekolahController;
 use App\Http\Controllers\Admin\DendaController;
 use App\Http\Controllers\Admin\DendaSiswaController;
-use App\Http\Controllers\Admin\BelSekolahController;
 use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\KalenderController;
 use App\Http\Controllers\Admin\KartuGuruController;
@@ -582,8 +582,8 @@ Route::get('admin/presensi/denda/laporan', [DendaController::class, 'laporanPemb
 Route::get('admin/presensi/denda/laporan/pdf', [DendaController::class, 'exportLaporanPdf'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.laporan.pdf.export_laporan_pdf');
 Route::get('admin/presensi/denda/pdf', [DendaController::class, 'exportDendaPdf'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.pdf.export_denda_pdf');
 Route::post('admin/presensi/denda/kirim-rekap', [DendaController::class, 'kirimRekapDenda'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda.kirim-rekap.kirim_rekap_denda');
-    Route::get('admin/presensi/denda-siswa', [DendaSiswaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.index');
-    Route::post('admin/presensi/denda-siswa/bayar', [DendaSiswaController::class, 'bayar'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.bayar');
+Route::get('admin/presensi/denda-siswa', [DendaSiswaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.index');
+Route::post('admin/presensi/denda-siswa/bayar', [DendaSiswaController::class, 'bayar'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.bayar');
 Route::post('admin/presensi/denda-siswa/batal', [DendaSiswaController::class, 'batal'])->middleware(['auth', 'role:admin'])->name('admin.presensi.denda-siswa.batal');
 Route::post('admin/presensi/test-notification', [NotifikasiController::class, 'testNotification'])->middleware(['auth', 'role:admin'])->name('admin.presensi.test-notification.test_notification');
 Route::get('admin/presensi/telegram', [NotifikasiController::class, 'telegramLinks'])->middleware(['auth', 'role:admin'])->name('admin.presensi.telegram.telegram_links');
@@ -602,9 +602,9 @@ Route::middleware('throttle:cron')->prefix('cron')->group(function (): void {
     Route::get('mark-alpha', [CronJobController::class, 'markAlpha'])->name('cron.mark-alpha.mark_alpha');
     Route::get('poin-siswa', [CronJobController::class, 'poinSiswa'])->name('cron.poin-siswa.poin_siswa');
     Route::get('rekap-piket', [CronJobController::class, 'rekapPiket'])->name('cron.rekap-piket.rekap_piket');
-Route::get('piket-reminder', [CronJobController::class, 'piketReminder'])->name('cron.piket-reminder');
-Route::get('piket-finalisasi', [CronJobController::class, 'piketFinalisasi'])->name('cron.piket-finalisasi');
-Route::get('bel-ganti-jam', [CronJobController::class, 'belGantiJam'])->name('cron.bel-ganti-jam');
+    Route::get('piket-reminder', [CronJobController::class, 'piketReminder'])->name('cron.piket-reminder');
+    Route::get('piket-finalisasi', [CronJobController::class, 'piketFinalisasi'])->name('cron.piket-finalisasi');
+    Route::get('bel-ganti-jam', [CronJobController::class, 'belGantiJam'])->name('cron.bel-ganti-jam');
     Route::get('semester-recap', [CronJobController::class, 'semesterRecap'])->name('cron.semester-recap.semester_recap');
     Route::get('weekly-denda', [CronJobController::class, 'weeklyDendaRecap'])->name('cron.weekly-denda.weekly_denda_recap');
     Route::get('monthly-pdf', [CronJobController::class, 'monthlyPdf'])->name('cron.monthly-pdf.monthly_pdf');
@@ -714,14 +714,14 @@ Route::get('guru/jurnal/detail/{id}', [JurnalController::class, 'detail'])->midd
 Route::post('guru/jurnal/delete/{id}', [JurnalController::class, 'delete'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.delete');
 Route::get('guru/jurnal/cetak', [JurnalController::class, 'cetak'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.cetak');
 Route::get('guru/jurnal/cetak/{id}', [JurnalController::class, 'cetak'])->middleware(['auth', 'role:guru,admin'])->name('guru.jurnal.cetak.2');
-Route::get('admin/jurnal', [App\Http\Controllers\Admin\JurnalController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.index');
-Route::get('admin/jurnal/export', [App\Http\Controllers\Admin\JurnalController::class, 'export'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.export');
-Route::get('admin/jurnal/detail/{id}', [App\Http\Controllers\Admin\JurnalController::class, 'detail'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.detail');
-Route::get('admin/jurnal/rekap', [App\Http\Controllers\Admin\JurnalController::class, 'rekap'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.rekap');
-Route::get('admin/jurnal/rekap/export', [App\Http\Controllers\Admin\JurnalController::class, 'rekapExport'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.rekap.export.rekap_export');
-Route::get('admin/jurnal/rekap/cetak', [App\Http\Controllers\Admin\JurnalController::class, 'rekapCetak'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.rekap.cetak.rekap_cetak');
-Route::get('admin/jurnal/rekap-kelas', [App\Http\Controllers\Admin\JurnalController::class, 'rekapKelas'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.rekap_kelas');
-Route::get('admin/jurnal/rekap-kelas/cetak', [App\Http\Controllers\Admin\JurnalController::class, 'rekapKelasCetak'])->middleware(['auth', 'role:admin'])->name('admin.jurnal.rekap_kelas.cetak');
+Route::get('admin/jurnal', [App\Http\Controllers\Admin\JurnalController::class, 'index'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.index');
+Route::get('admin/jurnal/export', [App\Http\Controllers\Admin\JurnalController::class, 'export'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.export');
+Route::get('admin/jurnal/detail/{id}', [App\Http\Controllers\Admin\JurnalController::class, 'detail'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.detail');
+Route::get('admin/jurnal/rekap', [App\Http\Controllers\Admin\JurnalController::class, 'rekap'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.rekap');
+Route::get('admin/jurnal/rekap/export', [App\Http\Controllers\Admin\JurnalController::class, 'rekapExport'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.rekap.export.rekap_export');
+Route::get('admin/jurnal/rekap/cetak', [App\Http\Controllers\Admin\JurnalController::class, 'rekapCetak'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.rekap.cetak.rekap_cetak');
+Route::get('admin/jurnal/rekap-kelas', [App\Http\Controllers\Admin\JurnalController::class, 'rekapKelas'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.rekap_kelas');
+Route::get('admin/jurnal/rekap-kelas/cetak', [App\Http\Controllers\Admin\JurnalController::class, 'rekapKelasCetak'])->middleware(['auth', 'role:admin,kepsek'])->name('admin.jurnal.rekap_kelas.cetak');
 Route::get('integrasi/dapodik', [DapodikController::class, 'index'])->middleware(['auth', 'role:admin'])->name('integrasi.dapodik.index');
 Route::post('integrasi/dapodik/saveSettings', [DapodikController::class, 'saveSettings'])->middleware(['auth', 'role:admin'])->name('integrasi.dapodik.saveSettings.save_settings');
 Route::post('integrasi/dapodik/testConnection', [DapodikController::class, 'testConnection'])->middleware(['auth', 'role:admin'])->name('integrasi.dapodik.testConnection.test_connection');

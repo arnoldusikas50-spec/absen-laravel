@@ -878,7 +878,9 @@ class PresensiSiswaQrController extends BaseController
                 return redirect()->to('auth')->with('error', $auth['message']);
             }
             $roleRaw = $this->authUserModel()?->role;
-            $target = ($this->inGroup('guru') || (string) ($roleRaw ?? '') === '2') ? 'presensi' : 'dashboard';
+            $roleName = strtolower(trim((string) ($this->authUserModel()?->role_name ?? '')));
+            $isGuruRole = $roleName !== '' ? $roleName === 'guru' : (int) ($roleRaw ?? 0) === 2;
+            $target = $isGuruRole ? 'presensi' : 'dashboard';
             session()->flash('error', $auth['message']);
 
             return redirect()->to($target)->with('error', $auth['message']);
