@@ -471,28 +471,6 @@ class BaseController extends Controller
     /**
      * ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true, 'default' => x].
      */
-    /** @param array<string, array<string, mixed>> $fields */
-    protected function addTableColumns(string $table, array $fields): void
-    {
-        try {
-            if (! Schema::hasTable($table)) {
-                return;
-            }
-            $existing = Schema::getColumnListing($table);
-            $toAdd = array_diff_key($fields, array_flip($existing));
-            if (empty($toAdd)) {
-                return;
-            }
-            Schema::table($table, function (Blueprint $t) use ($toAdd) {
-                foreach ($toAdd as $name => $def) {
-                    $this->addColumnDefinition($t, $name, $def);
-                }
-            });
-        } catch (\Throwable $e) {
-            Log::error('[BaseController::addTableColumns] '.$e->getMessage());
-        }
-    }
-
     /** @param array<string, mixed> $def */
     protected function addColumnDefinition(Blueprint $table, string $name, array $def): void
     {

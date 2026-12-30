@@ -42,7 +42,6 @@ class AttendanceController extends BaseController
     use Concerns\AttendanceSettingsHelper;
     use Concerns\CheckoutHelpers;
     use Concerns\GeoPresensiHelpers;
-    use Concerns\PatchAbsensiGuruTables;
     use Concerns\ResolveIdGuruHelper;
     use Concerns\TeguranHelpers;
 
@@ -138,7 +137,6 @@ class AttendanceController extends BaseController
             $isWfh = $this->request->input('is_wfh') === '1';
 
             $db = DB::connection();
-            $this->patchAbsensiHarianTable();
             $setting = $this->settingModel->first();
 
             // --- GATE SURAT TEGURAN (absen Face ID) ---
@@ -1166,8 +1164,6 @@ class AttendanceController extends BaseController
         $db = null;
         try {
             $db = DB::connection();
-            $this->patchAbsensiHarianTable();
-            $this->patchAbsensiKoreksiTable();
         } catch (\Throwable $e) {
             $db = null;
         }

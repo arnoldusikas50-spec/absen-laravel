@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
 use App\Http\Controllers\Guru\Concerns\AttendanceSettingsHelper;
-use App\Http\Controllers\Guru\Concerns\PatchAbsensiGuruTables;
 use App\Models\AttendanceModel;
 use App\Models\AttendanceSettingModel;
 use App\Models\AuthModel;
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\Schema;
 class DendaGuruController extends BaseController
 {
     use AttendanceSettingsHelper;
-    use PatchAbsensiGuruTables;
 
     protected AttendanceModel $attendanceModel;
 
@@ -86,7 +84,6 @@ class DendaGuruController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiHarianTable();
         $monthPrefix = date('Y-m');
 
         $hasTelatMenit = Schema::hasColumn('absensi_harian', 'telat_menit');
@@ -297,7 +294,6 @@ class DendaGuruController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiHarianTable();
 
         if (! Schema::hasTable('absensi_harian') || ! Schema::hasTable('users_groups')) {
             return $this->respond(true, 'Detail denda', [
@@ -417,7 +413,6 @@ class DendaGuruController extends BaseController
 
         $userId = auth()->id();
         $db = DB::connection();
-        $this->patchAbsensiHarianTable();
 
         $yearPrefix = date('Y');
         $startDate = $yearPrefix.'-01-01';
@@ -621,7 +616,6 @@ class DendaGuruController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiHarianTable();
 
         $yearPrefix = date('Y');
         $startDate = $yearPrefix.'-01-01';

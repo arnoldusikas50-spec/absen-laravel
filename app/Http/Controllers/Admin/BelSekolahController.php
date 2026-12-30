@@ -25,7 +25,6 @@ class BelSekolahController extends BaseController
     {
         parent::__construct();
         $this->belModel = new BelSekolahModel;
-        $this->belModel->initialize();
     }
 
     public function index(): mixed

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\AttendancePenaltyHelpers;
-use App\Http\Controllers\Admin\Concerns\PatchAbsensiHarianTable;
 use App\Http\Controllers\Admin\Concerns\RecalculatePresensiHelpers;
 use App\Http\Controllers\BaseController;
 use App\Models\AttendanceLocationModel;
@@ -30,7 +29,6 @@ use Illuminate\Support\Facades\Schema;
 class ManualController extends BaseController
 {
     use AttendancePenaltyHelpers;
-    use PatchAbsensiHarianTable;
     use RecalculatePresensiHelpers;
 
     protected AttendanceModel $attendanceModel;
@@ -157,7 +155,6 @@ class ManualController extends BaseController
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
         }
-        $this->patchAbsensiHarianTable();
 
         $tanggal = static::strVal($this->request->input('tanggal'));
         $entriesRaw = $this->request->input('entries'); // array of {user_id, jam_masuk, jam_pulang, keterangan, status}
@@ -642,8 +639,6 @@ class ManualController extends BaseController
         if (! $this->isAdmin()) {
             return $this->response->json(['status' => false, 'message' => 'Akses ditolak']);
         }
-
-        $this->patchAbsensiHarianTable();
 
         $userId = static::intVal($this->request->input('user_id'));
         $tanggal = trim(static::strVal($this->request->input('tanggal')));

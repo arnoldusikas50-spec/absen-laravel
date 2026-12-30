@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="{{ \App\Libraries\Theme::metaColor('guru') }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -211,7 +211,7 @@
             .hover\:border-teal-300:hover   { border-color: #5eead4; }
         }
 
-        /* iOS Safari auto-zoom saat input fokus bila font < 16px (user-scalable=no diabaikan).
+        /* iOS Safari auto-zoom saat input fokus bila font < 16px (penguncian zoom diabaikan).
            Selector .app-container + elemen menang atas utility seperti .text-xs. */
         .app-container input:not([type="hidden"]),
         .app-container select,

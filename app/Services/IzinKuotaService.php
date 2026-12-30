@@ -67,13 +67,11 @@ class IzinKuotaService
     /**
      * Status absensi_izin yang SEDANG memblokir kuota (pending + approved).
      *
-     * Bentuk lama '0' dan '1' ikut disertakan. `patchAbsensiIzinTable()`
-     * memang menormalkan keduanya ke pending/approved, tapi routine itu
-     * hanya dipanggil dari controller ADMIN — leaveRequest() guru tidak
-     * pernah memanggilnya. Kalau baris legacy seperti itu masih ada di
-     * instalasi ini, `WHERE status IN ('pending','approved')` akan
-     * melewatkannya dan hari tersebut TIDAK ikut memotong kuota: izin
-     * lama menjadi jalur bebas melewati batas.
+     * Bentuk lama '0' dan '1' ikut disertakan karena baris legacy di
+     * instalasi lama bisa masih memakai nilai tersebut. Tanpa itu,
+     * `WHERE status IN ('pending','approved')` akan melewatkannya dan
+     * hari tersebut TIDAK ikut memotong kuota: izin lama menjadi jalur
+     * bebas melewati batas. Normalisasi data legacy dilakukan migrasi.
      *
      * Daftar ini hanya untuk dibaca, bukan ditulis — writing tetap
      * selalu memakai status kanonik.

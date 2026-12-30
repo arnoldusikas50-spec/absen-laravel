@@ -6,7 +6,6 @@ use App\Http\Controllers\BaseController;
 use App\Libraries\QrToken;
 use App\Models\AttendanceModel;
 use App\Models\DashboardModel;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -40,8 +39,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrTable();
-        $this->patchAbsensiQrLogTable();
 
         $events = $db->table('absensi_qr')
             ->orderBy('tanggal', 'desc')
@@ -100,7 +97,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrTable();
 
         $event = $db->table('absensi_qr')->where('id', $id)->first();
         if (! $event) {
@@ -129,7 +125,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrTable();
 
         $namaAcara = trim(static::strVal($this->request->input('nama_acara') ?? ''));
         $tanggal = trim(static::strVal($this->request->input('tanggal')) ?: date('Y-m-d'));
@@ -214,7 +209,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrTable();
 
         if (! $db->table('absensi_qr')->where('id', $id)->count()) {
             return $this->respond(false, 'Event tidak ditemukan');
@@ -239,7 +233,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrTable();
 
         $event = $db->table('absensi_qr')->where('id', $id)->first();
         if (! $event) {
@@ -271,7 +264,6 @@ class QrPresensiController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiQrLogTable();
 
         $event = $db->table('absensi_qr')->where('id', $qrId)->first();
         if (! $event) {
@@ -312,139 +304,5 @@ class QrPresensiController extends BaseController
             'peserta_count' => count($pesertaIds),
             'scan_pulang_count' => $scanPulang,
         ]);
-    }
-
-    private function patchAbsensiQrTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-        if (! Schema::hasTable('absensi_qr')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'nama_acara' => ['type' => 'VARCHAR', 'constraint' => 255],
-                'token' => ['type' => 'VARCHAR', 'constraint' => 64, 'unique' => true],
-                'tanggal' => ['type' => 'DATE'],
-                'jam_mulai' => ['type' => 'TIME'],
-                'jam_selesai' => ['type' => 'TIME'],
-                'lokasi' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
-                'active' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
-                'secret' => ['type' => 'VARCHAR', 'constraint' => 64, 'null' => true],
-                'interval_detik' => ['type' => 'INT', 'constraint' => 11, 'default' => 60],
-                'mode' => ['type' => 'VARCHAR', 'constraint' => 16, 'default' => 'rotating'],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addKey('token');
-            $forge->createTable('absensi_qr', true);
-
-            return;
-        }
-        // Migrasi skema lama: nama_event → nama_acara, is_active → active
-        if (! Schema::hasColumn('absensi_qr', 'nama_acara') && Schema::hasColumn('absensi_qr', 'nama_event')) {
-            try {
-                $forge->modifyColumn('absensi_qr', [
-                    'nama_event' => ['name' => 'nama_acara', 'type' => 'VARCHAR', 'constraint' => 255],
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('[patchAbsensiQrTable] rename nama_event: '.$e->getMessage());
-            }
-        }
-        if (! Schema::hasColumn('absensi_qr', 'active') && Schema::hasColumn('absensi_qr', 'is_active')) {
-            try {
-                $forge->modifyColumn('absensi_qr', [
-                    'is_active' => ['name' => 'active', 'type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('[patchAbsensiQrTable] rename is_active: '.$e->getMessage());
-            }
-        }
-        if (! Schema::hasColumn('absensi_qr', 'lokasi')) {
-            try {
-                $forge->addColumn('absensi_qr', ['lokasi' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true]]);
-            } catch (\Throwable $e) {
-                Log::error('[patchAbsensiQrTable] add lokasi: '.$e->getMessage());
-            }
-        }
-        // Kolom TOTP untuk tabel lama
-        if (! Schema::hasColumn('absensi_qr', 'secret')) {
-            $forge->addColumn('absensi_qr', ['secret' => ['type' => 'VARCHAR', 'constraint' => 64, 'null' => true]]);
-        }
-        if (! Schema::hasColumn('absensi_qr', 'interval_detik')) {
-            $forge->addColumn('absensi_qr', ['interval_detik' => ['type' => 'INT', 'constraint' => 11, 'default' => 60]]);
-        }
-        if (! Schema::hasColumn('absensi_qr', 'mode')) {
-            $forge->addColumn('absensi_qr', ['mode' => ['type' => 'VARCHAR', 'constraint' => 16, 'default' => 'rotating']]);
-            try {
-                $db->select("UPDATE absensi_qr SET mode = 'static' WHERE secret IS NULL");
-            } catch (\Throwable $e) {
-            }
-        }
-    }
-
-    private function patchAbsensiQrLogTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-        if (! Schema::hasTable('absensi_qr_log')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'qr_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11],
-                'id_guru' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'jenis' => ['type' => 'VARCHAR', 'constraint' => 10, 'default' => 'masuk', 'null' => false],
-                'scanned_at' => ['type' => 'DATETIME'],
-                'lat' => ['type' => 'DOUBLE', 'null' => true],
-                'lng' => ['type' => 'DOUBLE', 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addKey('qr_id');
-            $forge->addKey('user_id');
-            $forge->addUniqueKey(['qr_id', 'user_id', 'jenis'], 'uq_qr_user_jenis');
-            $forge->createTable('absensi_qr_log', true);
-
-            return;
-        }
-
-        if (! Schema::hasColumn('absensi_qr_log', 'jenis')) {
-            try {
-                $forge->addColumn('absensi_qr_log', [
-                    'jenis' => ['type' => 'VARCHAR', 'constraint' => 10, 'default' => 'masuk', 'null' => false],
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('[patchAbsensiQrLogTable] add jenis: '.$e->getMessage());
-            }
-        }
-
-        // UNIQUE(qr_id,user_id) lama harus diganti agar scan pulang bisa tercatat.
-        try {
-            $target = ['jenis', 'qr_id', 'user_id'];
-            sort($target);
-            $hasTarget = false;
-            $indexes = [];
-            foreach ($db->select('SHOW INDEX FROM `absensi_qr_log`') as $row) {
-                if ((int) ($row->Non_unique ?? 1) !== 0) {
-                    continue;
-                }
-                $indexes[$row->Key_name][static::intVal($row->Seq_in_index)] = $row->Column_name;
-            }
-            foreach ($indexes as $name => $cols) {
-                ksort($cols);
-                $cols = array_values($cols);
-                $sorted = $cols;
-                sort($sorted);
-                if ($sorted === $target) {
-                    $hasTarget = true;
-                } elseif ($sorted === ['qr_id', 'user_id']) {
-                    $db->select('ALTER TABLE `absensi_qr_log` DROP INDEX `'.str_replace('`', '``', $name).'`');
-                }
-            }
-            if (! $hasTarget) {
-                $db->select('ALTER TABLE `absensi_qr_log` ADD UNIQUE KEY `uq_qr_user_jenis` (`qr_id`, `user_id`, `jenis`)');
-            }
-        } catch (\Throwable $e) {
-            Log::error('[patchAbsensiQrLogTable] unique jenis: '.$e->getMessage());
-        }
     }
 }

@@ -7,7 +7,6 @@ use App\Http\Controllers\BaseController;
 use App\Http\Controllers\Guru\Concerns\AttendanceSettingsHelper;
 use App\Http\Controllers\Guru\Concerns\CheckoutHelpers;
 use App\Http\Controllers\Guru\Concerns\GeoPresensiHelpers;
-use App\Http\Controllers\Guru\Concerns\PatchAbsensiGuruTables;
 use App\Http\Controllers\Guru\Concerns\ResolveIdGuruHelper;
 use App\Jobs\NotifyLateCheckinJob;
 use App\Libraries\QrToken;
@@ -23,8 +22,6 @@ use App\Services\GuruTerawalService;
 use App\Services\WajibJurnalPulangService;
 use App\Services\WajibPiketPulangService;
 use App\Support\Geo;
-use App\Support\SchemaForge;
-use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -41,7 +38,6 @@ class QrGuruController extends BaseController
     use AttendanceSettingsHelper;
     use CheckoutHelpers;
     use GeoPresensiHelpers;
-    use PatchAbsensiGuruTables;
     use ResolveIdGuruHelper;
 
     protected AttendanceModel $attendanceModel;
@@ -104,7 +100,6 @@ class QrGuruController extends BaseController
         if (! Schema::hasTable('absensi_qr')) {
             return $this->respond(false, 'Fitur QR belum diaktifkan');
         }
-        $this->patchAbsensiQrLogJenis($db);
 
         // Resolve event: token rotating (window ±1 interval) atau static.
         // Token rotating kedaluwarsa tiap 30–120 detik → screenshot/chat basi.
@@ -244,7 +239,6 @@ class QrGuruController extends BaseController
         if (! Schema::hasTable('absensi_qr')) {
             return $this->respond(false, 'Fitur QR belum diaktifkan');
         }
-        $this->patchAbsensiQrLogJenis($db);
 
         $qr = QrToken::findEvent($db, static::strVal($token), date('Y-m-d'));
         if (! $qr) {
@@ -448,56 +442,6 @@ class QrGuruController extends BaseController
     }
 
     /**
-     * Pastikan absensi_qr_log punya kolom jenis dan unique (qr_id,user_id,jenis).
-     * Idempoten; menjadi jaring pengaman bila migrasi belum dijalankan.
-     */
-    private function patchAbsensiQrLogJenis(Connection $db): void
-    {
-        static $done = false;
-        if ($done || ! Schema::hasTable('absensi_qr_log')) {
-            return;
-        }
-
-        try {
-            if (! Schema::hasColumn('absensi_qr_log', 'jenis')) {
-                (new SchemaForge)->addColumn('absensi_qr_log', [
-                    'jenis' => ['type' => 'VARCHAR', 'constraint' => 10, 'default' => 'masuk', 'null' => false],
-                ]);
-            }
-            if (! Schema::hasColumn('absensi_qr_log', 'jenis')) {
-                return;
-            }
-
-            $target = ['jenis', 'qr_id', 'user_id'];
-            sort($target);
-            $hasTarget = false;
-            $indexes = [];
-            foreach ($db->select('SHOW INDEX FROM `absensi_qr_log`') as $row) {
-                if ((int) ($row->Non_unique ?? 1) !== 0) {
-                    continue;
-                }
-                $indexes[$row->Key_name][static::intVal($row->Seq_in_index)] = $row->Column_name;
-            }
-            foreach ($indexes as $name => $cols) {
-                ksort($cols);
-                $sorted = array_values($cols);
-                sort($sorted);
-                if ($sorted === $target) {
-                    $hasTarget = true;
-                } elseif ($sorted === ['qr_id', 'user_id']) {
-                    $db->select('ALTER TABLE `absensi_qr_log` DROP INDEX `'.str_replace('`', '``', $name).'`');
-                }
-            }
-            if (! $hasTarget) {
-                $db->select('ALTER TABLE `absensi_qr_log` ADD UNIQUE KEY `uq_qr_user_jenis` (`qr_id`, `user_id`, `jenis`)');
-            }
-            $done = true;
-        } catch (\Throwable $e) {
-            Log::error('[patchAbsensiQrLogJenis] '.$e->getMessage());
-        }
-    }
-
-    /**
      * Jembatani scan QR menjadi absen masuk harian.
      *
      * Aturan sama dengan check-in face reguler (jadwal shift, ONTIME/LATE,
@@ -516,7 +460,6 @@ class QrGuruController extends BaseController
     ): array {
         try {
             $db = DB::connection();
-            $this->patchAbsensiHarianTable();
             $setting = $this->settingModel->first();
 
             $today = date('Y-m-d');

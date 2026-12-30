@@ -31,7 +31,6 @@ class JurnalController extends BaseController
         $this->dashboardModel = new DashboardModel;
         $this->elearningModel = new ElearningModel;
         $this->jurnalModel = new JurnalGuruModel;
-        $this->jurnalModel->initialize();
         $this->piketModel = new PiketModel;
     }
 

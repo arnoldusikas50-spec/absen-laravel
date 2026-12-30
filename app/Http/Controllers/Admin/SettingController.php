@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Admin\Concerns\PatchAbsensiHarianTable;
-use App\Http\Controllers\Admin\Concerns\PatchAbsensiSettingTable;
 use App\Http\Controllers\Admin\Concerns\RecalculatePresensiHelpers;
 use App\Http\Controllers\BaseController;
-use App\Libraries\SuratNomor;
 use App\Libraries\Theme;
 use App\Models\AttendanceLocationModel;
 use App\Models\AttendanceModel;
@@ -17,7 +14,6 @@ use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\IzinKuotaService;
 use App\Services\OpenWAService;
-use App\Support\SchemaForge;
 use App\Support\UrlGuard;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +28,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class SettingController extends BaseController
 {
-    use PatchAbsensiHarianTable;
-    use PatchAbsensiSettingTable;
     use RecalculatePresensiHelpers;
 
     protected AttendanceModel $attendanceModel;
@@ -56,46 +50,8 @@ class SettingController extends BaseController
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
 
-        // Ensure table schema is up to date
-        $this->patchAbsensiSettingTable();
-        $this->patchAbsensiJadwalTable();
-        $this->patchAbsensiHarianTable();
-
-        // --- AUTO UGRADE DB (MAX IZIN/CUTI) ---
+        // Skema tabel absensi_setting sudah dikelola migrasi.
         $db = DB::connection();
-        $forge = (new SchemaForge);
-        if (Schema::hasTable('absensi_setting')) {
-            $fields = Schema::getColumnListing('absensi_setting');
-            if (! in_array('max_izin_hari', $fields)) {
-                $forge->addColumn('absensi_setting', [
-                    'max_izin_hari' => ['type' => 'INT', 'constraint' => 3, 'default' => 3, 'null' => true],
-                    'max_cuti_hari' => ['type' => 'INT', 'constraint' => 3, 'default' => 12, 'null' => true],
-                ]);
-            }
-
-            // Kolom kuota yang dipisah dari batas durasi per pengajuan.
-            // Default sengaja dibuat sama dengan nilai lama supaya
-            // instalasi yang sudah ada tidak berubah perilaku saat upgrade.
-            $tambahanKuota = [
-                'max_izin_per_pengajuan' => ['type' => 'INT', 'constraint' => 3, 'default' => 3, 'null' => true],
-                'max_cuti_per_pengajuan' => ['type' => 'INT', 'constraint' => 3, 'default' => 12, 'null' => true],
-                'max_sakit_per_pengajuan' => ['type' => 'INT', 'constraint' => 3, 'default' => 3, 'null' => true],
-                'max_dinas_per_pengajuan' => ['type' => 'INT', 'constraint' => 3, 'default' => 30, 'null' => true],
-                'max_sakit_hari' => ['type' => 'INT', 'constraint' => 3, 'default' => 12, 'null' => true],
-                'kuota_hari_kerja' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1, 'null' => true],
-            ];
-            $baru = [];
-            foreach ($tambahanKuota as $kolom => $def) {
-                if (! in_array($kolom, $fields, true)) {
-                    $baru[$kolom] = $def;
-                }
-            }
-            if ($baru !== []) {
-                $forge->addColumn('absensi_setting', $baru);
-            }
-        }
-        // --- END UPGRADE ---
-
         $settingModel = new AttendanceSettingModel;
         $locationModel = new AttendanceLocationModel;
 
@@ -112,8 +68,6 @@ class SettingController extends BaseController
 
         $locations = $locationModel->newQuery()->get();
         $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'asc')->get();
-
-        $this->patchSettingNomorTable();
 
         $appSetting = $this->getSettingRow();
         $tp_active = DB::table('master_tp')->where('active', 1)->first();
@@ -156,7 +110,6 @@ class SettingController extends BaseController
         }
 
         // Ensure table schema is up to date
-        $this->patchAbsensiSettingTable();
 
         $settingModel = new AttendanceSettingModel;
         $db = DB::connection();
@@ -578,71 +531,6 @@ class SettingController extends BaseController
             }
         } catch (\Throwable $e) {
             Log::error('[PresensiAdmin::syncWeeklyHolidayFromJadwal] '.$e->getMessage());
-        }
-    }
-
-    /**
-     * Lazy migration kolom penomoran Surat Teguran pada tabel `setting`
-     * (lihat migration AddSuratTeguranNomorSetting).
-     */
-    private function patchSettingNomorTable(): void
-    {
-        try {
-            $db = DB::connection();
-            if (! Schema::hasTable('setting')) {
-                return;
-            }
-
-            $wanted = [
-                'kode_sekolah' => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true, 'default' => SuratNomor::DEFAULT_KODE_SEKOLAH],
-                'surat_teguran_format' => ['type' => 'VARCHAR', 'constraint' => 120, 'null' => true, 'default' => SuratNomor::DEFAULT_FORMAT],
-                'surat_teguran_padding' => ['type' => 'TINYINT', 'constraint' => 1, 'null' => true, 'default' => SuratNomor::DEFAULT_PADDING],
-            ];
-
-            $add = [];
-            foreach ($wanted as $col => $def) {
-                if (! Schema::hasColumn('setting', $col)) {
-                    $add[$col] = $def;
-                }
-            }
-            if ($add !== []) {
-                (new SchemaForge)->addColumn('setting', $add);
-            }
-
-            SuratNomor::flushCache();
-        } catch (\Throwable $e) {
-            Log::error('patchSettingNomorTable gagal: '.$e->getMessage());
-        }
-    }
-
-    private function patchAbsensiJadwalTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        if (! Schema::hasTable('absensi_jadwal_kerja')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'hari' => ['type' => 'INT', 'constraint' => 11], // 1=Senin, 7=Minggu
-                'jam_masuk' => ['type' => 'TIME', 'default' => '07:30:00'],
-                'jam_pulang' => ['type' => 'TIME', 'default' => '15:00:00'],
-                'is_libur' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->createTable('absensi_jadwal_kerja', true);
-
-            // Seed default data
-            $data = [];
-            for ($i = 1; $i <= 7; $i++) {
-                $isLibur = ($i == 7) ? 1 : 0; // Default Minggu libur
-                $data[] = [
-                    'hari' => $i,
-                    'jam_masuk' => '07:30:00',
-                    'jam_pulang' => '15:00:00',
-                    'is_libur' => $isLibur,
-                ];
-            }
-            $db->table('absensi_jadwal_kerja')->insert($data);
         }
     }
 }

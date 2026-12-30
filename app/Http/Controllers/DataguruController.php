@@ -11,7 +11,6 @@ use App\Models\JabatanGuruModel;
 use App\Models\LogModel;
 use App\Models\MasterModel;
 use App\Models\UserNotifikasiModel;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -680,19 +679,9 @@ class DataguruController extends BaseController
      */
     private static function ensureTelegramColumn(): bool
     {
+        // Skema (termasuk kolom telegram_id) dikelola migrasi.
         try {
-            $db = DB::connection();
-            if (! Schema::hasTable('master_guru')) {
-                return false;
-            }
-            if (Schema::hasColumn('master_guru', 'telegram_id')) {
-                return true;
-            }
-            (new SchemaForge)->addColumn('master_guru', [
-                'telegram_id' => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true],
-            ]);
-
-            return true;
+            return Schema::hasTable('master_guru') && Schema::hasColumn('master_guru', 'telegram_id');
         } catch (\Throwable $e) {
             Log::error('[Dataguru::ensureTelegramColumn] '.$e->getMessage());
 

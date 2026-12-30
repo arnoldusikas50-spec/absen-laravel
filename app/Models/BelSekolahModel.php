@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Services\AttendancePolicy;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -61,56 +60,6 @@ class BelSekolahModel extends Model
     ];
 
     public $timestamps = false;
-
-    public function initialize(): void
-    {
-        if (! Schema::hasTable('bel_sekolah')) {
-            Schema::create('bel_sekolah', function (Blueprint $table) {
-                $table->bigIncrements('id');
-                $table->string('nama', 100);
-                $table->unsignedTinyInteger('hari')->default(0);
-                $table->string('jam', 5);
-                $table->string('jenis', 30)->default('ganti_jam');
-                $table->string('pesan_tts', 255)->nullable();
-                $table->string('nada', 30)->default('chime');
-                $table->string('audio_path', 255)->nullable();
-                $table->unsignedTinyInteger('volume')->default(85);
-                $table->string('keterangan', 255)->nullable();
-                $table->unsignedTinyInteger('durasi_detik')->default(5);
-                $table->boolean('aktif')->default(true);
-                $table->date('last_rung_date')->nullable();
-                $table->dateTime('last_rung_at')->nullable();
-                $table->dateTime('created_at')->nullable()->useCurrent();
-                $table->dateTime('updated_at')->nullable()->useCurrent();
-
-                $table->index(['aktif', 'hari', 'jam'], 'bel_sekolah_aktif_hari_jam_index');
-            });
-            return;
-        }
-
-        // Self-healing: tambahkan kolom upgrade bila migrasi 000006 belum jalan
-        // (mis. instalasi lama), supaya audio kustom & volume tidak hilang diam-diam.
-        if (! Schema::hasColumn('bel_sekolah', 'audio_path')) {
-            Schema::table('bel_sekolah', function (Blueprint $table) {
-                $table->string('audio_path', 255)->nullable();
-            });
-        }
-        if (! Schema::hasColumn('bel_sekolah', 'volume')) {
-            Schema::table('bel_sekolah', function (Blueprint $table) {
-                $table->unsignedTinyInteger('volume')->default(85);
-            });
-        }
-        if (! Schema::hasColumn('bel_sekolah', 'keterangan')) {
-            Schema::table('bel_sekolah', function (Blueprint $table) {
-                $table->string('keterangan', 255)->nullable();
-            });
-        }
-        if (! Schema::hasColumn('bel_sekolah', 'last_rung_at')) {
-            Schema::table('bel_sekolah', function (Blueprint $table) {
-                $table->dateTime('last_rung_at')->nullable();
-            });
-        }
-    }
 
     public static function tableReady(): bool
     {

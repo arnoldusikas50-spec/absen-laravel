@@ -8,7 +8,6 @@ use App\Models\DashboardModel;
 use App\Models\LemburModel;
 use App\Models\PoinHistoryModel;
 use App\Support\Attendance\Workday;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -25,40 +24,14 @@ class LemburController extends BaseController
     }
 
     /**
-     * Cukup sekali probe per request: setiap pemanggilan adalah satu DESCRIBE,
-     * dan halaman riwayat memanggil ini di index, approve, dan reject.
-     */
-    private static bool $catatanDipastikan = false;
-
-    /**
      * Pastikan kolom catatan_admin tersedia (tambahan non-destruktif).
      * Mengembalikan false bila kolom tetap tidak ada, pemanggil wajib jujur
      * ke admin bahwa alasannya tidak tersimpan.
      */
     private function ensureCatatanAdmin(): bool
     {
-        if (self::$catatanDipastikan) {
-            return true;
-        }
-
-        try {
-            if (! Schema::hasColumn('presensi_lembur', 'catatan_admin')) {
-                $forge = (new SchemaForge);
-                $forge->addColumn('presensi_lembur', [
-                    'catatan_admin' => ['type' => 'TEXT', 'null' => true, 'after' => 'keterangan'],
-                ]);
-            }
-            $tersedia = (bool) Schema::hasColumn('presensi_lembur', 'catatan_admin');
-            if ($tersedia) {
-                self::$catatanDipastikan = true;
-            }
-
-            return $tersedia;
-        } catch (\Throwable $e) {
-            Log::error('ensureCatatanAdmin: '.$e->getMessage());
-
-            return false;
-        }
+        // Skema (termasuk kolom catatan_admin) dikelola migrasi.
+        return Schema::hasTable('presensi_lembur') && Schema::hasColumn('presensi_lembur', 'catatan_admin');
     }
 
     private function getPointPerJam(): int

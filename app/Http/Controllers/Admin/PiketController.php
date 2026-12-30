@@ -11,10 +11,13 @@ use App\Models\PiketPenggantiModel;
 use App\Services\AttendancePolicy;
 use App\Services\HariSekolahService;
 use App\Services\PiketKepatuhanService;
+use App\Services\WajibPiketPulangService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema; // To see monitoring stats
+use Illuminate\Support\Facades\Schema;
+
+// To see monitoring stats
 
 class PiketController extends BaseController
 {
@@ -33,9 +36,7 @@ class PiketController extends BaseController
         parent::__construct();
         $this->dashboardModel = new DashboardModel;
         $this->piketJadwalModel = new PiketJadwalModel;
-        $this->piketJadwalModel->initialize();
         $this->piketModel = new PiketModel;
-        $this->piketModel->initialize();
     }
 
     private function initData(): void
@@ -449,9 +450,7 @@ class PiketController extends BaseController
         $data['guru_list'] = [];
         try {
             $pelModel = new PiketPelaksanaanModel;
-            $pelModel->initialize();
             $pengModel = new PiketPenggantiModel;
-            $pengModel->initialize();
 
             $tpId = static::intVal(is_object($data['tp_active'] ?? null) ? ($data['tp_active']->id_tp ?? 0) : 0);
             $smtId = static::intVal(is_object($data['smt_active'] ?? null) ? ($data['smt_active']->id_smt ?? 0) : 0);
@@ -756,11 +755,9 @@ class PiketController extends BaseController
         }
 
         $pengModel = new PiketPenggantiModel;
-        $pengModel->initialize();
         $pelModel = new PiketPelaksanaanModel;
-        $pelModel->initialize();
 
-        $terjadwal = \App\Services\WajibPiketPulangService::punyaKewajibanPiket(
+        $terjadwal = WajibPiketPulangService::punyaKewajibanPiket(
             $idAsli,
             $tanggal,
             static::intVal($this->tp->id_tp ?? 0) ?: null,
@@ -828,7 +825,6 @@ class PiketController extends BaseController
         }
 
         $pengModel = new PiketPenggantiModel;
-        $pengModel->initialize();
         $row = DB::table('piket_pengganti')->where('id', $id)->first();
         if (! $row) {
             return $this->response->statusCode(404)->json(['status' => false, 'message' => 'Pengajuan tidak ditemukan']);
@@ -849,7 +845,6 @@ class PiketController extends BaseController
 
         if ($statusBaru === PiketPenggantiModel::STATUS_DISETUJUI) {
             $pelModel = new PiketPelaksanaanModel;
-            $pelModel->initialize();
             $pelModel->tandaiDigantikan(
                 static::strVal($row->tanggal),
                 static::intVal($row->id_guru_asli),

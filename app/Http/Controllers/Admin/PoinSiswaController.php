@@ -31,7 +31,6 @@ class PoinSiswaController extends BaseController
         $this->masterModel = new MasterModel;
         $this->dashboardModel = new DashboardModel;
         $this->poinModel = new PoinSiswaModel;
-        $this->poinModel->ensureTables();
     }
 
     /**

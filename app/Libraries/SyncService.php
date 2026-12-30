@@ -24,7 +24,7 @@ use Throwable;
  *     (verifikasi TLS sengaja dimatikan karena server pusat memakai
  *     sertifikat self-signed di jaringan sekolah)
  *   - Path publik memakai public_path()
- *   - Tabel sync_jobs dibuat lewat Schema::create()
+ *   - Tabel sync_jobs dibuat lewat migrasi (bukan saat runtime)
  * Tidak ada endpoint/kredensial yang dikarang; URL & API key dari
  * pengaturan sekolah.
  */
@@ -600,37 +600,9 @@ class SyncService
     // Queue Management
     // =========================================
 
-    protected function ensureJobTable(): void
-    {
-        try {
-            if (Schema::hasTable($this->jobTable)) {
-                return;
-            }
-
-            Schema::create($this->jobTable, function ($table) {
-                $table->increments('id');
-                $table->string('type', 50);
-                $table->json('payload');
-                $table->string('status', 20)->default('pending');
-                $table->unsignedInteger('attempts')->default(0);
-                $table->unsignedInteger('max_attempts')->default(3);
-                $table->text('last_error')->nullable();
-                $table->text('result')->nullable();
-                $table->dateTime('available_at')->nullable();
-                $table->dateTime('started_at')->nullable();
-                $table->dateTime('finished_at')->nullable();
-                $table->timestamps();
-                $table->index(['status', 'available_at'], 'status_available');
-            });
-        } catch (\Exception $e) {
-            Log::error('Failed creating sync_jobs table: '.$e->getMessage());
-        }
-    }
-
     /** @param  array<string, mixed>  $payload */
     public function enqueueJob(string $type, array $payload, ?int $maxAttempts = null): int
     {
-        $this->ensureJobTable();
 
         $maxAttempts = $maxAttempts ?? self::intVal($this->getSetting('retry_attempts', 3));
         $jobId = DB::table($this->jobTable)->insertGetId([
@@ -651,7 +623,6 @@ class SyncService
 
     public function getJob(int $jobId): ?\stdClass
     {
-        $this->ensureJobTable();
 
         return DB::table($this->jobTable)->where('id', $jobId)->first();
     }
@@ -659,7 +630,6 @@ class SyncService
     /** @return array<int, \stdClass> */
     public function getRecentJobs(int $limit = 50): array
     {
-        $this->ensureJobTable();
 
         return DB::table($this->jobTable)
             ->orderBy('id', 'desc')
@@ -669,7 +639,6 @@ class SyncService
 
     protected function fetchNextJob(): ?\stdClass
     {
-        $this->ensureJobTable();
         $job = DB::table($this->jobTable)
             ->where('status', 'pending')
             ->where(function ($q) {

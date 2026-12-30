@@ -30,7 +30,6 @@ class PoinSiswaController extends BaseController
         $this->dashboardModel = new DashboardModel;
         $this->masterModel = new MasterModel;
         $this->poinModel = new PoinSiswaModel;
-        $this->poinModel->ensureTables();
     }
 
     public function index(): mixed

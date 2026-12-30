@@ -267,4 +267,32 @@ class SecurityHardeningTest extends TestCase
             ->get('cron/bel-ganti-jam')
             ->assertStatus(200);
     }
+
+    public function test_security_headers_dan_csp_terpasang(): void
+    {
+        $response = $this->get('/up');
+
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("default-src 'self'", $csp);
+        $this->assertStringContainsString("frame-ancestors 'self'", $csp);
+        $this->assertStringContainsString("object-src 'none'", $csp);
+    }
+
+    public function test_player_bel_tanpa_cdn_dan_layout_mobile_bisa_di_zoom(): void
+    {
+        $player = (string) file_get_contents(resource_path('views/admin/bel/player.blade.php'));
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $player);
+        $this->assertStringNotContainsString('cdn.jsdelivr.net', $player);
+        $this->assertStringContainsString('resources/css/icons.css', $player);
+
+        foreach (['layouts/main.blade.php', 'layouts/mobile_tw.blade.php', 'layouts/mobile_siswa.blade.php'] as $layout) {
+            $html = (string) file_get_contents(resource_path('views/'.$layout));
+            $this->assertStringNotContainsString('user-scalable=no', $html);
+            $this->assertStringNotContainsString('maximum-scale=1', $html);
+        }
+    }
 }

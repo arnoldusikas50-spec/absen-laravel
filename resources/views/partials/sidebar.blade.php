@@ -369,7 +369,7 @@ if (! function_exists('sidebarBadge')) {
         }
         $label = $count > 99 ? '99+' : (string) $count;
 
-        return '<span class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none shrink-0">'.$label.'</span>';
+        return '<span class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold leading-none shrink-0">'.$label.'</span>';
     }
 }
 ?>
@@ -386,7 +386,7 @@ if (! function_exists('sidebarBadge')) {
             <p class="text-sm font-bold text-white leading-tight truncate">
                 {{ $setting->nama_aplikasi ?? 'Aplikasi' }}
             </p>
-            <p class="text-[10px] text-blue-300 font-medium uppercase tracking-widest">Panel Administrator</p>
+            <p class="text-[11px] text-blue-300 font-medium uppercase tracking-widest">Panel Administrator</p>
         </div>
     </div>
 
@@ -394,7 +394,7 @@ if (! function_exists('sidebarBadge')) {
     <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-5">
         <?php foreach ($menus as $group) { ?>
         <div>
-            <p class="sidebar-label px-2 mb-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-500 select-none">
+            <p class="sidebar-label px-2 mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 select-none">
                 {{ $group['header'] }}
             </p>
             <ul class="space-y-0.5">
@@ -425,7 +425,7 @@ if (! function_exists('sidebarBadge')) {
                                          {{ $anyActive ? 'text-blue-400' : 'text-slate-500 group-hover:text-slate-300' }}"></i>
                             <span class="sidebar-label flex-1 text-left truncate">{{ $item['name'] }}</span>
                             {!! sidebarBadge($subBadgeTotal) !!}
-                            <i class="bi bi-chevron-right treeview-arrow sidebar-label text-[10px] shrink-0
+                            <i class="bi bi-chevron-right treeview-arrow sidebar-label text-[11px] shrink-0
                                       text-slate-600 transition-transform duration-200"
                                :class="open ? 'rotate-90 text-blue-400' : ''"
                                aria-hidden="true"></i>
@@ -488,7 +488,7 @@ if (! function_exists('sidebarBadge')) {
             </div>
             <div class="sidebar-label flex-1 min-w-0">
                 <p class="text-[13px] font-semibold text-white truncate leading-tight">{{ $userName }}</p>
-                <p class="text-[11px] text-slate-500 truncate">{{ $userRoleName }}</p>
+                <p class="text-[12px] text-slate-500 truncate">{{ $userRoleName }}</p>
             </div>
             <button type="button" @click="logout()" title="Logout" aria-label="Keluar dari aplikasi"
                     class="sidebar-label shrink-0 w-7 h-7 flex items-center justify-center rounded-lg

@@ -103,9 +103,6 @@ class PresensiModuleExtractionTest extends TestCase
         ];
 
         foreach ($classes as $class) {
-            $reflection = new ReflectionClass($class);
-
-            $this->assertTrue($reflection->hasMethod('patchAbsensiHarianTable'), $class.'::patchAbsensiHarianTable');
             // Instansiasi membuktikan komposisi trait (RecalculatePresensiHelpers
             // memakai AttendancePenaltyHelpers) tidak konflik.
             $this->assertInstanceOf($class, new $class);

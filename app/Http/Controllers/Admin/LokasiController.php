@@ -6,9 +6,7 @@ use App\Http\Controllers\BaseController;
 use App\Models\AttendanceLocationModel;
 use App\Models\AttendanceModel;
 use App\Models\DashboardModel;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Admin Controller untuk lokasi/geofence presensi.
@@ -37,8 +35,6 @@ class LokasiController extends BaseController
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
-
-        $this->patchAbsensiLokasiTable();
 
         $locationModel = new AttendanceLocationModel;
         $locations = $locationModel->newQuery()->get();
@@ -72,7 +68,6 @@ class LokasiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $this->patchAbsensiLokasiTable();
         $locationModel = new AttendanceLocationModel;
 
         $id = $this->request->input('id');
@@ -159,7 +154,6 @@ class LokasiController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $this->patchAbsensiLokasiTable();
         $locationModel = new AttendanceLocationModel;
 
         $id = static::intVal($this->request->input('id'));
@@ -201,49 +195,5 @@ class LokasiController extends BaseController
         }
 
         return $this->respond(false, 'ID tidak valid');
-    }
-
-    /**
-     * Helper to patch absensi_lokasi table if columns are missing
-     */
-    private function patchAbsensiLokasiTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        // If table doesn't exist, create it
-        if (! Schema::hasTable('absensi_lokasi')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'nama_lokasi' => ['type' => 'VARCHAR', 'constraint' => 100],
-                'is_utama' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0, 'null' => true],
-                'lat' => ['type' => 'DECIMAL', 'constraint' => '10,8'],
-                'lng' => ['type' => 'DECIMAL', 'constraint' => '11,8'],
-                'radius_meter' => ['type' => 'INT', 'constraint' => 11, 'default' => 100],
-                'keterangan' => ['type' => 'TEXT', 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->createTable('absensi_lokasi', true);
-
-            return;
-        }
-
-        // Check columns
-        $cols = [
-            'nama_lokasi' => ['type' => 'VARCHAR', 'constraint' => 100],
-            'is_utama' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0, 'null' => true],
-            'lat' => ['type' => 'DECIMAL', 'constraint' => '10,8'],
-            'lng' => ['type' => 'DECIMAL', 'constraint' => '11,8'],
-            'radius_meter' => ['type' => 'INT', 'constraint' => 11, 'default' => 100],
-            'keterangan' => ['type' => 'TEXT', 'null' => true],
-        ];
-
-        foreach ($cols as $field => $def) {
-            if (! Schema::hasColumn('absensi_lokasi', $field)) {
-                $forge->addColumn('absensi_lokasi', [$field => $def]);
-            }
-        }
     }
 }

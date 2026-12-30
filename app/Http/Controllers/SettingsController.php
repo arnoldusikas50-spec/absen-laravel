@@ -10,7 +10,6 @@ use App\Models\AttendanceSettingModel;
 use App\Models\LogModel;
 use App\Services\OpenWAService;
 use App\Support\ByteSize;
-use App\Support\SchemaForge;
 use App\Support\UrlGuard;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
@@ -72,7 +71,6 @@ class SettingsController extends BaseController
         $locations = $locationModel->newQuery()->get();
         $jadwal = $db->table('absensi_jadwal_kerja')->orderBy('hari', 'asc')->get();
 
-        $this->ensureNomorSettingColumns();
         SuratNomor::flushCache();
 
         $appSetting = $this->getSettingRow();
@@ -552,7 +550,6 @@ class SettingsController extends BaseController
             }
         }
 
-        $this->ensureNomorSettingColumns();
         $updateData = $this->filterExistingSettingFields($updateData);
 
         $status = $this->updateSettingRow($updateData);
@@ -739,8 +736,6 @@ class SettingsController extends BaseController
             return $this->response->json(['status' => false, 'message' => 'Warna dasar custom tidak valid']);
         }
 
-        $this->ensureThemeColumns();
-
         $status = $this->updateSettingRow([
             'theme_preset' => $preset,
             'theme_custom' => $custom,
@@ -758,64 +753,6 @@ class SettingsController extends BaseController
                 'label' => $theme['label'],
             ],
         ]);
-    }
-
-    /**
-     * Pastikan kolom preferensi tema ada (lazy migration).
-     */
-    private function ensureThemeColumns(): void
-    {
-        try {
-            $db = DB::connection();
-            if (! Schema::hasTable('setting')) {
-                return;
-            }
-
-            $add = [];
-            if (! Schema::hasColumn('setting', 'theme_preset')) {
-                $add['theme_preset'] = ['type' => 'VARCHAR', 'constraint' => 20, 'null' => false, 'default' => 'default'];
-            }
-            if (! Schema::hasColumn('setting', 'theme_custom')) {
-                $add['theme_custom'] = ['type' => 'VARCHAR', 'constraint' => 7, 'null' => true, 'default' => null];
-            }
-            if ($add !== []) {
-                (new SchemaForge)->addColumn('setting', $add);
-            }
-        } catch (\Throwable $e) {
-            Log::error('[Settings::ensureThemeColumns] '.$e->getMessage());
-        }
-    }
-
-    /**
-     * Pastikan kolom penomoran surat teguran ada (lazy migration, sama seperti
-     * patchAbsensiSettingTable di PresensiAdmin). Guard ini menjaga agar
-     */
-    private function ensureNomorSettingColumns(): void
-    {
-        try {
-            $db = DB::connection();
-            if (! Schema::hasTable('setting')) {
-                return;
-            }
-
-            $wanted = [
-                'kode_sekolah' => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true, 'default' => 'SMAN2.AT'],
-                'surat_teguran_format' => ['type' => 'VARCHAR', 'constraint' => 120, 'null' => true, 'default' => SuratNomor::DEFAULT_FORMAT],
-                'surat_teguran_padding' => ['type' => 'TINYINT', 'constraint' => 1, 'null' => true, 'default' => SuratNomor::DEFAULT_PADDING],
-            ];
-
-            $add = [];
-            foreach ($wanted as $col => $def) {
-                if (! Schema::hasColumn('setting', $col)) {
-                    $add[$col] = $def;
-                }
-            }
-            if ($add !== []) {
-                (new SchemaForge)->addColumn('setting', $add);
-            }
-        } catch (\Throwable $e) {
-            Log::error('[Settings::ensureNomorSettingColumns] '.$e->getMessage());
-        }
     }
 
     /**

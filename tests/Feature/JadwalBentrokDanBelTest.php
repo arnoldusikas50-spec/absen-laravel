@@ -126,7 +126,6 @@ class JadwalBentrokDanBelTest extends TestCase
     public function test_bel_bentrok_pada_jam_dan_hari_tertentu(): void
     {
         $belModel = new BelSekolahModel;
-        $belModel->initialize();
 
         DB::table('bel_sekolah')->insert([
             'nama' => 'Bel Masuk', 'hari' => 1, 'jam' => '07:00', 'jenis' => 'masuk',
@@ -147,7 +146,6 @@ class JadwalBentrokDanBelTest extends TestCase
     public function test_bel_terlewat_tetap_dibunyikan_dalam_toleransi(): void
     {
         $belModel = new BelSekolahModel;
-        $belModel->initialize();
 
         DB::table('bel_sekolah')->insert([
             'nama' => 'Bel Masuk', 'hari' => 1, 'jam' => '07:00', 'jenis' => 'masuk',

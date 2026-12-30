@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\BaseController;
-use App\Http\Controllers\Guru\Concerns\PatchAbsensiGuruTables;
 use App\Http\Controllers\Guru\Concerns\ResolveIdGuruHelper;
 use App\Models\AttendanceCorrectionModel;
 use App\Models\AttendanceModel;
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\Storage;
  */
 class IzinKoreksiController extends BaseController
 {
-    use PatchAbsensiGuruTables;
     use ResolveIdGuruHelper;
 
     protected AttendanceModel $attendanceModel;
@@ -465,8 +463,6 @@ class IzinKoreksiController extends BaseController
 
         try {
             // Ensure table schema is up to date
-            $this->patchAbsensiKoreksiTable();
-            $this->patchAbsensiHarianTable();
 
             $attendanceId = $this->request->input('attendance_id');
             $fieldName = $this->request->input('field_name');

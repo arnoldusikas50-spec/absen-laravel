@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\AttendancePenaltyHelpers;
-use App\Http\Controllers\Admin\Concerns\PatchAbsensiHarianTable;
 use App\Http\Controllers\Admin\Concerns\RecalculatePresensiHelpers;
 use App\Http\Controllers\Admin\Concerns\RekapPeriodeHelpers;
 use App\Http\Controllers\BaseController;
@@ -22,7 +21,6 @@ use App\Services\CutiKategoriService;
 use App\Services\IzinKuotaService;
 use App\Services\IzinPulangService;
 use App\Services\NotificationService;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -38,7 +36,6 @@ use Illuminate\Support\Facades\Storage;
 class PersetujuanController extends BaseController
 {
     use AttendancePenaltyHelpers;
-    use PatchAbsensiHarianTable;
     use RecalculatePresensiHelpers;
     use RekapPeriodeHelpers;
 
@@ -182,8 +179,6 @@ class PersetujuanController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-
-        $this->patchAbsensiIzinTable();
 
         $db = DB::connection();
         $builder = $db->table('absensi_izin');
@@ -436,8 +431,6 @@ class PersetujuanController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-
-        $this->patchAbsensiIzinTable();
 
         $db = DB::connection();
         $builder = $db->table('absensi_izin');
@@ -862,7 +855,6 @@ class PersetujuanController extends BaseController
         }
 
         // Ensure correction table schema
-        $this->patchAbsensiKoreksiTable();
 
         $correctionModel = new AttendanceCorrectionModel;
         $pending = $correctionModel->getPendingWithDetails();
@@ -1467,7 +1459,6 @@ class PersetujuanController extends BaseController
             return $this->respond(false, 'Baris tanpa jam masuk tidak bisa diverifikasi terima; tolak saja menjadi ALPHA.');
         }
 
-        $this->patchAbsensiHarianVerifColumns();
         $db = DB::connection();
 
         $catatan = mb_substr(trim(static::strVal($this->request->input('note') ?? '')), 0, 500);
@@ -1594,7 +1585,6 @@ class PersetujuanController extends BaseController
         }
 
         $alasan = mb_substr(trim(static::strVal($this->request->input('note') ?? 'Ditolak oleh admin/panitia')), 0, 500);
-        $this->patchAbsensiHarianVerifColumns();
         $db = DB::connection();
         $setting = (new AttendanceSettingModel)->first() ?? (object) [];
         $baseAlpha = (float) ($setting->denda_alpha_per_hari ?? 5000);
@@ -1713,8 +1703,6 @@ class PersetujuanController extends BaseController
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
-
-        $this->patchAbsensiIzinTable();
 
         $bulan = $this->request->query('bulan') ?? date('m');
         $tahun = $this->request->query('tahun') ?? date('Y');
@@ -1922,8 +1910,6 @@ class PersetujuanController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-
-        $this->patchAbsensiIzinTable();
 
         $userId = static::intVal($this->request->input('user_id'));
         $jenis = strtolower(trim(static::strVal($this->request->input('jenis') ?? 'izin')));
@@ -2433,8 +2419,6 @@ class PersetujuanController extends BaseController
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
 
-        $this->patchAbsensiHarianTable();
-
         $izinData = (new IzinPulangService)->listData();
 
         $setting = $this->getSettingRow();
@@ -2464,7 +2448,6 @@ class PersetujuanController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $this->patchAbsensiHarianTable();
         $result = (new IzinPulangService)->approve(static::intVal($id), (int) $this->getUserId(), true);
 
         return $this->respond($result['status'], $result['message'], null, null, $result['code']);
@@ -2478,185 +2461,9 @@ class PersetujuanController extends BaseController
     {
         // Otorisasi admin + validasi alasan ditangani RejectIzinPulangRequest
         // sebelum method ini dipanggil (lihat app/Http/Requests/Admin).
-        $this->patchAbsensiHarianTable();
         $alasan = static::strVal($request->validated()['alasan'] ?? null);
         $result = (new IzinPulangService)->reject(static::intVal($id), (int) $this->getUserId(), $alasan, true);
 
         return $this->respond($result['status'], $result['message'], null, null, $result['code']);
-    }
-
-    /**
-     * Helper to patch absensi_koreksi table if columns are missing
-     */
-    private function patchAbsensiKoreksiTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        // If table doesn't exist, create it
-        if (! Schema::hasTable('absensi_koreksi')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'attendance_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'field_name' => ['type' => 'VARCHAR', 'constraint' => 50],
-                'old_value' => ['type' => 'TEXT', 'null' => true],
-                'new_value' => ['type' => 'TEXT'],
-                'reason' => ['type' => 'TEXT'],
-                'status' => ['type' => 'ENUM', 'constraint' => ['pending', 'approved', 'rejected'], 'default' => 'pending'],
-                'processed_by' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'processed_at' => ['type' => 'DATETIME', 'null' => true],
-                'admin_note' => ['type' => 'TEXT', 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addKey('attendance_id');
-            $forge->addKey('user_id');
-            $forge->createTable('absensi_koreksi', true);
-
-            return;
-        }
-
-        // Check columns
-        $cols = [
-            'attendance_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-            'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-            'field_name' => ['type' => 'VARCHAR', 'constraint' => 50],
-            'old_value' => ['type' => 'TEXT', 'null' => true],
-            'new_value' => ['type' => 'TEXT'],
-            'reason' => ['type' => 'TEXT'],
-            'status' => ['type' => 'ENUM', 'constraint' => ['pending', 'approved', 'rejected'], 'default' => 'pending'],
-            'processed_by' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-            'processed_at' => ['type' => 'DATETIME', 'null' => true],
-            'admin_note' => ['type' => 'TEXT', 'null' => true],
-            'created_at' => ['type' => 'DATETIME', 'null' => true],
-            'updated_at' => ['type' => 'DATETIME', 'null' => true],
-        ];
-
-        foreach ($cols as $field => $def) {
-            if (! Schema::hasColumn('absensi_koreksi', $field)) {
-                $forge->addColumn('absensi_koreksi', [$field => $def]);
-            }
-        }
-    }
-
-    private function patchAbsensiIzinTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        if (! Schema::hasTable('absensi_izin')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'id_guru' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'tgl_mulai' => ['type' => 'DATE'],
-                'tgl_selesai' => ['type' => 'DATE'],
-                'jenis' => ['type' => 'VARCHAR', 'constraint' => 20],
-                'keterangan' => ['type' => 'TEXT', 'null' => true],
-                'status' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'pending'],
-                'bukti' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
-                // Legacy: dulu NOT NULL tanpa DEFAULT di skema CI lama.
-                'verifikasi' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
-                'verifikasi_catatan' => ['type' => 'TEXT', 'null' => true],
-                'verified_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'verified_at' => ['type' => 'DATETIME', 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->createTable('absensi_izin', true);
-        } else {
-            if (! Schema::hasColumn('absensi_izin', 'verifikasi_catatan')) {
-                $forge->addColumn('absensi_izin', [
-                    'verifikasi_catatan' => ['type' => 'TEXT', 'null' => true, 'after' => 'bukti'],
-                ]);
-            }
-            if (! Schema::hasColumn('absensi_izin', 'verified_by')) {
-                $forge->addColumn('absensi_izin', [
-                    'verified_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'after' => 'verifikasi_catatan'],
-                ]);
-            }
-            if (! Schema::hasColumn('absensi_izin', 'verified_at')) {
-                $forge->addColumn('absensi_izin', [
-                    'verified_at' => ['type' => 'DATETIME', 'null' => true, 'after' => 'verified_by'],
-                ]);
-            }
-            // Normalize legacy integer status values.
-            // Dulu blok ini jalan buta setiap kali dipanggil: ALTER TABLE + 3
-            // UPDATE penuh di tengah request admin, padahal di server sekarang
-            // kolomnya sudah VARCHAR(20) dan tidak ada lagi nilai 0/1/2/''.
-            $perluNormalisasi = false;
-            $verifikasiPerluNullable = false;
-            try {
-                $sisaLama = count($db->select("SELECT 1 FROM absensi_izin
-                    WHERE status IS NULL OR status = '' OR status IN ('0', '1', '2') LIMIT 1"));
-                foreach (Schema::getColumns('absensi_izin') as $f) {
-                    if ($f['name'] === 'status') {
-                        $perluNormalisasi = $sisaLama > 0
-                            || strtolower(static::strVal($f['type_name'])) !== 'varchar';
-                    }
-                    if ($f['name'] === 'verifikasi' && ! $f['nullable']) {
-                        $verifikasiPerluNullable = true;
-                    }
-                }
-            } catch (\Throwable $e) {
-                Log::error('Pemeriksaan status absensi_izin gagal: '.$e->getMessage());
-            }
-            if ($perluNormalisasi) {
-                try {
-                    $db->statement("ALTER TABLE absensi_izin MODIFY status VARCHAR(20) DEFAULT 'pending'");
-                    $db->statement("UPDATE absensi_izin SET status = 'pending' WHERE status = '0' OR status IS NULL OR status = ''");
-                    $db->statement("UPDATE absensi_izin SET status = 'approved' WHERE status = '1'");
-                    $db->statement("UPDATE absensi_izin SET status = 'rejected' WHERE status = '2'");
-                } catch (\Throwable $e) {
-                    Log::error('Normalisasi status absensi_izin gagal: '.$e->getMessage());
-                }
-            }
-            // Kolom legacy `verifikasi` (NOT NULL tanpa DEFAULT di skema lama)
-            // membuat insert izin manual & pengajuan guru ditolak MySQL strict
-            // mode. ALTER hanya sekali, saat kolomnya masih NOT NULL.
-            if ($verifikasiPerluNullable) {
-                try {
-                    $db->statement('ALTER TABLE absensi_izin MODIFY verifikasi VARCHAR(255) NULL DEFAULT NULL');
-                } catch (\Throwable $e) {
-                    Log::error('Normalisasi verifikasi absensi_izin gagal: '.$e->getMessage());
-                }
-            }
-        }
-    }
-
-    /**
-     * Self-healing: pastikan kolom audit verifikasi ada di absensi_harian.
-     *
-     * verifyVerifikasi()/rejectVerifikasi() mencatat verified_by/verified_at,
-     * tapi instalasi lama tidak punya kolomnya sehingga UPDATE gagal dengan
-     * "Unknown column 'verified_by' in 'SET'". Patch ini dipanggil di awal
-     * kedua method tersebut; guard fieldExists di payload tetap dipasang
-     * supaya tidak pernah fatal bila ALTER ditolak (hak DB terbatas).
-     */
-    private function patchAbsensiHarianVerifColumns(): void
-    {
-        try {
-            $db = DB::connection();
-            $forge = (new SchemaForge);
-
-            if (! Schema::hasTable('absensi_harian')) {
-                return;
-            }
-            if (! Schema::hasColumn('absensi_harian', 'verified_by')) {
-                $forge->addColumn('absensi_harian', [
-                    'verified_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'after' => 'keterangan_denda'],
-                ]);
-            }
-            if (! Schema::hasColumn('absensi_harian', 'verified_at')) {
-                $forge->addColumn('absensi_harian', [
-                    'verified_at' => ['type' => 'DATETIME', 'null' => true, 'after' => 'verified_by'],
-                ]);
-            }
-        } catch (\Throwable $e) {
-            Log::error('[PresensiAdmin] patchAbsensiHarianVerifColumns gagal: '.$e->getMessage());
-        }
     }
 }

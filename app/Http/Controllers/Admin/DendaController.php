@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\AttendancePenaltyHelpers;
-use App\Http\Controllers\Admin\Concerns\PatchAbsensiSettingTable;
 use App\Http\Controllers\Admin\Concerns\RekapPeriodeHelpers;
 use App\Http\Controllers\BaseController;
 use App\Models\AttendanceModel;
@@ -16,7 +15,6 @@ use App\Services\AttendancePenaltyService;
 use App\Services\AttendancePolicy;
 use App\Services\NotificationService;
 use App\Services\RekapPdfService;
-use App\Support\SchemaForge;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +31,6 @@ use Illuminate\Support\Facades\Schema;
 class DendaController extends BaseController
 {
     use AttendancePenaltyHelpers;
-    use PatchAbsensiSettingTable;
     use RekapPeriodeHelpers;
 
     protected AttendanceModel $attendanceModel;
@@ -55,9 +52,6 @@ class DendaController extends BaseController
         if (! $this->isAdmin()) {
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
-
-        $this->patchAbsensiPembayaranDendaTable();
-        $this->patchAbsensiSettingTable();
 
         [$bulan, $tahun] = $this->periodeRekap(
             $this->request->query('bulan') ?? date('m'),
@@ -808,8 +802,6 @@ class DendaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $this->patchAbsensiPembayaranDendaTable();
-
         $userId = static::intVal($this->request->input('user_id'));
         $bulan = static::strVal($this->request->input('bulan'));
         $tahun = is_numeric($this->request->input('tahun')) ? (int) $this->request->input('tahun') : null;
@@ -980,8 +972,6 @@ class DendaController extends BaseController
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
 
-        $this->patchAbsensiPembayaranDendaTable();
-
         $userId = static::intVal($this->request->input('user_id'));
         $bulan = static::strVal($this->request->input('bulan'));
         $tahun = is_numeric($this->request->input('tahun')) ? (int) $this->request->input('tahun') : null;
@@ -1103,8 +1093,6 @@ class DendaController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-
-        $this->patchAbsensiPembayaranDendaTable();
 
         $userId = static::intVal($this->request->input('user_id'));
         $nominalBayar = static::floatVal($this->request->input('nominal_bayar') ?? 0);
@@ -1438,170 +1426,6 @@ class DendaController extends BaseController
             ->body($dompdf->output());
     }
 
-    private function patchAbsensiPembayaranDendaTable(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        if (! Schema::hasTable('absensi_pembayaran_denda')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'bulan' => ['type' => 'INT', 'constraint' => 2],
-                'tahun' => ['type' => 'INT', 'constraint' => 4],
-                'total_denda' => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0],
-                'nominal_bayar' => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0],
-                'metode_bayar' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'TUNAI'],
-                'poin_digunakan' => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
-                'reward_redemption_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'status' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'lunas'],
-                'keterangan' => ['type' => 'TEXT', 'null' => true],
-                'tanggal_bayar' => ['type' => 'DATE', 'null' => true],
-                'paid_at' => ['type' => 'DATETIME', 'null' => true],
-                'paid_by' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'idempotency_key' => ['type' => 'VARCHAR', 'constraint' => 80, 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addKey('user_id');
-            $forge->createTable('absensi_pembayaran_denda', true);
-        } else {
-            $fields = [];
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'idempotency_key')) {
-                $fields['idempotency_key'] = ['type' => 'VARCHAR', 'constraint' => 80, 'null' => true];
-            }
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'metode_bayar')) {
-                $fields['metode_bayar'] = ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'TUNAI'];
-            }
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'poin_digunakan')) {
-                $fields['poin_digunakan'] = ['type' => 'INT', 'constraint' => 11, 'default' => 0];
-            }
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'reward_redemption_id')) {
-                $fields['reward_redemption_id'] = ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true];
-            }
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'nominal_bayar')) {
-                $fields['nominal_bayar'] = ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0];
-            }
-            if (! Schema::hasColumn('absensi_pembayaran_denda', 'tanggal_bayar')) {
-                $fields['tanggal_bayar'] = ['type' => 'DATE', 'null' => true];
-            }
-            if (! empty($fields)) {
-                $forge->addColumn('absensi_pembayaran_denda', $fields);
-            }
-        }
-
-        // Migrate ENUM status to VARCHAR to support 'sebagian', lalu perbaiki
-        // baris legacy — keduanya hanya bila masih ada yang perlu diperbaiki.
-        // Dijaga dengan pemeriksaan murah karena metode ini dipanggil dari
-        // banyak endpoint (halaman denda, laporan, bayar nominal): ALTER + 4
-        // UPDATE tanpa syarat mengunci seluruh ledger pada setiap page load.
-        $kebutuhan = $this->kebutuhanMigrasiPembayaranDenda();
-        if ($kebutuhan['alter']) {
-            try {
-                $db->select("ALTER TABLE absensi_pembayaran_denda MODIFY COLUMN status VARCHAR(20) DEFAULT 'lunas'");
-            } catch (\Throwable $e) {
-                Log::error('Migrasi status absensi_pembayaran_denda gagal: '.$e->getMessage());
-            }
-        }
-
-        if ($kebutuhan['update']) {
-            try {
-                // Baris lama tanpa metode tapi tertaut redemption: itu voucher,
-                // bukan tunai — signal kuat, jadi boleh dikoreksi.
-                $db->select("
-                    UPDATE absensi_pembayaran_denda
-                    SET metode_bayar = 'POIN'
-                    WHERE reward_redemption_id IS NOT NULL
-                      AND (metode_bayar IS NULL OR metode_bayar = '' OR metode_bayar = 'TUNAI')
-                ");
-                // Metode kosong: baru boleh ditebak dari keterangan. Baris yang
-                // secara sadar dicatat TUNAI tidak pernah ditulis ulang hanya
-                // karena keterangannya menyebut kata "poin"/"voucher" — dulu
-                // itu mengubah kas tunai menjadi potong poin secara permanen.
-                $db->select("
-                    UPDATE absensi_pembayaran_denda
-                    SET metode_bayar = 'POIN'
-                    WHERE (metode_bayar IS NULL OR metode_bayar = '')
-                      AND (keterangan LIKE '%voucher%' OR keterangan LIKE '%poin%')
-                ");
-                $db->select("
-                    UPDATE absensi_pembayaran_denda
-                    SET metode_bayar = 'TUNAI'
-                    WHERE metode_bayar IS NULL OR metode_bayar = ''
-                ");
-                // Backfill nominal_bayar from total_denda for legacy records
-                $db->select("
-                    UPDATE absensi_pembayaran_denda
-                    SET nominal_bayar = total_denda
-                    WHERE (nominal_bayar IS NULL OR nominal_bayar = 0) AND total_denda > 0 AND status = 'lunas'
-                ");
-                // Backfill tanggal_bayar from paid_at for legacy records
-                $db->select('
-                    UPDATE absensi_pembayaran_denda
-                    SET tanggal_bayar = DATE(paid_at)
-                    WHERE tanggal_bayar IS NULL AND paid_at IS NOT NULL
-                ');
-            } catch (\Throwable $e) {
-                Log::error('Perbaikan data legacy pembayaran denda gagal: '.$e->getMessage());
-            }
-        }
-
-        // Table for Saldo Denda (Deposit/Kelebihan Pembayaran Denda)
-        if (! Schema::hasTable('absensi_saldo_denda')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'tipe' => ['type' => 'VARCHAR', 'constraint' => 30], // LEBIH_BAYAR, POTONG_DENDA, MANUAL_ADJUST
-                'nominal' => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0],
-                'saldo_akhir' => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0],
-                'pembayaran_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'keterangan' => ['type' => 'TEXT', 'null' => true],
-                'created_by' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addKey('user_id');
-            $forge->createTable('absensi_saldo_denda', true);
-        }
-    }
-
-    /**
-     * Perlu tidaknya migrasi/perbaikan legacy pada ledger pembayaran denda.
-     *
-     * @return array{alter:bool, update:bool}
-     */
-    private function kebutuhanMigrasiPembayaranDenda(): array
-    {
-        $out = ['alter' => false, 'update' => false];
-        $db = DB::connection();
-        if (! Schema::hasTable('absensi_pembayaran_denda')) {
-            return $out;
-        }
-
-        try {
-            foreach (Schema::getColumns('absensi_pembayaran_denda') as $f) {
-                if ($f['name'] === 'status') {
-                    $out['alter'] = strtolower(static::strVal($f['type_name'])) !== 'varchar';
-                    break;
-                }
-            }
-            $sisaLegacy = count($db->select("SELECT 1 FROM absensi_pembayaran_denda
-                WHERE metode_bayar IS NULL OR metode_bayar = ''
-                   OR (reward_redemption_id IS NOT NULL AND metode_bayar = 'TUNAI')
-                   OR ((nominal_bayar IS NULL OR nominal_bayar = 0) AND total_denda > 0 AND status = 'lunas')
-                   OR (tanggal_bayar IS NULL AND paid_at IS NOT NULL)
-                LIMIT 1"));
-            $out['update'] = $sisaLegacy > 0;
-        } catch (\Throwable $e) {
-            // Pemeriksaan gagal = jangan menjalankan ALTER/UPDATE buta;
-            // kegagalan struktur akan tetap terlihat di log.
-            Log::error('Pemeriksaan legacy absensi_pembayaran_denda gagal: '.$e->getMessage());
-        }
-
-        return $out;
-    }
-
     /** @return array<array-key, array{total_denda: float|int, dibayar_tunai: float|int, potongan_poin: float|int, potongan_saldo: float|int, total_dibayar: float|int, sisa: float|int}> */
     private function getYTDDendaStats(mixed $tahun): array
     {
@@ -1775,7 +1599,6 @@ class DendaController extends BaseController
         if ($nominal <= 0) {
             return 0;
         }
-        $this->patchAbsensiPembayaranDendaTable();
         $db = DB::connection();
         $currentSaldo = $this->getSaldoDenda($userId);
         $newSaldo = max(0, $currentSaldo - $nominal);
@@ -1801,7 +1624,6 @@ class DendaController extends BaseController
         if ($nominal <= 0) {
             return 0;
         }
-        $this->patchAbsensiPembayaranDendaTable();
         $db = DB::connection();
         $currentSaldo = $this->getSaldoDenda($userId);
         $newSaldo = $currentSaldo + $nominal;
@@ -1826,7 +1648,6 @@ class DendaController extends BaseController
      */
     private function getLaporanPembayaranData(): array
     {
-        $this->patchAbsensiPembayaranDendaTable();
 
         $db = DB::connection();
 

@@ -20,8 +20,6 @@ use Illuminate\Support\Facades\Schema;
 class PresensiAdminController extends BaseController
 {
     use Concerns\AttendancePenaltyHelpers;
-    use Concerns\PatchAbsensiHarianTable;
-    use Concerns\PatchAbsensiSettingTable;
     use Concerns\RekapPeriodeHelpers;
 
     protected AttendanceModel $attendanceModel;
@@ -48,8 +46,6 @@ class PresensiAdminController extends BaseController
         }
 
         $db = DB::connection();
-        $this->patchAbsensiSettingTable();
-        $this->patchAbsensiHarianTable();
 
         $date = $this->request->query('date') ?? date('Y-m-d');
         // Validasi format tanggal (dulu: string sembarang → strtotime gagal → 1970)

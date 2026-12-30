@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\BaseController;
 use App\Models\AttendanceModel;
 use App\Models\DashboardModel;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -38,7 +36,6 @@ class ShiftController extends BaseController
             return redirect()->to('auth')->with('error', 'Akses ditolak');
         }
 
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
         $shifts = $db->table('absensi_shift')->orderBy('jam_masuk', 'asc')->get();
@@ -92,7 +89,6 @@ class ShiftController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
         $id = static::intVal($this->request->input('id') ?? 0);
@@ -160,7 +156,6 @@ class ShiftController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
         $id = static::intVal($this->request->input('id') ?? 0);
         if ($id <= 0) {
@@ -197,7 +192,6 @@ class ShiftController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
 
         $shiftId = static::intVal($this->request->input('shift_id') ?? 0);
@@ -269,7 +263,6 @@ class ShiftController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
         $id = static::intVal($this->request->input('id') ?? 0);
         if ($id <= 0) {
@@ -292,7 +285,6 @@ class ShiftController extends BaseController
         if (! $this->isAdmin()) {
             return $this->respond(false, 'Akses ditolak', null, null, 403);
         }
-        $this->patchAbsensiShiftTables();
         $db = DB::connection();
         $id = static::intVal($this->request->input('id') ?? 0);
         $active = $this->request->input('active') ? 1 : 0;
@@ -309,73 +301,5 @@ class ShiftController extends BaseController
         ]);
 
         return $this->respond(true, $active ? 'Shift diaktifkan.' : 'Shift dinonaktifkan (resolver mengabaikannya).');
-    }
-
-    private function patchAbsensiShiftTables(): void
-    {
-        $db = DB::connection();
-        $forge = (new SchemaForge);
-
-        if (! Schema::hasTable('absensi_shift')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'nama' => ['type' => 'VARCHAR', 'constraint' => 100],
-                'jam_masuk' => ['type' => 'TIME', 'default' => '07:30:00'],
-                'jam_pulang' => ['type' => 'TIME', 'default' => '15:00:00'],
-                'grace_menit' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'active' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->createTable('absensi_shift', true);
-        } else {
-            // Tabel warisan bisa ada dengan struktur lama (tanpa kolom nama, dst.)
-            // → lengkapi kolom yang hilang agar query tidak 500.
-            $shiftCols = [
-                'nama' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
-                'jam_masuk' => ['type' => 'TIME', 'null' => true],
-                'jam_pulang' => ['type' => 'TIME', 'null' => true],
-                'grace_menit' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'active' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1, 'null' => true],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-                'updated_at' => ['type' => 'DATETIME', 'null' => true],
-            ];
-            foreach ($shiftCols as $col => $def) {
-                if (! Schema::hasColumn('absensi_shift', $col)) {
-                    try {
-                        $forge->addColumn('absensi_shift', [$col => $def]);
-                    } catch (\Throwable $e) {
-                        Log::error("patch absensi_shift.$col gagal: ".$e->getMessage());
-                    }
-                }
-            }
-        }
-        if (! Schema::hasTable('absensi_shift_anggota')) {
-            $forge->addField([
-                'id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-                'shift_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'user_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
-                'hari' => ['type' => 'TINYINT', 'constraint' => 2, 'default' => 0],
-                'created_at' => ['type' => 'DATETIME', 'null' => true],
-            ]);
-            $forge->addPrimaryKey('id');
-            $forge->addUniqueKey(['user_id', 'hari', 'shift_id']);
-            $forge->addKey('shift_id');
-            $forge->createTable('absensi_shift_anggota', true);
-        } else {
-            // Pastikan unique key pencegah double-assign ada di tabel lama
-            try {
-                $hasUq = count($db->select("SHOW INDEX FROM `absensi_shift_anggota` WHERE Key_name = 'user_id'")) > 0
-                    || count($db->select("SHOW INDEX FROM `absensi_shift_anggota` WHERE Non_unique = 0 AND Column_name = 'user_id'")) > 0;
-                if (! $hasUq) {
-                    // Bersihkan duplikat dulu agar ADD UNIQUE tidak gagal
-                    $db->statement('DELETE a FROM `absensi_shift_anggota` a INNER JOIN `absensi_shift_anggota` b ON a.user_id = b.user_id AND a.hari = b.hari AND a.shift_id = b.shift_id AND a.id > b.id');
-                    $db->statement('ALTER TABLE `absensi_shift_anggota` ADD UNIQUE KEY `user_id` (user_id, hari, shift_id)');
-                }
-            } catch (\Throwable $e) {
-                Log::error('patch unique absensi_shift_anggota gagal: '.$e->getMessage());
-            }
-        }
     }
 }

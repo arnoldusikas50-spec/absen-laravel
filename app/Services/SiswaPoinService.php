@@ -49,7 +49,6 @@ class SiswaPoinService
     {
         if ($this->poin === null) {
             $this->poin = new PoinSiswaModel;
-            $this->poin->ensureTables();
         }
 
         return $this->poin;

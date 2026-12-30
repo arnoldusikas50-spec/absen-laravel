@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -34,30 +33,6 @@ class PiketPenggantiModel extends Model
     ];
 
     public $timestamps = false;
-
-    public function initialize(): void
-    {
-        if (! Schema::hasTable('piket_pengganti')) {
-            Schema::create('piket_pengganti', function (Blueprint $table) {
-                $table->bigIncrements('id');
-                $table->date('tanggal');
-                $table->integer('id_guru_asli');
-                $table->integer('id_guru_pengganti');
-                $table->string('alasan', 500)->nullable();
-                $table->string('status', 20)->default(self::STATUS_PENDING);
-                $table->integer('diminta_oleh')->nullable();
-                $table->integer('approved_by')->nullable();
-                $table->dateTime('approved_at')->nullable();
-                $table->string('catatan_admin', 500)->nullable();
-                $table->dateTime('created_at')->nullable()->useCurrent();
-                $table->dateTime('updated_at')->nullable()->useCurrent();
-
-                $table->index(['tanggal', 'status'], 'piket_pengganti_tanggal_status_index');
-                $table->index(['tanggal', 'id_guru_asli'], 'piket_pengganti_tanggal_asli_index');
-                $table->index(['tanggal', 'id_guru_pengganti'], 'piket_pengganti_tanggal_pengganti_index');
-            });
-        }
-    }
 
     public static function tableReady(): bool
     {

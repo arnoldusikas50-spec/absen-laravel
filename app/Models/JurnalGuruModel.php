@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -57,93 +56,6 @@ class JurnalGuruModel extends Model
         'created_at',
         'updated_at',
     ];
-
-    /**
-     * Pastikan tabel dan kolom-kolom tambahan yang muncul setelah rilis awal
-     * sudah ada. Migrasi resmi (create_guru_jurnal_table) sudah mencakup
-     * seluruh kolom, sehingga method ini hanya relevan untuk instalasi lama
-     * yang di-upgrade tanpa menjalankan ulang migrasi.
-     *
-     * Pemeriksaan kolom-per-kolom di-skip bila semua kolom kunci sudah ada,
-     * sehingga overhead di produksi hanya satu query INFORMATION_SCHEMA.
-     */
-    public function initialize(): void
-    {
-        if (! Schema::hasTable($this->getTable())) {
-            Schema::create($this->getTable(), function (Blueprint $table) {
-                $table->bigIncrements('id_jurnal');
-                $table->integer('id_guru');
-                $table->integer('id_jadwal')->nullable();
-                $table->integer('id_kelas');
-                $table->integer('id_mapel');
-                $table->integer('id_tp');
-                $table->integer('id_smt');
-                $table->date('tanggal');
-                $table->string('jam_ke', 20)->nullable();
-                $table->text('materi_pokok')->nullable();
-                $table->text('tujuan_pembelajaran')->nullable();
-                $table->string('model_belajar', 100)->nullable();
-                $table->text('kegiatan_belajar')->nullable();
-                $table->text('profil_pancasila')->nullable();
-                $table->string('jenis_asesmen', 50)->nullable();
-                $table->text('refleksi')->nullable();
-                $table->text('media_alat')->nullable();
-                $table->text('siswa_absent')->nullable();
-                $table->text('tindak_lanjut')->nullable();
-                $table->text('catatan_khusus')->nullable();
-                $table->string('validasi_status', 20)->default('PENDING');
-                $table->integer('validasi_oleh')->nullable();
-                $table->dateTime('validasi_pada')->nullable();
-                $table->string('validasi_catatan', 500)->nullable();
-                $table->dateTime('created_at')->nullable();
-                $table->dateTime('updated_at')->nullable();
-                $table->index('id_guru');
-                $table->index('id_kelas');
-                $table->index('tanggal');
-            });
-
-            return;
-        }
-
-        // Kolom-kolom yang ditambahkan setelah skema awal. Dicek hanya bila
-        // kolom kunci terakhir ('validasi_catatan') belum ada — artinya ini
-        // instalasi lama yang belum di-upgrade penuh.
-        if (Schema::hasColumn($this->getTable(), 'validasi_catatan')) {
-            return;
-        }
-
-        $fieldsToAdd = [
-            // Tautan jurnal ke slot jadwal; wajib ada agar insert via kartu
-            // jadwal tidak error kolom tidak ditemukan.
-            'id_jadwal' => fn (Blueprint $t) => $t->integer('id_jadwal')->nullable(),
-            'model_belajar' => fn (Blueprint $t) => $t->string('model_belajar', 100)->nullable(),
-            'profil_pancasila' => fn (Blueprint $t) => $t->text('profil_pancasila')->nullable(),
-            'jenis_asesmen' => fn (Blueprint $t) => $t->string('jenis_asesmen', 50)->nullable(),
-            'tindak_lanjut' => fn (Blueprint $t) => $t->text('tindak_lanjut')->nullable(),
-            'validasi_status' => fn (Blueprint $t) => $t->string('validasi_status', 20)->default('PENDING'),
-            'validasi_oleh' => fn (Blueprint $t) => $t->integer('validasi_oleh')->nullable(),
-            'validasi_pada' => fn (Blueprint $t) => $t->dateTime('validasi_pada')->nullable(),
-            'validasi_catatan' => fn (Blueprint $t) => $t->string('validasi_catatan', 500)->nullable(),
-        ];
-
-        $missing = array_filter(
-            $fieldsToAdd,
-            fn (string $field): bool => ! Schema::hasColumn($this->getTable(), $field),
-            ARRAY_FILTER_USE_KEY
-        );
-
-        if (! empty($missing)) {
-            try {
-                Schema::table($this->getTable(), function (Blueprint $table) use ($missing): void {
-                    foreach ($missing as $definition) {
-                        $definition($table);
-                    }
-                });
-            } catch (\Throwable) {
-                // Kolom sudah ada (race condition) — abaikan.
-            }
-        }
-    }
 
     /** Status validasi jurnal mengajar oleh guru piket / kepala sekolah. */
     public const VALIDASI_PENDING = 'PENDING';

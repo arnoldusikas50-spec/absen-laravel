@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\BelSekolahModel;
 use App\Services\BelGantiJamPushService;
 use App\Services\WebPushService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -86,7 +85,6 @@ class BelGantiJamPushTest extends TestCase
             'id_tp' => 1, 'id_smt' => 1, 'hari' => 'Senin', 'id_guru' => 102, 'urutan' => 1,
         ]);
 
-        (new BelSekolahModel)->initialize();
         DB::table('bel_sekolah')->insert([
             'nama' => 'Jam Ke-2',
             'hari' => 1,

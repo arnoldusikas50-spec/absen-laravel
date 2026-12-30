@@ -23,7 +23,6 @@ class JadwalController extends BaseController
         $this->dashboardModel = new DashboardModel;
         $this->elearningModel = new ElearningModel;
         $this->jadwalPribadiModel = new GuruJadwalPribadiModel;
-        $this->jadwalPribadiModel->initialize();
     }
 
     public function index(): mixed

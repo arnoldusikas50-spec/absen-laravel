@@ -40,7 +40,6 @@ class JurnalController extends BaseController
         $this->jurnalModel = new JurnalGuruModel;
 
         // Pastikan tabel dan kolom guru_jurnal tersedia
-        $this->jurnalModel->initialize();
     }
 
     /* ==================================================================

@@ -22,7 +22,6 @@ use App\Services\SiswaDendaService;
 use App\Services\SiswaPoinService;
 use App\Services\SuratPanggilanService;
 use App\Services\SuratTeguranService;
-use App\Support\SchemaForge;
 use Illuminate\Database\Connection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -1161,24 +1160,13 @@ class CronJobController extends BaseController
     }
 
     /**
-     * fieldExists() tetap menjawab false pada request yang sama walau
-     * addColumn() baru saja berhasil, jadi kolom dibaca lewat SHOW COLUMNS.
+     * Kolom yang dicek di sini sudah dibuat oleh migrasi. Method ini hanya
+     * membaca keberadaan kolom lewat SHOW COLUMNS (tanpa DDL runtime).
+     *
+     * @param  array<string, mixed>  $definisi
      */
-    /** @param array<string, mixed> $definisi */
     private function pastikanKolom(Connection $db, string $tabel, string $kolom, array $definisi): bool
     {
-        if ($this->kolomAda($db, $tabel, $kolom)) {
-            return true;
-        }
-
-        try {
-            (new SchemaForge)->addColumn($tabel, [$kolom => $definisi]);
-        } catch (\Throwable $e) {
-            Log::error("[Cron] buat kolom {$tabel}.{$kolom}: ".$e->getMessage());
-
-            return false;
-        }
-
         return $this->kolomAda($db, $tabel, $kolom);
     }
 

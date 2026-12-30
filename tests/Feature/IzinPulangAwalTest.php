@@ -289,5 +289,14 @@ class IzinPulangAwalTest extends TestCase
             $table->dateTime('izin_pulang_decided_at')->nullable();
             $table->timestamps();
         });
+        Schema::create('poin_history', function ($table): void {
+            $table->bigIncrements('id');
+            $table->unsignedInteger('user_id');
+            $table->integer('poin')->default(0);
+            $table->string('tipe', 20)->nullable();
+            $table->string('keterangan', 255)->nullable();
+            $table->string('ref_id', 100)->nullable();
+            $table->dateTime('created_at')->nullable();
+        });
     }
 }

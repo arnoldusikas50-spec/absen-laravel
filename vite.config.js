@@ -10,6 +10,8 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/css/cetak-aksi.css',
                 'resources/css/icons.css',
+                'resources/css/pages/absen-mobile.css',
+                'resources/css/pages/presensi-siswa-qr.css',
                 'resources/css/leaflet.css',
                 'resources/css/tailwind-admin.css',
                 'resources/js/app.js',

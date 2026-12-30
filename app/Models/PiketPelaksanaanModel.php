@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -55,34 +54,6 @@ class PiketPelaksanaanModel extends Model
     ];
 
     public $timestamps = false;
-
-    public function initialize(): void
-    {
-        if (! Schema::hasTable('piket_pelaksanaan')) {
-            Schema::create('piket_pelaksanaan', function (Blueprint $table) {
-                $table->bigIncrements('id');
-                $table->date('tanggal');
-                $table->integer('id_guru');
-                $table->integer('id_tp')->default(0);
-                $table->integer('id_smt')->default(0);
-                $table->string('status', 25)->default(self::STATUS_BELUM);
-                $table->dateTime('waktu_mulai')->nullable();
-                $table->dateTime('waktu_selesai')->nullable();
-                $table->unsignedInteger('jumlah_aksi')->default(0);
-                $table->boolean('konfirmasi_nihil')->default(false);
-                $table->text('catatan')->nullable();
-                $table->text('catatan_akhir')->nullable();
-                $table->integer('created_by')->nullable();
-                $table->integer('updated_by')->nullable();
-                $table->dateTime('created_at')->nullable()->useCurrent();
-                $table->dateTime('updated_at')->nullable()->useCurrent();
-
-                $table->unique(['tanggal', 'id_guru'], 'piket_pelaksanaan_tanggal_guru_unique');
-                $table->index('tanggal', 'piket_pelaksanaan_tanggal_index');
-                $table->index(['id_guru', 'status'], 'piket_pelaksanaan_guru_status_index');
-            });
-        }
-    }
 
     public static function tableReady(): bool
     {

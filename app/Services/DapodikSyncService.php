@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Libraries\DapodikClient;
 use App\Models\JabatanGuruModel;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -19,10 +18,7 @@ class DapodikSyncService
 {
     private bool $stempelDitangguhkan = false;
 
-    public function __construct()
-    {
-        $this->ensureDapodikSchema();
-    }
+    public function __construct() {}
 
     /** Nilai payload API menjadi string: skalar saja yang lolos, sisanya ''. */
     private static function strVal(mixed $v): string
@@ -34,82 +30,6 @@ class DapodikSyncService
     private static function intVal(mixed $v): int
     {
         return is_numeric($v) ? (int) $v : 0;
-    }
-
-    /**
-     * Memastikan tabel dan kolom integrasi Dapodik tersedia di database
-     */
-    public function ensureDapodikSchema(): void
-    {
-        try {
-            // 1. Tabel dapodik_settings
-            if (! Schema::hasTable('dapodik_settings')) {
-                Schema::create('dapodik_settings', function (Blueprint $table) {
-                    $table->increments('id');
-                    $table->string('server_url', 255)->default('http://localhost:5774');
-                    $table->string('npsn', 20)->nullable();
-                    $table->string('secret_token', 255)->nullable();
-                    $table->string('semester_id', 10)->default('20251');
-                    $table->tinyInteger('auto_sync')->default(0);
-                    $table->tinyInteger('is_active')->default(1);
-                    $table->dateTime('last_sync_at')->nullable();
-                    $table->dateTime('created_at')->nullable();
-                    $table->dateTime('updated_at')->nullable();
-                });
-            }
-
-            // 2. Tabel dapodik_log
-            if (! Schema::hasTable('dapodik_log')) {
-                Schema::create('dapodik_log', function (Blueprint $table) {
-                    $table->bigIncrements('id');
-                    $table->string('entitas', 50);
-                    $table->string('metode', 20)->default('api');
-                    $table->enum('status', ['sukses', 'gagal', 'parsial'])->default('sukses');
-                    // Nama kolom harus sama persis dengan migration
-                    // CreateDapodikTables dan array yang dipakai writeLog().
-                    $table->integer('total_diperoses')->default(0);
-                    $table->integer('total_ditambah')->default(0);
-                    $table->integer('total_diperbarui')->default(0);
-                    $table->text('keterangan')->nullable();
-                    $table->integer('created_by')->nullable();
-                    $table->dateTime('created_at')->nullable();
-                });
-            }
-
-            // 3. Kolom dapo_id & ptk_id pada tabel master
-            if (Schema::hasTable('master_siswa') && ! Schema::hasColumn('master_siswa', 'dapo_id')) {
-                Schema::table('master_siswa', function (Blueprint $table) {
-                    $table->string('dapo_id', 50)->nullable()->after('id_siswa');
-                });
-            }
-
-            if (Schema::hasTable('master_guru')) {
-                if (! Schema::hasColumn('master_guru', 'dapo_id')) {
-                    Schema::table('master_guru', function (Blueprint $table) {
-                        $table->string('dapo_id', 50)->nullable()->after('id_guru');
-                    });
-                }
-                if (! Schema::hasColumn('master_guru', 'ptk_id')) {
-                    Schema::table('master_guru', function (Blueprint $table) {
-                        $table->string('ptk_id', 50)->nullable();
-                    });
-                }
-            }
-
-            if (Schema::hasTable('master_kelas') && ! Schema::hasColumn('master_kelas', 'dapo_id')) {
-                Schema::table('master_kelas', function (Blueprint $table) {
-                    $table->string('dapo_id', 50)->nullable()->after('id_kelas');
-                });
-            }
-
-            if (Schema::hasTable('master_mapel') && ! Schema::hasColumn('master_mapel', 'dapo_id')) {
-                Schema::table('master_mapel', function (Blueprint $table) {
-                    $table->string('dapo_id', 50)->nullable()->after('id_mapel');
-                });
-            }
-        } catch (\Throwable $e) {
-            Log::error('ensureDapodikSchema error: '.$e->getMessage());
-        }
     }
 
     // ── SYNC ALL ─────────────────────────────────────────────────────────────

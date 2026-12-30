@@ -60,7 +60,6 @@ class DendaControllerExtractionTest extends TestCase
             'calculateProgressivePenalty',
             'calculateProgressiveRewardPoints',
             'izinPulangMenahanPenalti',
-            'patchAbsensiSettingTable',
             'periodeRekap',
         ];
 

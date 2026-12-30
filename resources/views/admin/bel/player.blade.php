@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $judul ?? 'Display Bel Sekolah Otomatis' }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    @vite(['resources/css/app.css', 'resources/css/icons.css'])
     <style>
         @keyframes pulseRing {
             0% { transform: scale(0.95); opacity: 0.7; }
@@ -31,7 +30,7 @@
                     <i class="bi bi-bell-fill"></i>
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-300">Sistem Bel Sekolah Otomatis</p>
+                    <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-300">Sistem Bel Sekolah Otomatis</p>
                     <h1 class="text-base font-extrabold text-white md:text-xl">{{ $setting->nama_sekolah ?? 'Sekolah' }}</h1>
                 </div>
             </div>
@@ -95,7 +94,7 @@
                 <div id="next-bell-name" class="mt-2 text-2xl font-extrabold text-white">—</div>
                 <div id="next-bell-time" class="mt-1 font-mono text-xl font-bold text-indigo-300">--:--</div>
                 <div class="mt-4 rounded-2xl bg-slate-950/60 px-4 py-3">
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Hitung Mundur</p>
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Hitung Mundur</p>
                     <div id="countdown" class="mt-1 font-mono text-4xl font-black tracking-widest text-emerald-400 tabular-nums">--:--:--</div>
                 </div>
             </div>

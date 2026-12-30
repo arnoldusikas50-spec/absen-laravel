@@ -3,9 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Tabel: guru_jadwal_pribadi
@@ -27,30 +25,6 @@ class GuruJadwalPribadiModel extends Model
     ];
 
     public $timestamps = false;
-
-    public function initialize(): void
-    {
-        if (Schema::hasTable($this->getTable())) {
-            return;
-        }
-
-        Schema::create($this->getTable(), function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('id_tp');
-            $table->integer('id_smt');
-            $table->integer('id_guru');
-            $table->tinyInteger('hari');
-            $table->time('jam_mulai');
-            $table->time('jam_selesai');
-            $table->integer('id_mapel');
-            $table->integer('id_kelas');
-            $table->string('ruangan', 50)->nullable();
-            $table->timestamp('created_at')->useCurrent();
-            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
-            $table->index(['id_guru', 'id_tp', 'id_smt', 'hari']);
-            $table->index(['id_kelas', 'id_tp', 'id_smt', 'hari']);
-        });
-    }
 
     /** @return array<int, \stdClass> */
     public function getByGuru(int $idGuru, int $idTp, int $idSmt): array

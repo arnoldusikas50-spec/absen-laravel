@@ -8,7 +8,6 @@ use App\Models\AttendanceSettingModel;
 use App\Models\AuthModel;
 use App\Models\LeaveModel;
 use App\Services\FaceDescriptorService;
-use App\Support\SchemaForge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -267,19 +266,9 @@ class GoogleFaceController extends BaseController
 
         try {
             $db = DB::connection();
-            $forge = (new SchemaForge);
             $userId = auth()->id();
 
-            // Auto-create face_descriptor column if missing
-            if (! Schema::hasColumn('users', 'face_descriptor')) {
-                $forge->addColumn('users', [
-                    'face_descriptor' => [
-                        'type' => 'TEXT',
-                        'null' => true,
-                    ],
-                ]);
-            }
-
+            // Kolom face_descriptor dikelola migrasi.
             // Check if user already has a face descriptor
             $user = $db->table('users')
                 ->select('face_descriptor')

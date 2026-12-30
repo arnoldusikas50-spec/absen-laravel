@@ -277,7 +277,6 @@ class PresensiController extends BaseController
         $riwayatDisiplin = [];
         try {
             $poinModel = new PoinSiswaModel;
-            $poinModel->ensureTables();
             $skorDisiplin = $poinModel->getSkor(static::intVal($siswa->id_siswa));
             $riwayatDisiplin = $poinModel->getRiwayat(static::intVal($siswa->id_siswa), 10);
         } catch (\Throwable $e) {

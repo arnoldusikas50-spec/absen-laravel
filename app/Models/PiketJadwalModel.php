@@ -3,9 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Tabel: piket_jadwal
@@ -24,30 +22,6 @@ class PiketJadwalModel extends Model
     ];
 
     public $timestamps = false;
-
-    public function initialize(): void
-    {
-        if (! Schema::hasTable('piket_jadwal')) {
-            Schema::create('piket_jadwal', function (Blueprint $table) {
-                $table->increments('id');
-                $table->integer('id_tp');
-                $table->integer('id_smt');
-                $table->string('hari', 20);
-                $table->integer('id_guru');
-                $table->unsignedInteger('urutan')->default(0);
-                $table->text('keterangan')->nullable();
-                // CURRENT_TIMESTAMP untuk updated_at); useCurrent() hanya
-                // mereproduksi DEFAULT-nya.
-                $table->dateTime('created_at')->useCurrent();
-                $table->dateTime('updated_at')->useCurrent();
-                $table->index(['id_tp', 'id_smt', 'hari']);
-            });
-        } elseif (! Schema::hasColumn('piket_jadwal', 'urutan')) {
-            Schema::table('piket_jadwal', function (Blueprint $table) {
-                $table->unsignedInteger('urutan')->default(0);
-            });
-        }
-    }
 
     /** @return array<int, \stdClass> */
     public function getJadwalByTpSmt(int $id_tp, int $id_smt): array

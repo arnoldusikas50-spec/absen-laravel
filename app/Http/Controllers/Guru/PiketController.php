@@ -18,6 +18,7 @@ use App\Services\IzinSiswaService;
 use App\Services\NotificationService;
 use App\Services\PresensiBdrService;
 use App\Services\SiswaPoinService;
+use App\Services\WajibPiketPulangService;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -47,9 +48,7 @@ class PiketController extends BaseController
         $this->dashboardModel = new DashboardModel;
         $this->elearningModel = new ElearningModel;
         $this->piketModel = new PiketModel;
-        $this->piketModel->initialize();
         $this->piketJadwalModel = new PiketJadwalModel;
-        $this->piketJadwalModel->initialize();
     }
 
     private function initUser(): bool
@@ -230,7 +229,6 @@ class PiketController extends BaseController
             if ($data['is_on_duty'] && ! $data['is_kepsek']) {
                 try {
                     $pelModel = new PiketPelaksanaanModel;
-                    $pelModel->initialize();
                     $data['pelaksanaan_saya'] = $pelModel->getByTanggalGuru($tanggal, $idGuruLogin);
                     $data['aktivitas_saya'] = PiketPelaksanaanModel::hitungAktivitasManual($tanggal, static::intVal($this->user->id ?? 0));
                 } catch (\Throwable $e) {
@@ -2549,7 +2547,6 @@ class PiketController extends BaseController
         }
 
         $jurnalModel = new JurnalGuruModel;
-        $jurnalModel->initialize();
         $jurnal = $this->piketModel->getJurnalById($idJurnal);
         if (! $jurnal) {
             return $this->gagalValidasi('Jurnal tidak ditemukan.');
@@ -3077,7 +3074,6 @@ class PiketController extends BaseController
 
         $tanggal = date('Y-m-d');
         $pelModel = new PiketPelaksanaanModel;
-        $pelModel->initialize();
         $row = $pelModel->mulai(
             $tanggal,
             static::intVal($this->guru->id_guru),
@@ -3148,7 +3144,6 @@ class PiketController extends BaseController
         }
 
         $pelModel = new PiketPelaksanaanModel;
-        $pelModel->initialize();
         $row = $pelModel->selesai(
             $tanggal,
             static::intVal($this->guru->id_guru),
@@ -3195,14 +3190,13 @@ class PiketController extends BaseController
         }
 
         $model = new PiketPenggantiModel;
-        $model->initialize();
 
         $adaGuru = DB::table('master_guru')->where('id_guru', $idPengganti)->exists();
         if (! $adaGuru) {
             return $this->response->statusCode(422)->json(['status' => false, 'message' => 'Data guru pengganti tidak ditemukan']);
         }
 
-        $terjadwal = \App\Services\WajibPiketPulangService::punyaKewajibanPiket(
+        $terjadwal = WajibPiketPulangService::punyaKewajibanPiket(
             $idGuruAsli,
             $tanggal,
             static::intVal($this->tp->id_tp ?? 0) ?: null,

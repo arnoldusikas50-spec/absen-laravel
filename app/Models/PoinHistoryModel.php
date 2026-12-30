@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Services\AttendancePolicy;
 use App\Services\AvatarService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -35,23 +34,6 @@ class PoinHistoryModel extends Model
         'created_at' => 'datetime',
     ];
 
-    private function ensureTable(): void
-    {
-        if (Schema::hasTable('poin_history')) {
-            return;
-        }
-        Schema::create('poin_history', function (Blueprint $table) {
-            $table->bigIncrements('id');
-            $table->unsignedInteger('user_id');
-            $table->integer('poin')->default(0);
-            $table->string('tipe', 20)->nullable();
-            $table->string('keterangan', 255)->nullable();
-            $table->string('ref_id', 100)->nullable();
-            $table->dateTime('created_at')->nullable();
-            $table->index('user_id');
-        });
-    }
-
     /**
      * @template T
      *
@@ -62,7 +44,6 @@ class PoinHistoryModel extends Model
     private function safeQuery(callable $fn, mixed $default = null): mixed
     {
         try {
-            $this->ensureTable();
 
             return $fn();
         } catch (\Throwable $e) {
@@ -574,7 +555,6 @@ class PoinHistoryModel extends Model
     /** @return array{bonus: float|int, action: string, score?: float|int} */
     public function syncMonthlyScoreBonus(int $userId, int|string $bulan, int|string $tahun, ?string $createdAt = null): array
     {
-        $this->ensureTable();
 
         $refId = "bonus-score-{$tahun}-{$bulan}";
         $exists = DB::table('poin_history')

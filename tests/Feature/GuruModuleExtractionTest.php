@@ -76,10 +76,6 @@ class GuruModuleExtractionTest extends TestCase
             $this->assertInstanceOf($class, new $class);
         }
 
-        foreach ([AttendanceController::class, DendaGuruController::class, IzinKoreksiController::class] as $class) {
-            $this->assertTrue((new ReflectionClass($class))->hasMethod('patchAbsensiHarianTable'), $class.'::patchAbsensiHarianTable');
-        }
-
         $this->assertTrue((new ReflectionClass(QrGuruController::class))->hasMethod('bridgeQrCheckinToHarian'));
         $this->assertTrue((new ReflectionClass(QrGuruController::class))->hasMethod('calculateProgressivePenalty'));
         $this->assertTrue((new ReflectionClass(AttendanceController::class))->hasMethod('calculateProgressivePenalty'));

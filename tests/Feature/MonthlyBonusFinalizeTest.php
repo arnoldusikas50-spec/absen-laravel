@@ -106,5 +106,14 @@ class MonthlyBonusFinalizeTest extends TestCase
             $table->decimal('denda', 10, 2)->default(0);
             $table->timestamps();
         });
+        Schema::create('poin_history', function ($table): void {
+            $table->bigIncrements('id');
+            $table->unsignedInteger('user_id');
+            $table->integer('poin')->default(0);
+            $table->string('tipe', 20)->nullable();
+            $table->string('keterangan', 255)->nullable();
+            $table->string('ref_id', 100)->nullable();
+            $table->dateTime('created_at')->nullable();
+        });
     }
 }

@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Services\SiswaPoinService;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -46,53 +45,6 @@ class PoinSiswaModel extends Model
         'created_by' => 'integer',
         'created_at' => 'datetime',
     ];
-
-    /**
-     * Buat tabel + kolom cache bila belum ada (pola runtime-ensure,
-     */
-    public function ensureTables(): void
-    {
-        if (! Schema::hasTable('disiplin_kategori')) {
-            Schema::create('disiplin_kategori', function (Blueprint $table) {
-                $table->increments('id');
-                $table->string('nama', 100);
-                $table->enum('jenis', ['PELANGGARAN', 'PENGHARGAAN'])->default('PELANGGARAN');
-                $table->integer('bobot')->default(5);
-                $table->boolean('is_active')->default(1);
-                $table->dateTime('created_at')->nullable();
-                $table->dateTime('updated_at')->nullable();
-                $table->index('jenis');
-                $table->index('is_active');
-            });
-            $this->seedDefaultKategori();
-        }
-        if (! Schema::hasTable('poin_siswa_history')) {
-            Schema::create('poin_siswa_history', function (Blueprint $table) {
-                $table->increments('id');
-                $table->integer('id_siswa');
-                $table->integer('id_kelas')->nullable();
-                $table->integer('poin')->default(0);
-                $table->unsignedInteger('kategori_id')->nullable();
-                $table->enum('tipe', ['PELANGGARAN', 'PENGHARGAAN', 'KOREKSI', 'PRESENSI'])->default('PELANGGARAN');
-                $table->string('keterangan', 255)->nullable();
-                $table->string('ref_id', 80)->nullable()->unique();
-                $table->integer('created_by')->nullable();
-                $table->dateTime('created_at')->nullable();
-                $table->index('id_siswa');
-                $table->index('tipe');
-                $table->index('created_at');
-            });
-        }
-        if (Schema::hasTable('master_siswa') && ! Schema::hasColumn('master_siswa', 'poin_disiplin')) {
-            try {
-                Schema::table('master_siswa', function (Blueprint $table) {
-                    $table->integer('poin_disiplin')->default(100);
-                });
-            } catch (\Throwable $e) {
-                Log::error('[PoinSiswaModel::ensureTables] '.$e->getMessage());
-            }
-        }
-    }
 
     /**
      * Skor terkini siswa (100 + akumulasi ledger).
@@ -565,38 +517,5 @@ class PoinSiswaModel extends Model
             'skipped' => (bool) $res['skipped'],
             'message' => (string) $res['message'],
         ];
-    }
-
-    private function seedDefaultKategori(): void
-    {
-        $defaults = [
-            ['Terlambat masuk sekolah', 'PELANGGARAN', 5],
-            ['Tidak memakai seragam lengkap/atribut', 'PELANGGARAN', 5],
-            ['Tidak mengerjakan tugas/PR', 'PELANGGARAN', 5],
-            ['Keluar kelas tanpa izin', 'PELANGGARAN', 10],
-            ['Merokok di lingkungan sekolah', 'PELANGGARAN', 25],
-            ['Berkelahi / tawuran', 'PELANGGARAN', 50],
-            ['Bolos sekolah', 'PELANGGARAN', 25],
-            ['Membawa HP tanpa izin', 'PELANGGARAN', 10],
-            ['Juara lomba / prestasi akademik', 'PENGHARGAAN', 20],
-            ['Prestasi non-akademik / ekstrakurikuler', 'PENGHARGAAN', 15],
-            ['Membantu kegiatan sekolah', 'PENGHARGAAN', 10],
-            ['Hafalan / prestasi tahfidz', 'PENGHARGAAN', 15],
-        ];
-        $now = date('Y-m-d H:i:s');
-        foreach ($defaults as [$nama, $jenis, $bobot]) {
-            try {
-                $exists = DB::table('disiplin_kategori')
-                    ->whereRaw('LOWER(nama) = ?', [strtolower($nama)])->count() > 0;
-                if (! $exists) {
-                    DB::table('disiplin_kategori')->insert([
-                        'nama' => $nama, 'jenis' => $jenis, 'bobot' => $bobot,
-                        'is_active' => 1, 'created_at' => $now, 'updated_at' => $now,
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                // abaikan per-baris
-            }
-        }
     }
 }
