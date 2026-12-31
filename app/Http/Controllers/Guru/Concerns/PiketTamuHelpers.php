@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Schema;
  */
 trait PiketTamuHelpers
 {
+    use PiketTanggalHelpers;
+
     public function tamu(): mixed
     {
         if (! $this->initUser()) {
@@ -142,20 +144,5 @@ trait PiketTamuHelpers
         }
 
         return $this->response->json(['status' => false, 'message' => 'Gagal mencatat jam keluar']);
-    }
-
-    /**
-     * Baris buku tamu/kejadian yang lebih tua dari batas edit historis.
-     * Tanggal yang tidak terbaca dianggap baru — penolakan sepihak akan
-     * membuat catatan hari ini tidak bisa diperbaiki sama sekali.
-     */
-    private function terlaluLama(object $row): bool
-    {
-        $tanggal = trim(static::strVal($row->tanggal ?? ''));
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
-            return false;
-        }
-
-        return ! $this->bolehEditTanggal($tanggal);
     }
 }

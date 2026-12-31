@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
  */
 trait PiketKejadianHelpers
 {
+    use PiketTanggalHelpers;
+
     public function kejadian(): mixed
     {
         if (! $this->initUser()) {

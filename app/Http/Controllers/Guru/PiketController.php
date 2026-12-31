@@ -7,6 +7,7 @@ use App\Http\Controllers\Guru\Concerns\PiketAbsensiHelpers;
 use App\Http\Controllers\Guru\Concerns\PiketKejadianHelpers;
 use App\Http\Controllers\Guru\Concerns\PiketReportHelpers;
 use App\Http\Controllers\Guru\Concerns\PiketTamuHelpers;
+use App\Http\Controllers\Guru\Concerns\PiketTanggalHelpers;
 use App\Models\AuditLogModel;
 use App\Models\DashboardModel;
 use App\Models\ElearningModel;
@@ -33,6 +34,7 @@ class PiketController extends BaseController
     use PiketKejadianHelpers;
     use PiketReportHelpers;
     use PiketTamuHelpers;
+    use PiketTanggalHelpers;
 
     protected DashboardModel $dashboardModel;
 
